@@ -31,9 +31,9 @@ test-crypto: ## Test the constants, the hash and the proof verifier
 	cd poseidon2 && $(CARGO_TEST)
 	cd plonk-verifier && $(CARGO_TEST)
 
-test-wallet: ## Test the wallet, except the tests that make proofs
+test-wallet: ## Test the wallet, except the tests that make proofs (CI runs those)
 	cd wallet && $(CARGO_TEST) --lib
-	cd wallet && $(CARGO_TEST) --test city --test term --test value --test wallet --test scan --test no_node_dependency --test submit
+	cd wallet && $(CARGO_TEST) --test city --test term --test value --test wallet --test scan --test no_node_dependency --test submit -- --skip story_21_9_the_two_outputs_in_either_order_and_the_zero_change_of_a_two_input_payment
 
 test-node: ## Test tari_core and agc_node in full (long)
 	cd node && $(CARGO_TEST) -p tari_core --lib -- --test-threads=1

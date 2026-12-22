@@ -527,21 +527,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable on 2026-10-16 (the Rust version is the `toolchain:` input)
         with:
           toolchain: ${{ steps.pins.outputs.rust_version }}
-      - name: cargo test -p wallet --release (the suites that need no prover assets)
-        # Story 14.8: the wallet proves through the pinned `agc_prover` (Go, gnark) and the Ignition setup. The targets of THIS step need none of it; the
-        # committed corpus of real payments is checked against the committed public key (DW-808). The last two steps of this job, after the setup steps, run
-        # the four privacy targets (Story 22.7) and the six hostile-node and trust targets (Story 21.7). This job is NOT the whole wallet suite: other files
-        # of wallet/tests (`send` and `plonk` among them) run in the `prover` job, or by hand:
-        # `cd wallet && cargo test --release --locked --features test-esk --no-fail-fast`.
-        working-directory: wallet
-        run: |
-          cargo test --locked --release -p wallet --lib
-          cargo test --locked --release -p wallet --doc
-          # DW-819: `plonk_note` chooses an esk, which only the `test-esk` feature provides; without it the file FAILS (it never skips). `--doc` above runs
-          # with the DEFAULT features: that is where the compile_fail blocks on `Esk` prove the two chosen-esk names are not in a default build.
-          cargo test --locked --release -p wallet --features test-esk --test plonk_note
-          cargo test --locked --release -p wallet --test city --test term --test value --test wallet --test scan --test no_node_dependency --test submit
-          cargo test --locked --release -p wallet --test plonk_corpus the_committed -- --test-threads=1
       - name: Install the pinned Go at ~/toolchains/go (sha256 from toolchain/pins.env)
         run: |
           source toolchain/pins.env
@@ -575,6 +560,22 @@ jobs:
       # `Install`/`Fetch` ones are skipped (provisioned by hand) and the pin check runs. The tests make the assets in `wallet/target/plonk-assets` themselves
       # (tests/common). A red test here is a finding to file, never a name to take off this list. (`queries` failed intermittently until Story 17.1 gave each of
       # its tests its own temporary directory: DW-954, the same race as DW-1077.)
+      - name: cargo test -p wallet --release (the suites that need no prover assets, except one test in `scan`)
+        # Story 14.8: the wallet proves through the pinned `agc_prover` (Go, gnark) and the Ignition setup. The targets of THIS step need none of it, except one
+        # test in `scan` that builds a real two-input payment, which is why the step comes after the setup; the
+        # committed corpus of real payments is checked against the committed public key (DW-808). The last two steps of this job, after the setup steps, run
+        # the four privacy targets (Story 22.7) and the six hostile-node and trust targets (Story 21.7). This job is NOT the whole wallet suite: other files
+        # of wallet/tests (`send` and `plonk` among them) run in the `prover` job, or by hand:
+        # `cd wallet && cargo test --release --locked --features test-esk --no-fail-fast`.
+        working-directory: wallet
+        run: |
+          cargo test --locked --release -p wallet --lib
+          cargo test --locked --release -p wallet --doc
+          # DW-819: `plonk_note` chooses an esk, which only the `test-esk` feature provides; without it the file FAILS (it never skips). `--doc` above runs
+          # with the DEFAULT features: that is where the compile_fail blocks on `Esk` prove the two chosen-esk names are not in a default build.
+          cargo test --locked --release -p wallet --features test-esk --test plonk_note
+          cargo test --locked --release -p wallet --test city --test term --test value --test wallet --test scan --test no_node_dependency --test submit
+          cargo test --locked --release -p wallet --test plonk_corpus the_committed -- --test-threads=1
       - name: wallet - the privacy tests (queries, award, public_notes, plonk2)
         working-directory: wallet
         run: |
