@@ -34,6 +34,7 @@ A pull request can edit the workflow files it runs with. Passing checks are ther
 - Never use `pull_request_target`, and never give a pull request a secret or a self-hosted runner.
 - Workflows get read-only permission. A job that needs more asks for it alone and does not run on pull requests.
 - Pin every action by its full commit hash. `python3 toolchain/check_ci_pins.py` checks this.
+- Only GitHub's own actions, `dtolnay/rust-toolchain` and `ossf/scorecard-action` may run. Adding another needs an owner to allow it in the repository's settings first; until then the whole workflow refuses to start.
 - Give every job a `timeout-minutes`.
 - Name the runner image (`ubuntu-24.04`), never `ubuntu-latest`, which changes without notice.
 - Pass text that a contributor controls, such as a title or a branch name, through `env:`. Never put it directly in a `run:` script.
