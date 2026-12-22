@@ -1273,8 +1273,8 @@ mod tests {
         assert_eq!(e.code(), tonic::Code::InvalidArgument, "{e:?}");
     }
 
-    /// The handler end to end over a driver that serves the block: THIS for the payment it holds, OTHER for another payment of
-    /// the same note, and UNKNOWN when the nullifier moved between the two reads (a reorg), however the block compares.
+    /// The handler end to end over a driver that serves the block: THIS for the payment it holds, OTHER only when the block is a real
+    /// one that spent the note with other bytes (Story 21.20), and UNKNOWN when the nullifier moved between the two reads (a reorg), however the block compares.
     #[test]
     fn a_status_reads_the_kept_block_and_answers_unknown_if_the_nullifier_moved_between_the_reads() {
         let mut mine = vec![7u8; 6_920];
@@ -1286,7 +1286,19 @@ mod tests {
         let asked = |payment: &Vec<u8>| tari_rpc::AgcPaymentStatusRequest { nullifier: vec![0; 32], payment: payment.clone(), ..Default::default() };
         let spent_by = |driver, payment: &Vec<u8>| run(status(Network::LocalNet, driver, asked(payment))).unwrap().spent_by;
         assert_eq!(spent_by(serving(|| Ok(()), Some(block.clone()), None), &mine), tari_rpc::AgcSpentBy::This as i32);
-        assert_eq!(spent_by(serving(|| Ok(()), Some(block.clone()), None), &theirs), tari_rpc::AgcSpentBy::Other as i32);
+        // Story 21.20: `Other` is said only of a block whose body is its header's. These bytes are no block at all, so the answer is `Unknown`.
+        assert_eq!(spent_by(serving(|| Ok(()), Some(block.clone()), None), &theirs), tari_rpc::AgcSpentBy::Unknown as i32, "a kept copy that is no block");
+        // A real block, through the handler's own body check: the genesis block. It holds the asked nullifier's 32 bytes (all zero) and not `theirs`.
+        // (`Other` for a real double spend with real proofs is `agc_payment_e2e`'s.)
+        let real = tari_core::blocks::genesis_block::get_agc_genesis_block(Network::LocalNet).to_bytes().expect("the genesis encodes");
+        assert!(real.windows(32).any(|w| w == [0u8; 32]), "the fixture must carry the nullifier's bytes");
+        assert!(body_checks_out(Network::LocalNet, &real), "the fixture must be a block whose body is its header's");
+        assert_eq!(spent_by(serving(|| Ok(()), Some(real.clone()), None), &theirs), tari_rpc::AgcSpentBy::Other as i32, "a real block");
+        assert_eq!(spent_by(serving(|| Ok(()), Some(real.clone()), Some(8)), &theirs), tari_rpc::AgcSpentBy::Unknown as i32, "a real block, after a reorg");
+        let mut damaged = real;
+        damaged.push(0);
+        assert!(!body_checks_out(Network::LocalNet, &damaged));
+        assert_eq!(spent_by(serving(|| Ok(()), Some(damaged), None), &theirs), tari_rpc::AgcSpentBy::Unknown as i32, "a damaged copy of a real block");
         for payment in [&mine, &theirs] {
             assert_eq!(
                 spent_by(serving(|| Ok(()), Some(block.clone()), Some(8)), payment),

@@ -198,12 +198,13 @@ mod story_12_23_tests {
             }
         }
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        // Tari's wallet crate, which held the one caller, is not in this repository. If it ever returns, its `src` belongs in the list below.
+        assert!(!root.join("../../base_layer/wallet").exists(), "base_layer/wallet is back: add its src to the directories this test reads");
         let mut files = Vec::new();
         for rel in [
             "../../common/src",
             "../../common/config/presets",
             "../../base_layer/p2p/src",
-            "../../base_layer/wallet/src",
             "src",
         ] {
             let before = files.len();

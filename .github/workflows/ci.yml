@@ -366,9 +366,9 @@ jobs:
         # agc_node runs ONCE: before D-838 its library tests ran twice (inside --workspace --lib and again under -p agc_node).
         run: |
           python3 ../toolchain/test_shards.py "$RUNNER_TEMP/tari-core-shards" --shards "${AGC_SHARDS:-4}" --weights ../testnet/results/test-speed/tari_core-timings-20261127.json
-          cargo test --locked --release --workspace --exclude tari_core --exclude agc_node --lib -- --test-threads=1
+          cargo test --locked --release --workspace --exclude tari_core --exclude agc_node --lib --no-fail-fast -- --test-threads=1
           # Single-threaded here too (DW-1078): the Story 16.30 drop-counter tests read process-wide counters, which parallel tests move.
-          cargo test --locked --release -p agc_node -- --test-threads=1
+          cargo test --locked --release -p agc_node --no-fail-fast -- --test-threads=1
       - name: The comms and DHT integration tests (Story 20.6, the AGC-09 report's package T-5)
         timeout-minutes: 60
         working-directory: node
