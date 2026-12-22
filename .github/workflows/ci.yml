@@ -112,6 +112,8 @@ jobs:
         run: |
           sudo locale-gen tr_TR.UTF-8
           sudo update-locale
+      - name: Install the Python `cryptography` package (Resources/build_localnet_city_keys.py --verify imports Ed25519PrivateKey; DW-704)
+        run: python3 -m pip install --disable-pip-version-check cryptography==46.0.5
       - name: Verify the committed roster
         run: bash Resources/verify.sh
 
@@ -959,6 +961,8 @@ jobs:
             ~/.cargo/registry
             node/target
           key: node-cargo-${{ steps.pins.outputs.rust_version }}-${{ hashFiles('node/Cargo.lock') }}
+      - name: Install the Python `cryptography` package (Resources/build_localnet_city_keys.py --verify imports Ed25519PrivateKey; DW-704)
+        run: python3 -m pip install --disable-pip-version-check cryptography==46.0.5
       - name: The freeze gates (MainNet and TestNet refuse while any placeholder remains; LocalNet is the not-applicable control)
         run: |
           rc=0
