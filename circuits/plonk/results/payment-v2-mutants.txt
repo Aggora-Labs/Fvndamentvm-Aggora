@@ -1,0 +1,706 @@
+Story 17.26a (2026-12-08): the output of mutants_v2.py and mutants2_v2.py inside `circuits/plonk/check.sh --all` (exit 0), main machine.
+Baseline 925366f51d85a738f50fdcb699422cff621d39a0 plus this story's tree. "baseline: the unmutated payment package" was the runner's wording at the
+time of this run (a review patch has since made it name the package); the package under test was payment_v2 or payment2_v2. A passing mutation suite is evidence about the TESTS, not about soundness (I-9).
+The running circuits' suites in the same run: mutants.py 80 of 83 killed, 3 expected survivors; mutants2.py 96 of 101, 5.
+
+== mutation suite (new one-input circuit, not live; Story 17.26a)
+baseline: the unmutated payment package's tests pass; running 81 mutants
+  killed             range check on Epoch removed
+  PASS               range check on K removed
+  killed             range check on City removed
+  killed             city bound 2^17
+  killed             city bound 2^15
+  killed             range check on Fee removed
+  PASS               range check on Owed removed
+  killed             range check on Amount removed
+  killed             range check on V0 removed
+  killed             range check on V1 removed
+  killed             range check on Stamp removed
+  killed             range check on the Cipher0 bytes removed
+  killed             range check on the Tag0 bytes removed
+  killed             range check on the Cipher1 bytes removed
+  killed             range check on the Tag1 bytes removed
+  killed             range check on the remainder removed
+  killed             k <= 2^64 removed
+  PASS               k <= 2^65 (the bound weakened)
+  killed             conservation removed
+  killed             conservation without the fee
+  killed             conservation without owed
+  killed             conservation without slot 0's value
+  killed             conservation without slot 1's value
+  killed             out0 assertion removed
+  killed             out1 assertion removed
+  killed             digest0 assertion removed
+  killed             digest1 assertion removed
+  killed             slot 1 bound to the spender's key
+  killed             out0 stamped with the input's stamp
+  killed             slot 1's digest over slot 0's bytes
+  killed             the public inputs in another order
+  killed             a public input made private
+  killed             membership removed
+  killed             nullifier assertion removed
+  killed             age assertion removed
+  killed             k lookup removed
+  killed             owed check removed
+  killed             owed equation assertion removed
+  killed             index range weakened to 41 bits
+  killed             nullifier without r (the running statement's)
+  killed             nullifier hashed without its tag
+  killed             nullifier from pk, not sk
+  killed             input note without its stamp
+  killed             input note without its amount
+  killed             owed rounded down
+  killed             no remainder in the owed equation
+  killed             deficit ignores k
+  killed             owed equation drops the amount
+  killed             remainder hint rounds down
+  killed             demurrage scale 2^63
+  killed             merkle path ignores the index
+  killed             merkle path bit convention inverted
+  killed             merkle path reads the index most significant bit first
+  killed             tree walk stops one level early
+  killed             digest ignores the view tag
+  killed             digest ignores the ciphertext
+  killed             slot 0's digest ignores the trailer hash
+  killed             slot 0's digest ignores the blob length
+  killed             slot 1's digest ignores the blob length
+  killed             slot 0's digest with another tag
+  killed             slot 1's digest with another tag
+  killed             packing words of 30 bytes
+  killed             node hash with the nullifier tag
+  killed             the node tag changed
+  killed             the nullifier tag changed
+  killed             the ciphertext tag changed
+  killed             sponge without its length in the capacity
+  killed             sponge skips a rate lane
+  killed             sponge takes the wrong output lane
+  killed             s-box x^4
+  killed             one fewer full round at the end
+  killed             a round constant changed where it is read
+  killed             the diagonal changed
+  killed             M_E changed
+  killed             a digit of the copied constants file changed
+  killed             attack: the nullifier takes a free r
+  killed             attack: the lookup takes a free age
+  killed             attack: the demurrage check takes a free k
+  killed             attack: the nullifier's r may be slot 0's (crossed r)
+  killed             range checks through std/rangecheck (adds a commitment)
+  PASS               no-op edit (the runner's own control)
+  range check on Epoch removed: red in TestStory1726aCases
+  range check on City removed: red in TestStory1726aCases
+  city bound 2^17: red in TestStory1726aCases
+  range check on Fee removed: red in TestStory1726aCases
+  range check on Amount removed: red in TestStory1726aCases
+  range check on V0 removed: red in TestStory1726aCases
+  range check on V1 removed: red in TestStory1726aCases
+  range check on Stamp removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables
+  range check on the Cipher0 bytes removed: red in TestStory1726aByteRange
+  range check on the Tag0 bytes removed: red in TestStory1726aByteRange
+  range check on the Cipher1 bytes removed: red in TestStory1726aByteRange
+  range check on the Tag1 bytes removed: red in TestStory1726aByteRange
+  range check on the remainder removed: red in TestStory1726aRemainderIsEnforcedByTheCircuitNotTheHint
+  k <= 2^64 removed: red in TestStory1726aTheCopiedOwedRuleRefusesAKAboveTheScale
+  conservation removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned
+  out0 assertion removed: red in TestStory1726aAChangeToAnotherKeyIsAccepted, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned
+  out1 assertion removed: red in TestStory1726aAChangeToAnotherKeyIsAccepted, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned
+  digest0 assertion removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheTrailerHashIsBoundBySlotZero
+  digest1 assertion removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheTrailerHashIsBoundBySlotZero
+  the public inputs in another order: red in TestStory1726aPublicInputsOrder
+  a public input made private: red in TestStory1726aBudgets, TestStory1726aPublicInputsOrder
+  membership removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned
+  nullifier assertion removed: red in TestStory1726aAFreeRInTheNullifierIsRefused, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned
+  age assertion removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables
+  k lookup removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheAgeIsTheStampsAndTheTables
+  owed check removed: red in TestStory1726aCases, TestStory1726aRemainderIsEnforcedByTheCircuitNotTheHint, TestStory1726aTheAgeIsTheStampsAndTheTables
+  owed equation assertion removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables
+  index range weakened to 41 bits: red in TestStory1726aCases
+  attack: the nullifier takes a free r: red in TestStory1726aAFreeRInTheNullifierIsRefused
+  attack: the lookup takes a free age: red in TestStory1726aTheAgeIsTheStampsAndTheTables
+  attack: the demurrage check takes a free k: red in TestStory1726aTheAgeIsTheStampsAndTheTables
+  attack: the nullifier's r may be slot 0's (crossed r): red in TestStory1726aAFreeRInTheNullifierIsRefused
+  range checks through std/rangecheck (adds a commitment): red in TestStory1726aAChangeToAnotherKeyIsAccepted, TestStory1726aAFreeRInTheNullifierIsRefused, TestStory1726aBudgets, TestStory1726aByteRange, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aNoCommitments, TestStory1726aPublicInputsOrder, TestStory1726aRemainderIsEnforcedByTheCircuitNotTheHint, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1726aTheCopiedHashAndTreeGiveRustsAnswers, TestStory1726aTheCopiedOwedRuleRefusesAKAboveTheScale, TestStory1726aTheTrailerHashIsBoundBySlotZero
+
+77 of 81 mutants killed; 4 expected survivor(s)
+every listed change is noticed by the tests
+== mutation suite (new two-input circuit, not live; Story 17.26a)
+baseline: the unmutated payment package's tests pass; running 104 mutants
+  killed             range check on Epoch removed
+  PASS               range check on KA removed
+  killed             range check on CityA removed
+  PASS               range check on OwedA removed
+  killed             range check on AmountA removed
+  killed             range check on StampA removed
+  PASS               range check on KB removed
+  killed             range check on CityB removed
+  PASS               range check on OwedB removed
+  killed             range check on AmountB removed
+  killed             range check on StampB removed
+  killed             range checks on OwedA and OwedB both removed
+  killed             range check on Fee removed
+  killed             range check on V0 removed
+  killed             range check on V1 removed
+  killed             range check on the Cipher0 bytes removed
+  killed             range check on the Tag0 bytes removed
+  killed             range check on the Cipher1 bytes removed
+  killed             range check on the Tag1 bytes removed
+  killed             range check on the remainder removed
+  PASS               k <= 2^64 removed
+  PASS               k <= 2^65 (the bound weakened)
+  killed             nullifiers may be equal (distinctness removed)
+  PASS               leaf indices may be equal (distinctness removed)
+  killed             conservation removed
+  killed             conservation without input A's amount
+  killed             conservation without input B's amount
+  killed             conservation without owed A
+  killed             conservation without owed B
+  killed             conservation without the fee
+  killed             conservation without slot 0's value
+  killed             conservation without slot 1's value
+  killed             out0 assertion removed
+  killed             out1 assertion removed
+  killed             digest0 assertion removed
+  killed             digest1 assertion removed
+  killed             slot 1 bound to the spender's key
+  killed             slot 1's digest over slot 0's bytes
+  killed             input B uses input A's amount
+  killed             input B uses input A's randomness
+  killed             input B uses input A's stamp
+  killed             input B uses input A's index
+  killed             input B uses input A's path
+  killed             input B uses input A's nullifier
+  killed             input B uses input A's age
+  killed             input B uses input A's k
+  killed             input B uses input A's k path
+  killed             input B uses input A's owed
+  killed             input A uses input B's owed
+  killed             input A uses input B's age
+  killed             input B's note is under another key
+  killed             public inputs: the two nullifiers swapped
+  killed             public inputs: owed A and city B swapped
+  killed             a public input made private (owed B)
+  killed             membership removed
+  killed             nullifier assertion removed
+  killed             age assertion removed
+  killed             k lookup removed
+  killed             owed check removed
+  killed             owed equation assertion removed
+  killed             index range weakened to 41 bits
+  killed             nullifier without r (the running statement's)
+  killed             nullifier hashed without its tag
+  killed             nullifier from pk, not sk
+  killed             input note without its stamp
+  killed             input note without its amount
+  killed             owed rounded down
+  killed             no remainder in the owed equation
+  killed             deficit ignores k
+  killed             owed equation drops the amount
+  killed             remainder hint rounds down
+  killed             demurrage scale 2^63
+  killed             merkle path ignores the index
+  killed             merkle path bit convention inverted
+  killed             merkle path reads the index most significant bit first
+  killed             tree walk stops one level early
+  killed             digest ignores the view tag
+  killed             digest ignores the ciphertext
+  killed             slot 0's digest ignores the trailer hash
+  killed             slot 0's digest ignores the blob length
+  killed             slot 1's digest ignores the blob length
+  killed             slot 0's digest with another tag
+  killed             slot 1's digest with another tag
+  killed             packing words of 30 bytes
+  killed             node hash with the nullifier tag
+  killed             the node tag changed
+  killed             the nullifier tag changed
+  killed             the ciphertext tag changed
+  killed             sponge without its length in the capacity
+  killed             sponge skips a rate lane
+  killed             sponge takes the wrong output lane
+  killed             s-box x^4
+  killed             one fewer full round at the end
+  killed             a round constant changed where it is read
+  killed             the diagonal changed
+  killed             M_E changed
+  killed             a digit of the copied constants file changed
+  killed             attack: the nullifier takes a free r
+  killed             attack: the lookup takes a free age
+  killed             attack: the demurrage check takes a free k
+  killed             attack: a nullifier's r may be the other input's (crossed r)
+  killed             attack: input B's lookup may be fed input A's age and k
+  killed             range checks through std/rangecheck (adds a commitment)
+  PASS               no-op edit (the runner's own control)
+  range check on Epoch removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables
+  range check on CityA removed: red in TestStory1726aCases
+  range check on AmountA removed: red in TestStory1726aCases
+  range check on StampA removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables
+  range check on CityB removed: red in TestStory1726aCases
+  range check on AmountB removed: red in TestStory1726aCases
+  range check on StampB removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables
+  range checks on OwedA and OwedB both removed: red in TestStory1726aTheOwedSplitIsRefused
+  range check on Fee removed: red in TestStory1726aCases
+  range check on V0 removed: red in TestStory1726aCases
+  range check on V1 removed: red in TestStory1726aCases
+  range check on the Cipher0 bytes removed: red in TestStory1726aByteRange
+  range check on the Tag0 bytes removed: red in TestStory1726aByteRange
+  range check on the Cipher1 bytes removed: red in TestStory1726aByteRange
+  range check on the Tag1 bytes removed: red in TestStory1726aByteRange
+  range check on the remainder removed: red in TestStory1726aTheRemainderIsEnforcedByTheCircuit
+  nullifiers may be equal (distinctness removed): red in TestStory1726aCases, TestStory1726aTheTwoInputsAreTwoNotes
+  conservation removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned
+  out0 assertion removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned
+  out1 assertion removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned
+  digest0 assertion removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheTrailerHashIsBoundBySlotZero
+  digest1 assertion removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheTrailerHashIsBoundBySlotZero
+  public inputs: the two nullifiers swapped: red in TestStory1726aPublicInputsOrder
+  public inputs: owed A and city B swapped: red in TestStory1726aPublicInputsOrder
+  a public input made private (owed B): red in TestStory1726aBudgets, TestStory1726aPublicInputsOrder
+  membership removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned
+  nullifier assertion removed: red in TestStory1726aAFreeRInTheNullifierIsRefused, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheSecondInputCannotUseTheFirstsR
+  age assertion removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables
+  k lookup removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheAgeIsTheStampsAndTheTables
+  owed check removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1726aTheRemainderIsEnforcedByTheCircuit
+  owed equation assertion removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables
+  index range weakened to 41 bits: red in TestStory1726aCases
+  attack: the nullifier takes a free r: red in TestStory1726aAFreeRInTheNullifierIsRefused, TestStory1726aTheSecondInputCannotUseTheFirstsR
+  attack: the lookup takes a free age: red in TestStory1726aTheAgeIsTheStampsAndTheTables
+  attack: the demurrage check takes a free k: red in TestStory1726aTheAgeIsTheStampsAndTheTables
+  attack: a nullifier's r may be the other input's (crossed r): red in TestStory1726aTheSecondInputCannotUseTheFirstsR
+  attack: input B's lookup may be fed input A's age and k: red in TestStory1726aTheAgeIsTheStampsAndTheTables
+  range checks through std/rangecheck (adds a commitment): red in TestStory1726aAChangeToAnotherKeyIsAccepted, TestStory1726aAFreeRInTheNullifierIsRefused, TestStory1726aBudgets, TestStory1726aByteRange, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aNoCommitments, TestStory1726aPublicInputsOrder, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1726aTheOwedSplitIsRefused, TestStory1726aTheRemainderIsEnforcedByTheCircuit, TestStory1726aTheSecondInputCannotUseTheFirstsR, TestStory1726aTheTrailerHashIsBoundBySlotZero, TestStory1726aTheTwoInputsAreTwoNotes
+
+96 of 104 mutants killed; 8 expected survivor(s)
+every listed change is noticed by the tests
+
+================================================================================================================================
+Story 24.7c (2026-12-08, D-909): a new run, the output of mutants_v2.py and mutants2_v2.py inside `circuits/plonk/check.sh --all` (exit 0),
+main machine. Baseline 7d071fbefc913c20823209a8ee3465cab6919afc plus this story's tree (its circuits' non-test files are those of 54895eb2).
+New: 35 freed-wire attack mutants (one input) and 45 (two inputs), each red in exactly its own cases. A passing mutation suite is evidence
+about the TESTS, not about soundness (I-9).
+The running circuits' suites in the same run: mutants.py 80 of 83 killed, 3 expected survivors; mutants2.py 96 of 101, 5 ("input B uses input A's
+amount" and "input B uses input A's k" reported killed; no mutant of any of the four suites reported a timeout).
+
+== mutation suite (new one-input circuit, not live; Story 17.26a)
+baseline: the unmutated payment_v2 package's tests pass; running 116 mutants
+  killed             range check on Epoch removed
+  PASS               range check on K removed
+  killed             range check on City removed
+  killed             city bound 2^17
+  killed             city bound 2^15
+  killed             range check on Fee removed
+  PASS               range check on Owed removed
+  killed             range check on Amount removed
+  killed             range check on V0 removed
+  killed             range check on V1 removed
+  killed             range check on Stamp removed
+  killed             range check on the Cipher0 bytes removed
+  killed             range check on the Tag0 bytes removed
+  killed             range check on the Cipher1 bytes removed
+  killed             range check on the Tag1 bytes removed
+  killed             range check on the remainder removed
+  killed             k <= 2^64 removed
+  PASS               k <= 2^65 (the bound weakened)
+  killed             conservation removed
+  killed             conservation without the fee
+  killed             conservation without owed
+  killed             conservation without slot 0's value
+  killed             conservation without slot 1's value
+  killed             out0 assertion removed
+  killed             out1 assertion removed
+  killed             digest0 assertion removed
+  killed             digest1 assertion removed
+  killed             slot 1 bound to the spender's key
+  killed             out0 stamped with the input's stamp
+  killed             slot 1's digest over slot 0's bytes
+  killed             the public inputs in another order
+  killed             a public input made private
+  killed             membership removed
+  killed             nullifier assertion removed
+  killed             age assertion removed
+  killed             k lookup removed
+  killed             owed check removed
+  killed             owed equation assertion removed
+  killed             index range weakened to 41 bits
+  killed             nullifier without r (the running statement's)
+  killed             nullifier hashed without its tag
+  killed             nullifier from pk, not sk
+  killed             input note without its stamp
+  killed             input note without its amount
+  killed             owed rounded down
+  killed             no remainder in the owed equation
+  killed             deficit ignores k
+  killed             owed equation drops the amount
+  killed             remainder hint rounds down
+  killed             demurrage scale 2^63
+  killed             merkle path ignores the index
+  killed             merkle path bit convention inverted
+  killed             merkle path reads the index most significant bit first
+  killed             tree walk stops one level early
+  killed             digest ignores the view tag
+  killed             digest ignores the ciphertext
+  killed             slot 0's digest ignores the trailer hash
+  killed             slot 0's digest ignores the blob length
+  killed             slot 1's digest ignores the blob length
+  killed             slot 0's digest with another tag
+  killed             slot 1's digest with another tag
+  killed             packing words of 30 bytes
+  killed             node hash with the nullifier tag
+  killed             the node tag changed
+  killed             the nullifier tag changed
+  killed             the ciphertext tag changed
+  killed             sponge without its length in the capacity
+  killed             sponge skips a rate lane
+  killed             sponge takes the wrong output lane
+  killed             s-box x^4
+  killed             one fewer full round at the end
+  killed             a round constant changed where it is read
+  killed             the diagonal changed
+  killed             M_E changed
+  killed             a digit of the copied constants file changed
+  killed             attack: the nullifier takes a free r
+  killed             attack: the lookup takes a free age
+  killed             attack: the demurrage check takes a free k
+  killed             attack: the nullifier's r may be slot 0's (crossed r)
+  killed             attack: sk free at nullifier
+  killed             attack: amount free at commitment
+  killed             attack: amount free at demurrage
+  killed             attack: owed free at demurrage
+  killed             attack: stamp free at commitment
+  killed             attack: stamp free at age
+  killed             attack: epoch free at age
+  killed             attack: r free at commitment
+  killed             attack: cin free at walk
+  killed             attack: cin free at nullifier
+  killed             attack: age free at equation
+  killed             attack: k free at lookup
+  killed             attack: path free at walk_select
+  killed             attack: path free at walk_sum
+  killed             attack: node free at walk_select
+  killed             attack: node free at walk_sum
+  killed             attack: left free at walk_sum
+  killed             attack: left free at walk_hash
+  killed             attack: kpath free at kwalk_select
+  killed             attack: kpath free at kwalk_sum
+  killed             attack: knode free at kwalk_select
+  killed             attack: knode free at kwalk_sum
+  killed             attack: kleft free at kwalk_sum
+  killed             attack: kleft free at kwalk_hash
+  killed             attack: sk free at key
+  killed             attack: pk free at commitment
+  killed             attack: amount free at conservation
+  killed             attack: owed free at conservation
+  killed             attack: v0 free at conservation
+  killed             attack: v1 free at conservation
+  killed             attack: fee free at conservation
+  killed             attack: epoch free at out0
+  killed             attack: epoch free at out1
+  killed             attack: v0 free at out0
+  killed             attack: v1 free at out1
+  killed             range checks through std/rangecheck (adds a commitment)
+  PASS               no-op edit (the runner's own control)
+  range check on Epoch removed: red in TestStory1726aCases
+  range check on City removed: red in TestStory1726aCases
+  city bound 2^17: red in TestStory1726aCases
+  range check on Fee removed: red in TestStory1726aCases
+  range check on Amount removed: red in TestStory1726aCases
+  range check on V0 removed: red in TestStory1726aCases
+  range check on V1 removed: red in TestStory1726aCases
+  range check on Stamp removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables
+  range check on the Cipher0 bytes removed: red in TestStory1726aByteRange
+  range check on the Tag0 bytes removed: red in TestStory1726aByteRange
+  range check on the Cipher1 bytes removed: red in TestStory1726aByteRange
+  range check on the Tag1 bytes removed: red in TestStory1726aByteRange
+  range check on the remainder removed: red in TestStory1726aRemainderIsEnforcedByTheCircuitNotTheHint
+  k <= 2^64 removed: red in TestStory1726aTheCopiedOwedRuleRefusesAKAboveTheScale
+  conservation removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory247cEveryFreedWireIsRefused
+  out0 assertion removed: red in TestStory1726aAChangeToAnotherKeyIsAccepted, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory247cEveryFreedWireIsRefused
+  out1 assertion removed: red in TestStory1726aAChangeToAnotherKeyIsAccepted, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory247cEveryFreedWireIsRefused
+  digest0 assertion removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheTrailerHashIsBoundBySlotZero
+  digest1 assertion removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheTrailerHashIsBoundBySlotZero
+  the public inputs in another order: red in TestStory1726aPublicInputsOrder
+  a public input made private: red in TestStory1726aBudgets, TestStory1726aPublicInputsOrder
+  membership removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory247cEveryFreedWireIsRefused
+  nullifier assertion removed: red in TestStory1726aAFreeRInTheNullifierIsRefused, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory247cEveryFreedWireIsRefused
+  age assertion removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory247cEveryFreedWireIsRefused
+  k lookup removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory247cEveryFreedWireIsRefused
+  owed check removed: red in TestStory1726aCases, TestStory1726aRemainderIsEnforcedByTheCircuitNotTheHint, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory247cEveryFreedWireIsRefused
+  owed equation assertion removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory247cEveryFreedWireIsRefused
+  index range weakened to 41 bits: red in TestStory1726aCases
+  attack: the nullifier takes a free r: red in TestStory1726aAFreeRInTheNullifierIsRefused
+  attack: the lookup takes a free age: red in TestStory1726aTheAgeIsTheStampsAndTheTables
+  attack: the demurrage check takes a free k: red in TestStory1726aTheAgeIsTheStampsAndTheTables
+  attack: the nullifier's r may be slot 0's (crossed r): red in TestStory1726aAFreeRInTheNullifierIsRefused
+  attack: sk free at nullifier: red in TestStory247cEveryFreedWireIsRefused
+  attack: amount free at commitment: red in TestStory247cEveryFreedWireIsRefused
+  attack: amount free at demurrage: red in TestStory247cEveryFreedWireIsRefused
+  attack: owed free at demurrage: red in TestStory247cEveryFreedWireIsRefused
+  attack: stamp free at commitment: red in TestStory247cEveryFreedWireIsRefused
+  attack: stamp free at age: red in TestStory247cEveryFreedWireIsRefused
+  attack: epoch free at age: red in TestStory247cEveryFreedWireIsRefused
+  attack: r free at commitment: red in TestStory247cEveryFreedWireIsRefused
+  attack: cin free at walk: red in TestStory247cEveryFreedWireIsRefused
+  attack: cin free at nullifier: red in TestStory247cEveryFreedWireIsRefused
+  attack: age free at equation: red in TestStory247cEveryFreedWireIsRefused
+  attack: k free at lookup: red in TestStory247cEveryFreedWireIsRefused
+  attack: path free at walk_select: red in TestStory247cEveryFreedWireIsRefused
+  attack: path free at walk_sum: red in TestStory247cEveryFreedWireIsRefused
+  attack: node free at walk_select: red in TestStory247cEveryFreedWireIsRefused
+  attack: node free at walk_sum: red in TestStory247cEveryFreedWireIsRefused
+  attack: left free at walk_sum: red in TestStory247cEveryFreedWireIsRefused
+  attack: left free at walk_hash: red in TestStory247cEveryFreedWireIsRefused
+  attack: kpath free at kwalk_select: red in TestStory247cEveryFreedWireIsRefused
+  attack: kpath free at kwalk_sum: red in TestStory247cEveryFreedWireIsRefused
+  attack: knode free at kwalk_select: red in TestStory247cEveryFreedWireIsRefused
+  attack: knode free at kwalk_sum: red in TestStory247cEveryFreedWireIsRefused
+  attack: kleft free at kwalk_sum: red in TestStory247cEveryFreedWireIsRefused
+  attack: kleft free at kwalk_hash: red in TestStory247cEveryFreedWireIsRefused
+  attack: sk free at key: red in TestStory247cEveryFreedWireIsRefused
+  attack: pk free at commitment: red in TestStory247cEveryFreedWireIsRefused
+  attack: amount free at conservation: red in TestStory247cEveryFreedWireIsRefused
+  attack: owed free at conservation: red in TestStory247cEveryFreedWireIsRefused
+  attack: v0 free at conservation: red in TestStory247cEveryFreedWireIsRefused
+  attack: v1 free at conservation: red in TestStory247cEveryFreedWireIsRefused
+  attack: fee free at conservation: red in TestStory247cEveryFreedWireIsRefused
+  attack: epoch free at out0: red in TestStory247cEveryFreedWireIsRefused
+  attack: epoch free at out1: red in TestStory247cEveryFreedWireIsRefused
+  attack: v0 free at out0: red in TestStory247cEveryFreedWireIsRefused
+  attack: v1 free at out1: red in TestStory247cEveryFreedWireIsRefused
+  range checks through std/rangecheck (adds a commitment): red in TestStory1726aAChangeToAnotherKeyIsAccepted, TestStory1726aAFreeRInTheNullifierIsRefused, TestStory1726aBudgets, TestStory1726aByteRange, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aNoCommitments, TestStory1726aPublicInputsOrder, TestStory1726aRemainderIsEnforcedByTheCircuitNotTheHint, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1726aTheCopiedHashAndTreeGiveRustsAnswers, TestStory1726aTheCopiedOwedRuleRefusesAKAboveTheScale, TestStory1726aTheTrailerHashIsBoundBySlotZero, TestStory247cEveryFreedWireIsRefused
+
+112 of 116 mutants killed; 4 expected survivor(s)
+every listed change is noticed by the tests
+== mutation suite (new two-input circuit, not live; Story 17.26a)
+baseline: the unmutated payment2_v2 package's tests pass; running 149 mutants
+  killed             range check on Epoch removed
+  PASS               range check on KA removed
+  killed             range check on CityA removed
+  PASS               range check on OwedA removed
+  killed             range check on AmountA removed
+  killed             range check on StampA removed
+  PASS               range check on KB removed
+  killed             range check on CityB removed
+  PASS               range check on OwedB removed
+  killed             range check on AmountB removed
+  killed             range check on StampB removed
+  killed             range checks on OwedA and OwedB both removed
+  killed             range check on Fee removed
+  killed             range check on V0 removed
+  killed             range check on V1 removed
+  killed             range check on the Cipher0 bytes removed
+  killed             range check on the Tag0 bytes removed
+  killed             range check on the Cipher1 bytes removed
+  killed             range check on the Tag1 bytes removed
+  killed             range check on the remainder removed
+  PASS               k <= 2^64 removed
+  PASS               k <= 2^65 (the bound weakened)
+  killed             nullifiers may be equal (distinctness removed)
+  PASS               leaf indices may be equal (distinctness removed)
+  killed             conservation removed
+  killed             conservation without input A's amount
+  killed             conservation without input B's amount
+  killed             conservation without owed A
+  killed             conservation without owed B
+  killed             conservation without the fee
+  killed             conservation without slot 0's value
+  killed             conservation without slot 1's value
+  killed             out0 assertion removed
+  killed             out1 assertion removed
+  killed             digest0 assertion removed
+  killed             digest1 assertion removed
+  killed             slot 1 bound to the spender's key
+  killed             slot 1's digest over slot 0's bytes
+  killed             input B uses input A's amount
+  killed             input B uses input A's randomness
+  killed             input B uses input A's stamp
+  killed             input B uses input A's index
+  killed             input B uses input A's path
+  killed             input B uses input A's nullifier
+  killed             input B uses input A's age
+  killed             input B uses input A's k
+  killed             input B uses input A's k path
+  killed             input B uses input A's owed
+  killed             input A uses input B's owed
+  killed             input A uses input B's age
+  killed             input B's note is under another key
+  killed             public inputs: the two nullifiers swapped
+  killed             public inputs: owed A and city B swapped
+  killed             a public input made private (owed B)
+  killed             membership removed
+  killed             nullifier assertion removed
+  killed             age assertion removed
+  killed             k lookup removed
+  killed             owed check removed
+  killed             owed equation assertion removed
+  killed             index range weakened to 41 bits
+  killed             nullifier without r (the running statement's)
+  killed             nullifier hashed without its tag
+  killed             nullifier from pk, not sk
+  killed             input note without its stamp
+  killed             input note without its amount
+  killed             owed rounded down
+  killed             no remainder in the owed equation
+  killed             deficit ignores k
+  killed             owed equation drops the amount
+  killed             remainder hint rounds down
+  killed             demurrage scale 2^63
+  killed             merkle path ignores the index
+  killed             merkle path bit convention inverted
+  killed             merkle path reads the index most significant bit first
+  killed             tree walk stops one level early
+  killed             digest ignores the view tag
+  killed             digest ignores the ciphertext
+  killed             slot 0's digest ignores the trailer hash
+  killed             slot 0's digest ignores the blob length
+  killed             slot 1's digest ignores the blob length
+  killed             slot 0's digest with another tag
+  killed             slot 1's digest with another tag
+  killed             packing words of 30 bytes
+  killed             node hash with the nullifier tag
+  killed             the node tag changed
+  killed             the nullifier tag changed
+  killed             the ciphertext tag changed
+  killed             sponge without its length in the capacity
+  killed             sponge skips a rate lane
+  killed             sponge takes the wrong output lane
+  killed             s-box x^4
+  killed             one fewer full round at the end
+  killed             a round constant changed where it is read
+  killed             the diagonal changed
+  killed             M_E changed
+  killed             a digit of the copied constants file changed
+  killed             attack: the nullifier takes a free r
+  killed             attack: the lookup takes a free age
+  killed             attack: the demurrage check takes a free k
+  killed             attack: a nullifier's r may be the other input's (crossed r)
+  killed             attack: input B's lookup may be fed input A's age and k
+  killed             attack: sk free at nullifier
+  killed             attack: amount free at commitment
+  killed             attack: amount free at demurrage
+  killed             attack: owed free at demurrage
+  killed             attack: stamp free at commitment
+  killed             attack: stamp free at age
+  killed             attack: epoch free at age
+  killed             attack: r free at commitment
+  killed             attack: cin free at walk
+  killed             attack: cin free at nullifier
+  killed             attack: age free at equation
+  killed             attack: k free at lookup
+  killed             attack: path free at walk_select
+  killed             attack: path free at walk_sum
+  killed             attack: node free at walk_select
+  killed             attack: node free at walk_sum
+  killed             attack: left free at walk_sum
+  killed             attack: left free at walk_hash
+  killed             attack: kpath free at kwalk_select
+  killed             attack: kpath free at kwalk_sum
+  killed             attack: knode free at kwalk_select
+  killed             attack: knode free at kwalk_sum
+  killed             attack: kleft free at kwalk_sum
+  killed             attack: kleft free at kwalk_hash
+  killed             attack: nf free at assertion
+  killed             attack: index free at walk
+  killed             attack: sk free at key
+  killed             attack: fee free at conservation
+  killed             attack: v0 free at conservation
+  killed             attack: v1 free at conservation
+  killed             attack: epoch free at out0
+  killed             attack: epoch free at out1
+  killed             attack: v0 free at out0
+  killed             attack: v1 free at out1
+  killed             attack: nf_a free at distinctness
+  killed             attack: nf_b free at distinctness
+  killed             attack: pk_a free at commitment
+  killed             attack: amount_a free at conservation
+  killed             attack: owed_a free at conservation
+  killed             attack: root_a free at walk
+  killed             attack: pk_b free at commitment
+  killed             attack: amount_b free at conservation
+  killed             attack: owed_b free at conservation
+  killed             attack: root_b free at walk
+  killed             attack: both distinctness assertions freed
+  killed             range checks through std/rangecheck (adds a commitment)
+  PASS               no-op edit (the runner's own control)
+  range check on Epoch removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables
+  range check on CityA removed: red in TestStory1726aCases
+  range check on AmountA removed: red in TestStory1726aCases
+  range check on StampA removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables
+  range check on CityB removed: red in TestStory1726aCases
+  range check on AmountB removed: red in TestStory1726aCases
+  range check on StampB removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables
+  range checks on OwedA and OwedB both removed: red in TestStory1726aTheOwedSplitIsRefused
+  range check on Fee removed: red in TestStory1726aCases
+  range check on V0 removed: red in TestStory1726aCases
+  range check on V1 removed: red in TestStory1726aCases
+  range check on the Cipher0 bytes removed: red in TestStory1726aByteRange
+  range check on the Tag0 bytes removed: red in TestStory1726aByteRange
+  range check on the Cipher1 bytes removed: red in TestStory1726aByteRange
+  range check on the Tag1 bytes removed: red in TestStory1726aByteRange
+  range check on the remainder removed: red in TestStory1726aTheRemainderIsEnforcedByTheCircuit
+  nullifiers may be equal (distinctness removed): red in TestStory1726aCases, TestStory1726aTheTwoInputsAreTwoNotes, TestStory247cEveryFreedWireIsRefused
+  conservation removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory247cEveryFreedWireIsRefused
+  out0 assertion removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory247cEveryFreedWireIsRefused
+  out1 assertion removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory247cEveryFreedWireIsRefused
+  digest0 assertion removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheTrailerHashIsBoundBySlotZero
+  digest1 assertion removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheTrailerHashIsBoundBySlotZero
+  public inputs: the two nullifiers swapped: red in TestStory1726aPublicInputsOrder
+  public inputs: owed A and city B swapped: red in TestStory1726aPublicInputsOrder
+  a public input made private (owed B): red in TestStory1726aBudgets, TestStory1726aPublicInputsOrder
+  membership removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory247cEveryFreedWireIsRefused
+  nullifier assertion removed: red in TestStory1726aAFreeRInTheNullifierIsRefused, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheSecondInputCannotUseTheFirstsR, TestStory247cEveryFreedWireIsRefused
+  age assertion removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory247cEveryFreedWireIsRefused
+  k lookup removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory247cEveryFreedWireIsRefused
+  owed check removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1726aTheRemainderIsEnforcedByTheCircuit, TestStory247cEveryFreedWireIsRefused
+  owed equation assertion removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory247cEveryFreedWireIsRefused
+  index range weakened to 41 bits: red in TestStory1726aCases
+  attack: the nullifier takes a free r: red in TestStory1726aAFreeRInTheNullifierIsRefused, TestStory1726aTheSecondInputCannotUseTheFirstsR
+  attack: the lookup takes a free age: red in TestStory1726aTheAgeIsTheStampsAndTheTables
+  attack: the demurrage check takes a free k: red in TestStory1726aTheAgeIsTheStampsAndTheTables
+  attack: a nullifier's r may be the other input's (crossed r): red in TestStory1726aTheSecondInputCannotUseTheFirstsR
+  attack: input B's lookup may be fed input A's age and k: red in TestStory1726aTheAgeIsTheStampsAndTheTables
+  attack: sk free at nullifier: red in TestStory247cEveryFreedWireIsRefused
+  attack: amount free at commitment: red in TestStory247cEveryFreedWireIsRefused
+  attack: amount free at demurrage: red in TestStory247cEveryFreedWireIsRefused
+  attack: owed free at demurrage: red in TestStory247cEveryFreedWireIsRefused
+  attack: stamp free at commitment: red in TestStory247cEveryFreedWireIsRefused
+  attack: stamp free at age: red in TestStory247cEveryFreedWireIsRefused
+  attack: epoch free at age: red in TestStory247cEveryFreedWireIsRefused
+  attack: r free at commitment: red in TestStory247cEveryFreedWireIsRefused
+  attack: cin free at walk: red in TestStory247cEveryFreedWireIsRefused
+  attack: cin free at nullifier: red in TestStory247cEveryFreedWireIsRefused
+  attack: age free at equation: red in TestStory247cEveryFreedWireIsRefused
+  attack: k free at lookup: red in TestStory247cEveryFreedWireIsRefused
+  attack: path free at walk_select: red in TestStory247cEveryFreedWireIsRefused
+  attack: path free at walk_sum: red in TestStory247cEveryFreedWireIsRefused
+  attack: node free at walk_select: red in TestStory247cEveryFreedWireIsRefused
+  attack: node free at walk_sum: red in TestStory247cEveryFreedWireIsRefused
+  attack: left free at walk_sum: red in TestStory247cEveryFreedWireIsRefused
+  attack: left free at walk_hash: red in TestStory247cEveryFreedWireIsRefused
+  attack: kpath free at kwalk_select: red in TestStory247cEveryFreedWireIsRefused
+  attack: kpath free at kwalk_sum: red in TestStory247cEveryFreedWireIsRefused
+  attack: knode free at kwalk_select: red in TestStory247cEveryFreedWireIsRefused
+  attack: knode free at kwalk_sum: red in TestStory247cEveryFreedWireIsRefused
+  attack: kleft free at kwalk_sum: red in TestStory247cEveryFreedWireIsRefused
+  attack: kleft free at kwalk_hash: red in TestStory247cEveryFreedWireIsRefused
+  attack: nf free at assertion: red in TestStory247cEveryFreedWireIsRefused
+  attack: index free at walk: red in TestStory247cEveryFreedWireIsRefused
+  attack: sk free at key: red in TestStory247cEveryFreedWireIsRefused
+  attack: fee free at conservation: red in TestStory247cEveryFreedWireIsRefused
+  attack: v0 free at conservation: red in TestStory247cEveryFreedWireIsRefused
+  attack: v1 free at conservation: red in TestStory247cEveryFreedWireIsRefused
+  attack: epoch free at out0: red in TestStory247cEveryFreedWireIsRefused
+  attack: epoch free at out1: red in TestStory247cEveryFreedWireIsRefused
+  attack: v0 free at out0: red in TestStory247cEveryFreedWireIsRefused
+  attack: v1 free at out1: red in TestStory247cEveryFreedWireIsRefused
+  attack: nf_a free at distinctness: red in TestStory247cEveryFreedWireIsRefused
+  attack: nf_b free at distinctness: red in TestStory247cEveryFreedWireIsRefused
+  attack: pk_a free at commitment: red in TestStory247cEveryFreedWireIsRefused
+  attack: amount_a free at conservation: red in TestStory247cEveryFreedWireIsRefused
+  attack: owed_a free at conservation: red in TestStory247cEveryFreedWireIsRefused
+  attack: root_a free at walk: red in TestStory247cEveryFreedWireIsRefused
+  attack: pk_b free at commitment: red in TestStory247cEveryFreedWireIsRefused
+  attack: amount_b free at conservation: red in TestStory247cEveryFreedWireIsRefused
+  attack: owed_b free at conservation: red in TestStory247cEveryFreedWireIsRefused
+  attack: root_b free at walk: red in TestStory247cEveryFreedWireIsRefused
+  attack: both distinctness assertions freed: red in TestStory247cEveryFreedWireIsRefused
+  range checks through std/rangecheck (adds a commitment): red in TestStory1726aAChangeToAnotherKeyIsAccepted, TestStory1726aAFreeRInTheNullifierIsRefused, TestStory1726aBudgets, TestStory1726aByteRange, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aNoCommitments, TestStory1726aPublicInputsOrder, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1726aTheOwedSplitIsRefused, TestStory1726aTheRemainderIsEnforcedByTheCircuit, TestStory1726aTheSecondInputCannotUseTheFirstsR, TestStory1726aTheTrailerHashIsBoundBySlotZero, TestStory1726aTheTwoInputsAreTwoNotes, TestStory247cEveryFreedWireIsRefused
+
+141 of 149 mutants killed; 8 expected survivor(s)
+every listed change is noticed by the tests

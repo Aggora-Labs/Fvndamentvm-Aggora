@@ -1,0 +1,5 @@
+# Story 16.13: the fuzz crate's checks, tests and corpus replay build on the project's pinned stable (toolchain/pins.env RUST_VERSION; toolchain/check.sh
+# checks they agree). The libFuzzer TARGETS (fuzz/fuzz/) need the pinned nightly (FUZZ_NIGHTLY) and are built with `cargo +<FUZZ_NIGHTLY> fuzz build`
+# (`fuzz/run.sh`), which overrides this file.
+[toolchain]
+channel = "1.95.0"

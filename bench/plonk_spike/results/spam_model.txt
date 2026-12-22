@@ -1,0 +1,13 @@
+path             bytes pay/floor blk  state/day floor pay/ceil blk  cores at ceiling  kept GB/day ceil  AGC/day at ceiling
+bb today          6920            43            27 MB        77582               2.3                49               43293
+bb all trims      5450            55            35 MB        98508              11.5                62               43293
+PLONK fixed        904           331           208 MB       593883              22.3               374               43293
+PLONK+trims        746           402           253 MB       719666              27.0               453               43293
+Groth16+trims      362           828           521 MB      1483068              30.9               933               43293
+Same AGC a day buys the same BYTES on every path, but many more payments on the smaller paths.
+Fix scale: ceiling for the 1B-wallet block at 72% (fees.md C2) if each byte constant follows the size:
+  bb today         needed ceiling    445 MB -> 2^29; floor for 35 payments 242200 B; C1 to hold 0.000775 AGC a payment: 112 atomic/B
+  bb all trims     needed ceiling    351 MB -> 2^29; floor for 35 payments 190750 B; C1 to hold 0.000775 AGC a payment: 142 atomic/B
+  PLONK fixed      needed ceiling     58 MB -> 2^26; floor for 35 payments 31640 B; C1 to hold 0.000775 AGC a payment: 857 atomic/B
+  PLONK+trims      needed ceiling     48 MB -> 2^26; floor for 35 payments 26110 B; C1 to hold 0.000775 AGC a payment: 1039 atomic/B
+  Groth16+trims    needed ceiling     23 MB -> 2^25; floor for 35 payments 12670 B; C1 to hold 0.000775 AGC a payment: 2141 atomic/B

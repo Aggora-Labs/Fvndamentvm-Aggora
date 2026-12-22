@@ -1,0 +1,24 @@
+{
+  "story": "18.20 criterion 5",
+  "test": "TestStory1820CompletenessOverTheDomainThroughTheSolver",
+  "circuit": "one",
+  "seed": 1820,
+  "required": 100000,
+  "count": 100000,
+  "edges": 90,
+  "random": 99910,
+  "solved": 100000,
+  "refused": 0,
+  "refused_names": null,
+  "generator": "./circuits/plonk/vectors/target/release/agc-plonk-vectors",
+  "generator_sha256": "7f996a06421fcaec4da3be845093c9cf803736764cf509676881867f11789a5d",
+  "commit": "236bd5bdf7dc02cb8f8702d5f533ce92e2eaf771",
+  "tree_dirty": false,
+  "machine": {
+    "hostname": "server",
+    "cpu": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+    "cpus": 12
+  },
+  "started": "2026-12-10T22:05:12Z",
+  "seconds": 344.218922802
+}

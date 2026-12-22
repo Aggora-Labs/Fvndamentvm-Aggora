@@ -1,0 +1,88 @@
+M SM-A366B android=17 sdk=37 soc=SM6475 cpus=8 big=f0 little=f
+M mem_total_kb=5482440 avail_kb=1740184 battery=% temp_dC= charging=
+M prover_sha256=c07ded4116fd8818c6a87f61ab67952f6d37a7fff992f643b01f5df9826fdf21 Sun Nov 15 18:37:56 CET 2026
+# COLD: first proofs after the phone has been idle (no warm-up), whole phone
+R cold_one circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2610 rss_mb=138 temp_dC=> err=
+R cold_two circuit=two mask=- threads=8 rc=0 bytes=1064 ok ms=4910 rss_mb=291 temp_dC=> err=
+# ROUNDS: 5 interleaved rounds. all = every core; big = the fast cores only; little = the slow cores only (the budget-class estimate, as in the spike); little2 = two slow cores
+R all_1 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2610 rss_mb=154 temp_dC=> err=
+R big_1 circuit=one mask=f0 threads=4 rc=0 bytes=904 ok ms=2470 rss_mb=135 temp_dC=> err=
+R little_1 circuit=one mask=f threads=4 rc=0 bytes=904 ok ms=14160 rss_mb=138 temp_dC=> err=
+R little2_1 circuit=one mask=f threads=2 rc=0 bytes=904 ok ms=26220 rss_mb=153 temp_dC=> err=
+R all_1 circuit=two mask=- threads=8 rc=0 bytes=1064 ok ms=4880 rss_mb=291 temp_dC=> err=
+R big_1 circuit=two mask=f0 threads=4 rc=0 bytes=1064 ok ms=4590 rss_mb=280 temp_dC=> err=
+R little_1 circuit=two mask=f threads=4 rc=0 bytes=1064 ok ms=28180 rss_mb=281 temp_dC=> err=
+R little2_1 circuit=two mask=f threads=2 rc=0 bytes=1064 ok ms=52060 rss_mb=274 temp_dC=> err=
+R all_2 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2570 rss_mb=138 temp_dC=> err=
+R big_2 circuit=one mask=f0 threads=4 rc=0 bytes=904 ok ms=2380 rss_mb=138 temp_dC=> err=
+R little_2 circuit=one mask=f threads=4 rc=0 bytes=904 ok ms=14060 rss_mb=137 temp_dC=> err=
+R little2_2 circuit=one mask=f threads=2 rc=0 bytes=904 ok ms=26190 rss_mb=135 temp_dC=> err=
+R all_2 circuit=two mask=- threads=8 rc=0 bytes=1064 ok ms=4800 rss_mb=272 temp_dC=> err=
+R big_2 circuit=two mask=f0 threads=4 rc=0 bytes=1064 ok ms=4570 rss_mb=287 temp_dC=> err=
+R little_2 circuit=two mask=f threads=4 rc=0 bytes=1064 ok ms=27870 rss_mb=295 temp_dC=> err=
+R little2_2 circuit=two mask=f threads=2 rc=0 bytes=1064 ok ms=52800 rss_mb=273 temp_dC=> err=
+R all_3 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2480 rss_mb=156 temp_dC=> err=
+R big_3 circuit=one mask=f0 threads=4 rc=0 bytes=904 ok ms=2460 rss_mb=164 temp_dC=> err=
+R little_3 circuit=one mask=f threads=4 rc=0 bytes=904 ok ms=14170 rss_mb=138 temp_dC=> err=
+R little2_3 circuit=one mask=f threads=2 rc=0 bytes=904 ok ms=26300 rss_mb=137 temp_dC=> err=
+R all_3 circuit=two mask=- threads=8 rc=0 bytes=1064 ok ms=4820 rss_mb=357 temp_dC=> err=
+R big_3 circuit=two mask=f0 threads=4 rc=0 bytes=1064 ok ms=4610 rss_mb=276 temp_dC=> err=
+R little_3 circuit=two mask=f threads=4 rc=0 bytes=1064 ok ms=27580 rss_mb=319 temp_dC=> err=
+R little2_3 circuit=two mask=f threads=2 rc=0 bytes=1064 ok ms=52120 rss_mb=280 temp_dC=> err=
+R all_4 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2500 rss_mb=162 temp_dC=> err=
+R big_4 circuit=one mask=f0 threads=4 rc=0 bytes=904 ok ms=2410 rss_mb=168 temp_dC=> err=
+R little_4 circuit=one mask=f threads=4 rc=0 bytes=904 ok ms=14090 rss_mb=137 temp_dC=> err=
+R little2_4 circuit=one mask=f threads=2 rc=0 bytes=904 ok ms=26210 rss_mb=142 temp_dC=> err=
+R all_4 circuit=two mask=- threads=8 rc=0 bytes=1064 ok ms=4770 rss_mb=360 temp_dC=> err=
+R big_4 circuit=two mask=f0 threads=4 rc=0 bytes=1064 ok ms=4640 rss_mb=277 temp_dC=> err=
+R little_4 circuit=two mask=f threads=4 rc=0 bytes=1064 ok ms=27760 rss_mb=288 temp_dC=> err=
+R little2_4 circuit=two mask=f threads=2 rc=0 bytes=1064 ok ms=52180 rss_mb=279 temp_dC=> err=
+R all_5 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2500 rss_mb=160 temp_dC=> err=
+R big_5 circuit=one mask=f0 threads=4 rc=0 bytes=904 ok ms=2410 rss_mb=134 temp_dC=> err=
+R little_5 circuit=one mask=f threads=4 rc=0 bytes=904 ok ms=14090 rss_mb=138 temp_dC=> err=
+R little2_5 circuit=one mask=f threads=2 rc=0 bytes=904 ok ms=26140 rss_mb=135 temp_dC=> err=
+R all_5 circuit=two mask=- threads=8 rc=0 bytes=1064 ok ms=4850 rss_mb=263 temp_dC=> err=
+R big_5 circuit=two mask=f0 threads=4 rc=0 bytes=1064 ok ms=4650 rss_mb=288 temp_dC=> err=
+R little_5 circuit=two mask=f threads=4 rc=0 bytes=1064 ok ms=27660 rss_mb=284 temp_dC=> err=
+R little2_5 circuit=two mask=f threads=2 rc=0 bytes=1064 ok ms=52100 rss_mb=284 temp_dC=> err=
+# SUSTAINED: 25 back-to-back one-input proofs on every core, then 10 two-input; time and battery temperature each
+S sus_one_1 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2490 rss_mb=137 temp_dC=> err=
+S sus_one_2 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2520 rss_mb=156 temp_dC=> err=
+S sus_one_3 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2540 rss_mb=167 temp_dC=> err=
+S sus_one_4 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2530 rss_mb=151 temp_dC=> err=
+S sus_one_5 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2560 rss_mb=155 temp_dC=> err=
+S sus_one_6 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2520 rss_mb=144 temp_dC=> err=
+S sus_one_7 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2560 rss_mb=144 temp_dC=> err=
+S sus_one_8 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2520 rss_mb=133 temp_dC=> err=
+S sus_one_9 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2640 rss_mb=153 temp_dC=> err=
+S sus_one_10 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2470 rss_mb=162 temp_dC=> err=
+S sus_one_11 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2520 rss_mb=146 temp_dC=> err=
+S sus_one_12 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2520 rss_mb=154 temp_dC=> err=
+S sus_one_13 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2490 rss_mb=133 temp_dC=> err=
+S sus_one_14 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2580 rss_mb=161 temp_dC=> err=
+S sus_one_15 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2560 rss_mb=158 temp_dC=> err=
+S sus_one_16 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2560 rss_mb=135 temp_dC=> err=
+S sus_one_17 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2510 rss_mb=138 temp_dC=> err=
+S sus_one_18 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2490 rss_mb=140 temp_dC=> err=
+S sus_one_19 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2520 rss_mb=160 temp_dC=> err=
+S sus_one_20 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2520 rss_mb=163 temp_dC=> err=
+S sus_one_21 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2600 rss_mb=157 temp_dC=> err=
+S sus_one_22 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2560 rss_mb=147 temp_dC=> err=
+S sus_one_23 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2520 rss_mb=158 temp_dC=> err=
+S sus_one_24 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2520 rss_mb=136 temp_dC=> err=
+S sus_one_25 circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2500 rss_mb=156 temp_dC=> err=
+S sus_two_1 circuit=two mask=- threads=8 rc=0 bytes=1064 ok ms=4720 rss_mb=271 temp_dC=> err=
+S sus_two_2 circuit=two mask=- threads=8 rc=0 bytes=1064 ok ms=4720 rss_mb=262 temp_dC=> err=
+S sus_two_3 circuit=two mask=- threads=8 rc=0 bytes=1064 ok ms=4830 rss_mb=268 temp_dC=> err=
+S sus_two_4 circuit=two mask=- threads=8 rc=0 bytes=1064 ok ms=4790 rss_mb=270 temp_dC=> err=
+S sus_two_5 circuit=two mask=- threads=8 rc=0 bytes=1064 ok ms=4760 rss_mb=255 temp_dC=> err=
+S sus_two_6 circuit=two mask=- threads=8 rc=0 bytes=1064 ok ms=4780 rss_mb=261 temp_dC=> err=
+S sus_two_7 circuit=two mask=- threads=8 rc=0 bytes=1064 ok ms=4770 rss_mb=343 temp_dC=> err=
+S sus_two_8 circuit=two mask=- threads=8 rc=0 bytes=1064 ok ms=4670 rss_mb=305 temp_dC=> err=
+S sus_two_9 circuit=two mask=- threads=8 rc=0 bytes=1064 ok ms=4690 rss_mb=352 temp_dC=> err=
+S sus_two_10 circuit=two mask=- threads=8 rc=0 bytes=1064 ok ms=4810 rss_mb=296 temp_dC=> err=
+# INTERRUPT: the prover is stopped 6 s mid-proof and continued; then killed mid-proof. It writes no file, so a kill loses nothing.
+I stop_cont rc=0 bytes=904 want=904
+I kill9 rc=137 stdout_bytes=0 files_changed=none
+R after_kill circuit=one mask=- threads=8 rc=0 bytes=904 ok ms=2510 rss_mb=162 temp_dC=> err=
+M end temp_dC= Sun Nov 15 18:51:32 CET 2026

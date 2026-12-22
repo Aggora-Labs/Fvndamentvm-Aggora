@@ -1,0 +1,505 @@
+{
+ "format": "agc-linkage-truth-v1",
+ "spends": [
+  {
+   "payment": "e5a5957c96674d8aa034060bd1269416cf3ca991abb15262e142bc40f5e991b1",
+   "input": 0,
+   "commitment": "26a92594f2812d0e7a46634b51656bff24997a69fb82a4597dd728af71f6781d"
+  },
+  {
+   "payment": "3c5c7bc67c2adccc576255e07f18b555abdd9ee3f3b41a8e5cffa0bedc4912b6",
+   "input": 0,
+   "commitment": "03a992418cf496556063dccbbb9da64e565d8c25de9c8e844b352dd466271537"
+  },
+  {
+   "payment": "d348b6d239d636bf38f5a87fcaf9086560065b90ffb8d9855390b2dbdd430551",
+   "input": 0,
+   "commitment": "207a672fa0451b54d8ea4075634cb617f7eb20946c78569cc544384545e00bbd"
+  },
+  {
+   "payment": "9e189dcba0dceab31dec195119a8c5ccceb0ace26599d5a7ecd9e6b7952629c6",
+   "input": 0,
+   "commitment": "2a646a6582e31b5271e6710da81baa0118c64c75d49e1c0d3c65eefcfa509ad0"
+  },
+  {
+   "payment": "8c3615f4543c5d7641f218d22f8bea6eee4e949fceeeb2cef34fb31ceb66c730",
+   "input": 0,
+   "commitment": "002b8c74b301632bc1077a412029a390662eaf740fa13a3c6682f01d49c25137"
+  },
+  {
+   "payment": "59fd6baa59e5918abfb8f265a845c3e1e3078d69e74b97c6c7e822f711e3c45c",
+   "input": 0,
+   "commitment": "18a3b5497a59bc545101a3b19cd16f3d26d4fa05b7a2061bd38bbe670f41a063"
+  },
+  {
+   "payment": "2954f1e3a29805baa3b407a0ea4158727da80ff77d5ffe2338277f9f247cb5b7",
+   "input": 0,
+   "commitment": "071c5631aa40ea10e85aebfaf82e9e4cf712b96316d5e9697a0f10a7f4b93524"
+  },
+  {
+   "payment": "61581c28711d5566b9c5727345166f0d59ff43cc9b5f56d19bce9986696e7d26",
+   "input": 0,
+   "commitment": "2ed8d54f1ba5e93a7d736a0c982f1c8dacd0cf3a91ff7dc2f9a685ac95e5b85e"
+  },
+  {
+   "payment": "0c2eefe8b58f58b58a92634744bb229930318c99c25997e1a57b7befcb086625",
+   "input": 0,
+   "commitment": "27caeab5a15826ed29a94a86ee9d3a2fcad9641c9e9727763a3d4a7fc04ea4cc"
+  },
+  {
+   "payment": "f32748da179a49c09ee886399967f9368b8eead766cf71cd5721f4a06cb91aa5",
+   "input": 0,
+   "commitment": "035877a00968b1dc158495087e7159fca64ad48dfe0da04ac1835558788486f0"
+  },
+  {
+   "payment": "112fab30e0bcb8a443ecc79a46da448d200f9a066bc6b6da8af637b8620b3b4f",
+   "input": 0,
+   "commitment": "16537bd16f58942454ab0412c9e9e10ce3bf2384999d132f8b116f9078582228"
+  },
+  {
+   "payment": "3f7bcaa10c83f6d83d06b4190d57b2cce16a38ffff5cf33957b0f1047ec34176",
+   "input": 0,
+   "commitment": "0b2f071402e07f3c2bd21e9fd51fdd8d0879794b861e78edf63202f04852f20a"
+  },
+  {
+   "payment": "2cf692b9dc5b3f8b84880fc55a81bcad8c9088af09848ebdce168f091e64a42c",
+   "input": 0,
+   "commitment": "02eea6cf3335b6a7098398e4218ebbaf1846cff07f6b6a3d0d5d17c7d96e75a8"
+  },
+  {
+   "payment": "f3a4f1a8f04944dcab380071750a87269b57048226ded9fd6016764b730e4209",
+   "input": 0,
+   "commitment": "03a99c408892f6fbd73ffc7f5529bcfea3d23f955a7c1669946af21d09fda10b"
+  },
+  {
+   "payment": "58d3a1bdc5fed74a1a19a746d4ed9b3e2d5695e1ffe94516186ad258eb68ee85",
+   "input": 0,
+   "commitment": "0cbf564fa2d104ab7371b4b9f689f7416e3c57286556d6b9bcd717ddd0d6ba24"
+  },
+  {
+   "payment": "4bfaadb66b9e9b077e96dab3adf34bd037557f53011b4770dabe042bb115b096",
+   "input": 0,
+   "commitment": "18bb3ebc5ca1b7665748ec2d05143c44fdc1925aeb791dc6c01634a9c1746c84"
+  },
+  {
+   "payment": "b1d1cf8d434a65fc45c835b3e0074d09a833beb10742f81414a997e417bd0b56",
+   "input": 0,
+   "commitment": "2545fd160c56bcaf0beb69cb3d745f185ff16f20174e01e84e46fa6f4ec7033b"
+  },
+  {
+   "payment": "70b89f443cebb1d975589e13ef7375ebe9bb9c8910f74674f3aee69e85aded3a",
+   "input": 0,
+   "commitment": "28b474b6d529be240b3923364c6a911cdb08d7f7c8b415e20eaff42809bcdc2f"
+  },
+  {
+   "payment": "49564d9d605e1d516fa080b62b78e8e327db04069d97517453423d9537a1f255",
+   "input": 0,
+   "commitment": "0db1126f4ad1048469de8508834db40821bb49a35a9e2fa4b054d98e9a9a1f2c"
+  },
+  {
+   "payment": "2377512b8550548a955932bdb2188e77b4611ac1bcc4aaf81b13b39d0abbe6d8",
+   "input": 0,
+   "commitment": "2fc89a838e0ed63d3e225c0fe0fd84c022a10c1eb231c5f7a6a91046f0c568be"
+  },
+  {
+   "payment": "1e2155361261f915066ba8c0de2e92954b65504b9d8ab8ddf5bf4ec9547c26c8",
+   "input": 0,
+   "commitment": "067b00465f6991e75611025c4e8d6cf44d595bec5095b28ee7064648b0cc5227"
+  },
+  {
+   "payment": "c275d5284525593992148f51abfcd75767a99d6fbedf7045af895e97c25cbb1d",
+   "input": 0,
+   "commitment": "293a988611d287c08600a9248b9859c923f8573f4a51148564e25f6ab3183230"
+  },
+  {
+   "payment": "0bccd96c0ddf55be9e3551bdf2cb652fd0b9e391ee19a845c0e93e533c141c55",
+   "input": 0,
+   "commitment": "08f1ab3339ef5b14ba619115a6fc2ef617b5189eed44931902b7e0b820b1b083"
+  },
+  {
+   "payment": "4d4d9a9cf401dea640a34edd459a33786b62b1bea906914047fe2dc145c59b9a",
+   "input": 0,
+   "commitment": "120e95cd03b6bee990684bab5809eb92d80af9e492dd491127b58b834d86865f"
+  },
+  {
+   "payment": "1bc96ca2dcbf865a5337dbdb6dd8bbb6333d91a44369a3ef101a5283e990b571",
+   "input": 0,
+   "commitment": "227eeed7cc0062bd5e7ccbfaa8360e0adebbe2fb09f7c848d1851d3a5dc81061"
+  },
+  {
+   "payment": "65ac0a73f8cc624099e48d9ce374954f8bc79b5e8dfc154faed48652d1516698",
+   "input": 0,
+   "commitment": "1ed0101cc88759bc337b48b62c5e824a651bc0c937bd9b19752f804e1f23ca5e"
+  },
+  {
+   "payment": "052577a6bb47f1c7fd7e8baef133cca08bb9ea9accb4c0ea3168d1f7be8d3035",
+   "input": 0,
+   "commitment": "2c77be7300ecb959cf75aa81c02fdd588b348ea3642d28e93871574879510136"
+  },
+  {
+   "payment": "0339b9084a1e5d9800d061afd3a3a35bbb53051c4b39fac423dfddeb6abafe64",
+   "input": 0,
+   "commitment": "16c69f4e900eec49e8685bc63693f7c15620a4e0af8ab221900e4c3fd453805b"
+  },
+  {
+   "payment": "187f58175506d57d1755963052406e60f4f67de34ac3cecd1835503083ffcfbe",
+   "input": 0,
+   "commitment": "2888faa58b2f3fb26cc1acf2ddd0b936232716869f06cfac454214256cbd6d78"
+  },
+  {
+   "payment": "7f7caabad963537cf8d85bced9681bc5d51c9f5f2418774112ac1a0f39a98248",
+   "input": 0,
+   "commitment": "1cff66167821525eaa9472d667c57445bab199b86e40aac056c945d80db5551f"
+  },
+  {
+   "payment": "2cf355595270bdb5ec6a76810655f9f41b1d0e09412e48af0e8fab9d0ac4944b",
+   "input": 0,
+   "commitment": "1863e282771b9b370c15bf30524ea0f5ea8df9b6303e78b0cf6301b5cf7cbb4e"
+  },
+  {
+   "payment": "f99f7f8cb19ecd7bbb0f5b79ccb904a1b352208229aa5e907aabce913782c3e5",
+   "input": 0,
+   "commitment": "195573f3e1fb0f46095e7a4d926014fa9308eb528a3c95e37dc60eca9209fe26"
+  },
+  {
+   "payment": "3d9e0d0de1de94bffb3f3e04bc57a7f071b497aaae519abced1dd8ece0e9c274",
+   "input": 0,
+   "commitment": "305454cf00192015496cd310e15533fef47645c1afc7a67d684d25f0669988a3"
+  },
+  {
+   "payment": "57542b618b4fafb355d4f04a7b30d272d5559124bd4032945683a29e69cb4ea0",
+   "input": 0,
+   "commitment": "2e231096c8b9c3993d3b521cbef839bb72e8eb139c4e479a91eabf9c14de66e2"
+  },
+  {
+   "payment": "652afc6cf00929318a94ce9a80e42ce9e49a2d47dbc03ab4bc3619a825a06386",
+   "input": 0,
+   "commitment": "0b2a972f48f3111415bd498aa20fba8090b25417f95e3d0b1220acef602bbede"
+  },
+  {
+   "payment": "a6bcecf70db375165f1e687cc6644da54f1d8fd553bd9ebd909e567f6b78161c",
+   "input": 0,
+   "commitment": "1a31db7bb813af4a8a7248c4ba60656101ceb3506ea9683fa30cd80783973160"
+  },
+  {
+   "payment": "69555b902b601fff44c1a13bc4a60803775d87d791eb3aeabbbbfd5efde6a31d",
+   "input": 0,
+   "commitment": "0a8ac41cdace7b0ee3d2496bcf2079d6a54c7c34d693b97575ce8016eeb423e6"
+  },
+  {
+   "payment": "9697ec6a621466c94be8539594c3c644f0a921b811f30f4ee9bc129d284e4f66",
+   "input": 0,
+   "commitment": "189423f48c9be342c8632b46d66ba1debd773d96934a458ff87911a4944d4a92"
+  },
+  {
+   "payment": "2f53e1fddfd71e3797f362ab9c1a4210eff7f1272d4cbf72d750fff7f4bce0ac",
+   "input": 0,
+   "commitment": "1b3edabc7e42b607ac33bab307cd636217f61998eae7fa418934f11b312c9f7d"
+  },
+  {
+   "payment": "99283c709dee4782ac0f7233472a3416b4a5b0109ec71a2b84d71992a2251a81",
+   "input": 0,
+   "commitment": "002da7e32b7c98d95044af222841d2a21ad65ed1f0114e66c34389ca401d8098"
+  },
+  {
+   "payment": "29f7ced5485603711fc6dcad896da3494b99b23b4637bfcd1a785e092ec51d3d",
+   "input": 0,
+   "commitment": "03988954bf5df5512e46ec8d147c1654bfad126ae1e2aee873425abe01801270"
+  },
+  {
+   "payment": "23243c2ddd6f4724e59c91977c26ad1f0b5a46fc2b0b9ac4d467a9c4a89ac239",
+   "input": 0,
+   "commitment": "1149fc50b76098cd04bac64ddb361ed289aa2cf63e1f4a5cba2ea97858433ce2"
+  },
+  {
+   "payment": "06ba5f95178639e8f93351d676cdd5ef6bb0e7d2db859ce61180a000bb4cbed7",
+   "input": 0,
+   "commitment": "15e01acaad2042ff17f9b288015d59abb1df7f3f13e4b864c9fa6eaef6ad94d7"
+  },
+  {
+   "payment": "c1ad60ebaca1a76a4a1ea20507c31a3fb487c755f2934f39f3edd119182ec922",
+   "input": 0,
+   "commitment": "00b2eb1cef6f814f76bc5bae5ba95d14b601c70e4b36fd20969f870ff2427bc8"
+  },
+  {
+   "payment": "a821a0125294dbffa943290657b9017296143675098bf7d9e1043be47d5a38a4",
+   "input": 0,
+   "commitment": "18c56e0aaf26f410c6f2561c23f24f471a0c24b2f5ca8d49fb84fe15ff3d95ea"
+  },
+  {
+   "payment": "177cff4da2b9580d80c9220295222b47049e08a8a5014fb3273576088ef36109",
+   "input": 0,
+   "commitment": "25d1cc097554deab14040422e30ac7adb47a37cd68bda8b2d04f1f927a701327"
+  },
+  {
+   "payment": "3521ee9570d7ae776da0c053c9a4e8f8ef9acf717424507794a227a30c167567",
+   "input": 0,
+   "commitment": "121e7f420c41d0a37801ea35df7ba38d12aa0c8e75f29a3c76e70bb7a65dc09d"
+  },
+  {
+   "payment": "e51525f59fc37df44b8426cedc88102e3d730bf526316398c8de800c2d62cb6a",
+   "input": 0,
+   "commitment": "0e4da917485e4fc5a0ca3c6ea956c4bf92795c39e3d6fefa579ba9ce987c29a6"
+  },
+  {
+   "payment": "b4064f10f814c864da674b5d206f4bdcb72119461c29b2c9526fc4ee0c0ccf0b",
+   "input": 0,
+   "commitment": "1798c4cae18e52067e1a4cdf9be6af4c72f38c3de7ed9fe155b9e6d0aa97c619"
+  },
+  {
+   "payment": "489bc202222893108bbad533519027da7a77a1fc4a4382db15fcfb7391ea5b3c",
+   "input": 0,
+   "commitment": "23ca2df10707ecafd361289611b40bccfcf3030dba71a1703560b2451ca53733"
+  },
+  {
+   "payment": "206aa60f987a947239de539c6f251377249fa16f62e30c3a9d9ee352339551f8",
+   "input": 0,
+   "commitment": "038fa3409121bbad9a11dabc63a9efd0a471ef4e957321fc65f781afbde8a915"
+  },
+  {
+   "payment": "98a4f665aede58df72c087175bcf3821caacf0747ecd761f9b0b626019dac957",
+   "input": 0,
+   "commitment": "0a50fe3eee6be722fd016373accaa049b1e568a08e738faa83eb7c57cae72492"
+  },
+  {
+   "payment": "07c470439dd11ba62051e0669ba61a6c38ffc20349da0be0fe2e519690aef5ce",
+   "input": 0,
+   "commitment": "1ec3fb909660951ca2ee734de58cbc29fde3cf97d8e5ee9dfb8ee188a112e443"
+  },
+  {
+   "payment": "c5219bcc2a5403fd40029efd1770ef82b5ad2bf1fce24734ed5c9b1e1e07f162",
+   "input": 0,
+   "commitment": "166038d8a3383a406ceb125f26d9fda30501c3e971891fbc7bda70f6f5288697"
+  },
+  {
+   "payment": "2eef2d04eeebdaed2bf36b47a5e2616137577f60a6dc4a5691943b351c679bc4",
+   "input": 0,
+   "commitment": "29f0911e3a8683163d67677b9064dec8825a99054de9adf7b8477ec7471f9c28"
+  },
+  {
+   "payment": "516fa514e6aaa6714eec23878aafe3a48dd9a9a82e24550589464d4eca66e38c",
+   "input": 0,
+   "commitment": "1095fb7599a702d18acb58c1885f054d107afe97f9f9e14caa82f61dbfb7f4aa"
+  },
+  {
+   "payment": "f3d19eeb528a187246d68dfd3b1f7e213d8e3a35c839b4369ae1661d9ec21dd3",
+   "input": 0,
+   "commitment": "1c5f57ae260d72ec1329d4327219e9d77211bfb13883efce029f40eebfc7f614"
+  },
+  {
+   "payment": "368a29900b95cada53688c2592ae3ca92f9684b378f80372694b2d1ad2b5d2fb",
+   "input": 0,
+   "commitment": "06e765b826e34e9df00bca3aec79c9ef70a5ca1a580966938c2625d8ea90ee04"
+  },
+  {
+   "payment": "ccade4a0f18cda7a330cc1e2757980a29f7757de8931d4ef87d9c1993434ed32",
+   "input": 0,
+   "commitment": "202001766a3b1c2170a65d55356d821b18fa4f947014013a58aee7c40da449b0"
+  },
+  {
+   "payment": "86484fa607708384c8277bbf4d37e1fbae9d3ce2b72b018f66a619ddd912696d",
+   "input": 0,
+   "commitment": "187562c6907998d6b6993e0f6e21b2798587d9f29e5029c059dcc5a86669cee5"
+  },
+  {
+   "payment": "2d5208f18994a895373978a1c60ac59f6699003a0a6831b6bf7658c438a2f24d",
+   "input": 0,
+   "commitment": "174a975ad6cf6da7da141312d2cbbbda509bcf8ecaf7caa6d5167f52d7858f3b"
+  },
+  {
+   "payment": "82358f0523bd0b0b3dd1d9bd95fcd8c70cc468851a4b00788bfd0af6ce308671",
+   "input": 0,
+   "commitment": "2e31f63897e4e697c4b332d1e7658b5ec4759da4b55bc5a8045f571f8aea94ed"
+  },
+  {
+   "payment": "18c72d441da665bc476f0acd54cdb4344b4fa3a28b83bae2b7c0a4d0a0807e22",
+   "input": 0,
+   "commitment": "07389933b17a8d73f2af3ad612f3a882f134b5a999d91d388b409e1388e9bdfe"
+  },
+  {
+   "payment": "cb4df2590fa23e66487b387344f498d80097076999e2e445b4f60e1a14820b3a",
+   "input": 0,
+   "commitment": "11e14ef97a3a5cfee65c9226fad79402ecb12ee97ff760ce84bc7dcf3d31d374"
+  },
+  {
+   "payment": "03339d0d48ff998902bc5389aa8588e658e34cfe9cd700aa27d98c97f20343f5",
+   "input": 0,
+   "commitment": "21c808e5aa8e6478c44cacab89ceb1ef9298a115cb57a4a153f0760ce3adef7b"
+  },
+  {
+   "payment": "eed406231e666909147ff6bbf758374b120f903bc34b82b85cba55089a0e03d4",
+   "input": 0,
+   "commitment": "0cdffd0d8ceca02a644515e8cec28947a7dea3aa189494d91de0ba416f2be544"
+  },
+  {
+   "payment": "00462883dd2642451f7235674b0824275c1222cc88695f177861d2bb6862ea34",
+   "input": 0,
+   "commitment": "00a81e93adbbfe0d98958a3302f6947fae1b4c6c037a2c3d50da2917cda1a3af"
+  },
+  {
+   "payment": "988267211755895d973f48e3e816cc2fae97f2736645fd46233333213e490739",
+   "input": 0,
+   "commitment": "104cdcd8d1d205a0bf533194ef4c81b6926fa80a5db3eb9532827f177e624db0"
+  },
+  {
+   "payment": "07dea8c1431357955d0aade8b0ae41c6b39091367d918e130128eefd9cdca250",
+   "input": 0,
+   "commitment": "28bb693e05485140fdc5a395f850d0f385805d1cdf4b517f77934f2a0455f1c5"
+  },
+  {
+   "payment": "f5f48eec45d5b56857b9cc39942eca5f209383ebe4271e3fcc7564dce163ef9b",
+   "input": 0,
+   "commitment": "047a6a92cce3e9e655a9c9d0d6fbb59820d25ed8e9a1b574f1a38b708016d8d7"
+  },
+  {
+   "payment": "b6ef278dbfdc71f7d5c2549633838bd648cb28d9b18044c648880a892e5d3691",
+   "input": 0,
+   "commitment": "0d101f8ff855e7bd6789d909863565b1b667f5fb14af7649109e23d2e55a73df"
+  },
+  {
+   "payment": "60b401db6c5060fef0a32ce5c4a6f2105c5024a84e8ae40d564c575bd9aece47",
+   "input": 0,
+   "commitment": "1bbc9a8913bc949933c98be8f22eb7634a49f20916227cf613946238b81dfed4"
+  },
+  {
+   "payment": "fb7ccf92b8754c28b3f7843f67cbd88c835e19bd2cfdd454170fabb583d60cf7",
+   "input": 0,
+   "commitment": "21f3b9dcde02dcf857168d90862a69b50c8856a94a6d6f4905f4d7c50e99b3d6"
+  },
+  {
+   "payment": "6a4dbffe0554d577d5fa56366bd01e30d8c7d68f776f597513d1dee781d506a5",
+   "input": 0,
+   "commitment": "2199b3cecfc330ab71ae6c569901826b7a42e1462add2d925beae1da5d6ceb6c"
+  },
+  {
+   "payment": "cc44af23b70ec07255de79a6593dc38e68e549f1d5c60f368898dcab920aa333",
+   "input": 0,
+   "commitment": "0d9315b442a9a2be00ae67cce6c2d8915ac905391a58ea4ce5f501f4f4b9cc38"
+  },
+  {
+   "payment": "74937b59265f4cfe4e8c1f202e088300f3ac236836bc91e5bdbd9f7321782b32",
+   "input": 0,
+   "commitment": "166d856a757d59d282ced39349ea9fb7babf8e7f32e225603f9585e9cb7902af"
+  },
+  {
+   "payment": "a7c7e8774e498a29ac3da622bb8b4d4e4ac385fc6f0697dde318d1ea22c64467",
+   "input": 0,
+   "commitment": "0930ca8062b22ff678997a9b00ee7e46cc252889936b7ba4e5af6aff0ce5dd50"
+  },
+  {
+   "payment": "c1562b024fa59947f1b1ccdefdc40c18e95077ce3cede6cbc99429558c0e131d",
+   "input": 0,
+   "commitment": "038cc72219de6640eebbfc25a05b53d6ea1b4daeeed37757475eae7af49ba13b"
+  },
+  {
+   "payment": "4f2dde33f31a4493f1fa8dc6f2d01c1392271528693d51ca235fd49b406d96ac",
+   "input": 0,
+   "commitment": "1126dcb8e6d61a0f85452f80f8505776ca24a95472b17e338d31391276939c0f"
+  },
+  {
+   "payment": "99d46e74ab170489c033e85b6d7d2c7fa15f74c3a7df2a2ffac02cbf0b26290a",
+   "input": 0,
+   "commitment": "1017b30c4089f99f0ab716813d8167a027a2baa90510792a6dbd640e6a893b73"
+  },
+  {
+   "payment": "2ae193283cd630bd716d98073a4c617d72d97bf0fd9dadd2fe916ab94269bc0c",
+   "input": 0,
+   "commitment": "2e987baa9af389011f49aa74bf2600ccb1fcd0216c295b40b7ce8612d487ebd9"
+  },
+  {
+   "payment": "5fe749008bf1e3909a11061b33c5560e0fab7c28110cf2d5e7d38abaa1f5a462",
+   "input": 0,
+   "commitment": "2babc31d0abe341268cf13fa608f3718c84b56e19c6fe71f012943b4b9fec0ae"
+  },
+  {
+   "payment": "851d0dc49fd8ce343af4923e8e6e48ec08c5c7050702bcce80d2fd6130aa5f39",
+   "input": 0,
+   "commitment": "18c642f2ba6b9a92f665ad6f8b9ed81197593040110d6b64a089ee98fa3f05f5"
+  },
+  {
+   "payment": "c217b5851b01560188b402c6fd464d7b0164c599555432f2d1441f488e62496e",
+   "input": 0,
+   "commitment": "27a743ea41323b4caa32c9f56392a9a65d160bf78c7c75550a6cf2ffcfdca249"
+  },
+  {
+   "payment": "0e40a92d17a33b6e4c81fc5d70b5d72282a0d2de7799dfefbfc14fa6ba7d1149",
+   "input": 0,
+   "commitment": "20797d2a10ae503a9561f3df358be631f9c5037ba06fb9e9a1e0c9000824f71c"
+  },
+  {
+   "payment": "399f88760c271e98d3a2c8d6b9bb92d6718f771dc2f06826ce6f543f60cca6f9",
+   "input": 0,
+   "commitment": "2b48092ee2119e2c3df0e02eb3989ef456fdabd009057b967540ef47fceab099"
+  },
+  {
+   "payment": "337b8642a1e8b03f61b167f791cbee23c0ca3978caedcb29f8ef5d427687d0b6",
+   "input": 0,
+   "commitment": "246ddc2796b53739f2fa0448bf2d331e4fe5ce45e9ffccfcced34f2dbe10f5f1"
+  },
+  {
+   "payment": "85cae8a674ae6cadfd2568db050c6da203a6604d976e6e4ce6768eef6068db63",
+   "input": 0,
+   "commitment": "22563020512366fc6de58a10dd4c010d77aebc552c44da46e815e95c3b2d9a57"
+  },
+  {
+   "payment": "f2a625348226da98eb97447d10ef16f3b9da381158e00feee723ab70f05e394b",
+   "input": 0,
+   "commitment": "0b0aa6b29758f452ba6a5a2f503fe03f6b331d8442e0a9c1a35835db46a02794"
+  },
+  {
+   "payment": "b2c9e6dd46be9537e99bec22927bea74869b77c9deec3d75632f1ca778baafa7",
+   "input": 0,
+   "commitment": "24089852810a320934ab27414d5ae78a73b4cde78cdbbdbe80f0904c65fd078d"
+  },
+  {
+   "payment": "381ffce5c1b78a01152f87bad6b28966190182feccc9f88145292bbd2706ebb9",
+   "input": 0,
+   "commitment": "03cdabde7eef1777f5f374a8f2928a60d544b9928b4d41cf8720b166ce211464"
+  },
+  {
+   "payment": "2d8f5a57eb0bb6f7275cb9390b7073cdc63215ff0bab3baf022f01f31c266543",
+   "input": 0,
+   "commitment": "1a900d775d437a07c702aee08653c019c93a2bfe83ae087fafd3e572f725da4e"
+  },
+  {
+   "payment": "10b696758b3105f2b90beb5e7bc3086d14074221effd9e130112524a3921632a",
+   "input": 0,
+   "commitment": "1d346f663c3ae2c3dc4615fd190c291b110df50b59858952444209fe6e9e0d59"
+  },
+  {
+   "payment": "dfcd0014849ef04c7621e2c3b5ec26e504a5d0078ec488405b3bfac2416c118e",
+   "input": 0,
+   "commitment": "2bfe8d4e2d98133b5027d2cff2c6b8f11f9199969adb9efa0a093735d26717f5"
+  },
+  {
+   "payment": "ec488b4181fb4296467b4d8c0745091ff33c15d176a9bc848d6dbb23db78bd71",
+   "input": 0,
+   "commitment": "26cde443dfb7075c61eb47e647fd80d0a4986be13cd87be94ad59dfa73bbb74f"
+  },
+  {
+   "payment": "17851bae62a0df9372d2e8d55c4adc4933da5b8206221a922eb3f72e6fb8d164",
+   "input": 0,
+   "commitment": "0554e339963f0e277247122585316553c9f51f0cd343cc756fc0571a520a1ded"
+  },
+  {
+   "payment": "e2b715dbd50c899cf9fd74342a2d85d453da3b88b96e3b47644c533dad1c4ded",
+   "input": 0,
+   "commitment": "1821d0942d96138714d9d95076c565cf736ad187964c87d5eb256425654f527d"
+  },
+  {
+   "payment": "e1666244cc727e9864ccf92706205226f6857080cb4d90b90e6b6f2245a9faec",
+   "input": 0,
+   "commitment": "0c55638b6ceca6b638481083fc86b43c8112311764308f5cc20fba615503b71b"
+  },
+  {
+   "payment": "dcefd90897a49373b9bd33ab18c42db0ac919fa5836fb889532d632f76cd3aea",
+   "input": 0,
+   "commitment": "247332aee1189b448d9e138ba8aa0d191e27114e012ec838c87de2f425442c29"
+  },
+  {
+   "payment": "c1efaafc6c0481a377d7d35724f49c60a710e5e71d5582c9eb0886dd718ae2d1",
+   "input": 0,
+   "commitment": "210d43c1bf7f9bd3f00dfdbd37eae2e75664e77448a9614f43fd90afe00f5ed6"
+  }
+ ]
+}

@@ -1,0 +1,186 @@
+// Copyright 2026. The AggoraCoin Project
+// SPDX-License-Identifier: BSD-3-Clause
+
+syntax = "proto3";
+
+
+package tari.base_node;
+
+// Story 2.6j (D-105): the PEER WIRE for AGC's chain, beside Tari's `t/blksync/1` and never in place of it. Served only by a node
+// whose chain-model slot is filled (every node since Story 2.6u removed the `agc_note_model` flag); no Tari message, number or field is touched. The block and header bodies are the
+// consensus messages Story 2.6a fixed (`tari.core.AgcBlockHeader`, `tari.core.AgcBlock`); everything below is TRANSPORT: it
+// names heights, asks for ranges, and freezes nothing a genesis could.
+
+// The server's tip. `has_tip` is false before its genesis.
+message AgcTipResponse {
+  bool has_tip = 1;
+  uint64 height = 2;
+  bytes hash = 3;
+  // Story 12.3: the work of the chain this tip ends, the integer fork choice sums (the sum of the targets of every block's proof of
+  // work from genesis), big-endian with no leading zero bytes, at most 16 bytes (a u128): at most 18 bytes on the wire. Empty means
+  // "no claim" (a node that keeps no work, or no tip). A poll syncs only toward a claim above its own; a sync whose headers fall short
+  // of the claim made is a fault of the named class `ClaimNotMet`.
+  bytes claimed_work = 4;
+  // Story 6.4 (D-224): the height below which this node holds no whole block because it prunes proofs, i.e. its rewind floor. Zero means
+  // it holds every block it has applied (the archive role, and the default); a node that does not know the field reads zero, and an older
+  // server never sends it. A request for a block below it is answered `not_found("pruned below F")` as the FIRST item of the stream, never an
+  // empty stream; headers are still served. A requester that needs a block below this asks someone else, and files the answer as `Transport`
+  // (nobody is at fault), without crediting the peer for it.
+  uint64 pruned_below = 5;
+  // Story 16.27 (D-815 section 5, D-820): true when the sender SAYS `pruned_below` (every node of this build does, zero included). An older server
+  // never sends it, so it reads false and a poller counts that peer as "unknown", never as one that keeps full blocks. Advisory: a claim, believed
+  // without cost, which no decision reads; it only feeds the count in the node's status.
+  bool floor_advertised = 6;
+}
+
+// A point on the requester's chain: its hash at a height.
+message AgcChainPoint {
+  uint64 height = 1;
+  bytes hash = 2;
+}
+
+// Find where the requester's chain and the server's part. `points` run from the requester's tip DOWNWARD (strictly decreasing
+// heights, at most `MAX_AGC_FIND_POINTS`) and the server answers with the FIRST it holds at that height.
+message AgcFindChainSplitRequest {
+  repeated AgcChainPoint points = 1;
+}
+
+message AgcFindChainSplitResponse {
+  // False if none of the points is on the server's chain.
+  bool found = 1;
+  // The height of the matched point: the highest of the requester's points both chains share. The points are sparse, so this is
+  // a LOWER bound on where the chains part; the requester narrows it with further one-point requests.
+  uint64 fork_height = 2;
+  // Its index in the request's `points`.
+  uint64 point_index = 3;
+}
+
+// Headers (`AgcBlockHeader`, streamed) from `start_height` for `count` blocks, clamped by the server to the tip and to
+// `MAX_AGC_SYNC_HEADERS`.
+message AgcSyncHeadersRequest {
+  uint64 start_height = 1;
+  uint64 count = 2;
+}
+
+// Blocks (`AgcBlock`, streamed) from `start_height` for `count` blocks, clamped by the server to the tip and to
+// `MAX_AGC_SYNC_BLOCKS`.
+message AgcSyncBlocksRequest {
+  uint64 start_height = 1;
+  uint64 count = 2;
+}
+
+// Story 4.5 (D-201): COMPACT relay over the same pull transport. ADDITIVE: methods 5 and 6 of `t/agcsync/1`; methods 1-4 and every
+// message above are untouched, so a peer that never calls them sees nothing change.
+
+// One block, announced: `announcement` is `AgcCompactBlock::to_bytes` (header, coinbase, a nonce, and one vector of 8-byte SALTED short ids per
+// payment list, then the Mechanism 3 items in full). ⭐ Story 4.7 (D-815 §2): a short id is `H("agc_relay_short_id", network ‖ header hash ‖ nonce ‖
+// transaction id)[..8]`, where the transaction id is the one `body_root` chains (it covers the proof bytes), so a proof variant is an id the receiver does
+// not hold. The bytes of these messages changed meaning in place (they had no live caller until this story, DW-517); the protocol id is unchanged. The
+// receiver checks the header (proof of work, link) BEFORE it decodes an item or fetches an id, then rebuilds the block from its own pool.
+message AgcAnnouncementMessage {
+  bytes announcement = 1;
+}
+
+// Payments of the block at `height` that the requester's mempool lacks. `request` is `FetchByShortIds::to_bytes` (the announcement's nonce and 8-byte short
+// ids; ⭐ Story 4.7: at most `max_ids_per_fetch()` ids, so the REPLY fits both the 8 MiB messaging frame and the 6 MiB RPC frame: a block's payments are asked for
+// in as many requests as that takes).
+// `block_hash` is the hash of the announced block the ids came from (32 bytes): a server that no longer holds that
+// block at `height` (it reorged between the announcement and the fetch) answers NotFound, never another block's
+// payments.
+message AgcFetchPaymentsRequest {
+  uint64 height = 1;
+  bytes request = 2;
+  bytes block_hash = 3;
+}
+
+// The payments the server holds, each as its canonical wire bytes (a one-input payment 751 B or 1,551 B, a two-input payment 793 B or 1,593 B: the shape is the length, as `submit`
+// takes it). Never more than were asked for.
+message AgcFetchPaymentsResponse {
+  repeated bytes payments = 1;
+}
+
+// Story 9.9 (D-136, D-138): RELAY of an admitted payment or Mechanism 3 item. ADDITIVE: method 7 of `t/agcsync/1`; methods 1-6 and every
+// message above are untouched.
+
+// `kind`: 1 = payment (`PaymentTransaction::to_wire_bytes`), 2 = award, 3 = stage action, 4 = cancel (each the item's canonical wire
+// bytes, the same ones a block carries). Any other kind, an empty `wire`, or a `wire` over the item's bound is refused as a bad request
+// before anything is verified.
+message AgcRelayItemRequest {
+  uint32 kind = 1;
+  bytes wire = 2;
+}
+
+// `outcome`: 0 = accepted, 1 = refused (a verdict on the item; `reason` verbatim, except that a payment refused as held, spent or
+// conflicting carries one reason, Story 22.17), 2 = busy (the sender's or the node's budget; not a verdict), 3 = banned.
+message AgcRelayItemResponse {
+  uint32 outcome = 1;
+  string reason = 2;
+}
+
+// Story 9.10 (D-139): PUSH of a newly applied block. ADDITIVE: method 8 of `t/agcsync/1`; methods 1-7 and every message above are untouched.
+
+// `block` is `AgcBlock::to_bytes` (the consensus encoding), exactly what `apply_block_bytes` takes. The FULL block. ⭐ Story 4.7: this is now the
+// FALLBACK; the push a node sends first is method 9, the compact one below. Method 8 keeps its meaning.
+message AgcPushBlockRequest {
+  bytes block = 1;
+}
+
+// `outcome`: 0 = added, 1 = already known, 2 = needs sync (a branch or a gap: the poll takes it), 3 = refused (`reason` verbatim),
+// 4 = too old. One for one with `AgcAnnounceOutcome` / `AgcAnnounceError`.
+message AgcPushBlockResponse {
+  uint32 outcome = 1;
+  string reason = 2;
+}
+
+// Story 16.25 (D-815 §3, DW-553): a block too large for ONE message, sent in pieces by method 1 of the SECOND protocol `t/agcsync/2`. ADDITIVE:
+// every message above and every method of `t/agcsync/1` is untouched. Transport, not consensus: the pieces are slices of the canonical block
+// bytes (`AgcBlock::to_bytes`), so no byte a header hash or `body_root` binds changes.
+
+// Blocks from `start_height` for `count` blocks, clamped by the server as `AgcSyncBlocksRequest` is.
+message AgcBlockPiecesRequest {
+  uint64 start_height = 1;
+  uint64 count = 2;
+}
+
+// A block begins: its `height` and the exact length in bytes of its canonical encoding, which the chunks that follow add up to.
+message AgcBlockPieceStart {
+  uint64 height = 1;
+  uint64 total_len = 2;
+}
+
+// One slice of the canonical bytes, numbered from 0 within its block, `data` at most `BLOCK_PIECE_BYTES` (1 MiB), never empty.
+message AgcBlockPieceChunk {
+  uint64 index = 1;
+  bytes data = 2;
+}
+
+// One stream item: a START, then the CHUNKs of that block in order, then the next block's START, and so on.
+message AgcBlockPiece {
+  oneof kind {
+    AgcBlockPieceStart start = 1;
+    AgcBlockPieceChunk chunk = 2;
+  }
+}
+
+// ⭐ Story 4.7 (DW-517, D-815 §2): the COMPACT push of a newly applied block. ADDITIVE: method 9 of `t/agcsync/1`; methods 1-8 and every message above
+// keep their meaning.
+//
+// The pusher sends the block as an announcement (`AgcCompactBlock::to_bytes`: header, coinbase, nonce, one 8-byte salted short id per payment of each
+// list, Mechanism 3's items). The receiver checks the header (proof of work and its link to its tip) BEFORE it decodes an item or asks for a payment,
+// rebuilds the block from its own pool, and answers. If it lacks payments it answers outcome 5 and names their short ids in `missing`; the pusher then
+// calls method 9 AGAIN with the same announcement and `payments` set to exactly those payments (each its canonical wire bytes, one-input 751 B or 1,551 B, or
+// two-input 793 B or 1,593 B, chosen by length). Bytes: the first call is the announcement (8 B a payment), the second adds only the payments the receiver
+// lacked; one extra round trip, and no full block unless the receiver cannot rebuild (then it answers 2, and the pusher sends method 8 or the receiver's
+// poll takes the block). A peer that answers `not_implemented` is sent method 8.
+message AgcPushCompactRequest {
+  bytes announcement = 1;
+  repeated bytes payments = 2;
+}
+
+// `outcome` is method 8's (0 added, 1 already known, 2 needs sync, 3 refused, 4 too old), plus 5 = needs payments (`missing` holds their 8-byte short ids,
+// at most one per announced payment). `reason` is verbatim for 3.
+message AgcPushCompactResponse {
+  uint32 outcome = 1;
+  string reason = 2;
+  repeated bytes missing = 3;
+}

@@ -1,0 +1,91 @@
+Story 18.22 (D-915 Q2, DW-2235): why AGC_PROVER_SHA256 moved, and that no key did. 2026-12-10, main machine (the laptop, 11th Gen Intel i5-1135G7), Go 1.26.8,
+circuits/plonk/cmd/agc_prover/build.sh, baseline de2aca29. Built inside the no-test window (founder, 2026-12-09 09:57 UTC to 2026-12-10 09:57 UTC): built, no test run.
+
+old  2e11e02c0587d18adfdce8a7813f406e687be6e50b04ee59d2103da9b8bece91   (Story 24.7a; the installed ~/.agc-plonk/agc_prover before install.sh, equal to it)
+new  0ec7044ce0a4af3e5fc01084762c430970e11808457e3caabf030e9e22c42ac6   (build.sh into two clean directories: both print this hash and `cmp` finds the two files
+                                                                         equal; a third build with an empty HOME, so an empty build cache, gives the same file)
+
+The one source file of the binary that changed: circuits/plonk/cmd/agc_prover/main.go (the pre-scan `scanWitness`, `witnessKeys`, `canonicalNumber`, the closed
+list `byteStringFields`, the call in `decodeOne`, the header comment). The other files changed are tests (main_test.go, story_18_22_test.go), which the binary
+does not contain. No file of circuits/plonk/payment, payment2, vk, keys, vendor or vectors changed (`git status --short` on them is empty), so PLONK_PK_SHA256,
+PLONK_VK_SHA256, PLONK2_PK_SHA256, PLONK2_VK_SHA256 and PLONK_VENDOR_TREE_SHA256 do not move.
+
+What differs in the code, measured (not inferred): the baseline (a `git archive de2aca29` copy) and the working tree built with symbols kept (the build.sh flags
+without `-s -w`) and compared with `go tool nm -size`:
+  .text grows by 5,376 B (0x4bac31 to 0x4bc131). Every T symbol whose size differs is the pre-scan's: main.scanWitness 1,261 B, main.witnessKeys 1,012 B,
+  main.canonicalNumber 313 B (new); main.decodeOne 357 to 558 B; main.init 253 to 778 B (the two new package variables); and the encoding/json tokenizer the
+  pre-scan calls, now linked: (*Decoder).Token 1,449 B, (*Decoder).tokenError 390 B, Delim.String 45 B, (*Delim).String 58 B. The new D symbols are
+  main.byteStringFields and main.modulus. Every other symbol (11,868 of the old 11,878 lines of the listing) has its old size; go:func.*, runtime.findfunctab,
+  runtime.typelink and runtime.gcbss grow with the new functions and types.
+
+T0, every writer of an agc_prover witness (`grep -rn "agc_prover\|Witness::from_json\|witness_of" --include=*.rs --include=*.go --include=*.py --include=*.sh`
+outside vendor/ and target/), with the form it writes for a field element and for a number:
+
+  LIVE (a path an honest user takes)
+  - wallet/src/pair_pay.rs `PairStatement::witness` (one input) and `PairStatement2::witness` (two inputs), called by `spend_one_with` and the two-input builder.
+      field element: `fn fe(f: &Field) -> String { format!("\"0x{}\"", plain_hex(f)) }`, `plain_hex` is `format!("{b:02x}")` over the 32 bytes: 0x + 64 lower-case hex.
+      number:        `fn num(n: impl std::fmt::Display) -> String { format!("\"{n}\"") }` over u16, u32, u64 and u128: decimal, no leading zero, below 2^128 < p.
+      byte strings:  `plain_hex` (lower-case hex), read by bytesOf.
+    Each field value is below p by construction, because each is either a Poseidon2 output (`agc_poseidon2::hash` returns `to_field(Fr)`, a reduced element) or
+    an input that a Poseidon2 hash on the same path took first (`agc_poseidon2::hash` refuses any input at or above p with `NonCanonical`, D-61 section 3):
+      sk            `h.pk(sk)` is checked against the note's pk before anything is written (and keys.rs makes it a 248-bit element);
+      r_in          the note's r: `note.verify(h)` re-hashes the commitment over it first (and enc.rs `note_r` clears the top 3 bits: below 2^253);
+      r0, r1        `note_r(rseed)` (below 2^253), hashed into the output commitments by `seal_recipient` / `seal_change`;
+      pk0, pk1      the recipient's pk, this wallet's own pk or the spent note's pk, each hashed into an output commitment (`h.note(pk, ...)`) before the witness;
+      root          compared equal with `root_through` (a Poseidon2 output) in `check_membership`;
+      nullifier(s)  `note.nullifier(h, sk)`, a Poseidon2 output; root, the nullifiers and the commitments also pass `fields_ok` in `words()` before `witness()`;
+      out0, out1    Poseidon2 outputs (`h.note`);
+      ct0, ct1, trailer_hash   Poseidon2 outputs (`digests`: `trailer_hash`, `pair_digest_slot0`, `pair_digest_slot1`);
+      path          every sibling is a Poseidon2 input in `root_through` (`check_membership`, before the witness), so one at or above p is refused there;
+      k_path        nodes of `FrozenKTree` (reference/phase1-math/src/k_tree.rs), every leaf and node a Poseidon2 output.
+    So no live writer can write a value at or above p, or a number in another form: the stop rule is not met by any live writer.
+
+  TOOL
+  - circuits/plonk/vectors/src/cases.rs `witness_one` / `witness_two` (`q` = `format!("\"{}\"", hx(x))`, `hx` = `format!("0x{:064x}", x)`; numbers `dec(x)` =
+    `x.to_string()`), which writes testdata/cases.json and cases2.json and, through gen.rs `line`, the `gen one|two` stream. Field values are `Rng::field()`
+    (31 random bytes: below 2^248) or Poseidon2 outputs; gen.rs `field_values` (in `hashes_one` / `hashes_two`) refuses a value at or above p in the
+    generator's self-check and test.
+  - circuits/plonk/cmd/agc-cheat and cmd/agc-prove-v2 prove in process (no exec of agc_prover): they hand no witness to it.
+
+  TEST OR RECORD
+  - wallet/tests/common/mod.rs `witness_of` (serde_json::to_vec of a Value taken from the committed vectors, strings unchanged), used by wallet/tests/plonk.rs,
+    plonk2.rs, plonk_corpus.rs, plonk2_corpus.rs, story_18_20.rs (the gen stream); their `set_num` / `set_field` write decimal u128 and 0x + 64 lower-case hex.
+    ONE EXCEPTION, filed as DW-2285: wallet/tests/plonk.rs:144
+    (`the_prover_reads_the_witness_from_stdin_only_and_its_stderr_carries_names_never_values`) writes `sk = "0x" + "5a" x 31` (62 hex digits: a SHORT hex, below p; corrected by the review of 2026-12-10, which first read it as
+    "5a" x 32 and above p), and expects `witness_unsatisfied` (exit 23); the strict reader refuses its form first (not 64 digits), `witness_malformed`
+    (exit 22). A hostile test witness, not an honest payment. The fix DW-2285 names stands: a 64-digit lower-case sentinel below p, e.g. "2a" x 32.
+  - plonk-verifier/tests/story_18_20_honest.rs `prove_one` (the gen stream, the tool's forms).
+  - node/applications/agc_node/examples/agc_pay.rs and src/grpc/agc_payment_e2e.rs (through wallet::send, the live writer); testnet/scripts/wallet_live.py,
+    wallet_hostile_live.py and l0_netem.py (the release agc-wallet, the live writer); wallet/scripts/wallet_mutants.py (installs the assets, writes no witness).
+  - circuits/plonk/cmd/agc_prover/main_test.go and story_18_22_test.go (this story's tests).
+  - testnet/results/story-14-10/jawad/prover_refusals.py: a dated record of hostile inputs (Story 14.10), read, not edited, run by nothing.
+  - wallet/src/plonk_prover.rs `Witness::from_json` wraps the bytes it is given; it writes nothing.
+
+The committed vectors, counted by form (every string of every case's `w`; the four byte-string keys counted as byte strings):
+  cases.json   141 cases: hex64 9,306, decimal 1,551, byte string 564, other 0 (11,421 strings); at or above p: 0; repeated keys: 0
+  cases2.json  165 cases: hex64 19,965, decimal 2,970, byte string 660, other 0 (23,595 strings); at or above p: 0; repeated keys: 0
+  The one-line script (run from circuits/plonk/testdata; "other" is absent from its output because it is 0; repeated keys were counted separately with
+  json.load(..., object_pairs_hook=...), 0 in each file):
+  python3 -c 'import json,re,sys,collections as C;P=0x30644e72e131a029b85045b68181585d2833e84879b9709143e1f593f0000001;B={"cipher0","tag0","cipher1","tag1"};F=lambda k,s:"byte string" if k in B else "hex64" if re.fullmatch(r"0x[0-9a-f]{64}",s) else "decimal" if re.fullmatch(r"0|[1-9][0-9]*",s) else "other";[print(f,len(d["cases"]),"cases",dict(C.Counter(F(k,s) for c in d["cases"] for k,v in c["w"].items() for s in (v if isinstance(v,list) else [v]))),"at or above p:",sum(1 for c in d["cases"] for k,v in c["w"].items() if k not in B for s in (v if isinstance(v,list) else [v]) if int(s,0)>=P)) for f in sys.argv[1:] for d in [json.load(open(f))]]' cases.json cases2.json
+  output:
+  cases.json 141 cases {'hex64': 9306, 'decimal': 1551, 'byte string': 564} at or above p: 0
+  cases2.json 165 cases {'hex64': 19965, 'decimal': 2970, 'byte string': 660} at or above p: 0
+
+Quotations of the old hash that stay, and why (`grep -rIl 2e11e02c`): circuits/plonk/results/setup-24-7a.txt (a dated record of Story 24.7a);
+node/base_layer/core/tests/data/story_14_9/manifest.json and story_16_37/manifest.json (each records the pin its fixture was made under; the node tests read
+the manifests' file hashes, no test compares `prover_pin` with toolchain/pins.env, and the fixtures' proofs verify under the unchanged keys); the specs of
+Stories 18.20 and 24.7a (history); and the first line of the four plonk-verifier corpora (corpus/corpus.txt, corpus2/corpus2.txt, corpus/payments.txt,
+corpus/payments2.txt, `agc_prover_pin=`), regenerated ONCE after this story (D-915 Q2 condition 6): until then plonk-verifier/tests/story_18_20_provenance.rs
+is EXPECTED RED.
+
+The server (DW-1884): run
+  circuits/plonk/cmd/agc_prover/install.sh
+on a checkout that holds this commit. It must print the assets directory and exit 0; `sha256sum $AGC_PLONK_DIR/agc_prover` (default ~/.agc-plonk) must print
+0ec7044ce0a4af3e5fc01084762c430970e11808457e3caabf030e9e22c42ac6. Add that line here, with the server's CPU and the date; it closes DW-1884.
+This machine: install.sh run once on 2026-12-10, exit 0; sha256sum ~/.agc-plonk/agc_prover = 0ec7044ce0a4af3e5fc01084762c430970e11808457e3caabf030e9e22c42ac6.
+
+Each machine that holds the old binary in $AGC_PLONK_DIR (and wallet/target/plonk-assets) must run install.sh after taking this commit: the wallet refuses a
+prover that is not the pin.
+Not done here: a second CPU class (DW-805's question is unchanged).
+
+The server (server, Linux x86_64): `circuits/plonk/cmd/agc_prover/install.sh` run once on 2026-12-10 at 0508968e (contains b0ae2f09), AGC_PLONK_DIR=wallet/target/plonk-assets, exit 0; sha256sum agc_prover = 0ec7044ce0a4af3e5fc01084762c430970e11808457e3caabf030e9e22c42ac6, EQUAL to AGC_PROVER_SHA256 in toolchain/pins.env. Two machines, one binary.

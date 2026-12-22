@@ -1,0 +1,8 @@
+Story 14.7, 2026-11-07, this server: `agc-plonk setup -circuit two` run twice in separate processes into clean directories; the files are identical.
+constraints 82349, public inputs 17, domain 131072, powers of tau 131075
+ccs 1510625 B  sha256 7db69f150431511d31847de496b1bdfd1d4276a5b219bb40731d4dfd712a5120
+pk  8423056 B  sha256 ba88935a901ebbab91c9a66c459263eee2e1b5ad1eb8bb3b80f13130ab879d03
+vk  34344 B  sha256 b2ed8dff885bafd32c518ef8c36d822287079a97e30ec5456feb0779dfcc7f8d
+The one-input keys after the refactor (payment.SpendChecks): pk 7cf27f97...e00f, vk 0d7f428a...5ec4 (unchanged; keys.TestOneInputKeysAreUnchanged).
+
+

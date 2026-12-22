@@ -1,0 +1,61 @@
+# Story 16.13: THE list of fuzz targets. One row per decoder a peer (or a hostile node, to the wallet) can reach.
+# name	max_len (bytes: -max_len, the largest legal input, rounded up; the 2^26 B block ceiling is NOT fuzzed by length: tests/lying_lengths.rs)	cpu_minutes (-max_total_time per target in the story's own run; fuzz/run.sh takes its own seconds)	group (consensus decoders were written and run first)	check function in src/checks.rs is check_<name>
+payment_wire	1024	30	consensus
+payment_statement	512	30	consensus
+two_input_wire	1024	30	consensus
+two_input_statement	512	30	consensus
+block	32768	30	consensus
+items_lists	65536	30	consensus
+item_award	16384	30	consensus
+item_stage_action	2048	30	consensus
+item_cancel	16384	30	consensus
+item_foundation	16384	30	consensus
+item_term	32768	30	consensus
+pruned_block	32768	30	consensus
+relay_announce	32768	30	consensus
+relay_fetch	8192	30	consensus
+proto_payment	2048	10	conversion
+proto_coinbase	1024	10	conversion
+proto_header	2048	10	conversion
+proto_block	32768	30	conversion
+grpc_payment	2048	10	conversion
+grpc_coinbase	1024	10	conversion
+grpc_header	2048	10	conversion
+grpc_block	32768	10	conversion
+proof	1024	10	codec
+public_inputs	1024	10	codec
+vk	40000	10	codec
+checkpoint	32768	30	checkpoint
+key_file	4096	10	keyfile
+wallet_status	512	10	wallet
+wallet_term	8192	10	wallet
+wallet_public_notes	16384	10	wallet
+wallet_encrypted_outputs	16384	10	wallet
+wallet_ciphertexts	16384	10	wallet
+wallet_epk	128	10	wallet
+wallet_handshake	2048	10	wallet
+wallet_city_counters	16384	10	wallet
+wallet_state	512	30	wallet
+# Story 19.8 (D-834): the merge-mining data, parsed before any proof of work. monero_pow_data is ALSO Story 16.34's R16 merge-mining parser target: one target, not two.
+# cpu_minutes is the longer `run.sh tsv` run (30, as every consensus row). The story's own run gave each the night tier's seconds (NIGHT_FUZZ_SECONDS, the maintainers' local CI runner (not published)).
+# monero_merkle_proof's max_len also admits the seed of a 32-hash branch (1,027 B), one over the longest accepted.
+monero_pow_data	49152	30	consensus
+monero_merkle_proof	2048	30	consensus
+monero_extra_field	256	30	consensus
+# Story 20.20 (D-834): the sync gate as a state machine (a script of events through the real gate, an injected clock), the sync wire messages of t/agcsync/1 and /2 (the pieces stream through the real reassembly), and the gossip handlers Story 20.17 keeps (DW-1136).
+# sync_requests and sync_replies: max_len 32768 keeps the largest list of empty elements (two bytes each) under the guard's 8 x len + 1 MiB. sync_pieces: three header bytes then frames; sync_gate: at most 600 events of one to four bytes.
+sync_gate	4096	30	peer
+sync_pieces	8192	30	peer
+sync_tip	512	10	peer
+sync_requests	32768	10	peer
+sync_replies	32768	10	peer
+sync_text	1024	10	peer
+dht_envelope	8192	30	gossip
+dht_envelope_body	8192	30	gossip
+dht_peer_claim	8192	30	gossip
+domain_header	64	10	gossip
+ping_pong	2048	10	gossip
+# Story 18.21 (criterion 9): the WHOLE call, parse then verify under the committed keys. Input: two bytes big-endian proof length (taken mod 1,025), the proof, then 32 B public-input words
+# (at most the shape's count plus two). max_len = 2 + 1,024 + (n + 2) x 32: 1,410 one-input, 1,506 two-input. The first 30-minute runs are the server's (owed).
+verify_one	1410	30	consensus
+verify_two	1506	30	consensus

@@ -1,0 +1,47 @@
+
+########################################################################################################################
+#                                                                                                                      #
+#                      Peer Seeds Configuration Options (PeerSeedsConfig)                                              #
+#                                                                                                                      #
+########################################################################################################################
+
+[p2p.seeds]
+# DNS name servers to use for DNS seeds, in order of preference. The default is three public validating resolvers,
+# contacted over DNS-over-TLS (port 853). The system resolver ("system") is NOT in the default: it is usually a plain-DNS
+# path that anyone on it can read and alter. Only the first entry that can be set up is used: a later entry is not tried
+# when a query fails, so a network that blocks port 853 must name another server here.
+# (default: dns_seed_name_servers = [
+#    "1.1.1.1:853/cloudflare-dns.com",
+#    "8.8.8.8:853/dns.google",
+#    "9.9.9.9:853/dns.quad9.net"
+#]
+#dns_seed_name_servers = [
+#    "1.1.1.1:853/cloudflare-dns.com",
+#    "8.8.8.8:853/dns.google",
+#    "9.9.9.9:853/dns.quad9.net"
+#]
+
+# All DNS seed records must pass DNSSEC validation. Records that cannot be proven authentic are rejected, so a name
+# server serving an unsigned or badly signed zone yields no seed peers. (default: dns_seeds_use_dnssec = true)
+# Turning it off lets whoever can answer the node's DNS queries choose its first peers; the node warns at start.
+#dns_seeds_use_dnssec = true
+
+# Story 2.1: Tari's `nextnet`/`stagenet`/`esmeralda`/`igor` networks don't exist on AGC (D-20: only
+# `mainnet`/`testnet`/`localnet`), and Tari's real production peer_seeds -- other people's servers
+# -- must never be carried over as if they were AGC's: an AGC node dialing them would find only
+# Tari peers, rejected on network identity alone (comms's untouched wire-byte check), but naming
+# somebody else's infrastructure as "AGC's seeds" is still wrong. AGC has no seed infrastructure of
+# its own yet at genesis (Q-C1, Q-C2 open); these sections are placeholders for whoever stands it
+# up, empty until then -- see `PeerSeedsConfig::default()` in `base_layer/p2p/src/config.rs`.
+
+[mainnet.p2p.seeds]
+# DNS seeds hosts - DNS TXT records are queried from these hosts and the resulting peers added to the comms peer list.
+# (Default: dns_seeds = [], peer_seeds = [])
+#dns_seeds = ["seeds.mainnet.example.org"]
+#peer_seeds = ["<public_key>::/ip4/<address>/tcp/18189"]
+
+[testnet.p2p.seeds]
+# DNS seeds hosts - DNS TXT records are queried from these hosts and the resulting peers added to the comms peer list.
+# (Default: dns_seeds = [], peer_seeds = [])
+#dns_seeds = ["seeds.testnet.example.org"]
+#peer_seeds = ["<public_key>::/ip4/<address>/tcp/18189"]

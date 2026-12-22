@@ -1,0 +1,8 @@
+# Story 21.31 (review, 2026-12-11): the founder checkpoint's WIRE LAYOUT, held to both sides. The wallet's test (`wallet/tests/story_21_31.rs`) builds the
+# checkpoint below with `founder::Checkpoint::to_wire`, the node's (`node/base_layer/core/tests/story_21_31.rs`) with `checkpoints::Checkpoint::to_wire`;
+# each holds the sha256 of its bytes to the line below, so neither side's layout can move alone.
+#
+# The checkpoint: height 7, block hash 32 x 0x42, two signatures: key 64 x 0x11 with signature 7,920 x 0x22, then key 64 x 0x33 with signature 7,920 x 0x44.
+# Its wire form (41 + 2 x 7,984 = 16,009 bytes): height u64 LE | block hash | count u8 | count x (key 64 | signature 7,920).
+# The value was computed from that layout by hand (python3, hashlib) on 2026-12-11; the two tests confirm it when they run (owed to the server).
+sha256 5d7f3a523fb0b6f4a53f40fb5149be35fd42b191470c7dedaef6a424654ed398

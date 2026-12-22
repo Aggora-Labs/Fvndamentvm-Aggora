@@ -1,0 +1,105 @@
+# circuits/plonk/mutants2.py, run 2026-11-14 on main at 70c67b93 (road-to-genesis step 5, N-1). The earlier record (Story 14.7, 12986ea4) read every mutant as surviving; this run reproduces the README's 95 of 100.
+baseline: the unmutated payment package's tests pass; running 100 mutants
+  killed             range check on Epoch removed
+  killed             range check on KA removed
+  killed             range check on AgeA removed
+  killed             range check on CityA removed
+  PASS               range check on OwedA removed
+  killed             range check on KB removed
+  killed             range check on AgeB removed
+  killed             range check on CityB removed
+  PASS               range check on OwedB removed
+  killed             range check on Fee removed
+  killed             range check on AmountA removed
+  killed             range check on AmountB removed
+  killed             range check on V removed
+  killed             range check on Change removed
+  killed             range check on StampA removed
+  killed             range check on StampB removed
+  killed             range check on TagR removed
+  killed             range check on TagC removed
+  killed             range check on the epk bytes removed
+  killed             range check on the recipient ciphertext bytes removed
+  killed             range check on the change ciphertext bytes removed
+  killed             nullifiers may be equal (distinctness removed)
+  PASS               leaf indices may be equal (distinctness removed)
+  killed             input A's checks removed
+  killed             input B's checks removed
+  killed             conservation without input A's amount
+  killed             conservation without input B's amount
+  killed             conservation without owed A
+  killed             conservation without owed B
+  killed             conservation without the fee
+  killed             conservation without the change
+  killed             conservation without the recipient's value
+  killed             conservation removed
+  killed             input B uses input A's amount
+  killed             input B uses input A's randomness
+  killed             input B uses input A's stamp
+  killed             input B uses input A's index
+  killed             input B uses input A's path
+  killed             input B uses input A's nullifier
+  killed             input B uses input A's age
+  killed             input B uses input A's k
+  killed             input B uses input A's owed
+  killed             input A uses input B's owed
+  killed             input A uses input B's age
+  killed             input B's key is another's (pk of b hashed from a constant)
+  killed             recipient's note stamped with input A's stamp
+  killed             recipient commitment removed
+  killed             change commitment removed
+  killed             change to another key
+  killed             recipient ciphertext digest removed
+  killed             change ciphertext digest removed
+  killed             change digest over the recipient's blob
+  killed             public inputs: the two nullifiers swapped
+  killed             public inputs: age B before owed A
+  killed             a public input made private (city B)
+  killed             a public input made private (owed B)
+  killed             city bound 2^17
+  killed             city bound 2^15
+  killed             range check on the remainder removed
+  killed             k <= 2^64 removed
+  PASS               k <= 2^65 (the bound weakened)
+  killed             index range weakened to 41 bits
+  killed             tree depth 39
+  killed             membership removed
+  killed             nullifier assertion removed
+  killed             nullifier from pk, not sk
+  killed             age assertion removed
+  killed             age not part of the age equation
+  killed             owed check removed
+  killed             input note without its stamp
+  killed             input note without its amount
+  killed             owed equation assertion removed
+  killed             owed rounded down
+  killed             no remainder in the owed equation
+  killed             deficit ignores k
+  killed             owed equation drops the amount
+  killed             demurrage scale 2^63
+  killed             merkle path ignores the index
+  killed             merkle path bit convention inverted
+  killed             merkle path reads the index most significant bit first
+  killed             digest ignores the tag
+  killed             digest ignores the ciphertext
+  killed             digest ignores the epk
+  killed             digest ignores the blob length
+  killed             digest with another tag
+  killed             packing words of 30 bytes
+  killed             node hash with the note tag
+  killed             pk hash with the nullifier tag
+  killed             hash without a tag
+  killed             two roles share a tag
+  killed             sponge without its length in the capacity
+  killed             sponge skips a rate lane
+  killed             sponge takes the wrong output lane
+  killed             s-box x^4
+  killed             one fewer full round at the end
+  killed             a round constant changed
+  killed             the diagonal changed
+  killed             M_E changed
+  killed             range checks through std/rangecheck (adds a commitment)
+  PASS               no-op edit (the runner's own control)
+
+95 of 100 mutants killed; 5 expected survivor(s)
+every listed change is noticed by the tests

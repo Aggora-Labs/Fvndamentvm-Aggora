@@ -1,0 +1,28 @@
+name: Protocol idea
+description: A change to consensus, the network protocol or a shared format, before an AIP is written
+labels: [protocol, needs-triage]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Who has it, and how do you know?
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes:
+      label: Idea
+    validations: { required: true }
+  - type: textarea
+    id: cost
+    attributes:
+      label: Costs and risks
+      description: Payment size, what a payment reveals, who could make a node more expensive to run, and which invariants it touches (docs/design.md section 10).
+    validations: { required: true }
+  - type: input
+    id: archive
+    attributes:
+      label: Archive entry
+      description: I searched archive/ideas/. The closest entry is...
+      placeholder: "ECO-7, or none"
+    validations: { required: true }

@@ -1,0 +1,9 @@
+building the verifier workload (node/base_layer/core/examples/agc_verify_load.rs)...
+proving one honest payment for the workload (not timed)...
+Scheme is: ultra_honk, num threads: 1 (mem: 5.75 MiB)
+Scheme is: ultra_honk, num threads: 1 (mem: 39.74 MiB)
+Scheme is: ultra_honk, num threads: 1 (mem: 39.98 MiB)
+Proof verified successfully (mem: 39.98 MiB)
+prepared /tmp/tmp.i1cYNFDRfr/tx.bin: one honest payment, 6920 bytes on the wire, accepted by the node
+figure: 1089.2 payments/s  [SUSTAINED]  (326779 payments verified)
+  machine: Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz | 4 logical CPUs (6 physical cores) | 15340 MiB RAM | verifier processes: 4 | duration: 300.01s | load avg before: 2.00 1.79 1.77, after: 4.53 3.90 2.73 | peak foreign CPU: 0.08 cores on the contention set, 0.61 machine-wide | contention set: CPUs 0,1,2,3,6,7,8,9 of 0,1,2,3,4,5,6,7,8,9,10,11 (D-133) | commit: a1407a9be3061169656d20498ef1dcfb8cc77149

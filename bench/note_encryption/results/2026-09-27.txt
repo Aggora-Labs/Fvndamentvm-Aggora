@@ -1,0 +1,125 @@
+# Story 1.6 raw results, 2026-09-27. Machine: Intel i5-1135G7 (4 cores / 8 threads), 15 GB, no GPU, shared with other work.
+# Toolchain: rustc 1.95.0, nargo 1.0.0-beta.22, bb 5.0.0-nightly.20260522 (toolchain/check.sh: matches pins).
+
+## cargo test --release --locked
+test a_note_for_someone_else_is_neither_detected_nor_decryptable ... ok
+test an_esk_that_does_not_match_the_ephemeral_key_is_refused ... ok
+test a_flipped_ciphertext_bit_is_refused_by_the_aead ... ok
+test the_ephemeral_key_decoder_refuses_every_bad_encoding_and_accepts_a_good_one ... ok
+test griefing_a_commitment_to_100_and_a_ciphertext_for_5_is_caught_by_the_recipient_and_only_burns_the_sender ... ok
+test the_wrong_epoch_context_does_not_let_a_note_be_misread ... ok
+test the_wrong_key_cannot_open_the_ciphertext_at_the_aead_level ... ok
+test bytes_that_do_not_parse_are_skipped_and_counted_never_a_panic ... ok
+test two_recipients_in_one_block_each_find_only_their_own ... ok
+test the_view_tag_and_full_trial_decryption_find_the_same_notes ... ok
+test a_recipient_finds_exactly_their_notes_in_a_block_of_others ... ok
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+test the_ciphertext_is_the_plaintext_and_poly1305s_tag_and_nothing_else ... ok
+test the_ephemeral_key_is_one_32_byte_compressed_grumpkin_point ... ok
+test one_output_is_152_bytes_of_which_120_are_the_note_encryption ... ok
+test the_tag_field_is_32_bytes_with_byte_0_the_view_tag_and_the_rest_reserved ... ok
+test every_output_has_the_same_length_whatever_it_carries ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+## cargo run --release --locked --bin note_encryption --scan-reps 4 --trace
+machine: 11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz · 8 threads · rustc 1.95 · load average at start: 1.42 2.41 4.79
+pins: zcash_note_encryption 0.5.0 · ark-grumpkin 0.5.0 (no asm, variable-time scalar mul) · chacha20poly1305 0.10.1 · blake2b_simd 1.0.5
+
+== 1. Bytes per output  [MEASURED: len() of the serialised record]
+  note commitment            32 B   (already in the transaction before this story)
+  ephemeral key (epk)        32 B   one compressed Grumpkin point
+  tag field                  32 B   byte 0 the view tag, 31 reserved   [D-17]
+  note ciphertext            56 B   40 B plaintext (value 8 + rseed 32) + 16 B Poly1305
+  --------------------------------
+  note encryption, added    120 B   epk + tag field + ciphertext
+  whole output record       152 B
+
+== 2. One output, stage by stage  [MEASURED, microseconds per output: median of 7 rounds x 1000 calls (min in brackets)]
+  decode epk (one sqrt in Fq)                         14.3  (14.1)
+  ECDH, scalar multiplication only (projective)      106.8  (105.7)
+  ECDH, normalise to affine (one inversion)            5.1  (4.8)
+  ECDH as the scanner calls it (ka_agree_dec)        114.2  (111.5)
+  view tag (one BLAKE2b, one byte kept)               0.16  (0.16)
+  KDF (BLAKE2b, 64 B in)                              0.18  (0.17)
+  a MATCHING output, whole try_note_decryption       257.4  (252.6)
+    (adds the AEAD, the commitment check and esk.G to re-derive epk: a second scalar multiplication)
+  => an output that is not ours, tag path: 128.7 us  = decode + ECDH + tag
+     of which the ECDH is 88.8%
+
+  control, NOT AGC: X25519 ECDH (curve25519-dalek, constant-time ladder, no decode step): 47.5 us (47.2)
+  control against Grumpkin's decode + ECDH: 2.71x
+
+== 3. Scanning one block  [MEASURED, one thread, one wallet key]
+  built a block of 92592 outputs (14.1 MB) in 29.2 s on 2 threads (not part of any timing below)
+  settled 20 s; machine 51 C at scan start, load 2.64 2.58 4.71
+  rep 0: tag 143.6 us/output · all 190.3 us/output
+  rep 1: tag 184.2 us/output · all 186.9 us/output
+  rep 2: tag 185.0 us/output · all 187.1 us/output
+  rep 3: tag 186.2 us/output · all 186.6 us/output
+  ViewTag          best  13.294 s per block ( 143.6 us per output) · median 17.129 s (185.0 us) · 4 reps · found 8 of 8 · reached the AEAD 384 times
+  TrialDecryptAll  best  17.279 s per block ( 186.6 us per output) · median 17.326 s (187.1 us) · 4 reps · found 8 of 8 · reached the AEAD 92592 times
+  the view tag saved 1.1% of a scan (median of 4 paired reps: tag time / full-trial time); machine 57 C at the end
+
+== 4. Carry to bench/note_encryption/throughput.py   (scan figures are the best of 4 reps: the least-contended run)
+RESULT bytes_per_output_added=120 bytes_per_output_record=152
+RESULT scan_us_per_output_view_tag=143.6 scan_us_per_output_trial_all=186.6 x25519_control_us=47.5
+load average at end: 1.87 2.22 4.28
+
+## bind/bind.sh
+baseline gates=9025 log_circuit_size=14 proof_B=8000 public_inputs_B=288 vk_B=1888 verify=PASS
+bound gates=9026 log_circuit_size=14 proof_B=8000 public_inputs_B=320 vk_B=1888 verify=PASS
+verify with the honest binding:            PASS   (expected PASS)
+verify with one ciphertext bit flipped:    FAIL   (expected FAIL)
+
+## python3 throughput.py
+== The output record [MEASURED, README §1]
+  commitment 32 + epk 32 + tag field 32 + ciphertext 56 = 152 B; note encryption adds 120 B an output
+== The rest of the transaction [DERIVED]
+  nullifier 32 + anchor root 32 + epoch 4 + (city, owed, age) 12 + fee 8 + 2 x 152 = 392 B   (was ~352 B, never itemised)
+  kept once proofs are pruned: nullifier 32 + 2 x 152 + accounting 12 + fee 8 = 356 B   (was 288 B, ASSUMED)
+
+BEFORE: design.md §9 as it stood (reproduces the recorded table)   (transaction 8,352 B, state 288 B per transaction)
+ wallets    tx/s  tx/block  block MB   Mbit/s  cores   state/yr
+      1M    0.39        46       0.4     0.03   0.00     3.5 GB
+     10M    3.86       463       3.9     0.26   0.02    35.0 GB
+    100M   38.58     4,630      38.7     2.58   0.23   350.4 GB
+      1B  385.80    46,296     386.7    25.78   2.26     3.5 TB
+
+AFTER: the measured output record   (transaction 8,392 B, state 356 B per transaction)
+ wallets    tx/s  tx/block  block MB   Mbit/s  cores   state/yr
+      1M    0.39        46       0.4     0.03   0.00     4.3 GB
+     10M    3.86       463       3.9     0.26   0.02    43.3 GB
+    100M   38.58     4,630      38.9     2.59   0.23   433.1 GB
+      1B  385.80    46,296     388.5    25.90   2.26     4.3 TB
+
+AFTER, with D-23's compressed points if adopted (a recommendation, not decided)   (transaction 7,528 B, state 356 B per transaction)
+ wallets    tx/s  tx/block  block MB   Mbit/s  cores   state/yr
+      1M    0.39        46       0.3     0.02   0.00     4.3 GB
+     10M    3.86       463       3.5     0.23   0.02    43.3 GB
+    100M   38.58     4,630      34.9     2.32   0.23   433.1 GB
+      1B  385.80    46,296     348.5    23.23   2.26     4.3 TB
+
+== What moves [DERIVED]
+  a transaction: 8,352 -> 8,392 B (+40 B, +0.48%); state per transaction 288 -> 356 B (+23.6%)
+  D-25: the price is per byte and unchanged at 112/B; a payment costs 939,904 atomic = 0.000940 AGC (was 0.000935)
+  1B-wallet block 388.5 MB = 72.4% of D-25's 2^29 B ceiling (was 72.0%)
+  the encryption is 2.9% of a transaction
+  D-18's <= 8 KB, counted as 8,000 B (D-23), with compressed points: 2^14 -> 7,528 B, 2^15 -> 7,880 B (+120 B to spare; was +160), 2^16 -> 8,232 B (-232 B)
+
+== What a wallet pays to find its own notes: every block, every output, one thread
+   [127.4 us an output best case and 185.0 us sustained, MEASURED; outputs per block and the rest DERIVED]
+ wallets  outputs/block      CPU s/block    % of a core     core-min/day  download/day
+      1M             92    0.01 -   0.02    0.0 -   0.0%     0.1 -    0.2        2.2 MB
+     10M            926    0.12 -   0.17    0.1 -   0.1%     1.4 -    2.1       22.0 MB
+    100M          9,260    1.18 -   1.71    1.0 -   1.4%    14.2 -   20.6      220.0 MB
+      1B         92,592   11.80 -  17.13    9.8 -  14.3%   141.6 -  205.6       2.20 GB
+  the download is epk + the view-tag byte for every output (the wallet needs epk to derive the tag); a matching output then costs 56 B more.
+  what D-17 derived for 1B wallets: ~96 MB and ~2 min a day. Measured: 2.2 GB and 142-206 core-minutes (2.4-3.4 core-hours).
+
+## asm comparison (cargo build --release --locked --features asm --target-dir target/asm, RUSTFLAGS="-C target-feature=+bmi2,+adx")
+## `note_encryption --quick`, "ECDH as the scanner calls it", microseconds, default build then asm build, run back to back twice.
+## The machine was in its slow state (see README §3), so read the ratio, not the values.
+target/release/note_encryption:      172.1 (168.1)
+target/asm/release/note_encryption:  139.7 (138.2)     ratio 0.81
+target/release/note_encryption:      168.9 (168.4)
+target/asm/release/note_encryption:  126.4 (126.3)     ratio 0.75

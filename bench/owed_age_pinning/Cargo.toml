@@ -1,0 +1,12 @@
+[package]
+name = "owed_age_pinning"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Story 16.9 (T6): how often does a published (owed, age) pin an amount? Uses reference/phase1-math's frozen k table and owed(), never a float and never a re-derived k."
+
+# Its own workspace: not a member of node/'s or the wallet's.
+[workspace]
+
+[dependencies]
+phase1-math = { path = "../../reference/phase1-math" }

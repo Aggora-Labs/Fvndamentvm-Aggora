@@ -1,0 +1,10 @@
+[package]
+name = "vbench"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+barretenberg-rs = { version = "=5.0.0-nightly.20260522", default-features = false, features = ["native"] }
+# Story 13.6 (D-217): the compressed-point codec is CONSENSUS code and lives outside bench/, in ../../../proof-codec (it
+# pins ark-bn254/ark-ff exactly, H-4). vbench only measures it; it keeps `vbench::codec` as a re-export for the benches.
+agc-proof-codec = { path = "../../../proof-codec" }

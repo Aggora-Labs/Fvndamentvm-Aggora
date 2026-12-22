@@ -1,0 +1,860 @@
+{
+ "header": {
+  "statement": "Fields used: per block (height, epoch, note_root); per payment (id, root, epoch, fee, output commitments in wire order, and per input: nullifier, city, owed, age when published); per public note (kind, commitment, amount, stamp). Never used: any private note's amount, which note a spend spends, an input's amount, keys, addresses, plaintexts, wallet records or the ground truth.",
+  "disclaimer": "WHAT THIS DOES NOT SHOW: real people choose differently; the model's profiles are assumptions; an observer who also sees the network layer (22.22's spy peer) can do more; nothing here is a guarantee of privacy. [RESEARCH-GRADE] [CANDIDATE]; nothing here clears I-9; no privacy claim leaves this story (22.29a/b write the sentences).",
+  "inputs": {
+   "payments": 500,
+   "spends": 522,
+   "blocks": 6,
+   "reading": "age NOT published (the reading 17.26 would give)",
+   "mode": "model",
+   "volume_per_epoch": 100,
+   "sampling": {
+    "txs_per_epoch": 150,
+    "spends": 100,
+    "public_notes": 100
+   },
+   "profile": "people",
+   "epochs": 6,
+   "seed": 1,
+   "sweep_share": 0.0,
+   "miner_style": "bulk",
+   "evaluated_payments_unconstrained_by_hyp_cap": 0,
+   "hyp_cap": 400
+  },
+  "story_22_20_cannot_show": "STORY 22.20: real people choose differently; these profiles are assumptions written by the project, not observed behaviour; a private network of ten nodes on one machine has no real latency or population."
+ },
+ "figures": {
+  "per_epoch_outputs_matched_to_one_later_spend": [
+   {
+    "epoch": 1,
+    "payments": 100,
+    "evaluated": 100,
+    "pinned": 3,
+    "ambiguous": 86,
+    "none": 11,
+    "unconstrained": 0,
+    "share_of_outputs_matched_to_exactly_one_later_spend": 0.03,
+    "pairs_right": 3,
+    "pairs_false_positive": 0,
+    "false_positive_rate": 0.0,
+    "inputs": {
+     "payments_in_epoch": 100,
+     "evaluated": 100,
+     "volume_per_epoch": 100
+    }
+   },
+   {
+    "epoch": 2,
+    "payments": 100,
+    "evaluated": 100,
+    "pinned": 2,
+    "ambiguous": 51,
+    "none": 47,
+    "unconstrained": 0,
+    "share_of_outputs_matched_to_exactly_one_later_spend": 0.02,
+    "pairs_right": 1,
+    "pairs_false_positive": 1,
+    "false_positive_rate": 0.5,
+    "inputs": {
+     "payments_in_epoch": 100,
+     "evaluated": 100,
+     "volume_per_epoch": 100
+    }
+   },
+   {
+    "epoch": 3,
+    "payments": 100,
+    "evaluated": 100,
+    "pinned": 4,
+    "ambiguous": 37,
+    "none": 59,
+    "unconstrained": 0,
+    "share_of_outputs_matched_to_exactly_one_later_spend": 0.04,
+    "pairs_right": 4,
+    "pairs_false_positive": 0,
+    "false_positive_rate": 0.0,
+    "inputs": {
+     "payments_in_epoch": 100,
+     "evaluated": 100,
+     "volume_per_epoch": 100
+    }
+   },
+   {
+    "epoch": 4,
+    "payments": 100,
+    "evaluated": 100,
+    "pinned": 2,
+    "ambiguous": 17,
+    "none": 81,
+    "unconstrained": 0,
+    "share_of_outputs_matched_to_exactly_one_later_spend": 0.02,
+    "pairs_right": 1,
+    "pairs_false_positive": 1,
+    "false_positive_rate": 0.5,
+    "inputs": {
+     "payments_in_epoch": 100,
+     "evaluated": 100,
+     "volume_per_epoch": 100
+    }
+   },
+   {
+    "epoch": 5,
+    "payments": 100,
+    "evaluated": 100,
+    "pinned": 0,
+    "ambiguous": 0,
+    "none": 100,
+    "unconstrained": 0,
+    "share_of_outputs_matched_to_exactly_one_later_spend": 0.0,
+    "pairs_right": 0,
+    "pairs_false_positive": 0,
+    "false_positive_rate": null,
+    "inputs": {
+     "payments_in_epoch": 100,
+     "evaluated": 100,
+     "volume_per_epoch": 100
+    }
+   }
+  ],
+  "per_spend_candidate_sets": {
+   "spends_evaluated": 100,
+   "set_size_histogram_notes": {
+    "1": 18,
+    ">100": 38,
+    "11-100": 13,
+    "2": 8,
+    "0": 19,
+    "3-10": 4
+   },
+   "sound_set_size_histogram_notes": {
+    ">100": 96,
+    "1": 4
+   },
+   "spends_with_exactly_one_candidate": 26,
+   "score_of_those": {
+    "matches_made": 26,
+    "right": 26,
+    "false_positives": 0,
+    "unscorable": 0,
+    "precision": 1.0,
+    "false_positive_rate": 0.0,
+    "random_guess_precision": 0.0020953539668361436,
+    "random_guess_precision_empirical": 0.0
+   },
+   "false_positive_rate": 0.0,
+   "first_sets": [
+    {
+     "spend": "f8b184d63de2502a#0",
+     "size": 1,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "b2e9ed252ae901048dc7238e6ae85efacd9454e380680348fdf9117b72dd0d77"
+     ]
+    },
+    {
+     "spend": "4f19965e0dad945b#0",
+     "size": 199,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "54c56c9a9cc9af4ec9546b439f9d01298a449ebe89d9bf020067dba858989008",
+      "2e47dc0e959f3a518cfe5cd12d5db79ba2a7ae1f3ac7652ccdf8440407295e42",
+      "084f3dd6415af341ee52bdb6d1020a15d9ed17e3cc0e95ee8d103ed3cc667e97",
+      "c10faa4003ba33db73f7ba8e0445d656de3a5db5154ed51212093d26ac512b01",
+      "4a5012dc582c18c92f429ce59ff3078fcc1b0c3e1c07724e44c5b4763fe31d03",
+      "a5f09e6345ddb87da81aa40a2b0b8c12f3b37f32870266c44155d7ef28dd37eb",
+      "4fdf8e1a060cea631d3b993f79490eab7f1a355e526eb523b3df44a47467537a",
+      "baeb41a5e65a814940e2a20a1bd7ce734227de213023580ccbd3f5e06bc15385",
+      "39b21c95055455e8f9bddea5d12982e46e80fa489b0bca16f72f2bb83586fca7",
+      "819d7ca7b46108cc721754ef2904acecf5bb9188b80599e9090b20bb257e8454",
+      "b1eedaffcc3d5506a17a4340f9c08feffa1b1bf13879399bd50e00978b7199cd",
+      "cdaaac43936aa40cacc66a576518093d07dbf924a6048457861e02ec39235bc0",
+      "364e433ff7c882f4202cc8284c717095bcc99ae80f0c8a896d21f4cda185cc8e",
+      "4c41d9c0f07534feeacc110e4f73fd941391f9b9dbc799b0121b28004e6f5a94",
+      "d9bc1d97e0f3a7ef8f8b2b83022bc32021615022409a8a78909ff4976a8a43ef",
+      "d3f21dcc2be88b4675fa6dd891fde85ce69bae29f652d00837b4000bd1c51f86",
+      "334de73d60c290d00994940e82458cc89f7a7dafb43adc4fc7af3626f9495568",
+      "7e0ab2ed31b1c27e976699cc6ed5d1bfe585552fac954ab592c9357d34accd78",
+      "9cb471a55349da4804673b757ff2e341810d2e304bcb6b2263db01fcaa7c314b",
+      "cfa6cf3e53e6d093db87872d336b1a45282ee0bc04a1bde44806aa81e65150b5"
+     ]
+    },
+    {
+     "spend": "9ef0fc8d541d65cf#0",
+     "size": 76,
+     "candidate_payments": null,
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "c71f32e937ba55af#0",
+     "size": 156,
+     "candidate_payments": null,
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "f02809db521be8f4#0",
+     "size": 76,
+     "candidate_payments": null,
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "3c5a90b7d73143a9#0",
+     "size": 2,
+     "candidate_payments": [
+      "3abf10f6ae265989"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "861e1729c8e39a7a#0",
+     "size": 0,
+     "candidate_payments": [],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "6c24621ba427ea5c#0",
+     "size": 2,
+     "candidate_payments": [
+      "6397ff53a79be960"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "d9e289175df13f8b#0",
+     "size": 82,
+     "candidate_payments": null,
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "7dc842c15d5af29f#0",
+     "size": 199,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "54c56c9a9cc9af4ec9546b439f9d01298a449ebe89d9bf020067dba858989008",
+      "2e47dc0e959f3a518cfe5cd12d5db79ba2a7ae1f3ac7652ccdf8440407295e42",
+      "084f3dd6415af341ee52bdb6d1020a15d9ed17e3cc0e95ee8d103ed3cc667e97",
+      "c10faa4003ba33db73f7ba8e0445d656de3a5db5154ed51212093d26ac512b01",
+      "4a5012dc582c18c92f429ce59ff3078fcc1b0c3e1c07724e44c5b4763fe31d03",
+      "a5f09e6345ddb87da81aa40a2b0b8c12f3b37f32870266c44155d7ef28dd37eb",
+      "4fdf8e1a060cea631d3b993f79490eab7f1a355e526eb523b3df44a47467537a",
+      "baeb41a5e65a814940e2a20a1bd7ce734227de213023580ccbd3f5e06bc15385",
+      "39b21c95055455e8f9bddea5d12982e46e80fa489b0bca16f72f2bb83586fca7",
+      "819d7ca7b46108cc721754ef2904acecf5bb9188b80599e9090b20bb257e8454",
+      "b1eedaffcc3d5506a17a4340f9c08feffa1b1bf13879399bd50e00978b7199cd",
+      "cdaaac43936aa40cacc66a576518093d07dbf924a6048457861e02ec39235bc0",
+      "364e433ff7c882f4202cc8284c717095bcc99ae80f0c8a896d21f4cda185cc8e",
+      "4c41d9c0f07534feeacc110e4f73fd941391f9b9dbc799b0121b28004e6f5a94",
+      "d9bc1d97e0f3a7ef8f8b2b83022bc32021615022409a8a78909ff4976a8a43ef",
+      "d3f21dcc2be88b4675fa6dd891fde85ce69bae29f652d00837b4000bd1c51f86",
+      "334de73d60c290d00994940e82458cc89f7a7dafb43adc4fc7af3626f9495568",
+      "7e0ab2ed31b1c27e976699cc6ed5d1bfe585552fac954ab592c9357d34accd78",
+      "9cb471a55349da4804673b757ff2e341810d2e304bcb6b2263db01fcaa7c314b",
+      "cfa6cf3e53e6d093db87872d336b1a45282ee0bc04a1bde44806aa81e65150b5"
+     ]
+    },
+    {
+     "spend": "e7b69a4856a4ccab#0",
+     "size": 2,
+     "candidate_payments": [
+      "fbfaf3fa3c525325"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "2dcc4f05fd8aafc6#0",
+     "size": 199,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "54c56c9a9cc9af4ec9546b439f9d01298a449ebe89d9bf020067dba858989008",
+      "2e47dc0e959f3a518cfe5cd12d5db79ba2a7ae1f3ac7652ccdf8440407295e42",
+      "084f3dd6415af341ee52bdb6d1020a15d9ed17e3cc0e95ee8d103ed3cc667e97",
+      "c10faa4003ba33db73f7ba8e0445d656de3a5db5154ed51212093d26ac512b01",
+      "4a5012dc582c18c92f429ce59ff3078fcc1b0c3e1c07724e44c5b4763fe31d03",
+      "a5f09e6345ddb87da81aa40a2b0b8c12f3b37f32870266c44155d7ef28dd37eb",
+      "4fdf8e1a060cea631d3b993f79490eab7f1a355e526eb523b3df44a47467537a",
+      "baeb41a5e65a814940e2a20a1bd7ce734227de213023580ccbd3f5e06bc15385",
+      "39b21c95055455e8f9bddea5d12982e46e80fa489b0bca16f72f2bb83586fca7",
+      "819d7ca7b46108cc721754ef2904acecf5bb9188b80599e9090b20bb257e8454",
+      "b1eedaffcc3d5506a17a4340f9c08feffa1b1bf13879399bd50e00978b7199cd",
+      "cdaaac43936aa40cacc66a576518093d07dbf924a6048457861e02ec39235bc0",
+      "364e433ff7c882f4202cc8284c717095bcc99ae80f0c8a896d21f4cda185cc8e",
+      "4c41d9c0f07534feeacc110e4f73fd941391f9b9dbc799b0121b28004e6f5a94",
+      "d9bc1d97e0f3a7ef8f8b2b83022bc32021615022409a8a78909ff4976a8a43ef",
+      "d3f21dcc2be88b4675fa6dd891fde85ce69bae29f652d00837b4000bd1c51f86",
+      "334de73d60c290d00994940e82458cc89f7a7dafb43adc4fc7af3626f9495568",
+      "7e0ab2ed31b1c27e976699cc6ed5d1bfe585552fac954ab592c9357d34accd78",
+      "9cb471a55349da4804673b757ff2e341810d2e304bcb6b2263db01fcaa7c314b",
+      "cfa6cf3e53e6d093db87872d336b1a45282ee0bc04a1bde44806aa81e65150b5"
+     ]
+    },
+    {
+     "spend": "998345606f84e592#0",
+     "size": 2,
+     "candidate_payments": [
+      "cf1e4280099c52de"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "2d407f0e4ea459c3#0",
+     "size": 34,
+     "candidate_payments": [
+      "97afbb67e9dac257",
+      "8553ee632d59c8c9",
+      "2583a542ae042123",
+      "3a8daca79752f10a",
+      "0377671b5df43f21",
+      "f23f48d886d3c9be",
+      "987e518838e5f70c",
+      "6735a773fa0a594b",
+      "ebc8d84b9797e812",
+      "11c1729217cf7d34",
+      "44c3349fcd2ea9ae",
+      "60633028376bd90a",
+      "c784ef049bfa2d17",
+      "19d640533392c939",
+      "3f4078a21bd7e755",
+      "33699b1d633fdbc1",
+      "cf894c5dbd997946"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "8b7cfe87fec4a6aa#0",
+     "size": 1,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "2513ea80a0366b60fd0e423cb23ef62455e951c5ecedd0c879db1796b312bb95"
+     ]
+    },
+    {
+     "spend": "98cafa621c4a0ba4#0",
+     "size": 156,
+     "candidate_payments": null,
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "4c7253fa3556bafd#0",
+     "size": 160,
+     "candidate_payments": null,
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "a492d061df75583c#0",
+     "size": 1,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "4ad70091e37aca275d769cea55e103e8c4731c46d9259496cd0dfb4bd7726d00"
+     ]
+    },
+    {
+     "spend": "588bb19bc61cab63#0",
+     "size": 2,
+     "candidate_payments": [
+      "1d8317445ab588c3"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "6f18285a1882a2d3#0",
+     "size": 199,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "54c56c9a9cc9af4ec9546b439f9d01298a449ebe89d9bf020067dba858989008",
+      "2e47dc0e959f3a518cfe5cd12d5db79ba2a7ae1f3ac7652ccdf8440407295e42",
+      "084f3dd6415af341ee52bdb6d1020a15d9ed17e3cc0e95ee8d103ed3cc667e97",
+      "c10faa4003ba33db73f7ba8e0445d656de3a5db5154ed51212093d26ac512b01",
+      "4a5012dc582c18c92f429ce59ff3078fcc1b0c3e1c07724e44c5b4763fe31d03",
+      "a5f09e6345ddb87da81aa40a2b0b8c12f3b37f32870266c44155d7ef28dd37eb",
+      "4fdf8e1a060cea631d3b993f79490eab7f1a355e526eb523b3df44a47467537a",
+      "baeb41a5e65a814940e2a20a1bd7ce734227de213023580ccbd3f5e06bc15385",
+      "39b21c95055455e8f9bddea5d12982e46e80fa489b0bca16f72f2bb83586fca7",
+      "819d7ca7b46108cc721754ef2904acecf5bb9188b80599e9090b20bb257e8454",
+      "b1eedaffcc3d5506a17a4340f9c08feffa1b1bf13879399bd50e00978b7199cd",
+      "cdaaac43936aa40cacc66a576518093d07dbf924a6048457861e02ec39235bc0",
+      "364e433ff7c882f4202cc8284c717095bcc99ae80f0c8a896d21f4cda185cc8e",
+      "4c41d9c0f07534feeacc110e4f73fd941391f9b9dbc799b0121b28004e6f5a94",
+      "d9bc1d97e0f3a7ef8f8b2b83022bc32021615022409a8a78909ff4976a8a43ef",
+      "d3f21dcc2be88b4675fa6dd891fde85ce69bae29f652d00837b4000bd1c51f86",
+      "334de73d60c290d00994940e82458cc89f7a7dafb43adc4fc7af3626f9495568",
+      "7e0ab2ed31b1c27e976699cc6ed5d1bfe585552fac954ab592c9357d34accd78",
+      "9cb471a55349da4804673b757ff2e341810d2e304bcb6b2263db01fcaa7c314b",
+      "cfa6cf3e53e6d093db87872d336b1a45282ee0bc04a1bde44806aa81e65150b5"
+     ]
+    },
+    {
+     "spend": "ad00bb6fd1ac38aa#0",
+     "size": 0,
+     "candidate_payments": [],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "c56b2434a2dd3386#0",
+     "size": 78,
+     "candidate_payments": null,
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "953a4dbc7d57de61#0",
+     "size": 0,
+     "candidate_payments": [],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "cfd835bd5463e55a#0",
+     "size": 0,
+     "candidate_payments": [],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "3f4078a21bd7e755#0",
+     "size": 199,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "54c56c9a9cc9af4ec9546b439f9d01298a449ebe89d9bf020067dba858989008",
+      "2e47dc0e959f3a518cfe5cd12d5db79ba2a7ae1f3ac7652ccdf8440407295e42",
+      "084f3dd6415af341ee52bdb6d1020a15d9ed17e3cc0e95ee8d103ed3cc667e97",
+      "c10faa4003ba33db73f7ba8e0445d656de3a5db5154ed51212093d26ac512b01",
+      "4a5012dc582c18c92f429ce59ff3078fcc1b0c3e1c07724e44c5b4763fe31d03",
+      "a5f09e6345ddb87da81aa40a2b0b8c12f3b37f32870266c44155d7ef28dd37eb",
+      "4fdf8e1a060cea631d3b993f79490eab7f1a355e526eb523b3df44a47467537a",
+      "baeb41a5e65a814940e2a20a1bd7ce734227de213023580ccbd3f5e06bc15385",
+      "39b21c95055455e8f9bddea5d12982e46e80fa489b0bca16f72f2bb83586fca7",
+      "819d7ca7b46108cc721754ef2904acecf5bb9188b80599e9090b20bb257e8454",
+      "b1eedaffcc3d5506a17a4340f9c08feffa1b1bf13879399bd50e00978b7199cd",
+      "cdaaac43936aa40cacc66a576518093d07dbf924a6048457861e02ec39235bc0",
+      "364e433ff7c882f4202cc8284c717095bcc99ae80f0c8a896d21f4cda185cc8e",
+      "4c41d9c0f07534feeacc110e4f73fd941391f9b9dbc799b0121b28004e6f5a94",
+      "d9bc1d97e0f3a7ef8f8b2b83022bc32021615022409a8a78909ff4976a8a43ef",
+      "d3f21dcc2be88b4675fa6dd891fde85ce69bae29f652d00837b4000bd1c51f86",
+      "334de73d60c290d00994940e82458cc89f7a7dafb43adc4fc7af3626f9495568",
+      "7e0ab2ed31b1c27e976699cc6ed5d1bfe585552fac954ab592c9357d34accd78",
+      "9cb471a55349da4804673b757ff2e341810d2e304bcb6b2263db01fcaa7c314b",
+      "cfa6cf3e53e6d093db87872d336b1a45282ee0bc04a1bde44806aa81e65150b5"
+     ]
+    },
+    {
+     "spend": "614af959eda5ccd5#0",
+     "size": 199,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "54c56c9a9cc9af4ec9546b439f9d01298a449ebe89d9bf020067dba858989008",
+      "2e47dc0e959f3a518cfe5cd12d5db79ba2a7ae1f3ac7652ccdf8440407295e42",
+      "084f3dd6415af341ee52bdb6d1020a15d9ed17e3cc0e95ee8d103ed3cc667e97",
+      "c10faa4003ba33db73f7ba8e0445d656de3a5db5154ed51212093d26ac512b01",
+      "4a5012dc582c18c92f429ce59ff3078fcc1b0c3e1c07724e44c5b4763fe31d03",
+      "a5f09e6345ddb87da81aa40a2b0b8c12f3b37f32870266c44155d7ef28dd37eb",
+      "4fdf8e1a060cea631d3b993f79490eab7f1a355e526eb523b3df44a47467537a",
+      "baeb41a5e65a814940e2a20a1bd7ce734227de213023580ccbd3f5e06bc15385",
+      "39b21c95055455e8f9bddea5d12982e46e80fa489b0bca16f72f2bb83586fca7",
+      "819d7ca7b46108cc721754ef2904acecf5bb9188b80599e9090b20bb257e8454",
+      "b1eedaffcc3d5506a17a4340f9c08feffa1b1bf13879399bd50e00978b7199cd",
+      "cdaaac43936aa40cacc66a576518093d07dbf924a6048457861e02ec39235bc0",
+      "364e433ff7c882f4202cc8284c717095bcc99ae80f0c8a896d21f4cda185cc8e",
+      "4c41d9c0f07534feeacc110e4f73fd941391f9b9dbc799b0121b28004e6f5a94",
+      "d9bc1d97e0f3a7ef8f8b2b83022bc32021615022409a8a78909ff4976a8a43ef",
+      "d3f21dcc2be88b4675fa6dd891fde85ce69bae29f652d00837b4000bd1c51f86",
+      "334de73d60c290d00994940e82458cc89f7a7dafb43adc4fc7af3626f9495568",
+      "7e0ab2ed31b1c27e976699cc6ed5d1bfe585552fac954ab592c9357d34accd78",
+      "9cb471a55349da4804673b757ff2e341810d2e304bcb6b2263db01fcaa7c314b",
+      "cfa6cf3e53e6d093db87872d336b1a45282ee0bc04a1bde44806aa81e65150b5"
+     ]
+    },
+    {
+     "spend": "443f1d350f5ab729#0",
+     "size": 156,
+     "candidate_payments": null,
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "b0b39eea297498a3#0",
+     "size": 6,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "c8ba15125571f3a36045136418f10554623736026101c74d7910c6597712a5ad",
+      "deb5f3e16e3baacb7e0d10a3eadc0882d10caad62c78f9c211b16def02af580d",
+      "d9067e500a27fd9f54874937992045bd81da19a7af863e68636774f4bb504df7",
+      "dbaf86abd786aa76bf8ded91737a6bbf00382865a72763b78107924006e1b8c6",
+      "9da36452b9db67f681b698ac13cfba03680d5215b6c71cde4d7a663273d455ee",
+      "aa5bef89643a6681a55a15d46df9ce16c6bf89db7dfc4f335172a1086d52da41"
+     ]
+    },
+    {
+     "spend": "ab935d03cddd1250#0",
+     "size": 1,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "7e7534d945a077d666071f0b6bd33a6ba960b700c4d6547f46108b43f7be93af"
+     ]
+    },
+    {
+     "spend": "e3265e7afdaf5261#0",
+     "size": 156,
+     "candidate_payments": null,
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "2db04f2477ab38cd#0",
+     "size": 0,
+     "candidate_payments": [],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "feff27614a89dfb2#0",
+     "size": 199,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "54c56c9a9cc9af4ec9546b439f9d01298a449ebe89d9bf020067dba858989008",
+      "2e47dc0e959f3a518cfe5cd12d5db79ba2a7ae1f3ac7652ccdf8440407295e42",
+      "084f3dd6415af341ee52bdb6d1020a15d9ed17e3cc0e95ee8d103ed3cc667e97",
+      "c10faa4003ba33db73f7ba8e0445d656de3a5db5154ed51212093d26ac512b01",
+      "4a5012dc582c18c92f429ce59ff3078fcc1b0c3e1c07724e44c5b4763fe31d03",
+      "a5f09e6345ddb87da81aa40a2b0b8c12f3b37f32870266c44155d7ef28dd37eb",
+      "4fdf8e1a060cea631d3b993f79490eab7f1a355e526eb523b3df44a47467537a",
+      "baeb41a5e65a814940e2a20a1bd7ce734227de213023580ccbd3f5e06bc15385",
+      "39b21c95055455e8f9bddea5d12982e46e80fa489b0bca16f72f2bb83586fca7",
+      "819d7ca7b46108cc721754ef2904acecf5bb9188b80599e9090b20bb257e8454",
+      "b1eedaffcc3d5506a17a4340f9c08feffa1b1bf13879399bd50e00978b7199cd",
+      "cdaaac43936aa40cacc66a576518093d07dbf924a6048457861e02ec39235bc0",
+      "364e433ff7c882f4202cc8284c717095bcc99ae80f0c8a896d21f4cda185cc8e",
+      "4c41d9c0f07534feeacc110e4f73fd941391f9b9dbc799b0121b28004e6f5a94",
+      "d9bc1d97e0f3a7ef8f8b2b83022bc32021615022409a8a78909ff4976a8a43ef",
+      "d3f21dcc2be88b4675fa6dd891fde85ce69bae29f652d00837b4000bd1c51f86",
+      "334de73d60c290d00994940e82458cc89f7a7dafb43adc4fc7af3626f9495568",
+      "7e0ab2ed31b1c27e976699cc6ed5d1bfe585552fac954ab592c9357d34accd78",
+      "9cb471a55349da4804673b757ff2e341810d2e304bcb6b2263db01fcaa7c314b",
+      "cfa6cf3e53e6d093db87872d336b1a45282ee0bc04a1bde44806aa81e65150b5"
+     ]
+    },
+    {
+     "spend": "ffafadd62351b462#1",
+     "size": 199,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "54c56c9a9cc9af4ec9546b439f9d01298a449ebe89d9bf020067dba858989008",
+      "2e47dc0e959f3a518cfe5cd12d5db79ba2a7ae1f3ac7652ccdf8440407295e42",
+      "084f3dd6415af341ee52bdb6d1020a15d9ed17e3cc0e95ee8d103ed3cc667e97",
+      "c10faa4003ba33db73f7ba8e0445d656de3a5db5154ed51212093d26ac512b01",
+      "4a5012dc582c18c92f429ce59ff3078fcc1b0c3e1c07724e44c5b4763fe31d03",
+      "a5f09e6345ddb87da81aa40a2b0b8c12f3b37f32870266c44155d7ef28dd37eb",
+      "4fdf8e1a060cea631d3b993f79490eab7f1a355e526eb523b3df44a47467537a",
+      "baeb41a5e65a814940e2a20a1bd7ce734227de213023580ccbd3f5e06bc15385",
+      "39b21c95055455e8f9bddea5d12982e46e80fa489b0bca16f72f2bb83586fca7",
+      "819d7ca7b46108cc721754ef2904acecf5bb9188b80599e9090b20bb257e8454",
+      "b1eedaffcc3d5506a17a4340f9c08feffa1b1bf13879399bd50e00978b7199cd",
+      "cdaaac43936aa40cacc66a576518093d07dbf924a6048457861e02ec39235bc0",
+      "364e433ff7c882f4202cc8284c717095bcc99ae80f0c8a896d21f4cda185cc8e",
+      "4c41d9c0f07534feeacc110e4f73fd941391f9b9dbc799b0121b28004e6f5a94",
+      "d9bc1d97e0f3a7ef8f8b2b83022bc32021615022409a8a78909ff4976a8a43ef",
+      "d3f21dcc2be88b4675fa6dd891fde85ce69bae29f652d00837b4000bd1c51f86",
+      "334de73d60c290d00994940e82458cc89f7a7dafb43adc4fc7af3626f9495568",
+      "7e0ab2ed31b1c27e976699cc6ed5d1bfe585552fac954ab592c9357d34accd78",
+      "9cb471a55349da4804673b757ff2e341810d2e304bcb6b2263db01fcaa7c314b",
+      "cfa6cf3e53e6d093db87872d336b1a45282ee0bc04a1bde44806aa81e65150b5"
+     ]
+    },
+    {
+     "spend": "93e6fcec493196cc#0",
+     "size": 199,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "54c56c9a9cc9af4ec9546b439f9d01298a449ebe89d9bf020067dba858989008",
+      "2e47dc0e959f3a518cfe5cd12d5db79ba2a7ae1f3ac7652ccdf8440407295e42",
+      "084f3dd6415af341ee52bdb6d1020a15d9ed17e3cc0e95ee8d103ed3cc667e97",
+      "c10faa4003ba33db73f7ba8e0445d656de3a5db5154ed51212093d26ac512b01",
+      "4a5012dc582c18c92f429ce59ff3078fcc1b0c3e1c07724e44c5b4763fe31d03",
+      "a5f09e6345ddb87da81aa40a2b0b8c12f3b37f32870266c44155d7ef28dd37eb",
+      "4fdf8e1a060cea631d3b993f79490eab7f1a355e526eb523b3df44a47467537a",
+      "baeb41a5e65a814940e2a20a1bd7ce734227de213023580ccbd3f5e06bc15385",
+      "39b21c95055455e8f9bddea5d12982e46e80fa489b0bca16f72f2bb83586fca7",
+      "819d7ca7b46108cc721754ef2904acecf5bb9188b80599e9090b20bb257e8454",
+      "b1eedaffcc3d5506a17a4340f9c08feffa1b1bf13879399bd50e00978b7199cd",
+      "cdaaac43936aa40cacc66a576518093d07dbf924a6048457861e02ec39235bc0",
+      "364e433ff7c882f4202cc8284c717095bcc99ae80f0c8a896d21f4cda185cc8e",
+      "4c41d9c0f07534feeacc110e4f73fd941391f9b9dbc799b0121b28004e6f5a94",
+      "d9bc1d97e0f3a7ef8f8b2b83022bc32021615022409a8a78909ff4976a8a43ef",
+      "d3f21dcc2be88b4675fa6dd891fde85ce69bae29f652d00837b4000bd1c51f86",
+      "334de73d60c290d00994940e82458cc89f7a7dafb43adc4fc7af3626f9495568",
+      "7e0ab2ed31b1c27e976699cc6ed5d1bfe585552fac954ab592c9357d34accd78",
+      "9cb471a55349da4804673b757ff2e341810d2e304bcb6b2263db01fcaa7c314b",
+      "cfa6cf3e53e6d093db87872d336b1a45282ee0bc04a1bde44806aa81e65150b5"
+     ]
+    },
+    {
+     "spend": "3a63fe89b588edbc#0",
+     "size": 1,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "b9126cea472fc3b47767e9c34fdfbcf9dbf9fb74f48bc98205567ef4031d76d8"
+     ]
+    },
+    {
+     "spend": "af16398b1e112340#0",
+     "size": 82,
+     "candidate_payments": null,
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "fe7ad2f1ee306b36#0",
+     "size": 1,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "ee16ca5a0549ae397cc251aa05ee7c395d0cd9e4795972a89d1907e26d1e121d"
+     ]
+    },
+    {
+     "spend": "b6385b0ad2083b89#0",
+     "size": 2,
+     "candidate_payments": [
+      "2583a542ae042123"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "87f09d84cf353b32#0",
+     "size": 156,
+     "candidate_payments": null,
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "fd07236dde66c98c#0",
+     "size": 164,
+     "candidate_payments": null,
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "a0b2d94ecf047314#0",
+     "size": 0,
+     "candidate_payments": [],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "0b0a9009612685ad#0",
+     "size": 164,
+     "candidate_payments": null,
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "850d2c9d9f71ad1f#0",
+     "size": 1,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "57670d2ffee2fd5e5c2b12ecd24c91c66bbd6a3c823647d0dde63f075134151e"
+     ]
+    },
+    {
+     "spend": "775057059a30e089#0",
+     "size": 0,
+     "candidate_payments": [],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "04a3418db26c76d1#0",
+     "size": 2,
+     "candidate_payments": [
+      "cf1e4280099c52de"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "4c4e6801e16d222f#0",
+     "size": 0,
+     "candidate_payments": [],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "f865d00ba3dce063#0",
+     "size": 156,
+     "candidate_payments": null,
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "0287785f929554ba#0",
+     "size": 0,
+     "candidate_payments": [],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "551a35e9300939e2#1",
+     "size": 158,
+     "candidate_payments": null,
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "fbfaf3fa3c525325#0",
+     "size": 0,
+     "candidate_payments": [],
+     "candidate_public_notes": []
+    }
+   ],
+   "note": "size counts notes: two outputs per candidate payment, plus public notes. The paired set needs the other output spent too (it can miss the truth); the sound set always holds the truth",
+   "inputs": {
+    "payments": 500,
+    "spends_evaluated": 100,
+    "volume_per_epoch": 100
+   }
+  },
+  "pinned_payments_all_epochs": {
+   "evaluated": 500,
+   "pinned": 11,
+   "pair_scores": {
+    "pinned_scored": 11,
+    "right": 9,
+    "false_positives": 2,
+    "unscorable": 0
+   },
+   "spend_level_score": {
+    "matches_made": 22,
+    "right": 19,
+    "false_positives": 3,
+    "unscorable": 0,
+    "precision": 0.8636363636363636,
+    "false_positive_rate": 0.13636363636363635,
+    "random_guess_precision": 0.0015880058562985392,
+    "random_guess_precision_empirical": 0.0
+   },
+   "false_positive_rate": 0.18181818181818182,
+   "inputs": {
+    "payments": 500,
+    "volume_per_epoch": 100
+   }
+  },
+  "change_chain": {
+   "edges_followed": 10,
+   "edges_right": 10,
+   "edges_false_positive": 0,
+   "observed_chain_length_histogram_hops": {
+    "1": 10
+   },
+   "true_chain_length_histogram_hops_for_the_same_payments": {
+    "0": 349,
+    "1": 128,
+    "2": 23
+   },
+   "false_positive_rate": 0.0,
+   "note": "an edge is followed only when exactly one spend of a pinned payment's pair is in the payer's city; the chain follows only payments evaluated (sampled), so observed lengths are LOWER BOUNDS",
+   "inputs": {
+    "payments": 500,
+    "evaluated": 500,
+    "volume_per_epoch": 100
+   }
+  },
+  "public_notes_followed": {
+   "by_kind": {
+    "coinbase": {
+     "followed": 0,
+     "unique_direct": 0,
+     "right": 0,
+     "false_positives": 0,
+     "no_direct_candidate": 3,
+     "ambiguous": 61,
+     "false_positive_rate": null
+    },
+    "release": {
+     "followed": 15,
+     "unique_direct": 15,
+     "right": 15,
+     "false_positives": 0,
+     "no_direct_candidate": 19,
+     "ambiguous": 0,
+     "false_positive_rate": 0.0
+    },
+    "foundation": {
+     "followed": 0,
+     "unique_direct": 0,
+     "right": 0,
+     "false_positives": 0,
+     "no_direct_candidate": 2,
+     "ambiguous": 0,
+     "false_positive_rate": null
+    }
+   },
+   "false_positive_rate": 0.0,
+   "note": "direct: the spend of age >= 1 whose amount interval holds the note's public amount",
+   "inputs": {
+    "public_notes_in_chain": 350,
+    "public_notes_evaluated": 100,
+    "volume_per_epoch": 100
+   }
+  },
+  "releases_followed_past_the_sweep": {
+   "releases_matched_past_a_sweep": 0,
+   "right": 0,
+   "false_positives": 0,
+   "false_positive_rate": null,
+   "note": "L2: a release with no direct spend whose value (less a fee floor) reappears as exactly one pair of later spends; zero when the profile has no age-0 sweeps",
+   "inputs": {
+    "public_notes_in_chain": 350,
+    "public_notes_evaluated": 100,
+    "volume_per_epoch": 100
+   }
+  },
+  "histograms": {
+   "cities": {
+    "25114": 5,
+    "18698": 5,
+    "24636": 4,
+    "448": 3,
+    "27564": 3,
+    "3743": 3,
+    "20546": 3,
+    "24712": 3,
+    "24897": 3,
+    "2400": 3,
+    "24075": 3,
+    "27324": 3,
+    "14837": 3,
+    "22522": 3,
+    "28094": 3,
+    "900": 3,
+    "5067": 3,
+    "20820": 3,
+    "18907": 3,
+    "27579": 3,
+    "17928": 3,
+    "16971": 3,
+    "5237": 3,
+    "3553": 3,
+    "22731": 3,
+    "22343": 3,
+    "26558": 3,
+    "13457": 3,
+    "26111": 3,
+    "27715": 3
+   },
+   "cities_distinct": 355,
+   "root_ages_blocks": {
+    "1": 161,
+    "2": 149,
+    "3": 97,
+    "older than the range read": 93
+   },
+   "false_positive_rate": "not applicable: a count of public fields, no join",
+   "inputs": {
+    "payments": 500,
+    "spends": 522
+   }
+  },
+  "controls": {
+   "oracle": {
+    "matches_made": 26,
+    "right": 26,
+    "false_positives": 0,
+    "unscorable": 0,
+    "precision": 1.0,
+    "false_positive_rate": 0.0,
+    "random_guess_precision": 0.0020953539668361436
+   },
+   "wrong": {
+    "matches_made": 26,
+    "right": 0,
+    "false_positives": 26,
+    "unscorable": 0,
+    "precision": 0.0,
+    "false_positive_rate": 1.0,
+    "random_guess_precision": 0.0020953539668361436
+   },
+   "false_positive_rate": "the oracle must score 100 %, the deliberately wrong set about 0 %"
+  }
+ }
+}

@@ -1,0 +1,3 @@
+timestamp = 1789711200
+AggoraCoin fixture text for the anchor check, not a genesis.
+It names no instant.

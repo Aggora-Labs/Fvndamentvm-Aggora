@@ -1,0 +1,49 @@
+// Copyright 2022 The Tari Project
+// SPDX-License-Identifier: BSD-3-Clause
+
+syntax = "proto3";
+
+import "types.proto";
+import "sidechain_feature.proto";
+
+package tari.types;
+
+// Story 2.6a (D-41): AGC's coinbase output, the only thing a miner chooses. The node derives the rest of the note
+// (amount = reward + fees - P, r = height, stamp = epoch_at_height(height)). A proto3 message cannot say "exactly
+// 32 bytes" or "a canonical field element", so the conversion into the node's type enforces both, by name.
+message AgcCoinbaseOutput {
+    // The note's owner key: a canonical BN254 scalar-field element (below r), 32 big-endian bytes.
+    bytes pk = 1;
+    // Exactly 32 bytes (D-17), content unconstrained. (A coinbase output's tag field stays 32 bytes: design.md section 3.4, mechanisms.md; D-234 shrinks a PAYMENT's tags.)
+    bytes tag_field = 2;
+}
+
+// Story 2.6a (D-41), Story 14.8 (D-234 section 2), Story 24.7a (D-901, D-904): one AGC payment under the pair key, 751 B on the wire (1,551 B with the handshake
+// trailer). `k`, the age and the two ciphertext digests are not sent, and the node derives none of them: there is no age and no `k` in a payment.
+message AgcPaymentTransaction {
+    // Public inputs: canonical field elements, 32 big-endian bytes each.
+    bytes root = 1;
+    uint32 epoch = 2;
+    // Story 24.7a: the age is gone (the circuit's `age` is no longer a public input); its number and name are never reused.
+    reserved 3;
+    reserved "age";
+    // At most 65,535 on the wire (a larger id is refused, never narrowed); the node rejects a city outside the roster (28,414).
+    uint32 city = 4;
+    uint64 fee = 5;
+    uint64 owed = 6;
+    bytes nullifier = 7;
+    bytes out0 = 8;
+    bytes out1 = 9;
+    // Exactly CT_LEN (40) bytes each, and exactly 4-byte view tags (D-904).
+    bytes ct0 = 10;
+    bytes tag0 = 11;
+    bytes ct1 = 12;
+    bytes tag1 = 13;
+    // The PLONK proof, exactly 512 bytes: the one legal encoding of `agc_plonk_verifier::Proof`.
+    bytes proof = 14;
+    // The ephemeral key `epk` moved into the trailer (Story 24.7a).
+    reserved 15;
+    reserved "epk";
+    // The handshake trailer: EMPTY (flag 0) or exactly 800 bytes (flag 1: the ephemeral key, 32 B, then the ML-KEM ciphertext, 768 B).
+    bytes trailer = 16;
+}

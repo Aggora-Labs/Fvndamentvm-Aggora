@@ -1,0 +1,42 @@
+{
+  "accepted": 220,
+  "agc_prover_pin": "0ec7044ce0a4af3e5fc01084762c430970e11808457e3caabf030e9e22c42ac6",
+  "checked": 665,
+  "circuit": "one",
+  "commit": "e8d5d597be394243ad09b1667a2f4b3b38f96c3e",
+  "count": 665,
+  "edges": 90,
+  "fee_at_floor": [
+    {
+      "fee": 671394,
+      "length": 751,
+      "name": "floor:edge:age_0",
+      "source": "generated"
+    },
+    {
+      "fee": 1386594,
+      "length": 1551,
+      "name": "floor:edge:trailer_flag_1",
+      "source": "generated"
+    }
+  ],
+  "jobs": 2,
+  "kinds": {
+    "NoWire": 288,
+    "OffRoster": 157,
+    "Wire": 222
+  },
+  "machine": {
+    "cpu": "Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz",
+    "hostname": "server"
+  },
+  "minimum": 200,
+  "requested": 665,
+  "seconds": 1575.0,
+  "seed": 1820,
+  "story": "18.20",
+  "test": "story_18_20_the_wallets_prover_proves_the_edge_statements",
+  "wire_expected": 220,
+  "wire_verified": 220,
+  "zk": "statistical"
+}

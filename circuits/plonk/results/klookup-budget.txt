@@ -1,0 +1,13 @@
+Story 17.26 (D-837 item 1, D-904): the budget of the k lookup. Measured 2026-12-08, main machine, Go 1.26.8, gnark v0.16.4, from baseline 211b8dfe.
+`[CANDIDATE]`; a count of constraints, not a soundness claim (I-9).
+
+Command: cd circuits/plonk && go test ./payment/ ./payment2/ -run Story1726 -count=1 -v
+Tests:   payment TestStory1726OneInputBudget, payment2 TestStory1726TwoInputBudget (test-only wrappers: TODAY's circuit plus one lookup per input, wired
+         to its Age and K; compiled with the builder Compile() uses; no commitment; no public input added; no key made from them).
+
+circuit     today    with lookup   public   constraints + public   limit (D-837)   margin
+one input   46,036   57,552        12       57,564                 65,536 (2^16)    7,972
+two inputs  82,349   105,381       17       105,398                131,072 (2^17)  25,674
+
+One lookup costs 11,516 constraints (14 permutations and the 13-bit decomposition). Two cost 23,032.
+The stop rule does not fire. These counts are BEFORE Story 17.26a's changes, which spend part of the margin (D-904 item 3 derives about 58,000 and 106,600).

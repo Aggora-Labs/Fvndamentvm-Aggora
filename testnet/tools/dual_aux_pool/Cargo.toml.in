@@ -1,0 +1,32 @@
+# Story 4.2: the stand-in for a merge-mining pool. This is a TEMPLATE: testnet/scripts/build_dual_aux_pool.sh replaces @TARI@
+# with the checkout of Tari v6.0.0 (toolchain/pins.env, TARI_COMMIT) and builds the result outside the repo, because the
+# driver has to speak to an UNMODIFIED Tari node with Tari's own gRPC messages (the AGC fork's differ: it dropped two header
+# fields), so it links Tari's crates, not the ones in node/. It is not part of AGC and is not a workspace member of node/.
+[package]
+name = "dual_aux_pool"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+minotari_app_grpc = { path = "@TARI@/applications/minotari_app_grpc" }
+minotari_node_grpc_client = { path = "@TARI@/clients/rust/base_node_grpc_client" }
+tari_common = { path = "@TARI@/common" }
+tari_common_types = { path = "@TARI@/base_layer/common_types" }
+tari_core = { path = "@TARI@/base_layer/core", default-features = false }
+tari_max_size = { path = "@TARI@/infrastructure/max_size" }
+tari_node_components = { path = "@TARI@/base_layer/node_components" }
+tari_transaction_components = { path = "@TARI@/base_layer/transaction_components" }
+tari_utilities = { version = "0.10" }
+tonic = { version = "0.13.1" }
+tokio = { version = "1.47", features = ["macros", "rt-multi-thread", "net", "time"] }
+anyhow = "1"
+borsh = "1.5.7"
+clap = { version = "4", features = ["derive"] }
+hex = "0.4.2"
+monero = { version = "0.21.0", features = ["serde"] }
+reqwest = { version = "0.12", features = ["json", "native-tls"] }
+serde_json = "1"
+sha2 = "0.10"

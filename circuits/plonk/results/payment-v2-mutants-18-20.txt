@@ -1,0 +1,607 @@
+== payment/constants_gen.go equals poseidon2/src/constants.rs
+== Rust vectors (and that testdata/cases.json and cases2.json are what they write)
+
+running 14 tests
+..............
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.82s
+
+== the mutation runner's own tests, the circuits' wire tables are complete (Story 24.7c), and every why-tagged assertion has its row, mutant and case (Story 18.20)
+----------------------------------------------------------------------
+Ran 29 tests in 17.140s
+
+OK
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.014s
+
+OK
+payment: the wire table is complete: 38 wires, 58 reads, 38 freed-wire mutants, 20 reads with a reason instead
+payment: covered in effect by removal mutants, with no freed-wire mutant (DW-2135): owedHolds.rem (2 reads), owedHolds.deficit (2 reads)
+payment2: the wire table is complete: 48 wires, 83 reads, 50 freed-wire mutants, 19 reads with a reason instead
+payment2: covered in effect by removal mutants, with no freed-wire mutant (DW-2135): owedHolds.rem (2 reads), owedHolds.deficit (2 reads)
+payment: the census is complete: 29 tagged assertions, each with its row, its mutant and what kills it; 3 survivor(s) settled by a pair mutant, 0 not separable; written testnet/results/story-18-20/assertions-one.tsv
+payment2: the census is complete: 36 tagged assertions, each with its row, its mutant and what kills it; 6 survivor(s) settled by a pair mutant, 1 not separable; written testnet/results/story-18-20/assertions-two.tsv
+== go vet
+== the cheating prover (Story 18.20 criterion 4): false witnesses through a patched SCRATCH copy of gnark; the vendored tree is checked unchanged
+built the cheating prover in the patched scratch copy: /tmp/agc-cheat-build.AQtiUl/agc-cheat (sha256 53b9ea9909606e724790cfc7074da52ffd5ae1b248761c5b1a08ffcd475a1191); the copy's vendor tree is dc3727eef8cb043e4fc06ca42f22edceb8f78d6c9e68c8df258540349f2daa93, the repository's is still c12217e413b380ade5bb94c49a720c7398c170f3bcb95f4e4d08533301c4d92f
+one valid: 0 unsatisfied, 0 quotient coefficients dropped, gnark accept
+one epoch_above_u32: 1 unsatisfied, 65530 quotient coefficients dropped, gnark refuse
+one city_65536: 1 unsatisfied, 65530 quotient coefficients dropped, gnark refuse
+one note_outside_the_tree: 1 unsatisfied, 65530 quotient coefficients dropped, gnark refuse
+one wrong_nullifier: 1 unsatisfied, 65530 quotient coefficients dropped, gnark refuse
+one age_one_below: 1 unsatisfied, 65530 quotient coefficients dropped, gnark refuse
+one k_of_another_age: 1 unsatisfied, 65530 quotient coefficients dropped, gnark refuse
+one k_plus_1: 1 unsatisfied, 65530 quotient coefficients dropped, gnark refuse
+one age_8192_has_no_leaf: 2 unsatisfied, 65530 quotient coefficients dropped, gnark refuse
+one overpaid_owed: 1 unsatisfied, 65530 quotient coefficients dropped, gnark refuse
+one k_above_the_scale_zero_note: 2 unsatisfied, 65530 quotient coefficients dropped, gnark refuse
+one value_created: 1 unsatisfied, 65530 quotient coefficients dropped, gnark refuse
+one wrong_out0: 1 unsatisfied, 65530 quotient coefficients dropped, gnark refuse
+one wrong_out1: 1 unsatisfied, 65530 quotient coefficients dropped, gnark refuse
+one digest0_plus_1: 1 unsatisfied, 65530 quotient coefficients dropped, gnark refuse
+one digest1_plus_1: 1 unsatisfied, 65530 quotient coefficients dropped, gnark refuse
+wrote forced-one.tsv and cheat-one.log (16 proofs: the control and 15 forced) to /tmp/agc-cheat.LrZJi8
+two valid: 0 unsatisfied, 0 quotient coefficients dropped, gnark accept
+two epoch_above_u32: 1 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two city_a_65536: 1 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two city_b_65536: 1 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two wrong_path_a: 1 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two wrong_path_b: 1 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two wrong_nullifier_a: 1 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two wrong_nullifier_b: 1 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two age_a_one_below: 1 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two age_b_one_below: 1 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two k_a_of_another_age: 1 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two k_b_of_another_age: 1 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two k_a_plus_1: 1 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two k_b_plus_1: 1 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two age_a_wraps_modulo_p: 2 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two age_b_wraps_modulo_p: 2 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two owed_a_plus_1: 1 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two owed_b_plus_1: 1 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two k_a_above_the_scale_zero_note: 2 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two k_b_above_the_scale_zero_note: 2 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two equal_commitments_at_different_indices: 1 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two the_same_note_twice: 2 unsatisfied, 131064 quotient coefficients dropped, gnark refuse
+two value_created: 1 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two wrong_out0: 1 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two wrong_out1: 1 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two digest0_plus_1: 1 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+two digest1_plus_1: 1 unsatisfied, 131066 quotient coefficients dropped, gnark refuse
+wrote forced-two.tsv and cheat-two.log (27 proofs: the control and 26 forced) to /tmp/agc-cheat.LrZJi8
+forced-proofs.tsv: 43 rows, 0 findings, 0 tool failures
+the repository's vendored tree is unchanged: c12217e413b380ade5bb94c49a720c7398c170f3bcb95f4e4d08533301c4d92f
+AGC_CHEAT_DIR=/tmp/agc-cheat.LrZJi8
+== go test (-mod=vendor, no network)
+ok  	agc.local/plonk/cmd/agc-cheat	0.174s
+?   	agc.local/plonk/cmd/agc-plonk	[no test files]
+ok  	agc.local/plonk/cmd/agc-plonk-oracle	0.137s
+ok  	agc.local/plonk/cmd/agc-prove-v2	101.357s
+ok  	agc.local/plonk/cmd/agc_prover	210.407s
+ok  	agc.local/plonk/keys	289.411s
+ok  	agc.local/plonk/payment	112.489s
+ok  	agc.local/plonk/payment2	90.465s
+ok  	agc.local/plonk/srs	6.713s
+== real proofs of both circuits under the REAL keys, with the Rust verifier (Story 24.7a; the Go side, cmd/agc-prove-v2 and agc_prover, ran in go test above)
+
+running 4 tests
+....
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+== the cheating prover's proofs refused by the Rust verifier under the pinned keys, by name (Story 18.20 criterion 4; AGC_CHEAT_DIR from above)
+
+running 1 test
+.
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
+
+== mutation suite (one-input circuit, payment/; Story 17.26a, the running suite since Story 24.7a)
+baseline: the unmutated payment package's tests pass; running 137 mutants
+  killed             range check on Epoch removed
+  killed             range check on K removed
+  killed             range check on City removed
+  killed             city bound 2^17
+  killed             city bound 2^15
+  killed             range check on Fee removed
+  killed             range check on Owed removed
+  killed             range check on Amount removed
+  killed             range check on V0 removed
+  killed             range check on V1 removed
+  killed             range check on Stamp removed
+  killed             range check on the Cipher0 bytes removed
+  killed             range check on the Tag0 bytes removed
+  killed             range check on the Cipher1 bytes removed
+  killed             range check on the Tag1 bytes removed
+  killed             range check on the remainder removed
+  killed             k <= 2^64 removed
+  killed             k <= 2^65 (the bound weakened)
+  killed             conservation removed
+  killed             conservation without the fee
+  killed             conservation without owed
+  killed             conservation without slot 0's value
+  killed             conservation without slot 1's value
+  killed             out0 assertion removed
+  killed             out1 assertion removed
+  killed             digest0 assertion removed
+  killed             digest1 assertion removed
+  killed             slot 1 bound to the spender's key
+  killed             out0 stamped with the input's stamp
+  killed             slot 1's digest over slot 0's bytes
+  killed             the public inputs in another order
+  killed             a public input made private
+  killed             membership removed
+  killed             nullifier assertion removed
+  killed             age assertion removed
+  killed             k lookup removed
+  killed             owed check removed
+  killed             owed equation assertion removed
+  killed             index range weakened to 41 bits
+  killed             nullifier without r (the old statement's)
+  killed             nullifier hashed without its tag
+  killed             nullifier from pk, not sk
+  killed             input note without its stamp
+  killed             input note without its amount
+  killed             owed rounded down
+  killed             no remainder in the owed equation
+  killed             deficit ignores k
+  killed             owed equation drops the amount
+  killed             remainder hint rounds down
+  killed             demurrage scale 2^63
+  killed             merkle path ignores the index
+  killed             merkle path bit convention inverted
+  killed             merkle path reads the index most significant bit first
+  killed             tree walk stops one level early
+  killed             digest ignores the view tag
+  killed             digest ignores the ciphertext
+  killed             slot 0's digest ignores the trailer hash
+  killed             slot 0's digest ignores the blob length
+  killed             slot 1's digest ignores the blob length
+  killed             slot 0's digest with another tag
+  killed             slot 1's digest with another tag
+  killed             packing words of 30 bytes
+  killed             node hash with the nullifier tag
+  killed             the node tag changed
+  killed             the nullifier tag changed
+  killed             the ciphertext tag changed
+  killed             sponge without its length in the capacity
+  killed             sponge skips a rate lane
+  killed             sponge takes the wrong output lane
+  killed             s-box x^4
+  killed             one fewer full round at the end
+  killed             a round constant changed where it is read
+  killed             the diagonal changed
+  killed             M_E changed
+  killed             a digit of the constants file changed
+  killed             attack: the nullifier takes a free r
+  killed             attack: the lookup takes a free age
+  killed             attack: the demurrage check takes a free k
+  killed             attack: the nullifier's r may be slot 0's (crossed r)
+  killed             attack: sk free at nullifier
+  killed             attack: amount free at commitment
+  killed             attack: amount free at demurrage
+  killed             attack: owed free at demurrage
+  killed             attack: stamp free at commitment
+  killed             attack: stamp free at age
+  killed             attack: epoch free at age
+  killed             attack: r free at commitment
+  killed             attack: cin free at walk
+  killed             attack: cin free at nullifier
+  killed             attack: age free at equation
+  killed             attack: k free at lookup
+  killed             attack: path free at walk_select
+  killed             attack: path free at walk_sum
+  killed             attack: node free at walk_select
+  killed             attack: node free at walk_sum
+  killed             attack: left free at walk_sum
+  killed             attack: left free at walk_hash
+  killed             attack: kpath free at kwalk_select
+  killed             attack: kpath free at kwalk_sum
+  killed             attack: knode free at kwalk_select
+  killed             attack: knode free at kwalk_sum
+  killed             attack: kleft free at kwalk_sum
+  killed             attack: kleft free at kwalk_hash
+  killed             attack: sk free at key
+  killed             attack: pk free at commitment
+  killed             attack: amount free at conservation
+  killed             attack: owed free at conservation
+  killed             attack: v0 free at conservation
+  killed             attack: v1 free at conservation
+  killed             attack: fee free at conservation
+  killed             attack: epoch free at out0
+  killed             attack: epoch free at out1
+  killed             attack: v0 free at out0
+  killed             attack: v1 free at out1
+  killed             k lookup removed (no equality with the root)
+  killed             k lookup: the age's 13-bit check removed
+  killed             k lookup: the age's check weakened to 14 bits
+  killed             k lookup: the path taken from a second free index
+  killed             k lookup: the tree's node hash with TAG_NODE
+  killed             k lookup: the tree's leaf hash with TAG_NODE
+  killed             k lookup: the leaf does not bind the age
+  killed             k lookup: the leaf does not bind k
+  killed             k lookup: path bit convention inverted
+  killed             pair: range check on K removed, with the k lookup removed
+  killed             pair: range check on Owed removed, with conservation removed
+  killed             pair: the deficit bound weakened to 66 bits, with the range check on K and the k lookup removed
+  killed             census: a why tag removed (the epoch's range check)
+  killed             census: the fee's row deleted from the table
+  killed             census: an InvZeroHint brought in (IsZero of the fee, a value nothing reads)
+  killed             census: a second decomposition of the fee (one more nBits, the line's tag and row kept)
+  killed             census: the city's bits asked of the hint and never checked
+  killed             census: a production caller of SubstituteRemainderHint
+  killed             census: slot 1's note bound by nothing (Pk1, R1 and Out1 free), for the single-wire sweep
+  killed             census: slot 1's note bound by nothing (Pk1, R1 and Out1 free), for the joint freedom search
+  killed             census: an over-constraint, bit 11 of the age equal to bit 12 (refuses the honest ages 2,048 to 6,143)
+  killed             range checks through std/rangecheck (adds a commitment)
+  PASS               no-op edit (the runner's own control)
+  range check on Epoch removed: red in TestStory1726aCases, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on K removed: red in TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on City removed: red in TestStory1726aCases, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  city bound 2^17: red in TestStory1726aCases, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on Fee removed: red in TestStory1726aCases, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on Owed removed: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on Amount removed: red in TestStory1726aCases, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on V0 removed: red in TestStory1726aCases, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on V1 removed: red in TestStory1726aCases, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on Stamp removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on the Cipher0 bytes removed: red in TestStory1726aByteRange, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on the Tag0 bytes removed: red in TestStory1726aByteRange, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on the Cipher1 bytes removed: red in TestStory1726aByteRange, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on the Tag1 bytes removed: red in TestStory1726aByteRange, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on the remainder removed: red in TestStory1726aRemainderIsEnforcedByTheCircuitNotTheHint, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  k <= 2^64 removed: red in TestStory1726aTheOwedRuleRefusesAKAboveTheScale, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  k <= 2^65 (the bound weakened): red in TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  conservation removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1820TheAssertionCensus, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  out0 assertion removed: red in TestStory1726aAChangeToAnotherKeyIsAccepted, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1820TheAssertionCensus, TestStory1820TheJointFreedomIsTheCommittedList, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  out1 assertion removed: red in TestStory1726aAChangeToAnotherKeyIsAccepted, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1820TheAssertionCensus, TestStory1820TheJointFreedomIsTheCommittedList, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  digest0 assertion removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheTrailerHashIsBoundBySlotZero, TestStory1820TheAssertionCensus, TestStory1820TheSingleWireSweepOnTheEdgeCases
+  digest1 assertion removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheTrailerHashIsBoundBySlotZero, TestStory1820TheAssertionCensus, TestStory1820TheSingleWireSweepOnTheEdgeCases
+  the public inputs in another order: red in TestStory1726aPublicInputsOrder
+  a public input made private: red in TestStory1726aBudgets, TestStory1726aPublicInputsOrder
+  membership removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1820TheAssertionCensus, TestStory1820TheJointFreedomIsTheCommittedList, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  nullifier assertion removed: red in TestStory1726aAFreeRInTheNullifierIsRefused, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1820TheAssertionCensus, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  age assertion removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1820TheAssertionCensus, TestStory247cEveryFreedWireIsRefused
+  k lookup removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  owed check removed: red in TestStory1726aCases, TestStory1726aRemainderIsEnforcedByTheCircuitNotTheHint, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  owed equation assertion removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1820TheAssertionCensus, TestStory247cEveryFreedWireIsRefused
+  index range weakened to 41 bits: red in TestStory1726aCases, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  attack: the nullifier takes a free r: red in TestStory1726aAFreeRInTheNullifierIsRefused, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  attack: the lookup takes a free age: red in TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  attack: the demurrage check takes a free k: red in TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  attack: the nullifier's r may be slot 0's (crossed r): red in TestStory1726aAFreeRInTheNullifierIsRefused, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  attack: sk free at nullifier: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: amount free at commitment: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: amount free at demurrage: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: owed free at demurrage: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: stamp free at commitment: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: stamp free at age: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: epoch free at age: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: r free at commitment: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: cin free at walk: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: cin free at nullifier: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: age free at equation: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: k free at lookup: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: path free at walk_select: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: path free at walk_sum: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: node free at walk_select: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: node free at walk_sum: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: left free at walk_sum: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: left free at walk_hash: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: kpath free at kwalk_select: red in TestStory1726OneDecompositionAndNoSecondIndex, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: kpath free at kwalk_sum: red in TestStory1726OneDecompositionAndNoSecondIndex, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: knode free at kwalk_select: red in TestStory1726OneDecompositionAndNoSecondIndex, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: knode free at kwalk_sum: red in TestStory1726OneDecompositionAndNoSecondIndex, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: kleft free at kwalk_sum: red in TestStory1726OneDecompositionAndNoSecondIndex, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: kleft free at kwalk_hash: red in TestStory1726OneDecompositionAndNoSecondIndex, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: sk free at key: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: pk free at commitment: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: amount free at conservation: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: owed free at conservation: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: v0 free at conservation: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: v1 free at conservation: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: fee free at conservation: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: epoch free at out0: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: epoch free at out1: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: v0 free at out0: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: v1 free at out1: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  k lookup removed (no equality with the root): red in TestStory1726LookupAcceptsOnlyTheTablesEntry, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1820TheAssertionCensus, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  k lookup: the age's 13-bit check removed: red in TestStory1726AgeWiderThan13BitsIsRefused, TestStory1726OneDecompositionAndNoSecondIndex, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  k lookup: the age's check weakened to 14 bits: red in TestStory1726AgeWiderThan13BitsIsRefused, TestStory1726OneDecompositionAndNoSecondIndex, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  k lookup: the path taken from a second free index: red in TestStory1726OneDecompositionAndNoSecondIndex, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  k lookup: the tree's node hash with TAG_NODE: red in TestStory1726AgeWiderThan13BitsIsRefused, TestStory1726LookupAcceptsOnlyTheTablesEntry, TestStory1726OneDecompositionAndNoSecondIndex, TestStory1726RootFromTheTableThroughTheGadget, TestStory1726aAChangeToAnotherKeyIsAccepted, TestStory1726aAFreeRInTheNullifierIsRefused, TestStory1726aByteRange, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aRemainderIsEnforcedByTheCircuitNotTheHint, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1726aTheTrailerHashIsBoundBySlotZero, TestStory1820AnOwedOfAnotherRemainderIsRefused, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheJointFreedomIsTheCommittedList, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  k lookup: the tree's leaf hash with TAG_NODE: red in TestStory1726AgeWiderThan13BitsIsRefused, TestStory1726LookupAcceptsOnlyTheTablesEntry, TestStory1726OneDecompositionAndNoSecondIndex, TestStory1726RootFromTheTableThroughTheGadget, TestStory1726aAChangeToAnotherKeyIsAccepted, TestStory1726aAFreeRInTheNullifierIsRefused, TestStory1726aByteRange, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aRemainderIsEnforcedByTheCircuitNotTheHint, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1726aTheTrailerHashIsBoundBySlotZero, TestStory1820AnOwedOfAnotherRemainderIsRefused, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheJointFreedomIsTheCommittedList, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  k lookup: the leaf does not bind the age: red in TestStory1726AgeWiderThan13BitsIsRefused, TestStory1726LookupAcceptsOnlyTheTablesEntry, TestStory1726OneDecompositionAndNoSecondIndex, TestStory1726RootFromTheTableThroughTheGadget, TestStory1726aAChangeToAnotherKeyIsAccepted, TestStory1726aAFreeRInTheNullifierIsRefused, TestStory1726aByteRange, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aRemainderIsEnforcedByTheCircuitNotTheHint, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1726aTheTrailerHashIsBoundBySlotZero, TestStory1820AnOwedOfAnotherRemainderIsRefused, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheJointFreedomIsTheCommittedList, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  k lookup: the leaf does not bind k: red in TestStory1726AgeWiderThan13BitsIsRefused, TestStory1726LookupAcceptsOnlyTheTablesEntry, TestStory1726RootFromTheTableThroughTheGadget, TestStory1726aAChangeToAnotherKeyIsAccepted, TestStory1726aAFreeRInTheNullifierIsRefused, TestStory1726aByteRange, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aRemainderIsEnforcedByTheCircuitNotTheHint, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1726aTheTrailerHashIsBoundBySlotZero, TestStory1820AnOwedOfAnotherRemainderIsRefused, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheJointFreedomIsTheCommittedList, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  k lookup: path bit convention inverted: red in TestStory1726AgeWiderThan13BitsIsRefused, TestStory1726LookupAcceptsOnlyTheTablesEntry, TestStory1726OneDecompositionAndNoSecondIndex, TestStory1726aAChangeToAnotherKeyIsAccepted, TestStory1726aAFreeRInTheNullifierIsRefused, TestStory1726aByteRange, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aRemainderIsEnforcedByTheCircuitNotTheHint, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1726aTheTrailerHashIsBoundBySlotZero, TestStory1820AnOwedOfAnotherRemainderIsRefused, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheJointFreedomIsTheCommittedList, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  pair: range check on K removed, with the k lookup removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  pair: range check on Owed removed, with conservation removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1820AnOwedOfAnotherRemainderIsRefused, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  pair: the deficit bound weakened to 66 bits, with the range check on K and the k lookup removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1820ADeficitAbove2To65IsRefused, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  census: a why tag removed (the epoch's range check): red in TestStory1820TheAssertionCensus
+  census: the fee's row deleted from the table: red in TestStory1820TheAssertionCensus
+  census: an InvZeroHint brought in (IsZero of the fee, a value nothing reads): red in TestStory1820TheHintCensus
+  census: a second decomposition of the fee (one more nBits, the line's tag and row kept): red in TestStory1820TheHintCensus
+  census: the city's bits asked of the hint and never checked: red in TestStory1726aCases, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus
+  census: a production caller of SubstituteRemainderHint: red in TestStory1820SubstituteRemainderHintHasNoProductionCaller
+  census: slot 1's note bound by nothing (Pk1, R1 and Out1 free), for the single-wire sweep: red in TestStory1726aAChangeToAnotherKeyIsAccepted, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1820TheAssertionCensus, TestStory1820TheJointFreedomIsTheCommittedList, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  census: slot 1's note bound by nothing (Pk1, R1 and Out1 free), for the joint freedom search: red in TestStory1726aAChangeToAnotherKeyIsAccepted, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1820TheAssertionCensus, TestStory1820TheJointFreedomIsTheCommittedList, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  census: an over-constraint, bit 11 of the age equal to bit 12 (refuses the honest ages 2,048 to 6,143): red in TestStory1820CompletenessOverTheDomainThroughTheSolver, TestStory1820TheSingleWireSweepOnTheEdgeCases
+  range checks through std/rangecheck (adds a commitment): red in TestNoCommitmentImports, TestStory1726AgeWiderThan13BitsIsRefused, TestStory1726LookupAcceptsOnlyTheTablesEntry, TestStory1726OneDecompositionAndNoSecondIndex, TestStory1726aAChangeToAnotherKeyIsAccepted, TestStory1726aAFreeRInTheNullifierIsRefused, TestStory1726aBudgets, TestStory1726aByteRange, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aNoCommitments, TestStory1726aPublicInputsOrder, TestStory1726aRemainderIsEnforcedByTheCircuitNotTheHint, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1726aTheHashAndTreeGiveRustsAnswers, TestStory1726aTheOwedRuleRefusesAKAboveTheScale, TestStory1726aTheTrailerHashIsBoundBySlotZero, TestStory1820ADeficitAbove2To65IsRefused, TestStory1820AnOwedOfAnotherRemainderIsRefused, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory1820TheJointFreedomIsTheCommittedList, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247aTheNullifierKnownAnswerEqualsRusts, TestStory247cEveryFreedWireIsRefused
+
+136 of 137 mutants killed; 1 expected survivor(s)
+every listed change is noticed by the tests
+== mutation suite (two-input circuit, payment2/; Story 17.26a, the running suite since Story 24.7a)
+baseline: the unmutated payment2 package's tests pass; running 164 mutants
+  killed             range check on Epoch removed
+  killed             range check on KA removed
+  killed             range check on CityA removed
+  killed             range check on OwedA removed
+  killed             range check on AmountA removed
+  killed             range check on StampA removed
+  killed             range check on KB removed
+  killed             range check on CityB removed
+  killed             range check on OwedB removed
+  killed             range check on AmountB removed
+  killed             range check on StampB removed
+  killed             range checks on OwedA and OwedB both removed
+  killed             range check on Fee removed
+  killed             range check on V0 removed
+  killed             range check on V1 removed
+  killed             range check on the Cipher0 bytes removed
+  killed             range check on the Tag0 bytes removed
+  killed             range check on the Cipher1 bytes removed
+  killed             range check on the Tag1 bytes removed
+  killed             range check on the remainder removed
+  killed             k <= 2^64 removed
+  killed             k <= 2^65 (the bound weakened)
+  killed             nullifiers may be equal (distinctness removed)
+  killed             leaf indices may be equal (distinctness removed)
+  killed             conservation removed
+  killed             conservation without input A's amount
+  killed             conservation without input B's amount
+  killed             conservation without owed A
+  killed             conservation without owed B
+  killed             conservation without the fee
+  killed             conservation without slot 0's value
+  killed             conservation without slot 1's value
+  killed             out0 assertion removed
+  killed             out1 assertion removed
+  killed             digest0 assertion removed
+  killed             digest1 assertion removed
+  killed             slot 1 bound to the spender's key
+  killed             slot 1's digest over slot 0's bytes
+  killed             input B uses input A's amount
+  killed             input B uses input A's randomness
+  killed             input B uses input A's stamp
+  killed             input B uses input A's index
+  killed             input B uses input A's path
+  killed             input B uses input A's nullifier
+  killed             input B uses input A's age
+  killed             input B uses input A's k
+  killed             input B uses input A's k path
+  killed             input B uses input A's owed
+  killed             input A uses input B's owed
+  killed             input A uses input B's age
+  killed             input B's note is under another key
+  killed             public inputs: the two nullifiers swapped
+  killed             public inputs: owed A and city B swapped
+  killed             a public input made private (owed B)
+  killed             membership removed
+  killed             nullifier assertion removed
+  killed             age assertion removed
+  killed             k lookup removed
+  killed             owed check removed
+  killed             owed equation assertion removed
+  killed             index range weakened to 41 bits
+  killed             nullifier without r (the old statement's)
+  killed             nullifier hashed without its tag
+  killed             nullifier from pk, not sk
+  killed             input note without its stamp
+  killed             input note without its amount
+  killed             owed rounded down
+  killed             no remainder in the owed equation
+  killed             deficit ignores k
+  killed             owed equation drops the amount
+  killed             remainder hint rounds down
+  killed             demurrage scale 2^63
+  killed             merkle path ignores the index
+  killed             merkle path bit convention inverted
+  killed             merkle path reads the index most significant bit first
+  killed             tree walk stops one level early
+  killed             digest ignores the view tag
+  killed             digest ignores the ciphertext
+  killed             slot 0's digest ignores the trailer hash
+  killed             slot 0's digest ignores the blob length
+  killed             slot 1's digest ignores the blob length
+  killed             slot 0's digest with another tag
+  killed             slot 1's digest with another tag
+  killed             packing words of 30 bytes
+  killed             node hash with the nullifier tag
+  killed             the node tag changed
+  killed             the nullifier tag changed
+  killed             the ciphertext tag changed
+  killed             sponge without its length in the capacity
+  killed             sponge skips a rate lane
+  killed             sponge takes the wrong output lane
+  killed             s-box x^4
+  killed             one fewer full round at the end
+  killed             a round constant changed where it is read
+  killed             the diagonal changed
+  killed             M_E changed
+  killed             a digit of the constants file changed
+  killed             attack: the nullifier takes a free r
+  killed             attack: the lookup takes a free age
+  killed             attack: the demurrage check takes a free k
+  killed             attack: a nullifier's r may be the other input's (crossed r)
+  killed             attack: input B's lookup may be fed input A's age and k
+  killed             attack: amount free at commitment
+  killed             attack: amount free at demurrage
+  killed             attack: owed free at demurrage
+  killed             attack: stamp free at commitment
+  killed             attack: stamp free at age
+  killed             attack: r free at commitment
+  killed             attack: cin free at walk
+  killed             attack: cin free at nullifier
+  killed             attack: age free at equation
+  killed             attack: k free at lookup
+  killed             attack: path free at walk_select
+  killed             attack: path free at walk_sum
+  killed             attack: node free at walk_select
+  killed             attack: node free at walk_sum
+  killed             attack: left free at walk_sum
+  killed             attack: left free at walk_hash
+  killed             attack: kpath free at kwalk_select
+  killed             attack: kpath free at kwalk_sum
+  killed             attack: knode free at kwalk_select
+  killed             attack: knode free at kwalk_sum
+  killed             attack: kleft free at kwalk_sum
+  killed             attack: kleft free at kwalk_hash
+  killed             attack: nf free at assertion
+  killed             attack: index free at walk
+  killed             attack: sk free at key
+  killed             attack: fee free at conservation
+  killed             attack: v0 free at conservation
+  killed             attack: v1 free at conservation
+  killed             attack: epoch free at out0
+  killed             attack: epoch free at out1
+  killed             attack: v0 free at out0
+  killed             attack: v1 free at out1
+  killed             attack: nf_a free at distinctness
+  killed             attack: nf_b free at distinctness
+  killed             attack: pk_a free at commitment
+  killed             attack: sk_a free at nullifier
+  killed             attack: epoch_a free at age
+  killed             attack: amount_a free at conservation
+  killed             attack: owed_a free at conservation
+  killed             attack: root_a free at walk
+  killed             attack: pk_b free at commitment
+  killed             attack: sk_b free at nullifier
+  killed             attack: epoch_b free at age
+  killed             attack: amount_b free at conservation
+  killed             attack: owed_b free at conservation
+  killed             attack: root_b free at walk
+  killed             attack: both distinctness assertions freed
+  killed             pair: range check on KA removed, with the k lookup removed
+  killed             pair: range check on KB removed, with the k lookup removed
+  killed             pair: k <= 2^64 removed, with the k lookup removed
+  killed             pair: the deficit bound weakened to 66 bits, with the range check on KA and the k lookup removed
+  killed             census: a why tag removed (the epoch's range check)
+  killed             census: the fee's row deleted from the table
+  killed             census: an InvZeroHint brought in (IsZero of the fee, a value nothing reads)
+  killed             census: a second decomposition of the fee (one more nBits, the line's tag and row kept)
+  killed             census: the city's bits asked of the hint and never checked
+  killed             census: a production caller of SubstituteRemainderHint
+  killed             census: slot 1's note bound by nothing (Pk1, R1 and Out1 free), for the single-wire sweep
+  killed             census: slot 1's note bound by nothing (Pk1, R1 and Out1 free), for the joint freedom search
+  killed             census: an over-constraint, bit 11 of the age equal to bit 12 (refuses the honest ages 2,048 to 6,143)
+  killed             range checks through std/rangecheck (adds a commitment)
+  PASS               no-op edit (the runner's own control)
+  range check on Epoch removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on KA removed: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on CityA removed: red in TestStory1726aCases, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on OwedA removed: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on AmountA removed: red in TestStory1726aCases, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on StampA removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on KB removed: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on CityB removed: red in TestStory1726aCases, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on OwedB removed: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on AmountB removed: red in TestStory1726aCases, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on StampB removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range checks on OwedA and OwedB both removed: red in TestStory1726aTheOwedSplitIsRefused, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on Fee removed: red in TestStory1726aCases, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on V0 removed: red in TestStory1726aCases, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on V1 removed: red in TestStory1726aCases, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on the Cipher0 bytes removed: red in TestStory1726aByteRange, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on the Tag0 bytes removed: red in TestStory1726aByteRange, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on the Cipher1 bytes removed: red in TestStory1726aByteRange, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on the Tag1 bytes removed: red in TestStory1726aByteRange, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  range check on the remainder removed: red in TestStory1726aTheRemainderIsEnforcedByTheCircuit, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  k <= 2^64 removed: red in TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  k <= 2^65 (the bound weakened): red in TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  nullifiers may be equal (distinctness removed): red in TestStory1726aCases, TestStory1726aTheTwoInputsAreTwoNotes, TestStory1820TheAssertionCensus, TestStory247cEveryFreedWireIsRefused
+  leaf indices may be equal (distinctness removed): red in TestStory1820TheAssertionCensus
+  conservation removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1820TheAssertionCensus, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  out0 assertion removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1820TheAssertionCensus, TestStory1820TheJointFreedomIsTheCommittedList, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  out1 assertion removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1820TheAssertionCensus, TestStory1820TheJointFreedomIsTheCommittedList, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  digest0 assertion removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheTrailerHashIsBoundBySlotZero, TestStory1820TheAssertionCensus, TestStory1820TheSingleWireSweepOnTheEdgeCases
+  digest1 assertion removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheTrailerHashIsBoundBySlotZero, TestStory1820TheAssertionCensus, TestStory1820TheSingleWireSweepOnTheEdgeCases
+  public inputs: the two nullifiers swapped: red in TestStory1726aPublicInputsOrder
+  public inputs: owed A and city B swapped: red in TestStory1726aPublicInputsOrder
+  a public input made private (owed B): red in TestStory1726aBudgets, TestStory1726aPublicInputsOrder
+  membership removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1820TheAssertionCensus, TestStory1820TheJointFreedomIsTheCommittedList, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  nullifier assertion removed: red in TestStory1726aAFreeRInTheNullifierIsRefused, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheSecondInputCannotUseTheFirstsR, TestStory1820TheAssertionCensus, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  age assertion removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1820TheAssertionCensus, TestStory247cEveryFreedWireIsRefused
+  k lookup removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  owed check removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1726aTheRemainderIsEnforcedByTheCircuit, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory1820TheJointFreedomIsTheCommittedList, TestStory247cEveryFreedWireIsRefused
+  owed equation assertion removed: red in TestStory1726aCases, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1820TheAssertionCensus, TestStory1820TheJointFreedomIsTheCommittedList, TestStory247cEveryFreedWireIsRefused
+  index range weakened to 41 bits: red in TestStory1726aCases, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  attack: the nullifier takes a free r: red in TestStory1726aAFreeRInTheNullifierIsRefused, TestStory1726aTheSecondInputCannotUseTheFirstsR, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  attack: the lookup takes a free age: red in TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  attack: the demurrage check takes a free k: red in TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  attack: a nullifier's r may be the other input's (crossed r): red in TestStory1726aTheSecondInputCannotUseTheFirstsR, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  attack: input B's lookup may be fed input A's age and k: red in TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus
+  attack: amount free at commitment: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: amount free at demurrage: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: owed free at demurrage: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: stamp free at commitment: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: stamp free at age: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: r free at commitment: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: cin free at walk: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: cin free at nullifier: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: age free at equation: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: k free at lookup: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: path free at walk_select: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: path free at walk_sum: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: node free at walk_select: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: node free at walk_sum: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: left free at walk_sum: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: left free at walk_hash: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: kpath free at kwalk_select: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: kpath free at kwalk_sum: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: knode free at kwalk_select: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: knode free at kwalk_sum: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: kleft free at kwalk_sum: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: kleft free at kwalk_hash: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: nf free at assertion: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: index free at walk: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: sk free at key: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: fee free at conservation: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: v0 free at conservation: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: v1 free at conservation: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: epoch free at out0: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: epoch free at out1: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: v0 free at out0: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: v1 free at out1: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: nf_a free at distinctness: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: nf_b free at distinctness: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: pk_a free at commitment: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: sk_a free at nullifier: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: epoch_a free at age: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: amount_a free at conservation: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: owed_a free at conservation: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: root_a free at walk: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: pk_b free at commitment: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: sk_b free at nullifier: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: epoch_b free at age: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: amount_b free at conservation: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: owed_b free at conservation: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: root_b free at walk: red in TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  attack: both distinctness assertions freed: red in TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory247cEveryFreedWireIsRefused
+  pair: range check on KA removed, with the k lookup removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  pair: range check on KB removed, with the k lookup removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  pair: k <= 2^64 removed, with the k lookup removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  pair: the deficit bound weakened to 66 bits, with the range check on KA and the k lookup removed: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1820ADeficitAbove2To65IsRefused, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  census: a why tag removed (the epoch's range check): red in TestStory1820TheAssertionCensus
+  census: the fee's row deleted from the table: red in TestStory1820TheAssertionCensus
+  census: an InvZeroHint brought in (IsZero of the fee, a value nothing reads): red in TestStory1820TheHintCensus
+  census: a second decomposition of the fee (one more nBits, the line's tag and row kept): red in TestStory1820TheHintCensus
+  census: the city's bits asked of the hint and never checked: red in TestStory1726aCases, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus
+  census: a production caller of SubstituteRemainderHint: red in TestStory1820SubstituteRemainderHintHasNoProductionCaller
+  census: slot 1's note bound by nothing (Pk1, R1 and Out1 free), for the single-wire sweep: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1820TheAssertionCensus, TestStory1820TheJointFreedomIsTheCommittedList, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  census: slot 1's note bound by nothing (Pk1, R1 and Out1 free), for the joint freedom search: red in TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1820TheAssertionCensus, TestStory1820TheJointFreedomIsTheCommittedList, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+  census: an over-constraint, bit 11 of the age equal to bit 12 (refuses the honest ages 2,048 to 6,143): red in TestStory1820CompletenessOverTheDomainThroughTheSolver, TestStory1820TheSingleWireSweepOnTheEdgeCases
+  range checks through std/rangecheck (adds a commitment): red in TestStory1726aAChangeToAnotherKeyIsAccepted, TestStory1726aAFreeRInTheNullifierIsRefused, TestStory1726aBudgets, TestStory1726aByteRange, TestStory1726aCases, TestStory1726aEverySingleWireIsPinned, TestStory1726aNoCommitments, TestStory1726aPublicInputsOrder, TestStory1726aTheAgeIsTheStampsAndTheTables, TestStory1726aTheOwedSplitIsRefused, TestStory1726aTheRemainderIsEnforcedByTheCircuit, TestStory1726aTheSecondInputCannotUseTheFirstsR, TestStory1726aTheTrailerHashIsBoundBySlotZero, TestStory1726aTheTwoInputsAreTwoNotes, TestStory1820ADeficitAbove2To65IsRefused, TestStory1820EveryHintKindRefusesADishonestAnswer, TestStory1820TheAssertionCensus, TestStory1820TheHintCensus, TestStory1820TheJointFreedomIsTheCommittedList, TestStory1820TheSingleWireSweepOnTheEdgeCases, TestStory247cEveryFreedWireIsRefused
+
+163 of 164 mutants killed; 1 expected survivor(s)
+
+PROBLEMS:
+k <= 2^64 removed: must be red in ['TestStory1820TheAssertionCensus', 'TestStory1820TheHintCensus'] alone, but is also red in ['TestStory1820EveryHintKindRefusesADishonestAnswer']
+k <= 2^65 (the bound weakened): must be red in ['TestStory1820TheAssertionCensus', 'TestStory1820TheHintCensus'] alone, but is also red in ['TestStory1820EveryHintKindRefusesADishonestAnswer']

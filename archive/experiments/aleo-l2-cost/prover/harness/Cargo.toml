@@ -1,0 +1,12 @@
+[package]
+name = "provebench"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+snarkvm = "=4.10.0"
+anyhow = "1"
+aleo-std = "1.0.1"
+
+[profile.release]
+debug = false

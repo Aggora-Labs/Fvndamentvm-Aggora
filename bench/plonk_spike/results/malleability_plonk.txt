@@ -1,0 +1,32 @@
+unchanged                                    parses=true  verifies=true
+trailing byte appended                       parses=true  verifies=true
+scalar @260 + r (non-canonical, same value)  parses=false verifies=false
+scalar @292 + r (non-canonical, same value)  parses=false verifies=false
+scalar @324 + r (non-canonical, same value)  parses=false verifies=false
+scalar @356 + r (non-canonical, same value)  parses=false verifies=false
+scalar @388 + r (non-canonical, same value)  parses=false verifies=false
+scalar @420 + r (non-canonical, same value)  parses=false verifies=false
+scalar @484 + r (non-canonical, same value)  parses=false verifies=false
+point @0 x + p (non-canonical x)             parses=false verifies=false
+point @0 replaced by -P (flag bit)           parses=true  verifies=false
+point @32 x + p                              not applicable (x + p overflows the flag bits)
+point @32 replaced by -P (flag bit)          parses=true  verifies=false
+point @64 x + p (non-canonical x)            parses=false verifies=false
+point @64 replaced by -P (flag bit)          parses=true  verifies=false
+point @96 x + p (non-canonical x)            parses=false verifies=false
+point @96 replaced by -P (flag bit)          parses=true  verifies=false
+point @128 x + p (non-canonical x)           parses=false verifies=false
+point @128 replaced by -P (flag bit)         parses=true  verifies=false
+point @160 x + p                             not applicable (x + p overflows the flag bits)
+point @160 replaced by -P (flag bit)         parses=true  verifies=false
+point @192 x + p (non-canonical x)           parses=false verifies=false
+point @192 replaced by -P (flag bit)         parses=true  verifies=false
+point @224 x + p                             not applicable (x + p overflows the flag bits)
+point @224 replaced by -P (flag bit)         parses=true  verifies=false
+point @452 x + p                             not applicable (x + p overflows the flag bits)
+point @452 replaced by -P (flag bit)         parses=true  verifies=false
+all-zero proof                               parses=false verifies=false
+
+hostile 4-byte count, under ulimit -v 6000000:
+runtime: out of memory: cannot allocate 68719476736-byte block (3833856 in use)
+fatal error: out of memory

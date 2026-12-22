@@ -1,0 +1,22 @@
+// Copyright 2022 The Tari Project
+// SPDX-License-Identifier: BSD-3-Clause
+
+syntax = "proto3";
+
+import "block.proto";
+
+package tari.base_node;
+
+message BlockHeaders {
+    repeated tari.core.BlockHeader headers = 1;
+}
+
+message BlockHeaderResponse {
+    tari.core.BlockHeader header = 1;
+}
+
+ message MmrNodes {
+    repeated bytes added = 1;
+    bytes deleted = 2;
+}
+

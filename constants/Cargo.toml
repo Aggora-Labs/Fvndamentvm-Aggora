@@ -1,0 +1,12 @@
+[package]
+name = "agc-constants"
+version = "0.1.0"
+edition = "2021"
+description = "Genesis-frozen constants and NOTHING ELSE (Story 3.4, D-91 section 3, DW-205). Shared by node/ and wallet/, which may not import each other. The dependency list is EMPTY and a test asserts it."
+publish = false
+
+# EMPTY ON PURPOSE (Jean's condition i): one `pub use` of anything from node/ and the wallet's security boundary is a tunnel.
+[dependencies]
+
+# Standalone, as wallet/ and reference/phase1-math are.
+[workspace]

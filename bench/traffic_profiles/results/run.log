@@ -1,0 +1,13 @@
+random 100 age: {'e1': '59 of 93 (63.4 %)', 'e1_fp': '0.0 %', 'all': '119 of 478', 'all_fp': '5.9 %', 'chain': '111 edges, fp 0.0 %', 'release': '0 matched, fp n/a'}  [0 s]
+random 100 noage: {'e1': '59 of 93 (63.4 %)', 'e1_fp': '0.0 %', 'all': '119 of 478', 'all_fp': '5.9 %', 'chain': '111 edges, fp 0.0 %', 'release': '0 matched, fp n/a'}  [0 s]
+people 100 age: {'e1': '0 of 100 (0.0 %)', 'e1_fp': 'n/a', 'all': '97 of 499', 'all_fp': '100.0 %', 'chain': '0 edges, fp n/a', 'release': '0 matched, fp n/a'}  [0 s]
+people 100 noage: {'e1': '0 of 100 (0.0 %)', 'e1_fp': 'n/a', 'all': '97 of 499', 'all_fp': '100.0 %', 'chain': '0 edges, fp n/a', 'release': '0 matched, fp n/a'}  [0 s]
+random 1000 age: {'e1': '82 of 150 (54.7 %)', 'e1_fp': '3.7 %', 'all': '160 of 750', 'all_fp': '11.9 %', 'chain': '147 edges, fp 0.0 %', 'release': '0 matched, fp n/a'}  [1 s]
+random 1000 noage: {'e1': '79 of 150 (52.7 %)', 'e1_fp': '3.8 %', 'all': '165 of 750', 'all_fp': '16.4 %', 'chain': '144 edges, fp 0.7 %', 'release': '0 matched, fp n/a'}  [3 s]
+people 1000 age: {'e1': '0 of 150 (0.0 %)', 'e1_fp': 'n/a', 'all': '0 of 750', 'all_fp': 'n/a', 'chain': '0 edges, fp n/a', 'release': '0 matched, fp n/a'}  [0 s]
+people 1000 noage: {'e1': '0 of 150 (0.0 %)', 'e1_fp': 'n/a', 'all': '0 of 750', 'all_fp': 'n/a', 'chain': '0 edges, fp n/a', 'release': '0 matched, fp n/a'}  [2 s]
+random 10000 age: {'e1': '54 of 150 (36.0 %)', 'e1_fp': '9.3 %', 'all': '118 of 750', 'all_fp': '25.4 %', 'chain': '93 edges, fp 3.2 %', 'release': '1 matched, fp 100.0 %'}  [6 s]
+random 10000 noage: {'e1': '44 of 150 (29.3 %)', 'e1_fp': '9.1 %', 'all': '112 of 750', 'all_fp': '43.8 %', 'chain': '65 edges, fp 6.2 %', 'release': '1 matched, fp 100.0 %'}  [30 s]
+people 10000 age: {'e1': '0 of 150 (0.0 %)', 'e1_fp': 'n/a', 'all': '0 of 750', 'all_fp': 'n/a', 'chain': '0 edges, fp n/a', 'release': '0 matched, fp n/a'}  [8 s]
+people 10000 noage: {'e1': '0 of 150 (0.0 %)', 'e1_fp': 'n/a', 'all': '0 of 750', 'all_fp': 'n/a', 'chain': '0 edges, fp n/a', 'release': '1 matched, fp 100.0 %'}  [36 s]
+python3 run_model.py --volumes 100,1000,10000 --out results  70.65s user 0.22s system 99% cpu 1:10.88 total

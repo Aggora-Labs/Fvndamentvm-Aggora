@@ -1,0 +1,35 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: "**If this could be a security problem, do not file it here.** Use *Report a vulnerability* under the Security tab."
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Node, Wallet, Circuits or prover, Verifier, Reference arithmetic, Private network scripts, Build or toolchain, Documentation]
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The exact commands. Remove addresses, seed words and anything private.
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Commit and system
+      placeholder: "commit abc1234, Ubuntu 24.04, rustc 1.95.0"
+    validations: { required: true }
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      render: text

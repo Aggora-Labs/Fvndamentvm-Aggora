@@ -1,0 +1,85 @@
+H-8 on the code's rule. FLOOR 27,230 B, windows 200/525,600, ceiling 2^25, C1 894, block 60 s, horizon 14,400 blocks, seeds 20; all [DERIVED]
+honest blocks weigh 0 B
+
+share 100% | built, surge 10 (the code)             | 2m   | 401 blk (6.7 h); 36.5 AGC; hold a day: 100% of it at cap, 0.0 AGC
+share 100% | built, surge 10 (the code)             | max  | 402 blk (6.7 h); 18.4 AGC; hold a day: 100% of it at cap, 0.0 AGC
+share 100% | built, surge 10 (the code)             | step | 2,511 blk (41.9 h); 2.2 AGC; hold a day: 100% of it at cap, 0.0 AGC
+share 100% | built, surge 3 (option b)              | 2m   | 201 blk (3.4 h); 7.4 AGC; hold a day: 100% of it at cap, 0.0 AGC
+share 100% | built, surge 3 (option b)              | max  | 201 blk (3.4 h); 3.7 AGC; hold a day: 100% of it at cap, 0.0 AGC
+share 100% | built, surge 3 (option b)              | step | 1,207 blk (20.1 h); 0.5 AGC; hold a day: 100% of it at cap, 0.0 AGC
+share 100% | option (c), tail reward 300 AGC        | 2m   | 401 blk (6.7 h); 120,600.0 AGC; hold a day: 100% of it at cap, 432,000.0 AGC
+share 100% | option (c), tail reward 300 AGC        | max  | 402 blk (6.7 h); 120,900.0 AGC; hold a day: 100% of it at cap, 432,000.0 AGC
+share 100% | option (c), tail reward 300 AGC        | step | 2,511 blk (41.9 h); 610,312.5 AGC; hold a day: 100% of it at cap, 432,000.0 AGC
+share 100% | option (c), year-1 reward 4,398 AGC    | 2m   | 401 blk (6.7 h); 1,768,014.7 AGC; hold a day: 100% of it at cap, 6,333,187.0 AGC
+share 100% | option (c), year-1 reward 4,398 AGC    | max  | 402 blk (6.7 h); 1,772,412.7 AGC; hold a day: 100% of it at cap, 6,333,187.0 AGC
+share 100% | option (c), year-1 reward 4,398 AGC    | step | 2,511 blk (41.9 h); 8,947,276.2 AGC; hold a day: 100% of it at cap, 6,333,187.0 AGC
+
+share  50% | built, surge 10 (the code)             | 2m   | 6,025 blk (100.4 h); 151.8 AGC; hold a day: 7% of it at cap, 24.7 AGC  [reached in 13/20 seeds]
+share  50% | built, surge 10 (the code)             | max  | 6,025 blk (100.4 h); 124.3 AGC; hold a day: 7% of it at cap, 24.5 AGC  [reached in 13/20 seeds]
+share  50% | built, surge 10 (the code)             | step | never in 14,400 blocks (0/20)
+share  50% | built, surge 3 (option b)              | 2m   | 830 blk (13.8 h); 14.8 AGC; hold a day: 21% of it at cap, 19.4 AGC
+share  50% | built, surge 3 (option b)              | max  | 835 blk (13.9 h); 8.2 AGC; hold a day: 20% of it at cap, 11.1 AGC
+share  50% | built, surge 3 (option b)              | step | never in 14,400 blocks (0/20)
+share  50% | option (c), tail reward 300 AGC        | 2m   | 6,025 blk (100.4 h); 908,400.0 AGC; hold a day: 7% of it at cap, 214,200.0 AGC  [reached in 13/20 seeds]
+share  50% | option (c), tail reward 300 AGC        | max  | 6,025 blk (100.4 h); 908,400.0 AGC; hold a day: 7% of it at cap, 214,200.0 AGC  [reached in 13/20 seeds]
+share  50% | option (c), tail reward 300 AGC        | step | never in 14,400 blocks (0/20)
+share  50% | option (c), year-1 reward 4,398 AGC    | 2m   | 6,025 blk (100.4 h); 13,317,284.8 AGC; hold a day: 7% of it at cap, 3,140,205.2 AGC  [reached in 13/20 seeds]
+share  50% | option (c), year-1 reward 4,398 AGC    | max  | 6,025 blk (100.4 h); 13,317,284.8 AGC; hold a day: 7% of it at cap, 3,140,205.2 AGC  [reached in 13/20 seeds]
+share  50% | option (c), year-1 reward 4,398 AGC    | step | never in 14,400 blocks (0/20)
+
+share  25% | built, surge 10 (the code)             | 2m   | never in 14,400 blocks (0/20)
+share  25% | built, surge 10 (the code)             | max  | never in 14,400 blocks (0/20)
+share  25% | built, surge 10 (the code)             | step | never in 14,400 blocks (0/20)
+share  25% | built, surge 3 (option b)              | 2m   | never in 14,400 blocks (0/20)
+share  25% | built, surge 3 (option b)              | max  | never in 14,400 blocks (0/20)
+share  25% | built, surge 3 (option b)              | step | never in 14,400 blocks (0/20)
+share  25% | option (c), tail reward 300 AGC        | 2m   | never in 14,400 blocks (0/20)
+share  25% | option (c), tail reward 300 AGC        | max  | never in 14,400 blocks (0/20)
+share  25% | option (c), tail reward 300 AGC        | step | never in 14,400 blocks (0/20)
+share  25% | option (c), year-1 reward 4,398 AGC    | 2m   | never in 14,400 blocks (0/20)
+share  25% | option (c), year-1 reward 4,398 AGC    | max  | never in 14,400 blocks (0/20)
+share  25% | option (c), year-1 reward 4,398 AGC    | step | never in 14,400 blocks (0/20)
+
+=== honest blocks at the floor ===
+H-8 on the code's rule. FLOOR 27,230 B, windows 200/525,600, ceiling 2^25, C1 894, block 60 s, horizon 14,400 blocks, seeds 20; all [DERIVED]
+honest blocks weigh FLOOR B
+
+share 100% | built, surge 10 (the code)             | 2m   | 401 blk (6.7 h); 36.5 AGC; hold a day: 100% of it at cap, 0.0 AGC
+share 100% | built, surge 10 (the code)             | max  | 402 blk (6.7 h); 18.4 AGC; hold a day: 100% of it at cap, 0.0 AGC
+share 100% | built, surge 10 (the code)             | step | 2,511 blk (41.9 h); 2.2 AGC; hold a day: 100% of it at cap, 0.0 AGC
+share 100% | built, surge 3 (option b)              | 2m   | 201 blk (3.4 h); 7.4 AGC; hold a day: 100% of it at cap, 0.0 AGC
+share 100% | built, surge 3 (option b)              | max  | 201 blk (3.4 h); 3.7 AGC; hold a day: 100% of it at cap, 0.0 AGC
+share 100% | built, surge 3 (option b)              | step | 1,207 blk (20.1 h); 0.5 AGC; hold a day: 100% of it at cap, 0.0 AGC
+share 100% | option (c), tail reward 300 AGC        | 2m   | 401 blk (6.7 h); 120,600.0 AGC; hold a day: 100% of it at cap, 432,000.0 AGC
+share 100% | option (c), tail reward 300 AGC        | max  | 402 blk (6.7 h); 120,900.0 AGC; hold a day: 100% of it at cap, 432,000.0 AGC
+share 100% | option (c), tail reward 300 AGC        | step | 2,511 blk (41.9 h); 610,312.5 AGC; hold a day: 100% of it at cap, 432,000.0 AGC
+share 100% | option (c), year-1 reward 4,398 AGC    | 2m   | 401 blk (6.7 h); 1,768,014.7 AGC; hold a day: 100% of it at cap, 6,333,187.0 AGC
+share 100% | option (c), year-1 reward 4,398 AGC    | max  | 402 blk (6.7 h); 1,772,412.7 AGC; hold a day: 100% of it at cap, 6,333,187.0 AGC
+share 100% | option (c), year-1 reward 4,398 AGC    | step | 2,511 blk (41.9 h); 8,947,276.2 AGC; hold a day: 100% of it at cap, 6,333,187.0 AGC
+
+share  50% | built, surge 10 (the code)             | 2m   | 6,057 blk (101.0 h); 160.4 AGC; hold a day: 7% of it at cap, 25.5 AGC  [reached in 15/20 seeds]
+share  50% | built, surge 10 (the code)             | max  | 6,057 blk (101.0 h); 137.7 AGC; hold a day: 7% of it at cap, 24.1 AGC  [reached in 15/20 seeds]
+share  50% | built, surge 10 (the code)             | step | never in 14,400 blocks (0/20)
+share  50% | built, surge 3 (option b)              | 2m   | 798 blk (13.3 h); 14.0 AGC; hold a day: 23% of it at cap, 19.6 AGC
+share  50% | built, surge 3 (option b)              | max  | 798 blk (13.3 h); 8.1 AGC; hold a day: 23% of it at cap, 11.4 AGC
+share  50% | built, surge 3 (option b)              | step | never in 14,400 blocks (0/20)
+share  50% | option (c), tail reward 300 AGC        | 2m   | 6,057 blk (101.0 h); 921,600.0 AGC; hold a day: 7% of it at cap, 214,800.0 AGC  [reached in 15/20 seeds]
+share  50% | option (c), tail reward 300 AGC        | max  | 6,057 blk (101.0 h); 921,600.0 AGC; hold a day: 7% of it at cap, 214,800.0 AGC  [reached in 15/20 seeds]
+share  50% | option (c), tail reward 300 AGC        | step | never in 14,400 blocks (0/20)
+share  50% | option (c), year-1 reward 4,398 AGC    | 2m   | 6,057 blk (101.0 h); 13,510,798.9 AGC; hold a day: 7% of it at cap, 3,149,001.3 AGC  [reached in 15/20 seeds]
+share  50% | option (c), year-1 reward 4,398 AGC    | max  | 6,057 blk (101.0 h); 13,510,798.9 AGC; hold a day: 7% of it at cap, 3,149,001.3 AGC  [reached in 15/20 seeds]
+share  50% | option (c), year-1 reward 4,398 AGC    | step | never in 14,400 blocks (0/20)
+
+share  25% | built, surge 10 (the code)             | 2m   | never in 14,400 blocks (0/20)
+share  25% | built, surge 10 (the code)             | max  | never in 14,400 blocks (0/20)
+share  25% | built, surge 10 (the code)             | step | never in 14,400 blocks (0/20)
+share  25% | built, surge 3 (option b)              | 2m   | never in 14,400 blocks (0/20)
+share  25% | built, surge 3 (option b)              | max  | never in 14,400 blocks (0/20)
+share  25% | built, surge 3 (option b)              | step | never in 14,400 blocks (0/20)
+share  25% | option (c), tail reward 300 AGC        | 2m   | never in 14,400 blocks (0/20)
+share  25% | option (c), tail reward 300 AGC        | max  | never in 14,400 blocks (0/20)
+share  25% | option (c), tail reward 300 AGC        | step | never in 14,400 blocks (0/20)
+share  25% | option (c), year-1 reward 4,398 AGC    | 2m   | never in 14,400 blocks (0/20)
+share  25% | option (c), year-1 reward 4,398 AGC    | max  | never in 14,400 blocks (0/20)
+share  25% | option (c), year-1 reward 4,398 AGC    | step | never in 14,400 blocks (0/20)
+

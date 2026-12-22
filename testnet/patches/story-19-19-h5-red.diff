@@ -1,0 +1,12 @@
+--- a/node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs	2026-12-09 17:44:17.557742873 +0000
++++ b/node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs	2026-12-09 17:44:17.576692749 +0000
+@@ -138,7 +138,8 @@
+         if std::mem::size_of::<T>().saturating_mul(len) > encode::MAX_VEC_MEM_ALLOC_SIZE {
+             return Err(encode::Error::ParseFailed("consensus_decode for Vec<T>: length exceeds maximum allocatable bytes"));
+         }
+-        let mut ret = Vec::new();
++        // STORY 19.19 RED CONTROL (H5): the claim is reserved before a byte is read (the decode Story 18.12 replaced).
++        let mut ret = Vec::with_capacity(len);
+         for _ in 0..len {
+             ret.push(T::consensus_decode(r)?);
+             // Track CAPACITY, not length: a `with_capacity(len)` regression would show here (Vec growth is at most 2x the pushed count, min 8).

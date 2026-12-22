@@ -1,0 +1,23 @@
+[package]
+name = "phase1-math"
+version = "0.1.0"
+edition = "2021"
+description = "An executable model of AGC Phase 1's consensus arithmetic. The specification's twin: docs/design.md is the authority, this proves the claims it makes."
+
+# D-60: no runtime dependencies. The chain hash is Poseidon2, supplied by the node's one handle (D-52 item 5).
+
+# Story 5.1a: real Ed25519 signatures for the key table's tests only. The library has no runtime dependency (D-60).
+[dev-dependencies]
+ed25519-dalek = { version = "2.2", default-features = false, features = ["std"] }
+# Story 12.1 (D-212): the known-answer vectors of the five chain-bound messages are rebuilt here from the spec, byte by byte.
+sha2 = "0.10"
+# Story 23.1 (D-844): the SLH-DSA half of the hybrid authority signature, for `tests/hybrid_signature.rs` only. `slh-dsa` is the
+# implementation under test; `fips205` is the independent second one it is compared with. Both pinned exactly (a new version is a new
+# primitive as far as an audit is concerned). `serde_json` reads the vendored NIST ACVP files and `sha3` hashes their pre-hash cases.
+slh-dsa = "=0.2.0"
+fips205 = { version = "=0.5.0", default-features = false, features = ["slh-dsa-sha2-128s", "default-rng"] }
+serde_json = "=1.0.157"
+sha3 = "=0.10.9"
+
+[profile.test]
+opt-level = 2

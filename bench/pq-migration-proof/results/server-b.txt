@@ -1,0 +1,24 @@
+[RESEARCH-GRADE] Story 24.2 raw measurements, candidate b
+date=2026-12-05T17:19Z commit=08aa639c sources_sha256=704cf483041b862d
+cpu=Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz
+logical_cpus=12 mem_total_kb=15708672 loadavg_before=1.76 2.37 2.15
+rustc=rustc 1.95.0 (59807616e 2026-04-14)
+run mode=all-cores i=1 threads=12 setup_ms=0.0 trace_ms=3.6 prove_ms=437.7 trace_plus_prove_ms=441.3 verify_ms=9.35 proof_bytes=66923 peak_rss_kb=72216
+run mode=all-cores i=2 threads=12 setup_ms=0.0 trace_ms=6.3 prove_ms=323.2 trace_plus_prove_ms=329.5 verify_ms=9.08 proof_bytes=66923 peak_rss_kb=72132
+run mode=all-cores i=3 threads=12 setup_ms=0.0 trace_ms=6.0 prove_ms=340.2 trace_plus_prove_ms=346.2 verify_ms=11.69 proof_bytes=66923 peak_rss_kb=72400
+run mode=one-core i=1 threads=1 setup_ms=0.0 trace_ms=9.8 prove_ms=780.9 trace_plus_prove_ms=790.7 verify_ms=12.82 proof_bytes=67754 peak_rss_kb=72588
+run mode=one-core i=2 threads=1 setup_ms=0.0 trace_ms=3.6 prove_ms=841.8 trace_plus_prove_ms=845.4 verify_ms=12.64 proof_bytes=67754 peak_rss_kb=72768
+run mode=one-core i=3 threads=1 setup_ms=0.0 trace_ms=3.6 prove_ms=779.5 trace_plus_prove_ms=783.1 verify_ms=12.65 proof_bytes=67754 peak_rss_kb=72636
+trace 8192 rows x 7 columns over the BN254 scalar field; NOT zero-knowledge
+winterfell: conjectured 114 bits; proven 43 bits (unique decoding), 65 bits (list decoding)
+summary mode=all-cores setup_ms median=0.0 min=0.0 max=0.0
+summary mode=all-cores trace_plus_prove_ms median=346.2 min=329.5 max=441.3
+summary mode=all-cores verify_ms median=9.35 min=9.08 max=11.69
+summary mode=all-cores proof_bytes median=66923 min=66923 max=66923
+summary mode=all-cores peak_rss_kb median=72216 min=72132 max=72400
+summary mode=one-core setup_ms median=0.0 min=0.0 max=0.0
+summary mode=one-core trace_plus_prove_ms median=790.7 min=783.1 max=845.4
+summary mode=one-core verify_ms median=12.65 min=12.64 max=12.82
+summary mode=one-core proof_bytes median=67754 min=67754 max=67754
+summary mode=one-core peak_rss_kb median=72636 min=72588 max=72768
+loadavg_after=1.70 2.35 2.15

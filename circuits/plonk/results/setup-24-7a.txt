@@ -1,0 +1,41 @@
+Story 24.7a P3 (T3, the keys), 2026-12-08, branch cutover-24-7a, the main machine (8 CPUs). [CANDIDATE]: nothing here clears I-9.
+
+The two verification keys of the cutover, made by the deterministic setup (circuits/plonk/keys, the code `agc-plonk setup` calls) from the pair-key circuits
+payment/ and payment2/ and Aztec's Ignition points (BN254_CRS_SHA256 and BN254_G2_SHA256 in toolchain/pins.env). NOT a ceremony and no secret: anyone can re-make them.
+Each setup was run TWICE, each in its own process, into clean directories; every file (ccs, pk, vk, SHA256SUMS) is byte-identical across the two runs.
+
+  one input   constraints 57,872, public inputs 10, domain 2^16 = 65,536, powers of tau 65,539 (the registered number; the setup refuses any other)
+    ccs 1,157,794 B  sha256 6e3996a4cc43f08ebc4a6e60857eb3d7fabf6e91a0b1c5b417d0d9a13490518f
+    pk  4,228,752 B  sha256 9649f53f3f9d4c722fb4db88aeff1975a2ff5526b0001486d76813315af1fd6d   = PLONK_PK_SHA256
+    vk     34,344 B  sha256 f23f200e3df0ded05bce82ce54acdc04d821581779b948773cf846333a70ae2f   = PLONK_VK_SHA256, circuits/plonk/vk/agc_payment.vk
+  two inputs  constraints 106,454, public inputs 13, domain 2^17 = 131,072, powers of tau 131,075
+    ccs 1,849,439 B  sha256 46bd657e49346abcd7a399b09b7ea175ccab6ae1f708e30f23526efac96c4257
+    pk  8,423,056 B  sha256 3680d1f46c71e7f3f9b90762bf3b8329d38835ceb6ab5200456ede72d139297d   = PLONK2_PK_SHA256
+    vk     34,344 B  sha256 bb483429bd2e760be00c7400f4d36764d0cd29f9bc1b0d616859621a711df709   = PLONK2_VK_SHA256, circuits/plonk/vk/agc_payment2.vk
+  Both domains fit the Ignition points the repository pins (65,539 and 131,075): the stop rule did not fire. Process 1 and process 2 gave the same digests (above); times 16 s and
+  33 s (process 1), 16 s and 41 s (process 2). The vk digests are the ones P2 observed once from the in-process build, so the three builds agree.
+
+agc_prover (circuits/plonk/cmd/agc_prover/build.sh, from the new payment and payment2 packages; Go 1.26.8, vendored, -trimpath, built from the fixed path /tmp/agc-prover-src):
+  sha256 2e11e02c0587d18adfdce8a7813f406e687be6e50b04ee59d2103da9b8bece91   = AGC_PROVER_SHA256   (built twice into two clean directories: equal)
+  PLONK_VENDOR_TREE_SHA256 did NOT move (c12217e4...4d92f): no vendored file changed.
+  The witness the prover reads is payment.Witness / payment2.Witness of the pair-key circuits (the age and k stay PRIVATE witness wires of the k lookup; trailer_hash is the
+  witness field for h = H(flag || trailer)); the flag itself is not a circuit input. The selector's counts are 10 and 13.
+
+THE COMMANDS (the server reproduces them; from the repository root, on a machine with the pinned Go at ~/toolchains/go and the pinned Ignition files in ~/.bb-crs or $AGC_CRS_DIR):
+
+  export PATH=$HOME/toolchains/go/bin:$PATH GOFLAGS=-mod=vendor GOPROXY=off GOTOOLCHAIN=local LIBRARY_PATH=$HOME/miniconda3/lib
+  cd circuits/plonk
+  go run ./cmd/agc-plonk setup -circuit one -out $SCRATCH/run1/one ; go run ./cmd/agc-plonk setup -circuit two -out $SCRATCH/run1/two     # process 1 (two invocations)
+  go run ./cmd/agc-plonk setup -circuit one -out $SCRATCH/run2/one ; go run ./cmd/agc-plonk setup -circuit two -out $SCRATCH/run2/two     # process 2
+  diff -r $SCRATCH/run1 $SCRATCH/run2                                  # empty
+  sha256sum $SCRATCH/run1/one/agc_payment.vk $SCRATCH/run1/two/agc_payment2.vk      # f23f200e...ae2f and bb483429...f709
+  cmp $SCRATCH/run1/one/agc_payment.vk vk/agc_payment.vk && cmp $SCRATCH/run1/two/agc_payment2.vk vk/agc_payment2.vk
+  circuits/plonk/cmd/agc_prover/build.sh $SCRATCH/prover | tail -1                    # 2e11e02c...ece91 (agc_prover)
+  go test ./keys -run 'TestStory247aTwoSetupsInTwoProcessesGiveEqualBytes|TestBothCompiledInKeys|TestOneInputKeysArePinned' -count=1     # the same, as a test
+
+Everything the test suite holds equal to these digests: toolchain/pins.env (PLONK_PK_SHA256, PLONK_VK_SHA256, PLONK2_PK_SHA256, PLONK2_VK_SHA256, AGC_PROVER_SHA256),
+circuits/plonk/vk/*.vk and *.sha256, the node's GENESIS_VK_SHA256 and GENESIS_VK_TWO_INPUT_SHA256 (the two literals moved in this phase and nothing else of the node)
+and docs/consensus-register.md's two rows. The genesis manifests' artifact.verification_key*.sha256 lines move with the one genesis move (Story 24.7a P6).
+
+The old keys: pk 7cf27f97...e00f vk 0d7f428a...5ec4 (one), pk ba88935a...9d03 vk b2ed8dff...7f8d (two), agc_prover afcb47fc...; copied before this phase overwrote
+$HOME/.agc-plonk, into $HOME/.agc-plonk.before-24-7a/ (the tree on main still needs them).

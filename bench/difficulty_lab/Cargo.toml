@@ -1,0 +1,26 @@
+[package]
+name = "agc-difficulty-lab"
+version = "0.1.0"
+edition = "2021"
+description = "Story 17.9: a difficulty laboratory that drives the node's REAL LinearWeightedMovingAverage (no port). A measuring tool: it reads the constants in force from the node and never sets them."
+publish = false
+
+# The node's own crates, by path. `--no-default-features` is the server build recipe (no sqlite bundling, no metrics).
+[dependencies]
+tari_core = { path = "../../node/base_layer/core", default-features = false }
+tari_transaction_components = { path = "../../node/base_layer/transaction_components" }
+tari_utilities = { version = "0.10" }
+phase1-math = { path = "../../reference/phase1-math" }
+# Story 19.2e: `Network`, to build the node's own consensus rules; 256-bit integers for the published ASERT target form.
+tari_common = { path = "../../node/common" }
+primitive-types = "0.12"
+
+# Standalone: its own workspace, so neither the node's nor any other job builds it.
+[workspace]
+
+# The node's own patch (node/Cargo.toml), needed by the lmdb dependency of tari_core.
+[patch.crates-io]
+liblmdb-sys = { git = "https://github.com/tari-project/lmdb-rs", tag = "0.7.6-tari.1" }
+
+[profile.release]
+debug = false

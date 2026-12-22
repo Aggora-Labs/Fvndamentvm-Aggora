@@ -1,0 +1,21 @@
+name: Improvement or task
+description: A piece of work that does not change the protocol
+labels: [enhancement, needs-triage]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is the problem?
+    validations: { required: true }
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What do you suggest?
+    validations: { required: true }
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - label: This changes no consensus rule or network message (if it does, use the *Protocol idea* form)
+          required: true

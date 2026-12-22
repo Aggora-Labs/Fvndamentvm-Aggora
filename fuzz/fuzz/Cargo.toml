@@ -1,0 +1,390 @@
+[package]
+name = "agc-fuzz-targets-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+description = "Story 16.13: the libFuzzer wrappers (cargo-fuzz layout). Nightly only (FUZZ_NIGHTLY in toolchain/pins.env); built by `cargo +<pin> fuzz build` / fuzz/run.sh, never by a release profile. GENERATED rows: one [[bin]] per row of ../targets.tsv (a test checks they agree)."
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "=0.4.13"
+agc-fuzz-targets = { path = ".." }
+
+# Its own workspace root, as cargo-fuzz writes it (the checks crate above is a workspace of its own too).
+[workspace]
+members = ["."]
+
+[profile.release]
+# As node/Cargo.toml: an arithmetic wrap in a decoder is a panic here, found as the node would find it.
+overflow-checks = true
+debug = 1
+
+# The node's own patch (node/Cargo.toml).
+[patch.crates-io]
+liblmdb-sys = { git = "https://github.com/tari-project/lmdb-rs", tag = "0.7.6-tari.1" }
+
+[[bin]]
+name = "payment_wire"
+path = "fuzz_targets/payment_wire.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "payment_statement"
+path = "fuzz_targets/payment_statement.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "two_input_wire"
+path = "fuzz_targets/two_input_wire.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "two_input_statement"
+path = "fuzz_targets/two_input_statement.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "block"
+path = "fuzz_targets/block.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "items_lists"
+path = "fuzz_targets/items_lists.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "item_award"
+path = "fuzz_targets/item_award.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "item_stage_action"
+path = "fuzz_targets/item_stage_action.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "item_cancel"
+path = "fuzz_targets/item_cancel.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "item_foundation"
+path = "fuzz_targets/item_foundation.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "item_term"
+path = "fuzz_targets/item_term.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pruned_block"
+path = "fuzz_targets/pruned_block.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "relay_announce"
+path = "fuzz_targets/relay_announce.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "relay_fetch"
+path = "fuzz_targets/relay_fetch.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "proto_payment"
+path = "fuzz_targets/proto_payment.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "proto_coinbase"
+path = "fuzz_targets/proto_coinbase.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "proto_header"
+path = "fuzz_targets/proto_header.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "proto_block"
+path = "fuzz_targets/proto_block.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "grpc_payment"
+path = "fuzz_targets/grpc_payment.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "grpc_coinbase"
+path = "fuzz_targets/grpc_coinbase.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "grpc_header"
+path = "fuzz_targets/grpc_header.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "grpc_block"
+path = "fuzz_targets/grpc_block.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "verify_one"
+path = "fuzz_targets/verify_one.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "verify_two"
+path = "fuzz_targets/verify_two.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "proof"
+path = "fuzz_targets/proof.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "public_inputs"
+path = "fuzz_targets/public_inputs.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "vk"
+path = "fuzz_targets/vk.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "checkpoint"
+path = "fuzz_targets/checkpoint.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "key_file"
+path = "fuzz_targets/key_file.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "wallet_status"
+path = "fuzz_targets/wallet_status.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "wallet_term"
+path = "fuzz_targets/wallet_term.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "wallet_public_notes"
+path = "fuzz_targets/wallet_public_notes.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "wallet_encrypted_outputs"
+path = "fuzz_targets/wallet_encrypted_outputs.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "wallet_ciphertexts"
+path = "fuzz_targets/wallet_ciphertexts.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "wallet_city_counters"
+path = "fuzz_targets/wallet_city_counters.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "wallet_state"
+path = "fuzz_targets/wallet_state.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "wallet_epk"
+path = "fuzz_targets/wallet_epk.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "wallet_handshake"
+path = "fuzz_targets/wallet_handshake.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "monero_pow_data"
+path = "fuzz_targets/monero_pow_data.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "monero_merkle_proof"
+path = "fuzz_targets/monero_merkle_proof.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "monero_extra_field"
+path = "fuzz_targets/monero_extra_field.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sync_gate"
+path = "fuzz_targets/sync_gate.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sync_pieces"
+path = "fuzz_targets/sync_pieces.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sync_tip"
+path = "fuzz_targets/sync_tip.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sync_requests"
+path = "fuzz_targets/sync_requests.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sync_replies"
+path = "fuzz_targets/sync_replies.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "sync_text"
+path = "fuzz_targets/sync_text.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dht_envelope"
+path = "fuzz_targets/dht_envelope.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dht_envelope_body"
+path = "fuzz_targets/dht_envelope_body.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dht_peer_claim"
+path = "fuzz_targets/dht_peer_claim.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "domain_header"
+path = "fuzz_targets/domain_header.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ping_pong"
+path = "fuzz_targets/ping_pong.rs"
+test = false
+doc = false
+bench = false

@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(make check)",
+      "Bash(make help)",
+      "Bash(git status)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)"
+    ],
+    "ask": [
+      "Edit(/docs/mechanisms.md)",
+      "Edit(/docs/note-encryption.md)",
+      "Edit(/toolchain/consensus_paths.txt)",
+      "Edit(/toolchain/pins.env)",
+      "Bash(git push:*)"
+    ],
+    "deny": [
+      "Edit(/Public_keys/**)",
+      "Edit(/Resources/**)",
+      "Edit(/genesis/MANIFEST.*)",
+      "Edit(/circuits/plonk/vk/**)",
+      "Edit(/reference/phase1-math/*.bin)",
+      "Edit(/archive/eras/**)"
+    ]
+  }
+}

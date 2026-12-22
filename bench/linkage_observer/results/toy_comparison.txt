@@ -1,0 +1,14 @@
+payments/epoch | frac spent | sketch pinned | exact pinned | exact pinned and right | exact false-positive rate
+     100 |  1.0 | 100.0% |  83.0% |  83.0% | 0.0%
+     100 |  0.5 |  23.0% |  29.0% |  25.0% | 13.8%
+    1000 |  1.0 |  97.2% |  66.8% |  66.8% | 0.0%
+    1000 |  0.5 |  22.8% |  19.5% |  16.8% | 14.1%
+   10000 |  1.0 |  53.5% |  42.5% |  42.5% | 0.0%
+   10000 |  0.5 |  19.5% |  19.8% |  13.8% | 30.4%
+
+Corrections of the exact model over the sketch:
+ - owed comes from the frozen k table (k(1) = 0.995 x 2^64 exactly, owed = the minimum integer), not ceil(A x 0.005): the amount interval it gives is exact, not +-600 base units
+ - the fee is the floor 894 x 778 = 695,532 base units (D-25, D-234), not 696,000
+ - candidates are counted per SPEND, so notes of the same round value are separate candidates (the sketch counted distinct values: it pins more)
+ - a payment is judged against the truth: a pin whose pair is wrong (an output never spent, or another payment's notes) is a FALSE POSITIVE and is counted; the sketch only counted pins among payments with both outputs spent
+ - the observer also faces the public notes and every other spend of the same stamp, not only the cohort's

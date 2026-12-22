@@ -1,0 +1,6 @@
+[package]
+name = "subtree"
+type = "bin"
+authors = [""]
+
+[dependencies]

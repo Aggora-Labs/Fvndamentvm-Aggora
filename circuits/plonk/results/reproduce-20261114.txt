@@ -1,0 +1,77 @@
+Story 16.11 (server hand-off #5): the prover and both circuits' keys rebuilt on this machine and compared with the pins. `[CANDIDATE]`: nothing clears I-9.
+
+date            2026-11-14
+machine class   second machine / "the server" (hand-off #5)
+CPU             Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz (6 cores, 12 threads); flags adx, bmi2, avx2 present; avx512f (any avx512 flag) ABSENT
+kernel          7.0.0-38-generic
+Go              go1.26.8 linux/amd64 (the pin GO_VERSION; toolchain at ~/toolchains/go)
+tree            main at bc88752459df (baseline of the story) plus the story's own edits in the working tree (srs.go, pins.go, agc-plonk main.go, tests, toolchain/)
+
+WHICH CLASS THIS IS. The CPU model is the one toolchain/pins.env and results/setup.txt name as the origin of the pins (an i7-8700 server). This
+run is therefore NOT a second CPU class. It is a second DAY, a second set of build paths, an empty build cache and a different code path (below),
+on the pins' own hardware class. The main machine (i5-1135G7, AVX-512 capable) has not run it: see "What stays open".
+
+Routes (circuits/plonk/results/reproduce.sh is the script; the lines below are its output of this run, label|digest, every digest equal to its pin):
+
+R1  agc_prover, circuits/plonk/cmd/agc_prover/build.sh into a new directory, twice (tree, working copy)
+      build 1  96d6b9064f3d6d88e75d8c437869036d02ac3df67a81065aabe2731b9a7b2bb8   = AGC_PROVER_SHA256   MATCH
+      build 2  96d6b9064f3d6d88e75d8c437869036d02ac3df67a81065aabe2731b9a7b2bb8   = AGC_PROVER_SHA256   MATCH
+    (toolchain/check.sh, run before any edit, rebuilt it a third time to the same digest.)
+R2  a copy at another path: `git archive HEAD circuits/plonk toolchain | tar -x -C <new temp dir>`, build.sh from that copy
+      copy     96d6b9064f3d6d88e75d8c437869036d02ac3df67a81065aabe2731b9a7b2bb8   = AGC_PROVER_SHA256   MATCH
+R3  a clean HOME (empty Go build cache; HOME holds only a symlink to ~/toolchains/go)
+      clean    96d6b9064f3d6d88e75d8c437869036d02ac3df67a81065aabe2731b9a7b2bb8   = AGC_PROVER_SHA256   MATCH
+      (R1 build 1 and R3 binaries compared with cmp: byte-identical.)
+R4  keys, default build (assembly field code): `go run ./cmd/agc-plonk setup [-circuit two] -out <new dir>`, twice per circuit
+      one-input run 1  pk 7cf27f9706b66d95798267f47c0763ad45cc37129d1fb0b9b3504e985478e00f  vk 0d7f428a1c3248f8e87ea7e3d46506126f443137ab1e97d2d29b56a7e5c85ec4   MATCH
+      one-input run 2  pk 7cf27f97...e00f  vk 0d7f428a...5ec4   MATCH
+      two-input run 1  pk ba88935a901ebbab91c9a66c459263eee2e1b5ad1eb8bb3b80f13130ab879d03  vk b2ed8dff885bafd32c518ef8c36d822287079a97e30ec5456feb0779dfcc7f8d   MATCH
+      two-input run 2  pk ba88935a...9d03  vk b2ed8dff...7f8d   MATCH
+      (the same as results/setup.txt and results/setup2.txt, and equal to PLONK_PK_SHA256, PLONK_VK_SHA256, PLONK2_PK_SHA256, PLONK2_VK_SHA256)
+R5  keys, `go run -tags purego` (no assembly field code), twice per circuit
+      one-input run 1 and 2 : the same pk and vk as R4   MATCH x4
+      two-input run 1 and 2 : the same pk and vk as R4   MATCH x4
+    That `-tags purego` really removes the assembly was checked with `go list`: with the tag, github.com/consensys/gnark-crypto/ecc/bn254/fp lists
+    element_purego.go and vector_purego.go and NO .s file, and the bn254/fr and field/asm packages carry no assembly; the E2 tower package
+    (bn254/internal/fptower) still has its .s files under the tag. Without the tag fp lists element_amd64.s and vector_amd64.go.
+    20 comparisons, 20 MATCH, 0 DIFF.
+
+Evidence gathered anyway (no difference to diagnose): `go version -m` of the prover names go1.26.8, gnark v0.16.4, gnark-crypto v0.22.0 (the pins);
+`strings -a` shows only /tmp/agc-prover-src/vendor/... paths (the fixed build path of build.sh, DW-704), no /home path.
+
+WHAT THIS SHOWS. The prover's bytes do not depend on the checkout directory, on the Go build cache (DW-843), or on this day's build; the keys' bytes do
+not depend on whether the field arithmetic is the assembly or the pure-Go code. (An AVX-512 build of gnark-crypto has a vector path that this CPU cannot
+run: cpu.SupportAVX512 / SupportAVX512IFMA in the vendored ecc/bn254/fr/vector_amd64.go. The assembly path (ADX/BMI2) and the pure-Go path agree on
+every key byte; an AVX-512 path would have to differ from both.)
+
+WHAT STAYS OPEN (DW-805). A CPU with AVX-512, and a machine that is not this hardware: run `circuits/plonk/results/reproduce.sh` on the main machine
+(i5-1135G7) from a clean checkout of the same commit, and compare its twenty lines with this file. If a line there says DIFF, the answer is a pin per
+machine class, stated, with the audit scope naming the binary it covers, or a build fix: the main machine's decision (this story edits no pin).
+
+Independent trace of G1 and G2 to the Ignition ceremony (DW-806)
+
+(a) A second encoding already on disk: ~/.bb-crs/bn254_g1_compressed.dat, 131,072 points of 32 bytes (4,194,304 bytes; the epic's "128 MiB" was wrong)
+      sha256 fad8203ae1fd103658d4bb33b2b4cf126a28352b5de4684737cff23cc15fb94b   (a second artifact, NOT a pin)
+    Convention, read off all 131,072 points: x big-endian in the low 254 bits, bit 255 set exactly when y is odd, bit 254 (infinity) never set.
+    gnark-crypto's SetBytes cannot decode it (it reads the top two bits as 0b10/0b11, smallest/largest y); the test decodes by hand.
+    circuits/plonk/srs TestG1MatchesTheCompressedFile: every one of the 131,072 compressed points decodes to exactly the point bn254_g1.dat holds. PASS.
+    It covers payPowers (65,539) fully but NOT the two-input circuit's 131,075 powers (the file stops at 131,072); that range is covered by (b).
+
+(b) The ceremony's own sealed transcript (run 2026-11-14, toolchain/trace_ignition.sh)
+      url     https://aztec-ignition.s3.eu-west-2.amazonaws.com/MAIN%20IGNITION/sealed/transcript00.dat
+      size    322,560,348 bytes
+      sha256  af247f77ebe9382c5ade03349737b651550a3548a78f49cddd27027f2b0df389
+      the transcript's own trailing BLAKE2b-512 checksum (last 64 bytes) equals the BLAKE2b-512 of the rest: yes
+      manifest (seven big-endian uint32): transcript 0 of 20, 100,800,000 G1 points in all, 1 G2 point in all, 5,040,000 G1 and 2 G2 points in this file, start_from 0
+    Format (also written in circuits/plonk/srs/ignition_test.go): 28-byte manifest, G1 points (64 B each), G2 points (128 B each), 64-byte checksum;
+    each 32-byte field element is four uint64 limbs, each limb big-endian, least significant limb FIRST; the first G1 point is [tau^1]G1 (not the
+    generator) and the first G2 point is [tau]G2.
+    circuits/plonk/srs TestFilesAreTheCeremonysTranscript: bn254_g1.dat point 0 is the generator, bn254_g1.dat points 1..131,074 equal transcript00's
+    points 0..131,073 (131,075 powers: both circuits' need), and bn254_g2.dat equals transcript00's first G2 point, [tau]G2. PASS; with one byte of the
+    transcript altered the test FAILS naming the point (negative control run).
+    So the pinned BN254_CRS_SHA256 file's first 131,075 points and the pinned BN254_G2_SHA256 file ARE the ceremony's published points.
+
+WHAT REMAINS AN ASSUMPTION. That the Ignition ceremony was honest (one honest participant out of 176): Aztec's, docs/design.md section 3.3. These checks show our
+files are the ceremony's points, not that the ceremony destroyed its secret. The rest of bn254_g1.dat (points past 131,074) is covered by the pin alone and is
+unused by any AGC circuit. The transcript was fetched from the same organisation that publishes crs.aztec.network (the pin's origin), by another path and
+in another encoding, so the check is independent of the pin's own source file, not of Aztec.

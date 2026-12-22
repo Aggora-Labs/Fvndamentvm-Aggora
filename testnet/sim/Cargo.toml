@@ -1,0 +1,11 @@
+[package]
+name = "agc-testnet-sim"
+version = "0.1.0"
+edition = "2021"
+description = "archive/experiments/money-flow/RULES.md at scale: wallets pay each other, demurrage flows to their random cities, checked exactly."
+
+[dependencies]
+phase1-math = { path = "../../reference/phase1-math" }
+
+[profile.release]
+opt-level = 3

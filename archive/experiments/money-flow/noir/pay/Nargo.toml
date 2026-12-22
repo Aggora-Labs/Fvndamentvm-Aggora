@@ -1,0 +1,6 @@
+[package]
+name = "pay"
+type = "bin"
+authors = [""]
+
+[dependencies]

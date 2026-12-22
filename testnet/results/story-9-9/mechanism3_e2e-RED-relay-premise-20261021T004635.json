@@ -1,0 +1,189 @@
+{
+  "build": {
+    "repo_head": "547dbba373abb9c88ae79b796ad234e920bb6e79",
+    "node_tree_last_commit": "105d54ec9e7839efffba41b64587bddd3430d410",
+    "node_tree_uncommitted_files": 0,
+    "agc_node_bin": "./node/target/release/agc_node",
+    "agc_node_sha256": "6ed20b74e9af2519f8cd799a6012b77a0dc0c44917e87e3c65d6b0d2c15e3c09",
+    "monerod_sha256": "9b3b2676ea7868c1a7186feea9569c2cf7683ae79d2fcc769c846a91c810a1f5"
+  },
+  "harness_sha256": {
+    "agc_live.py": "89ab2835f0b6ab8bb70bf4a0ff67ee06294923ca6e2423b36adbe273906e2a6f",
+    "agc_live.sh": "73c3c499dee20503a5eb13bbd397c46d2cb34c51b00ff66e2d5e8e3c20da7189",
+    "agcnet.py": "042699481ce04c3cb5fb5d65744d9eaa734084b178cffb027794b2a48ae6d8aa",
+    "assert_single_tip.sh": "eda6a3c70bfd8d71fd6f3b67c672ccdda10e1b517272245f15d7451110776054",
+    "build_dual_aux_pool.sh": "8d152e01ab6f1d8395863b9e72bd5a68b2b86cc2707e4e792cd651442516dc96",
+    "down.sh": "e9b8d871c45e5deecafa54d722898fe26bd6268ae8e888b4a4a61f25b0c0029a",
+    "dual_aux.sh": "8fa6cc9742f0627e0c19be559143557e0fac71d8171ff9062ce1248bc877cf64",
+    "fetch_monerod.sh": "83d31654ffd2c7584e3b980508ef14afab2773c589ae0543c66bbf016d1aad89",
+    "fetch_tari.sh": "b0d93c210e745b87159910742baa7ef670d1f21f00c644736ea18f1295f1f613",
+    "lib.sh": "fc3b740ddca8449e5052c3c874f916a325c4ee0037e2e4e8c480f831201ad077",
+    "mechanism4_e2e.sh": "837777c438212ca60ab4aec210146f0986fd14f8f44491d0205eea8108e49df0",
+    "mine.sh": "65785431f08af9e2e934b53d15a9b7dafaeaeaa1292bd9834c04e108ac4017d9",
+    "orphan_baseline.sh": "efac0de9314a05c23906c43e6199e5d3ed15fa9e8f9ee1f072b1835979040452",
+    "partition_heal.sh": "aab91ca4a51be3903fba61953b3a1f8d3d9edf0594e39240722a45c2efee479c",
+    "report.sh": "3af133f6807c91f4ced718ee279f5eeefe4f49a1b76fd3a0bfb85b96e3345c25",
+    "restart_node.sh": "8c4ce9aa60d404282aa85940059905536b2818b22bc44b90b9afbdc823c8a61f",
+    "status.sh": "561c87a906fb924969a2b4e90d6500d7109316ac385ecfa8b9ec64a03d0790c3",
+    "test_agc_live.py": "ac1626029e57e1f298875a20ab0bdf8e83ff80d4aea7db69cb22c2c55600b27d",
+    "test_agcnet.py": "4daeacb289121e9dce9e9e883aa365b5674885e9e9b13db897652d179f66ace5",
+    "up.sh": "31b8142c6f5bf41316a1e05d8992402ca2f41b590364776b954c7e91711dec66"
+  },
+  "argv": [
+    "mechanism3"
+  ],
+  "acceptance_floor_met": true,
+  "nodes": 10,
+  "command": "mechanism3",
+  "started": "2026-10-21T00:44:29",
+  "mechanism3": {
+    "epoch_constant_unchanged": {
+      "mainnet": 21600,
+      "testnet": 720,
+      "localnet": 10
+    },
+    "start": {
+      "height": 0,
+      "hash": "beaad878072f839f031f50ebf8b19a0d3ed7d2323aa0abcac52daf01865450e4",
+      "health": "healthy",
+      "seconds": 1.09
+    },
+    "wallets": {
+      "payee": {
+        "pk": "0917b071e953c03e681dabd7cb3f52ac5a4a8980fd0490f9724e048aacd9aeea"
+      },
+      "recipient": {
+        "pk": "011ca7d7e35f34879ab03c4af7a31e84c03a57fdbb2e77cc1e1844eec9848c2b"
+      }
+    },
+    "steps": [
+      {
+        "step": "register two awards",
+        "height": 10,
+        "epoch": 1,
+        "commitments": [
+          "27870f6c5752fb7e0b6e2ad225de9658dd803feaed6368b13a1bb0b357f5edc2",
+          "0e74d826ca9ecf3d0884b036f0347ef251ad971be4770cef3795c9e00e689f16"
+        ],
+        "award_wire_bytes": 159,
+        "table": {
+          "has_tip": true,
+          "tip_height": 10,
+          "live": 2,
+          "settled": 0,
+          "tombstones": 0,
+          "releases_made": 0,
+          "digest": "15448469420371e3a5dc65dcf0edefdd7963729d96ec5777106c59fb36af44e1"
+        },
+        "award_city": [
+          0,
+          35616
+        ]
+      },
+      {
+        "step": "first sync",
+        "height": 11,
+        "table": {
+          "has_tip": true,
+          "tip_height": 11,
+          "live": 2,
+          "settled": 0,
+          "tombstones": 0,
+          "releases_made": 0,
+          "digest": "af869d1d28ca476070363834bb355c2b731390ec9c79b0310fadb32c05e92990"
+        },
+        "award_city": [
+          0,
+          53648
+        ]
+      },
+      {
+        "step": "release 1",
+        "height": 12,
+        "epoch": 1,
+        "table": {
+          "has_tip": true,
+          "tip_height": 12,
+          "live": 2,
+          "settled": 0,
+          "tombstones": 0,
+          "releases_made": 1,
+          "digest": "77dae5460db5c1aca2b8aeee9899865e25542840ff254f99c5438bed31125ca4"
+        },
+        "award_city": [
+          0,
+          25000061152
+        ],
+        "tranche": 25000000000,
+        "fee": 7504
+      },
+      {
+        "step": "release 2",
+        "height": 20,
+        "epoch": 2,
+        "table": {
+          "has_tip": true,
+          "tip_height": 20,
+          "live": 2,
+          "settled": 0,
+          "tombstones": 0,
+          "releases_made": 2,
+          "digest": "d6ed63b5123f25de2e73c9b94d1732571bf0567540958b4778c33d9551f97e46"
+        },
+        "award_city": [
+          0,
+          50000068656
+        ],
+        "tranche": 25000000000,
+        "fee": 7504
+      },
+      {
+        "step": "spend a released note",
+        "height": 21,
+        "nullifier": "2dd7835bb280ef77f6286fbe1b7e74570d9fa7ee7e2e1e0f5524a10653deef78",
+        "owed": 125000001,
+        "age": 1,
+        "wire_bytes": 6920,
+        "city_counter_before": 0,
+        "city_counter_after": 125000001,
+        "table": {
+          "has_tip": true,
+          "tip_height": 21,
+          "live": 2,
+          "settled": 0,
+          "tombstones": 0,
+          "releases_made": 2,
+          "digest": "d6ed63b5123f25de2e73c9b94d1732571bf0567540958b4778c33d9551f97e46"
+        },
+        "resubmit_reason": "NullifierAlreadySpent",
+        "recipient_leaf": 21
+      }
+    ],
+    "before_awards": {
+      "awards": {
+        "has_tip": true,
+        "tip_height": 9,
+        "live": 0,
+        "settled": 0,
+        "tombstones": 0,
+        "releases_made": 0,
+        "digest": "eb98792a735fcc719b86f434247277e2437ff1f667b655daeeec71fcdbb9a89a"
+      },
+      "award_city": [
+        0,
+        0
+      ],
+      "spend_city": [
+        0,
+        0
+      ],
+      "tip": {
+        "height": 9,
+        "hash": "489b05ce6cf854a45160836152ded3bd6876ce3b82e4a99c3c7b1714dbceedff",
+        "health": "healthy",
+        "seconds": 3.83
+      }
+    }
+  },
+  "verdict": "FAIL: before the heal half A should hold 2 releases and half B 3, with different tables: A {'has_tip': True, 'tip_height': 24, 'live': 1, 'settled': 1, 'tombstones': 0, 'releases_made': 3, 'digest': 'e8eb9f98d989d1966b4fb47cb5990d41ef066608e870e52e8548f421d5f1e2d0'} B {'has_tip': True, 'tip_height': 26, 'live': 1, 'settled': 1, 'tombstones': 0, 'releases_made': 3, 'digest': 'e8eb9f98d989d1966b4fb47cb5990d41ef066608e870e52e8548f421d5f1e2d0'}"
+}

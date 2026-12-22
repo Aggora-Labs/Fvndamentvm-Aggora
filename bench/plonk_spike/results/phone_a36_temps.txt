@@ -1,0 +1,8 @@
+10:07:16 battery temperature:294 rounds_done=1 cpu_big_freq=2400000
+10:08:06 battery temperature:294 rounds_done=2 cpu_big_freq=2400000
+10:08:56 battery temperature:295 rounds_done=3 cpu_big_freq=2400000
+10:09:47 battery temperature:295 rounds_done=5 cpu_big_freq=2304000
+10:10:37 battery temperature:297 rounds_done=5 cpu_big_freq=2304000
+10:11:27 battery temperature:298 rounds_done=5 cpu_big_freq=2400000
+10:12:17 battery temperature:300 rounds_done=5 cpu_big_freq=2400000
+10:13:07 battery temperature:301 rounds_done=5 cpu_big_freq=2400000

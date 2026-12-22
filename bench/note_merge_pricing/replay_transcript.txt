@@ -1,0 +1,13 @@
+rounds where g(0)+g(1) equals the target, from wire bytes alone: 13 of 13 (so 416 B of g(1) is derivable)
+LAGRANGE_FIRST == prod(1-u_i): False
+ID_1 == row + 0*N evaluated at u: False
+ID_2 == row + 1*N evaluated at u: False
+ID_3 == row + 2*N evaluated at u: False
+ID_4 == row + 3*N evaluated at u: False
+precomputed evaluations: 28; zero 8 (256 B); non-zero 20 (640 B)
+LAGRANGE_FIRST (low-bit-first): marks row(s) [4]
+LAGRANGE_FIRST (high-bit-first): marks row(s) [1024]
+LAGRANGE_LAST (low-bit-first): marks row(s) [7314]
+LAGRANGE_LAST (high-bit-first): marks row(s) [2343]
+ID_2-ID_1 == N: False  ID_3-ID_2 == N: False  ID_1 == s: False
+ID_2-ID_1 (hex, low 40 bits): 074eafc0e103  ID_1 - s: 0x1b1f063c9e4815c1

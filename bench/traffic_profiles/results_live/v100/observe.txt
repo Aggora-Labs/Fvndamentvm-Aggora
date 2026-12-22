@@ -1,0 +1,18 @@
+STORY 22.20: real people choose differently; these profiles are assumptions written by the project, not observed behaviour; a private network of ten nodes on one machine has no real latency or population.
+LINKAGE OBSERVER REPORT (Story 22.1) [RESEARCH-GRADE] [CANDIDATE]
+WHAT THIS DOES NOT SHOW: real people choose differently; the model's profiles are assumptions; an observer who also sees the network layer (22.22's spy peer) can do more; nothing here is a guarantee of privacy. [RESEARCH-GRADE] [CANDIDATE]; nothing here clears I-9; no privacy claim leaves this story (22.29a/b write the sentences).
+
+Statement: Fields used: per block (height, epoch, note_root); per payment (id, root, epoch, fee, output commitments in wire order, and per input: nullifier, city, owed, age when published); per public note (kind, commitment, amount, stamp). Never used: any private note's amount, which note a spend spends, an input's amount, keys, addresses, plaintexts, wallet records or the ground truth.
+Inputs: {'payments': 100, 'spends': 100, 'blocks': 170, 'reading': 'age published', 'mode': 'export', 'volume_per_epoch': 100, 'sampling': {'txs_per_epoch': 150, 'spends': 100, 'public_notes': 100}, 'driver': 'agc_traffic.py', 'profile': 'people (live subset)', 'epochs': 1, 'miner_style': 'bulk', 'evaluated_payments_unconstrained_by_hyp_cap': 0, 'hyp_cap': 400}
+Payments left unconstrained by the hypothesis cap (400), among those evaluated: 0 (a capped payment is never pinned, so the no-age share is biased LOW by them)
+
+Outputs matched to exactly one later spend, per epoch (a payment is PINNED when exactly one pair of later spends fits its outputs):
+  epoch 16: 100 payments, 100 evaluated, pinned 0 (0.0%); false-positive rate n/a
+
+Per spend: 100 evaluated; paired candidate-set size histogram {'1': 100}, sound-set {'1': 100}; 100 have exactly one; false-positive rate 0.0%; random guess scores 11.0%
+Pinned payments, all epochs: 0 of 100; false-positive rate n/a
+Change chains: 0 edges followed, lengths {}; false-positive rate n/a
+Public notes (coinbase): 69 followed to one spend; false-positive rate 0.0%
+Releases followed past the sweep (L2): 0; false-positive rate n/a
+Histograms: 98 cities, root ages (blocks) {'1': 52, '2': 48}
+Controls: oracle precision 100.0%, deliberately wrong precision 0.0%

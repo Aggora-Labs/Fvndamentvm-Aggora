@@ -1,0 +1,101 @@
+# cargo run --release --locked --bin note_encryption -- --quick --scan-reps 60 --trace   (2026-09-27, after the review patches; median() is the corrected one)
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `target/release/note_encryption --quick --scan-reps 60 --trace`
+machine: 11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz · 8 threads · built with rustc 1.95.0 (59807616e 2026-04-14) · load average at start: 6.55 4.51 2.67
+pins: zcash_note_encryption 0.5.0 · ark-grumpkin 0.5.0 (ark-ff asm off; bmi2+adx not enabled; variable-time scalar mul) · chacha20poly1305 0.10.1 · blake2b_simd 1.0.5
+
+== 1. Bytes per output  [MEASURED: len() of the serialised record]
+  note commitment            32 B   (already in the transaction before this story)
+  ephemeral key (epk)        32 B   one compressed Grumpkin point
+  tag field                  32 B   byte 0 the view tag, 31 reserved   [D-17]
+  note ciphertext            56 B   40 B plaintext (value 8 + rseed 32) + 16 B Poly1305
+  --------------------------------
+  note encryption, added    120 B   epk + tag field + ciphertext
+  whole output record       152 B
+
+== 2. One output, stage by stage  [MEASURED, microseconds per output: median of 3 rounds x 200 calls (min in brackets)]
+  decode epk (one sqrt in Fq)                         14.7  (14.0)
+  ECDH, scalar multiplication only (projective)      104.7  (104.6)
+  ECDH, normalise to affine (one inversion)            4.6  (4.5)
+  ECDH as the scanner calls it (ka_agree_dec)        110.4  (109.8)
+  view tag (one BLAKE2b, one byte kept)               0.16  (0.16)
+  KDF (BLAKE2b, 64 B in)                              0.17  (0.17)
+  a MATCHING output, whole try_note_decryption       250.8  (249.6)
+    (adds the AEAD, the commitment check and esk.G to re-derive epk: a second scalar multiplication)
+  => an output that is not ours, tag path: 125.3 us  = decode + ECDH + tag
+     of which the ECDH is 88.1%
+
+  control, NOT AGC: X25519 ECDH (curve25519-dalek, constant-time ladder, no decode step): 48.5 us (47.6)
+  control against Grumpkin's decode + ECDH: 2.59x
+
+== 3. Scanning one block  [MEASURED, one thread, one wallet key]
+  built a block of 2000 outputs (0.3 MB) in 0.4 s on 2 threads (not part of any timing below)
+  settled 0 s; machine 55 C at scan start, load 6.55 4.51 2.67
+  rep 0: tag 129.0 us/output · all 126.0 us/output
+  rep 1: tag 133.2 us/output · all 131.5 us/output
+  rep 2: tag 127.3 us/output · all 132.0 us/output
+  rep 3: tag 144.9 us/output · all 128.3 us/output
+  rep 4: tag 126.8 us/output · all 126.9 us/output
+  rep 5: tag 139.3 us/output · all 126.9 us/output
+  rep 6: tag 126.7 us/output · all 131.5 us/output
+  rep 7: tag 128.1 us/output · all 129.1 us/output
+  rep 8: tag 130.8 us/output · all 126.8 us/output
+  rep 9: tag 131.8 us/output · all 132.5 us/output
+  rep 10: tag 129.3 us/output · all 133.8 us/output
+  rep 11: tag 141.1 us/output · all 127.9 us/output
+  rep 12: tag 130.7 us/output · all 128.0 us/output
+  rep 13: tag 128.7 us/output · all 127.1 us/output
+  rep 14: tag 141.0 us/output · all 161.6 us/output
+  rep 15: tag 185.5 us/output · all 206.5 us/output
+  rep 16: tag 199.1 us/output · all 194.6 us/output
+  rep 17: tag 203.0 us/output · all 196.8 us/output
+  rep 18: tag 188.2 us/output · all 199.5 us/output
+  rep 19: tag 203.4 us/output · all 199.8 us/output
+  rep 20: tag 192.1 us/output · all 185.6 us/output
+  rep 21: tag 184.2 us/output · all 187.5 us/output
+  rep 22: tag 182.8 us/output · all 179.0 us/output
+  rep 23: tag 186.2 us/output · all 293.3 us/output
+  rep 24: tag 241.1 us/output · all 211.9 us/output
+  rep 25: tag 200.7 us/output · all 195.4 us/output
+  rep 26: tag 191.2 us/output · all 186.7 us/output
+  rep 27: tag 186.7 us/output · all 177.3 us/output
+  rep 28: tag 186.3 us/output · all 204.6 us/output
+  rep 29: tag 188.8 us/output · all 202.2 us/output
+  rep 30: tag 187.1 us/output · all 182.5 us/output
+  rep 31: tag 189.7 us/output · all 189.3 us/output
+  rep 32: tag 194.3 us/output · all 194.0 us/output
+  rep 33: tag 181.2 us/output · all 179.5 us/output
+  rep 34: tag 182.0 us/output · all 176.7 us/output
+  rep 35: tag 177.9 us/output · all 176.4 us/output
+  rep 36: tag 172.2 us/output · all 184.4 us/output
+  rep 37: tag 200.3 us/output · all 189.6 us/output
+  rep 38: tag 187.2 us/output · all 187.0 us/output
+  rep 39: tag 187.3 us/output · all 187.9 us/output
+  rep 40: tag 186.9 us/output · all 189.2 us/output
+  rep 41: tag 183.5 us/output · all 175.2 us/output
+  rep 42: tag 186.7 us/output · all 203.5 us/output
+  rep 43: tag 196.3 us/output · all 191.7 us/output
+  rep 44: tag 183.3 us/output · all 177.5 us/output
+  rep 45: tag 186.3 us/output · all 190.5 us/output
+  rep 46: tag 191.6 us/output · all 208.4 us/output
+  rep 47: tag 190.0 us/output · all 187.3 us/output
+  rep 48: tag 175.9 us/output · all 173.3 us/output
+  rep 49: tag 175.5 us/output · all 175.5 us/output
+  rep 50: tag 173.4 us/output · all 194.3 us/output
+  rep 51: tag 209.3 us/output · all 202.9 us/output
+  rep 52: tag 197.2 us/output · all 196.0 us/output
+  rep 53: tag 183.8 us/output · all 183.7 us/output
+  rep 54: tag 175.2 us/output · all 170.7 us/output
+  rep 55: tag 177.5 us/output · all 173.3 us/output
+  rep 56: tag 198.3 us/output · all 216.2 us/output
+  rep 57: tag 201.5 us/output · all 191.2 us/output
+  rep 58: tag 177.8 us/output · all 182.1 us/output
+  rep 59: tag 193.3 us/output · all 195.8 us/output
+  ViewTag          best   0.253 s per block ( 126.7 us per output) · median 0.370 s (184.9 us) · 60 reps · found 8 of 8 · reached the AEAD 14 times
+  TrialDecryptAll  best   0.252 s per block ( 126.0 us per output) · median 0.370 s (185.0 us) · 60 reps · found 8 of 8 · reached the AEAD 2000 times
+  the view tag saved -0.9% of a scan (median of 60 paired reps: tag time / full-trial time); machine 53 C at the end
+
+== 4. Carry to bench/note_encryption/throughput.py   (scan figures are the best of 60 reps: the least-contended run)
+RESULT bytes_per_output_added=120 bytes_per_output_record=152
+RESULT scan_us_per_output_view_tag=126.7 scan_us_per_output_trial_all=126.0 x25519_control_us=48.5
+load average at end: 4.21 4.15 2.63

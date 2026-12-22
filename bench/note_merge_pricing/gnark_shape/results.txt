@@ -1,0 +1,4 @@
+2026-11-06, Intel i5-1135G7, 8 threads, load average 7-8 (noisy), gnark v0.14.0, Go 1.24.6, PLONK on BN254, test-only SRS (unsafekzg).
+perms=1   ranges=0  bytes=0   constraints=645    proof=520 B prove~85 ms  verify~3.9 ms heapSys=10MB
+perms=60  ranges=20 bytes=240 constraints=45100  proof=520 B prove~3.1 s  verify~4.0 ms heapSys=160MB
+perms=112 ranges=30 bytes=240 constraints=79920  proof=520 B prove~6.7 s  verify~4.1 ms heapSys=466MB

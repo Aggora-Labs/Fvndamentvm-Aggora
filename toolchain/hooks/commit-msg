@@ -1,0 +1,3 @@
+#!/bin/sh
+# Story 17.5: refuse a commit that touches a consensus path (toolchain/consensus_paths.txt) without naming a ruling (D-nnn or DW-nnn) in its message. $1 is the message file.
+exec python3 "$(git rev-parse --show-toplevel)/toolchain/commit_ruling.py" --commit-msg "$1"

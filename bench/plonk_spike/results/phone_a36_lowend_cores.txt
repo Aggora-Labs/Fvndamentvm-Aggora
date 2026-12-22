@@ -1,0 +1,48 @@
+R all pay t8 ms=2420 rss_mb=149 load_keys=342.553073ms prove=1.972297291s proof=520 B
+R little pay t4 ms=13890 rss_mb=192 load_keys=2.132810937s prove=11.563879995s proof=520 B
+R little2 pay t2 ms=26520 rss_mb=180 load_keys=4.20848703s prove=22.113462596s proof=520 B
+R little pay2 t4 ms=27220 rss_mb=292 load_keys=4.27086229s prove=22.683262804s proof=520 B
+R all pay t8 ms=2370 rss_mb=150 load_keys=317.961562ms prove=1.921221874s proof=520 B
+R little pay t4 ms=13930 rss_mb=191 load_keys=2.157212968s prove=11.566065829s proof=520 B
+R little2 pay t2 ms=26870 rss_mb=178 load_keys=4.209703436s prove=22.484351502s proof=520 B
+R little pay2 t4 ms=27820 rss_mb=272 load_keys=4.491966509s prove=23.055840095s proof=520 B
+R all pay t8 ms=2370 rss_mb=163 load_keys=316.952552ms prove=1.949414791s proof=520 B
+R little pay t4 ms=13740 rss_mb=186 load_keys=2.13526651s prove=11.415428381s proof=520 B
+R little2 pay t2 ms=26570 rss_mb=175 load_keys=4.203043957s prove=22.142197804s proof=520 B
+R little pay2 t4 ms=27330 rss_mb=287 load_keys=4.24275104s prove=22.82887421s proof=520 B
+R bb_pay mask=0f t4 rc=0 ms=1390 rss_mb=22 Proof saved to "out/proof" (mem: 22.57 MiB)
+R bb_pay2 mask=0f t4 rc=0 ms=1740 rss_mb=27 Proof saved to "out/proof" (mem: 27.33 MiB)
+R g16_pay mask=0f t4 rc=0 ms=6460 rss_mb=64 load_keys=4.086973019s prove=2.137049739s verify=9.369583ms ok=true proof=164 B
+R g16_pay2 mask=0f t4 rc=0 ms=10540 rss_mb=85 load_keys=7.682532288s prove=2.631868645s verify=7.86375ms ok=true proof=164 B
+R bb_pay mask=03 t2 rc=0 ms=1940 rss_mb=18 Proof saved to "out/proof" (mem: 18.93 MiB)
+R bb_pay2 mask=03 t2 rc=0 ms=2770 rss_mb=23 Proof saved to "out/proof" (mem: 23.94 MiB)
+R g16_pay mask=03 t2 rc=0 ms=11640 rss_mb=64 load_keys=8.081437445s prove=3.369500988s verify=8.986406ms ok=true proof=164 B
+R g16_pay2 mask=03 t2 rc=0 ms=17860 rss_mb=82 load_keys=13.059357703s prove=4.622391873s verify=10.907084ms ok=true proof=164 
+R bb_pay mask=f0 t4 rc=0 ms=360 rss_mb=21 Proof saved to "out/proof" (mem: 22.58 MiB)
+R bb_pay2 mask=f0 t4 rc=0 ms=460 rss_mb=26 Proof saved to "out/proof" (mem: 27.38 MiB)
+R g16_pay mask=f0 t4 rc=0 ms=990 rss_mb=47 load_keys=667.869323ms prove=258.7375ms verify=1.507187ms ok=true proof=164 B
+R g16_pay2 mask=f0 t4 rc=0 ms=1620 rss_mb=68 load_keys=1.093629114s prove=396.402865ms verify=2.640833ms ok=true proof=164 B
+R bb_pay mask=0f t4 rc=0 ms=1290 rss_mb=22 Proof saved to "out/proof" (mem: 22.38 MiB)
+R bb_pay2 mask=0f t4 rc=0 ms=1680 rss_mb=27 Proof saved to "out/proof" (mem: 27.85 MiB)
+R g16_pay mask=0f t4 rc=0 ms=6000 rss_mb=59 load_keys=4.053161353s prove=1.754586457s verify=8.402031ms ok=true proof=164 B
+R g16_pay2 mask=0f t4 rc=0 ms=9180 rss_mb=81 load_keys=6.565623122s prove=2.404087863s verify=7.467813ms ok=true proof=164 B
+R bb_pay mask=03 t2 rc=0 ms=2040 rss_mb=19 Proof saved to "out/proof" (mem: 19.10 MiB)
+R bb_pay2 mask=03 t2 rc=0 ms=2760 rss_mb=24 Proof saved to "out/proof" (mem: 24.15 MiB)
+R g16_pay mask=03 t2 rc=0 ms=11650 rss_mb=64 load_keys=8.098560205s prove=3.348382915s verify=9.425885ms ok=true proof=164 B
+R g16_pay2 mask=03 t2 rc=0 ms=17820 rss_mb=85 load_keys=13.0554476s prove=4.59706005s verify=11.398334ms ok=true proof=164 B
+R bb_pay mask=f0 t4 rc=0 ms=360 rss_mb=21 Proof saved to "out/proof" (mem: 22.64 MiB)
+R bb_pay2 mask=f0 t4 rc=0 ms=450 rss_mb=26 Proof saved to "out/proof" (mem: 26.89 MiB)
+R g16_pay mask=f0 t4 rc=0 ms=1000 rss_mb=50 load_keys=661.992187ms prove=259.890573ms verify=1.526407ms ok=true proof=164 B
+R g16_pay2 mask=f0 t4 rc=0 ms=1600 rss_mb=71 load_keys=1.100586875s prove=402.44849ms verify=1.669218ms ok=true proof=164 B
+R bb_pay mask=0f t4 rc=0 ms=1330 rss_mb=22 Proof saved to "out/proof" (mem: 22.61 MiB)
+R bb_pay2 mask=0f t4 rc=0 ms=1720 rss_mb=27 Proof saved to "out/proof" (mem: 27.56 MiB)
+R g16_pay mask=0f t4 rc=0 ms=6020 rss_mb=67 load_keys=4.067531717s prove=1.744849375s verify=9.161562ms ok=true proof=164 B
+R g16_pay2 mask=0f t4 rc=0 ms=9200 rss_mb=81 load_keys=6.587106247s prove=2.386560155s verify=9.139948ms ok=true proof=164 B
+R bb_pay mask=03 t2 rc=0 ms=1930 rss_mb=19 Proof saved to "out/proof" (mem: 19.30 MiB)
+R bb_pay2 mask=03 t2 rc=0 ms=2730 rss_mb=23 Proof saved to "out/proof" (mem: 24.06 MiB)
+R g16_pay mask=03 t2 rc=0 ms=11570 rss_mb=63 load_keys=8.05064682s prove=3.346667342s verify=9.981927ms ok=true proof=164 B
+R g16_pay2 mask=03 t2 rc=0 ms=18050 rss_mb=83 load_keys=13.243156036s prove=4.560118331s verify=9.801302ms ok=true proof=164 B
+R bb_pay mask=f0 t4 rc=0 ms=370 rss_mb=22 Proof saved to "out/proof" (mem: 22.82 MiB)
+R bb_pay2 mask=f0 t4 rc=0 ms=470 rss_mb=27 Proof saved to "out/proof" (mem: 27.93 MiB)
+R g16_pay mask=f0 t4 rc=0 ms=1080 rss_mb=52 load_keys=673.089947ms prove=293.348802ms verify=1.490469ms ok=true proof=164 B
+R g16_pay2 mask=f0 t4 rc=0 ms=1620 rss_mb=70 load_keys=1.094462655s prove=382.591093ms verify=1.479896ms ok=true proof=164 B

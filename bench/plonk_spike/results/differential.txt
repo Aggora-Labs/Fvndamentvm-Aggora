@@ -1,0 +1,83 @@
+h_amount0 gnark=true noir=true 
+h_amountMax gnark=true noir=true 
+h_v0 gnark=true noir=true 
+h_fee0 gnark=true noir=true 
+h_age0 gnark=true noir=true 
+h_age1000 gnark=false noir=false 
+h_epochMax gnark=true noir=true 
+h_stamp0 gnark=true noir=true 
+h_city0 gnark=true noir=true 
+h_city65535 gnark=true noir=true 
+h_index0 gnark=true noir=true 
+h_indexMax gnark=true noir=true 
+h_sk0 gnark=true noir=true 
+h_skMax gnark=true noir=true 
+h_r0 gnark=true noir=true 
+h_bytes0 gnark=true noir=true 
+h_bytes255 gnark=true noir=true 
+h_changeAll0 gnark=true noir=true 
+m_ctC_p1 gnark=false noir=false error: Assertion failed: wrong change ciphertext digest
+m_ctC_m1 gnark=false noir=false error: Assertion failed: wrong change ciphertext digest
+m_amount_p1 gnark=false noir=false error: Assertion failed: note is not in the tree
+m_amount_m1 gnark=false noir=false error: Assertion failed: note is not in the tree
+m_v_p1 gnark=false noir=false error: Assertion failed: value is not conserved
+m_v_m1 gnark=false noir=false error: Assertion failed: value is not conserved
+m_change_p1 gnark=false noir=false error: Assertion failed: value is not conserved
+m_change_m1 gnark=false noir=false error: Assertion failed: value is not conserved
+m_k_p1 gnark=false noir=true 
+m_k_m1 gnark=false noir=true 
+m_fee_p1 gnark=false noir=false error: Assertion failed: value is not conserved
+m_fee_m1 gnark=false noir=false error: Assertion failed: value is not conserved
+m_outR_p1 gnark=false noir=false error: Assertion failed: wrong recipient commitment
+m_outR_m1 gnark=false noir=false error: Assertion failed: wrong recipient commitment
+m_rIn_p1 gnark=false noir=false error: Assertion failed: note is not in the tree
+m_rIn_m1 gnark=false noir=false error: Assertion failed: note is not in the tree
+m_rChg_p1 gnark=false noir=false error: Assertion failed: wrong change commitment
+m_rChg_m1 gnark=false noir=false error: Assertion failed: wrong change commitment
+m_age_p1 gnark=false noir=false error: Assertion failed: age is not epoch - stamp
+m_age_m1 gnark=false noir=false error: Assertion failed: age is not epoch - stamp
+m_city_p1 gnark=true noir=true 
+m_city_m1 gnark=true noir=true 
+m_sk_p1 gnark=false noir=false error: Assertion failed: note is not in the tree
+m_sk_m1 gnark=false noir=false error: Assertion failed: note is not in the tree
+m_toPk_p1 gnark=false noir=false error: Assertion failed: wrong recipient commitment
+m_toPk_m1 gnark=false noir=false error: Assertion failed: wrong recipient commitment
+m_rTo_p1 gnark=false noir=false error: Assertion failed: wrong recipient commitment
+m_rTo_m1 gnark=false noir=false error: Assertion failed: wrong recipient commitment
+m_root_p1 gnark=false noir=false error: Assertion failed: note is not in the tree
+m_root_m1 gnark=false noir=false error: Assertion failed: note is not in the tree
+m_epoch_p1 gnark=false noir=false error: Assertion failed: age is not epoch - stamp
+m_epoch_m1 gnark=false noir=false error: Assertion failed: age is not epoch - stamp
+m_null_p1 gnark=false noir=false error: Assertion failed: wrong nullifier
+m_null_m1 gnark=false noir=false error: Assertion failed: wrong nullifier
+m_outC_p1 gnark=false noir=false error: Assertion failed: wrong change commitment
+m_outC_m1 gnark=false noir=false error: Assertion failed: wrong change commitment
+m_stamp_p1 gnark=false noir=false error: Assertion failed: note is not in the tree
+m_stamp_m1 gnark=false noir=false error: Assertion failed: note is not in the tree
+m_index_p1 gnark=false noir=false error: Assertion failed: note is not in the tree
+m_index_m1 gnark=false noir=false error: Assertion failed: note is not in the tree
+m_owed_p1 gnark=false noir=false error: Assertion failed: owed is not the minimum integer the rule
+m_owed_m1 gnark=false noir=false error: Assertion failed: owed is not the minimum integer the rule
+m_ctR_p1 gnark=false noir=false error: Assertion failed: wrong recipient ciphertext digest
+m_ctR_m1 gnark=false noir=false error: Assertion failed: wrong recipient ciphertext digest
+m_amount_2p64 gnark=false noir=false 
+m_v_2p64 gnark=false noir=false 
+m_change_2p64 gnark=false noir=false 
+m_fee_2p64 gnark=false noir=false 
+m_owed_2p64 gnark=false noir=false 
+m_index_2p64 gnark=false noir=false 
+m_epoch_2p32 gnark=false noir=false 
+m_age_2p32 gnark=false noir=false 
+m_stamp_2p32 gnark=false noir=false 
+m_k_2p128 gnark=false noir=false 
+m_path0 gnark=false noir=false error: Assertion failed: note is not in the tree
+m_path13 gnark=false noir=false error: Assertion failed: note is not in the tree
+m_path26 gnark=false noir=false error: Assertion failed: note is not in the tree
+m_path39 gnark=false noir=false error: Assertion failed: note is not in the tree
+m_v_wrap gnark=true noir=false 
+m_change_negative gnark=false noir=false 
+m_k_p1_rem_recomputed gnark=true noir=true 
+m_k_m1_rem_recomputed gnark=true noir=true 
+h_age1000_small_v gnark=true noir=true 
+g_rem_p1 gnark=false noir=true 
+g_rem_m1 gnark=false noir=true 

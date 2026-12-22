@@ -1,0 +1,9 @@
+# Story 6.7a (D-921 (b), layer 4): the sha256 of every joined city key table made from a THROWAWAY seed, one `<64 hex>  <label>` line each.
+# `Resources/verify.sh` (step 7) and `genesis/build.sh` (step 2) refuse any `Resources/city-signing-keys*.bin` whose sha256 is listed here: a table a
+# rehearsal made, whose secrets are published or deleted, can never be a genesis input by being copied in.
+#
+# The lines are pinned from the owed server run of `testnet/scripts/city_ceremony_rehearsal.sh` and of `agc_sign city-table` over the PUBLISHED throwaway
+# master (0x11 repeated 32 times; both networks, the whole roster), whose hashes that run prints into `testnet/results/story-6-7a/rehearsal.md`. Until
+# then the list is empty and this layer refuses nothing: the other three layers (the `.rehearsal` name, the `Resources/` and `Public_keys/` refusal in
+# the tool, the release-binary grep) stand. A random rehearsal seed's table is NOT listed (nobody keeps its hash); that case is caught by the custody
+# record and the founder's paper hashes (Story 23.9 B3).

@@ -1,0 +1,3 @@
+Scheme is: ultra_honk, num threads: 1 (mem: 8.33 MiB)
+node hash via pipe: median 40.00 us/call (5 x 20000), runs [38.87000025, 39.4447953, 40.0042416, 41.04541925, 41.6438803]
+4.06 s wall 3.26 user 0.81 sys

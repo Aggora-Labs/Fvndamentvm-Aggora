@@ -1,0 +1,34 @@
+{
+  "mempool": {
+    "tx_hashes": [
+      "c1ff54c0d8d941c847a8362e034e5c265a381a54b458a43d7645bd9c011efc00",
+      "b8946bdb672acd080ee95d2ae37d8501a2cafc5d201068467ae913f31315f14c",
+      "0f99b75c81d9f92cda4097b102d1f19e8f55e4b34b539ade11b5de9623f8eeb4",
+      "9f52f35bc6e23d07f4e5aad315b6a83519600eebbb3b6df91661a21cc036d0d0",
+      "65d15bf7cf3c015d03bed04b5292a982885a12800bc9506c11b0e3faf7a17bdb"
+    ]
+  },
+  "monerod": "Monero 'Fluorine Fermi' (v0.18.5.1-release)",
+  "monerod_tarball_sha256": "22a7dda7b0cb699fdd6b7674c3b4a4465b337cc98a54983523b759e1e7cc9958",
+  "note": "the real monerod regtest template (Story 19.12): get_block_template and the mempool it was made from",
+  "template": {
+    "id": "0",
+    "jsonrpc": "2.0",
+    "result": {
+      "blockhashing_blob": "1010d7baecd80689f89cab727d6ef2d8778ad21cb1dfefb793ce58cf12c8199f3c6c2d475a2b9d0000000017cf786418052625e4301512fd7d1dfd661e1675ebeb8e8ad6bc15c1dc3e245b06",
+      "blocktemplate_blob": "1010d7baecd80689f89cab727d6ef2d8778ad21cb1dfefb793ce58cf12c8199f3c6c2d475a2b9d0000000002bf0101ff830101a7f3bee58f80080393820955f0b06539bc4a719d7a3e9626e67913aa6a667555587809043442c35dc421012c09f714f4d11ab2613a9c9744fdd2fe47f177bbd0b223fd55559017d08df42500050f99b75c81d9f92cda4097b102d1f19e8f55e4b34b539ade11b5de9623f8eeb465d15bf7cf3c015d03bed04b5292a982885a12800bc9506c11b0e3faf7a17bdb9f52f35bc6e23d07f4e5aad315b6a83519600eebbb3b6df91661a21cc036d0d0b8946bdb672acd080ee95d2ae37d8501a2cafc5d201068467ae913f31315f14cc1ff54c0d8d941c847a8362e034e5c265a381a54b458a43d7645bd9c011efc00",
+      "difficulty": 1,
+      "difficulty_top64": 0,
+      "expected_reward": 35188611463591,
+      "height": 131,
+      "next_seed_hash": "",
+      "prev_hash": "89f89cab727d6ef2d8778ad21cb1dfefb793ce58cf12c8199f3c6c2d475a2b9d",
+      "reserved_offset": 0,
+      "seed_hash": "418015bb9ae982a1975da7d79277c2705727a56894ba0fb246adaabb1f4632e3",
+      "seed_height": 0,
+      "status": "OK",
+      "untrusted": false,
+      "wide_difficulty": "0x1"
+    }
+  }
+}

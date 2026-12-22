@@ -1,0 +1,157 @@
+# Story 1.6, after the review patches, 2026-09-27. Same machine and toolchain as results/2026-09-27.txt (Intel i5-1135G7, shared).
+
+## toolchain/check.sh
+  ✅ nargo version: 1.0.0-beta.22
+  ✅ noirc commit: c57152f91260ecdb9faad4efc20abb14b6d2ece7
+  ✅ nargo binary: d57714db2a94f26409b6ff56555438227ecf0b9d185d220fd072b42465dcd686
+  ✅ bb version: 5.0.0-nightly.20260522
+  ✅ bb binary: 031556ee54dc65b3fffb6388a267460c02f988dd4420721b381067d0151b4942
+  ✅ BN254 CRS: d777711ae9fb1951c47a0eaf7e0ebcaccc39e6731d9b3a560d7ff0c2fcdf2f0d
+  ✅ Grumpkin CRS: 72b8cdad9da82b666987e5fe6f5a0804e3a9b5ba750aa5d451b514442fe157b2
+  ✅ rustc: 1.95.0
+  ✅ node toolchain: 1.95.0
+  ✅ python3: 3.13.5
+  ✅ story set consistent
+toolchain matches pins
+
+## cargo test --release --locked
+     Running unittests src/lib.rs (target/release/deps/note_encryption-7a88387a7fa2e8c6)
+     Running unittests src/bin/binding.rs (target/release/deps/binding-d8ba0d1b1a66270d)
+     Running unittests src/main.rs (target/release/deps/note_encryption-abec4f59efd264db)
+test tests::the_median_of_an_even_count_is_the_mean_of_the_two_middle_values ... ok
+test tests::the_median_of_an_odd_count_is_the_middle_value_and_of_nothing_is_nan ... ok
+test tests::median_does_not_reorder_its_input ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/binding.rs (target/release/deps/binding-3d05407b81a81fc4)
+test known_answer_vectors_from_an_independent_blake2b ... ok
+test flipping_any_single_bound_byte_of_either_output_changes_the_binding ... ok
+test it_is_deterministic ... ok
+test dropping_or_duplicating_an_output_changes_the_binding ... ok
+test flip_helper_touches_exactly_one_bound_byte ... ok
+test every_bit_of_a_byte_matters_not_only_the_lowest ... ok
+test swapping_the_two_outputs_changes_the_binding ... ok
+test the_commitment_is_not_in_the_binding_because_the_circuit_already_has_it ... ok
+test the_top_byte_is_zero_so_it_is_a_bn254_field_element ... ok
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/keys.rs (target/release/deps/keys-31e41333337699ca)
+test the_identity_and_an_off_curve_pair_are_not_points ... ok
+test the_identity_has_no_shared_secret_and_a_real_point_has_a_nonzero_one ... ok
+test a_zero_ivk_is_refused_and_a_nonzero_one_is_accepted ... ok
+test the_ephemeral_secret_is_never_zero_and_derive_esk_never_returns_none ... ok
+test an_address_cannot_hold_an_identity_key_so_encrypt_cannot_be_asked_to_use_one ... ok
+test sender_and_recipient_agree_on_a_secret_that_is_not_the_fixed_one ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running tests/scheme.rs (target/release/deps/scheme-1bf5ddc7282841f8)
+test an_x_at_or_above_the_modulus_is_refused_for_that_reason_with_the_flag_bits_clear ... ok
+test griefing_a_commitment_to_100_and_a_ciphertext_for_5_is_caught_by_the_recipient_and_only_burns_the_sender ... ok
+test a_note_for_someone_else_is_neither_detected_nor_decryptable ... ok
+test an_epk_taken_from_another_output_no_longer_opens_the_ciphertext ... ok
+test bytes_that_do_not_parse_are_skipped_and_counted_never_a_panic ... ok
+test the_ephemeral_key_decoder_refuses_every_bad_encoding_and_accepts_a_good_one ... ok
+test a_flipped_ciphertext_bit_is_refused_by_the_aead ... ok
+test the_wrong_epoch_context_does_not_let_a_note_be_misread ... ok
+test the_wrong_key_cannot_open_the_ciphertext_at_the_aead_level ... ok
+test the_zip_212_check_refuses_an_output_whose_aead_opens_and_whose_commitment_matches ... ok
+test two_recipients_in_one_block_each_find_only_their_own ... ok
+test the_view_tag_and_full_trial_decryption_find_the_same_notes ... ok
+test a_recipient_finds_exactly_their_notes_in_a_block_of_others ... ok
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+     Running tests/sizes.rs (target/release/deps/sizes-bd604db2b3b22788)
+test the_ephemeral_key_is_one_32_byte_compressed_grumpkin_point ... ok
+test the_ciphertext_is_the_plaintext_and_poly1305s_tag_and_nothing_else ... ok
+test one_output_is_152_bytes_of_which_120_are_the_note_encryption ... ok
+test the_tag_field_is_32_bytes_with_byte_0_the_view_tag_and_the_rest_reserved ... ok
+test every_output_has_the_same_length_whatever_it_carries ... ok
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+## bind/bind.sh
+baseline gates=9025 log_circuit_size=14 proof_B=8000 public_inputs_B=288 vk_B=1888 verify=PASS
+bound gates=9026 log_circuit_size=14 proof_B=8000 public_inputs_B=320 vk_B=1888 verify=PASS
+verify with the honest binding:            PASS   (expected PASS: the control)
+verify with one ciphertext bit flipped:    FAIL   (expected FAIL, and it is bb's verification failure: "Proof verification failed")
+
+## python3 throughput.py
+  ✓ the formulas reproduce the recorded §9 table (every cell, to half its last printed digit; 1M state 3.504 GB printed as '4 GB/yr')
+== The output record [MEASURED, README §1]
+  commitment 32 + epk 32 + tag field 32 + ciphertext 56 = 152 B; note encryption adds 120 B an output
+== The rest of the transaction [DERIVED]
+  nullifier 32 + anchor root 32 + epoch 4 + (city, owed, age) 12 + fee 8 + 2 x 152 = 392 B   (was ~352 B, never itemised)
+  kept once proofs are pruned: nullifier 32 + 2 x 152 + accounting 12 + fee 8 = 356 B   (was 288 B, ASSUMED)
+
+BEFORE: design.md §9 as it stood (reproduces the recorded table)   (transaction 8,352 B, state 288 B per transaction)
+ wallets    tx/s  tx/block  block MB   Mbit/s  cores   state/yr
+      1M    0.39        46       0.4     0.03   0.00     3.5 GB
+     10M    3.86       463       3.9     0.26   0.02    35.0 GB
+    100M   38.58     4,630      38.7     2.58   0.23   350.4 GB
+      1B  385.80    46,296     386.7    25.78   2.26     3.5 TB
+
+AFTER: the measured output record   (transaction 8,392 B, state 356 B per transaction)
+ wallets    tx/s  tx/block  block MB   Mbit/s  cores   state/yr
+      1M    0.39        46       0.4     0.03   0.00     4.3 GB
+     10M    3.86       463       3.9     0.26   0.02    43.3 GB
+    100M   38.58     4,630      38.9     2.59   0.23   433.1 GB
+      1B  385.80    46,296     388.5    25.90   2.26     4.3 TB
+
+AFTER, with D-23's compressed points if adopted (a recommendation, not decided)   (transaction 7,528 B, state 356 B per transaction)
+ wallets    tx/s  tx/block  block MB   Mbit/s  cores   state/yr
+      1M    0.39        46       0.3     0.02   0.00     4.3 GB
+     10M    3.86       463       3.5     0.23   0.02    43.3 GB
+    100M   38.58     4,630      34.9     2.32   0.23   433.1 GB
+      1B  385.80    46,296     348.5    23.23   2.26     4.3 TB
+
+== What moves [DERIVED]
+  a transaction: 8,352 -> 8,392 B (+40 B, +0.48%); state per transaction 288 -> 356 B (+23.6%)
+  D-25: the price is per byte and unchanged at 112/B; a payment costs 939,904 atomic = 0.000940 AGC (was 0.000935)
+  1B-wallet block 388.5 MB = 72.4% of D-25's 2^29 B ceiling (was 72.0%)
+  the encryption is 2.9% of a transaction
+  D-18's <= 8 KB, counted as 8,000 B (D-23), with compressed points: 2^14 -> 7,528 B, 2^15 -> 7,880 B (+120 B to spare; was +160), 2^16 -> 8,232 B (-232 B)
+
+== What a wallet pays to find its own notes: every block, every output, one thread   [DERIVED from the MEASURED us an output]
+   view-tag path 126.7 us (best) to 185.0 us (sustained); full trial decryption 126.0 to 186.9 us;
+   2 outputs a transaction (a payment and its change), the coinbase and city-payout outputs of a block are not counted
+ wallets  outputs/block   CPU s/block, tag   % of a core   core-min/day, tag  core-min/day, full  download/day, tag  download/day, full
+      1M             92     0.01 -   0.02   0.0 -  0.0%      0.1 -     0.2      0.1 -     0.2             2.2 MB              5.8 MB
+     10M            926     0.12 -   0.17   0.1 -  0.1%      1.4 -     2.1      1.4 -     2.1            22.1 MB             58.7 MB
+    100M          9,260     1.17 -   1.71   1.0 -  1.4%     14.1 -    20.6     14.0 -    20.8           221.5 MB            586.7 MB
+      1B         92,592    11.73 -  17.13   9.8 - 14.3%    140.8 -   205.6    140.0 -   207.7            2.21 GB             5.87 GB
+  download: the tag path fetches 33 B an output (epk + tag byte) and 56 B more for the ~1/256 that pass the tag; full trial decryption fetches 88 B (epk + ciphertext).
+  neither counts the 32-byte commitment a wallet needs to keep its own Merkle paths, which both modes need, so the difference between them stands.
+  at 1B wallets: view tag 2.35-3.43 core-hours and 2.21 GB a day; without it 2.33-3.46 core-hours and 5.87 GB a day.
+  D-17 derived ~2 minutes and ~96 MB with the tag, ~3.7 hours and ~7.6 GB without. The tag changes CPU by ~1% and DOWNLOAD by 62%: 2.6x less.
+
+== The worst a single party can impose on every wallet, with no real use   [DERIVED; the width rule is D-25 and D-30]
+  D-25's hard ceiling 536,870,912 B / 8,392 B a transaction = 63,974 transactions = 127,948 outputs a block
+  x 126.7-185.0 us = 16.2-23.7 CPU s a block x 720 blocks = 3.24-4.73 core-hours a day, 3.04 GB a day (tag path) per wallet
+  the working width starts at D-30's 300,000 B floor = 35 transactions = 70 outputs a block = 0.2 core-minutes a day at most;
+  6 MB (D-30 item 2: a majority pool on day 1): 1,428 outputs a block = 2-3 core-minutes a day
+  85 MB (D-30 item 2: after a year): 20,256 outputs a block = 31-45 core-minutes a day
+
+== Catching up: a wallet that was offline for, or is restored from seed after, one year of blocks   [DERIVED]
+  100M: 2,433,528,000 outputs = 86-125 core-hours and 80.31 GB (tag path); 214.15 GB without the tag
+    1B: 24,333,177,600 outputs = 856-1,250 core-hours and 802.99 GB (tag path); 2141.32 GB without the tag
+  a month of the tag path at 100M wallets: 6.60 GB (mobile data)
+
+## python3 _bmad-output/implementation-artifacts/check-stories.py
+checked 54 specs
+
+all checks pass:
+  sections · points (frontmatter = table) · edge symmetry · no cycles
+  · no dangling story refs · every consumed Q-C has an owner
+  · every consumed Q-C has exactly one declared owner
+  · proposed stories excluded from sprint-status · no known stale facts
+
+## ./mutants.sh
+CAUGHT    M1  the view tag is a constant  <- the_view_tag_and_full_trial_decryption_find_the_same_notes
+CAUGHT    M2  the commitment ignores the value  <- griefing_a_commitment_to_100_and_a_ciphertext_for_5_is_caught_by_the_recipient_and_only_burns_the_sender
+CAUGHT    M3  Point::new accepts the identity and off-curve points  <- the_identity_and_an_off_curve_pair_are_not_points,an_address_cannot_hold_an_identity_key_so_encrypt_cannot_be_asked_to_use_one
+CAUGHT    M4  the wallet accepts a view-tag mismatch  <- the_view_tag_and_full_trial_decryption_find_the_same_notes
+CAUGHT    M5  the KDF ignores the shared secret  <- the_wrong_key_cannot_open_the_ciphertext_at_the_aead_level
+CAUGHT    M6  the plaintext is one byte longer  <- known_answer_vectors_from_an_independent_blake2b,dropping_or_duplicating_an_output_changes_the_binding,every_bit_of_a_byte_matters_not_only_the_lowest,swapping_the_two_outputs_changes_the_binding,flipping_any_single_bound_byte_of_either_output_changes_the_binding,it_is_deterministic,flip_helper_touches_exactly_one_bound_byte,the_top_byte_is_zero_so_it_is_a_bn254_field_element,the_commitment_is_not_in_the_binding_because_the_circuit_already_has_it
+CAUGHT    M7  ct_binding hashes only the first output  <- known_answer_vectors_from_an_independent_blake2b,dropping_or_duplicating_an_output_changes_the_binding,flipping_any_single_bound_byte_of_either_output_changes_the_binding
+CAUGHT    M8  ct_binding keeps 32 hash bytes (top byte not 0)  <- known_answer_vectors_from_an_independent_blake2b,the_top_byte_is_zero_so_it_is_a_bn254_field_element
+CAUGHT    M9  shared_secret_x defaults an identity to x = 0  <- the_identity_has_no_shared_secret_and_a_real_point_has_a_nonzero_one
+CAUGHT    M10 the view-tag scan does not count a bad epk as malformed  <- bytes_that_do_not_parse_are_skipped_and_counted_never_a_panic
+CAUGHT    M11 the scan does not count wrong-length records  <- bytes_that_do_not_parse_are_skipped_and_counted_never_a_panic
+SURVIVES  M12 from_bytes accepts a longer record  (equivalent to the original, as expected)
+CAUGHT    M13 the crate's ZIP 212 esk-vs-epk check is disabled  <- the_zip_212_check_refuses_an_output_whose_aead_opens_and_whose_commitment_matches
+all mutants behaved as expected

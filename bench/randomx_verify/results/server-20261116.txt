@@ -1,0 +1,12 @@
+# Story 16.29 T1: cold RandomX light-mode verify cost, machine "server" (the server).
+# commit:   496651b8 plus the uncommitted Story 16.29 tree (the bench example is node/base_layer/core/examples/randomx_verify_bench.rs)
+# cpu:      Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz, 12 threads, quiet machine (no cargo, no node running; loadavg under 0.6 at start)
+# command:  cd node && cargo build --release -p tari_core --example randomx_verify_bench && ./target/release/examples/randomx_verify_bench
+# n=200 distinct 76 B inputs a hash figure, builds=5 distinct seeds a build figure, a FRESH factory per profile, nothing cached.
+# Three runs follow; the pins in agc_node/src/time_budgets.rs are the slowest p99 of the runs, rounded up.
+RX profile=jit flags=FLAG_HARD_AES | FLAG_JIT | FLAG_ARGON2_SSSE3 | FLAG_ARGON2_AVX2 | FLAG_ARGON2 n=200 builds=5 build_median_us=348980 build_p99_us=360397 hash_median_us=11929 hash_p99_us=12835 hash_max_us=13550
+RX profile=nojit flags=FLAG_DEFAULT n=200 builds=5 build_median_us=541026 build_p99_us=542633 hash_median_us=252530 hash_p99_us=265912 hash_max_us=328855
+RX profile=jit flags=FLAG_HARD_AES | FLAG_JIT | FLAG_ARGON2_SSSE3 | FLAG_ARGON2_AVX2 | FLAG_ARGON2 n=200 builds=5 build_median_us=350722 build_p99_us=357921 hash_median_us=12008 hash_p99_us=12871 hash_max_us=13136
+RX profile=nojit flags=FLAG_DEFAULT n=200 builds=5 build_median_us=544280 build_p99_us=546550 hash_median_us=253267 hash_p99_us=267957 hash_max_us=317358
+RX profile=jit flags=FLAG_HARD_AES | FLAG_JIT | FLAG_ARGON2_SSSE3 | FLAG_ARGON2_AVX2 | FLAG_ARGON2 n=200 builds=5 build_median_us=350087 build_p99_us=356712 hash_median_us=11972 hash_p99_us=12745 hash_max_us=13388
+RX profile=nojit flags=FLAG_DEFAULT n=200 builds=5 build_median_us=540504 build_p99_us=541639 hash_median_us=252757 hash_p99_us=283123 hash_max_us=328535

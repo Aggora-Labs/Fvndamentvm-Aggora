@@ -1,0 +1,52 @@
+[package]
+name = "agc-fuzz-targets"
+version = "0.1.0"
+edition = "2021"
+description = "Story 16.13: the checks behind AGC's coverage-guided fuzzers (every decoder a peer can reach), as an ordinary library that builds and tests on the pinned stable, plus the replay of the committed corpus and crash inputs. TEST-ONLY: nothing here is a dependency of the node, the wallet or any release build. [CANDIDATE]; nothing clears I-9."
+publish = false
+
+# Standalone, like wallet/: its own lockfile (seeded from node/Cargo.lock), never a member of node/'s workspace.
+[workspace]
+
+[dependencies]
+# `fuzzing` (Story 19.8): the merkle proof type and the bounded extra-field parser, exported for the targets only; off by default and named by no node or release build (`--all-features` runs include it).
+tari_core = { path = "../node/base_layer/core", default-features = false, features = ["fuzzing"] }
+# Story 19.8: the Monero types of the merge-mining data (the node's own pinned version): the library parser the extra-field target is differential against.
+monero = { version = "0.21.0", features = ["serde-crate"] }
+borsh = "1"
+tari_common = { path = "../node/common" }
+tari_common_types = { path = "../node/base_layer/common_types" }
+# default-features off: the default `libtor` feature builds Tor from source (autotools), which no fuzz target needs. `checkpoint_tool` (the key parser, `describe_wire`) is in the library root of the node binary's crate.
+# `fuzzing` (Story 20.20): the sync gate, exported for the targets only (`agc_node::fuzz_entry`); off by default and named by no node or release build.
+agc_node = { path = "../node/applications/agc_node", default-features = false, features = ["fuzzing"] }
+# Story 20.20: the gate's own types (a node id, an address range, the injected clock) and the peer-reachable decoders of the DHT and of the liveness service. `fuzzing` on the DHT crate exports its inbound decoders (`fuzz_entry`); off by default.
+tari_comms = { path = "../node/comms/core" }
+tari_comms_dht = { path = "../node/comms/dht", default-features = false, features = ["fuzzing"] }
+tari_p2p = { path = "../node/base_layer/p2p", features = ["fuzzing"] }
+tokio = { version = "1.47", features = ["time"] }
+minotari_app_grpc = { path = "../node/applications/minotari_app_grpc" }
+# The award and cancel terms (the items' own types) live here.
+phase1-math = { path = "../reference/phase1-math" }
+agc-plonk-verifier = { path = "../plonk-verifier" }
+# The wallet's readers of node replies, behind the additive `fuzzing` cargo feature (off in every other build of the wallet).
+wallet = { path = "../wallet", features = ["fuzzing"] }
+prost = "0.13"
+hex = "0.4"
+
+[dev-dependencies]
+# Story 19.8: `tests/structure.rs` parses every manifest to check that none outside `fuzz/` turns tari_core's `fuzzing` on. Already in the lockfile.
+toml = "0.8.23"
+
+[profile.release]
+# As node/Cargo.toml: an arithmetic wrap in a decoder is a panic here, found as the node would find it.
+overflow-checks = true
+opt-level = 3
+debug = false
+
+[profile.test]
+opt-level = 2
+overflow-checks = true
+
+# The node's own patch (node/Cargo.toml): the same lmdb source its lockfile pins.
+[patch.crates-io]
+liblmdb-sys = { git = "https://github.com/tari-project/lmdb-rs", tag = "0.7.6-tari.1" }

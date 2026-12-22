@@ -1,0 +1,20 @@
+path                          bytes   cut  100M x1 TB/mo  50M x30 TB/mo  1B x1 Mbit/s  fee floor AGC  payments/2^29B  wallets@6MiB  unpruned B
+bb today                       6920    0%          0.690          10.38          21.4      0.0007750           77582           20M        7420
+bb, zero words + 4 trims       6506    6%          0.649           9.76          20.1      0.0007286           82519           21M        7006
+bb, all trims                  5448   21%          0.543           8.17          16.8      0.0006101           98544           25M        5948
+UltraPlonk (~1,792 + 392)      2184   68%          0.218           3.28           6.7      0.0002446          245820           63M        2684
+PLONK as gnark writes           912   87%          0.091           1.37           2.8      0.0001021          588674          152M        1412
+PLONK fixed format              904   87%          0.090           1.36           2.8      0.0001012          593883          153M        1404
+PLONK + 4 trims                 746   89%          0.074           1.12           2.3      0.0000835          719666          186M        1246
+Groth16 fixed format            520   92%          0.052           0.78           1.6      0.0000582         1032444          266M        1020
+Groth16 + 4 trims               362   95%          0.036           0.54           1.1      0.0000405         1483068          382M         862
+storage: kept per payment 874 B today; minus 158 B trims = 716; minus 128 B stored twice = 588. Unpruned year at 50M x30: 133.5 TB x (unpruned/7420).
+  bb today                     unpruned TB/yr  133.5  join window GB    348
+  bb, zero words + 4 trims     unpruned TB/yr  126.1  join window GB    327
+  bb, all trims                unpruned TB/yr  107.0  join window GB    274
+  UltraPlonk (~1,792 + 392)    unpruned TB/yr   48.3  join window GB    110
+  PLONK as gnark writes        unpruned TB/yr   25.4  join window GB     46
+  PLONK fixed format           unpruned TB/yr   25.3  join window GB     45
+  PLONK + 4 trims              unpruned TB/yr   22.4  join window GB     38
+  Groth16 fixed format         unpruned TB/yr   18.4  join window GB     26
+  Groth16 + 4 trims            unpruned TB/yr   15.5  join window GB     18

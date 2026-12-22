@@ -1,0 +1,60 @@
+diff --color -ru -x bin ./circuits/payment/harness/src/spend.rs repo/circuits/payment/harness/src/spend.rs
+--- ./circuits/payment/harness/src/spend.rs	2026-10-20 19:29:20.703282097 +0200
++++ repo/circuits/payment/harness/src/spend.rs	2026-10-25 23:27:12.381462759 +0100
+@@ -52,7 +52,7 @@
+     pub amount: u64,
+     pub r_in: F,
+     pub stamp: u32,
+-    pub index: u32,
++    pub index: u64,
+     pub path: Vec<F>,
+     pub to_pk: F,
+     pub v: u64,
+@@ -82,7 +82,7 @@
+     pub v: u64,
+     pub fee: u64,
+     pub city: u32,
+-    pub index: u32,
++    pub index: u64,
+     pub owed: Option<u64>,
+     pub change: Option<u64>,
+     /// How many other notes share the tree, so that the path is not a chain of empty hashes.
+@@ -125,7 +125,7 @@
+ 
+     let mut tree = Tree::new(bb, prm.tree_depth);
+     for _ in 0..p.other_leaves {
+-        let mut idx = (rng.next() % (1u64 << prm.tree_depth)) as u32;
++        let mut idx = if prm.tree_depth >= 64 { rng.next() } else { rng.next() % (1u64 << prm.tree_depth) };
+         if idx == p.index {
+             idx ^= 1;
+         }
+diff --color -ru -x bin ./circuits/payment/harness/src/tree.rs repo/circuits/payment/harness/src/tree.rs
+--- ./circuits/payment/harness/src/tree.rs	2026-10-20 19:29:20.703513243 +0200
++++ repo/circuits/payment/harness/src/tree.rs	2026-10-25 23:27:12.381372787 +0100
+@@ -9,7 +9,7 @@
+ /// and `src/tree.nr` implements: bit `l` of `index` is 1 when the node on the way up is the RIGHT child at level `l`.
+ /// It is written out on its own, from `Bb::node`, so it is a statement of the convention that does not pass through the
+ /// circuit: `src/tests.nr` pins `merkle_root` to what this returns (`bin/kat.rs`).
+-pub fn root_through(bb: &mut Bb, leaf: F, index: u32, path: &[F]) -> F {
++pub fn root_through(bb: &mut Bb, leaf: F, index: u64, path: &[F]) -> F {
+     let mut cur = leaf;
+     for (level, sibling) in path.iter().enumerate() {
+         cur = if (index >> level) & 1 == 1 { bb.node(sibling, &cur) } else { bb.node(&cur, sibling) };
+@@ -45,7 +45,7 @@
+     }
+ 
+     /// Set the leaf at `index` and recompute its path to the root.
+-    pub fn insert(&mut self, bb: &mut Bb, index: u32, leaf: F) {
++    pub fn insert(&mut self, bb: &mut Bb, index: u64, leaf: F) {
+         let mut idx = index as u64;
+         let mut cur = leaf;
+         self.nodes.insert((0, idx), cur);
+@@ -62,7 +62,7 @@
+     }
+ 
+     /// The siblings of the leaf at `index`, bottom level first.
+-    pub fn path(&self, index: u32) -> Vec<F> {
++    pub fn path(&self, index: u64) -> Vec<F> {
+         let mut idx = index as u64;
+         (0..self.depth)
+             .map(|level| {

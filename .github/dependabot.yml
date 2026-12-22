@@ -1,0 +1,13 @@
+version: 2
+updates:
+  # Actions only. Rust and Go dependencies are pinned and audited in CI (toolchain/audit_trees.txt);
+  # changing one that consensus code uses is a reviewed decision, not a routine bump.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

@@ -1,0 +1,31 @@
+# Story 17.5 (D-828, AGC-31): the repository-relative paths whose change moves a frozen byte. A commit that touches one must name a ruling
+# (D-nnn or DW-nnn) in its message: toolchain/hooks/commit-msg at commit time, `commit_ruling.py --range` / the `rulings` CI job over history.
+# One prefix per line; a trailing `/` is a directory, anything else is one exact file. `#` starts a comment. A line starting `!` is an EXEMPTION
+# (applied after the includes). No test file is exempt: a test pins a rule, and when unsure the path is included (a missed consensus file costs
+# more than a false alarm). Story 17.6's register reads this same file.
+docs/mechanisms.md                                 # the normative spec; section 2 is the only place a constant is defined
+docs/note-encryption.md                            # the D-234 note format, a genesis input (genesis/MANIFEST.*.inputs: note_encryption.doc)
+docs/economy.md                                    # the final economy design (D-13), read by node and phase1-math tests
+genesis/                                           # the manifests and build.sh that pin every genesis input
+Resources/                                         # the roster, the city key tables and their hashes (artifact.roster, artifact.city_keys)
+Public_keys/                                       # the Foundation signer and founder checkpoint keys compiled into the node
+reference/phase1-math/src/                         # the consensus arithmetic model the node is held to
+reference/phase1-math/Cargo.toml                   # its dependency set; genesis/build.sh reads it
+reference/phase1-math/k_table.bin                  # the frozen demurrage k table (D-6), artifact.k_table
+reference/phase1-math/k_table.bin.sha256           # its pin
+circuits/plonk/vk/                                 # the committed verification keys, artifact.verification_key*
+circuits/plonk/REGISTRY.md                         # the registry of domain tags, the tree convention and the known answers
+circuits/plonk/payment/                            # the payment circuit: its constraints ARE the validity rule the key verifies
+circuits/plonk/payment2/                           # the 2-in-2-out circuit (D-234)
+toolchain/pins.env                                 # the pinned toolchain and key hashes
+node/base_layer/core/src/consensus/                # the consensus constants and the manager that applies them
+node/base_layer/core/src/validation/               # block and header validation
+node/base_layer/core/src/blocks/                   # block, header, body roots and the genesis block (genesis_manifest.rs)
+node/base_layer/core/src/chain_storage/            # chain-state rules: city counters, awards, mint, foundation, term resolver, chain binding
+node/base_layer/core/src/proof_of_work/            # difficulty and merge-mining checks
+node/base_layer/core/src/agc_service/header_gate.rs      # the header acceptance gate
+node/base_layer/core/src/agc_service/payment_conflict.rs # which payments conflict in a block
+node/base_layer/core/src/agc_service/template.rs         # what a block template must hold to be valid
+constants/                                         # the shared consensus constants crate
+poseidon2/                                         # the hash every note, nullifier and root is built from
+plonk-verifier/src/                                # the in-process verifier: which proofs the node accepts

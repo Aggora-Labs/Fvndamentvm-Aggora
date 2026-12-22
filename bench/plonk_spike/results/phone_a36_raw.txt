@@ -1,0 +1,83 @@
+START temp_dC= Fri Nov  6 10:06:00 CET 2026
+R bb_pay t1 rc=0 ms=700 rss_mb=17 temp_dC= Proof saved to "out/proof" (mem: 17.09 MiB)
+R gnark_pay t1 rc=0 ms=8680 rss_mb=121 temp_dC= load_keys=1.17694776s prove=7.45999031s proof=520 B
+R bb_pay2 t1 rc=0 ms=990 rss_mb=21 temp_dC= Proof saved to "out/proof" (mem: 21.79 MiB)
+R gnark_pay2 t1 rc=0 ms=17070 rss_mb=307 temp_dC= load_keys=2.343827343s prove=14.612123171s proof=520 B
+R bb_pay t4 rc=0 ms=370 rss_mb=22 temp_dC= Proof saved to "out/proof" (mem: 22.61 MiB)
+R gnark_pay t4 rc=0 ms=2450 rss_mb=150 temp_dC= load_keys=349.393438ms prove=2.033026561s proof=520 B
+R bb_pay2 t4 rc=0 ms=470 rss_mb=26 temp_dC= Proof saved to "out/proof" (mem: 27.68 MiB)
+R gnark_pay2 t4 rc=0 ms=4820 rss_mb=310 temp_dC= load_keys=653.075833ms prove=4.044057915s proof=520 B
+R bb_pay t8 rc=0 ms=370 rss_mb=27 temp_dC= Proof saved to "out/proof" (mem: 28.02 MiB)
+R gnark_pay t8 rc=0 ms=2490 rss_mb=148 temp_dC= load_keys=320.580416ms prove=2.037504166s proof=520 B
+R bb_pay2 t8 rc=0 ms=470 rss_mb=33 temp_dC= Proof saved to "out/proof" (mem: 34.55 MiB)
+R gnark_pay2 t8 rc=0 ms=4700 rss_mb=344 temp_dC= load_keys=620.620313ms prove=4.006816249s proof=520 B
+R bb_pay t1 rc=0 ms=700 rss_mb=17 temp_dC= Proof saved to "out/proof" (mem: 17.10 MiB)
+R gnark_pay t1 rc=0 ms=8780 rss_mb=118 temp_dC= load_keys=1.179013489s prove=7.471525622s proof=520 B
+R bb_pay2 t1 rc=0 ms=910 rss_mb=21 temp_dC= Proof saved to "out/proof" (mem: 22.05 MiB)
+R gnark_pay2 t1 rc=0 ms=17070 rss_mb=307 temp_dC= load_keys=2.349264686s prove=14.603533379s proof=520 B
+R bb_pay t4 rc=0 ms=320 rss_mb=22 temp_dC= Proof saved to "out/proof" (mem: 22.64 MiB)
+R gnark_pay t4 rc=0 ms=2480 rss_mb=134 temp_dC= load_keys=344.541979ms prove=2.026196354s proof=520 B
+R bb_pay2 t4 rc=0 ms=450 rss_mb=27 temp_dC= Proof saved to "out/proof" (mem: 27.67 MiB)
+R gnark_pay2 t4 rc=0 ms=4820 rss_mb=315 temp_dC= load_keys=635.594895ms prove=4.057531717s proof=520 B
+R bb_pay t8 rc=0 ms=370 rss_mb=25 temp_dC= Proof saved to "out/proof" (mem: 27.61 MiB)
+R gnark_pay t8 rc=0 ms=2480 rss_mb=158 temp_dC= load_keys=333.024687ms prove=2.057396354s proof=520 B
+R bb_pay2 t8 rc=0 ms=500 rss_mb=32 temp_dC= Proof saved to "out/proof" (mem: 33.11 MiB)
+R gnark_pay2 t8 rc=0 ms=4870 rss_mb=336 temp_dC= load_keys=640.436093ms prove=4.111776561s proof=520 B
+R bb_pay t1 rc=0 ms=680 rss_mb=17 temp_dC= Proof saved to "out/proof" (mem: 17.09 MiB)
+R gnark_pay t1 rc=0 ms=8730 rss_mb=116 temp_dC= load_keys=1.177355208s prove=7.465655102s proof=520 B
+R bb_pay2 t1 rc=0 ms=920 rss_mb=21 temp_dC= Proof saved to "out/proof" (mem: 22.05 MiB)
+R gnark_pay2 t1 rc=0 ms=17090 rss_mb=305 temp_dC= load_keys=2.350931198s prove=14.620757026s proof=520 B
+R bb_pay t4 rc=0 ms=380 rss_mb=21 temp_dC= Proof saved to "out/proof" (mem: 22.68 MiB)
+R gnark_pay t4 rc=0 ms=2520 rss_mb=135 temp_dC= load_keys=337.827448ms prove=2.045212291s proof=520 B
+R bb_pay2 t4 rc=0 ms=460 rss_mb=25 temp_dC= Proof saved to "out/proof" (mem: 26.53 MiB)
+R gnark_pay2 t4 rc=0 ms=4830 rss_mb=309 temp_dC= load_keys=639.121458ms prove=4.051929165s proof=520 B
+R bb_pay t8 rc=0 ms=470 rss_mb=26 temp_dC= Proof saved to "out/proof" (mem: 28.20 MiB)
+R gnark_pay t8 rc=0 ms=2490 rss_mb=149 temp_dC= load_keys=322.529322ms prove=2.082057968s proof=520 B
+R bb_pay2 t8 rc=0 ms=520 rss_mb=33 temp_dC= Proof saved to "out/proof" (mem: 34.01 MiB)
+R gnark_pay2 t8 rc=0 ms=5490 rss_mb=341 temp_dC= load_keys=621.980938ms prove=4.748480519s proof=520 B
+R bb_pay t1 rc=0 ms=770 rss_mb=16 temp_dC= Proof saved to "out/proof" (mem: 17.10 MiB)
+R gnark_pay t1 rc=0 ms=9320 rss_mb=110 temp_dC= load_keys=1.284099323s prove=7.935654059s proof=520 B
+R bb_pay2 t1 rc=0 ms=920 rss_mb=21 temp_dC= Proof saved to "out/proof" (mem: 22.04 MiB)
+R gnark_pay2 t1 rc=0 ms=17050 rss_mb=306 temp_dC= load_keys=2.351260259s prove=14.590099734s proof=520 B
+R bb_pay t4 rc=0 ms=290 rss_mb=21 temp_dC= Proof saved to "out/proof" (mem: 22.40 MiB)
+R gnark_pay t4 rc=0 ms=2530 rss_mb=140 temp_dC= load_keys=327.128593ms prove=2.117205259s proof=520 B
+R bb_pay2 t4 rc=0 ms=480 rss_mb=27 temp_dC= Proof saved to "out/proof" (mem: 27.71 MiB)
+R gnark_pay2 t4 rc=0 ms=4800 rss_mb=319 temp_dC= load_keys=634.749322ms prove=4.092141613s proof=520 B
+R bb_pay t8 rc=0 ms=440 rss_mb=25 temp_dC= Proof saved to "out/proof" (mem: 25.16 MiB)
+R gnark_pay t8 rc=0 ms=2440 rss_mb=146 temp_dC= load_keys=325.199583ms prove=2.048044322s proof=520 B
+R bb_pay2 t8 rc=0 ms=530 rss_mb=34 temp_dC= Proof saved to "out/proof" (mem: 35.23 MiB)
+R gnark_pay2 t8 rc=0 ms=4800 rss_mb=341 temp_dC= load_keys=625.440573ms prove=4.070130519s proof=520 B
+R bb_pay t1 rc=0 ms=690 rss_mb=17 temp_dC= Proof saved to "out/proof" (mem: 17.09 MiB)
+R gnark_pay t1 rc=0 ms=8720 rss_mb=118 temp_dC= load_keys=1.180917968s prove=7.456956976s proof=520 B
+R bb_pay2 t1 rc=0 ms=920 rss_mb=21 temp_dC= Proof saved to "out/proof" (mem: 22.05 MiB)
+R gnark_pay2 t1 rc=0 ms=17070 rss_mb=308 temp_dC= load_keys=2.350438593s prove=14.598288432s proof=520 B
+R bb_pay t4 rc=0 ms=360 rss_mb=22 temp_dC= Proof saved to "out/proof" (mem: 22.48 MiB)
+R gnark_pay t4 rc=0 ms=2450 rss_mb=149 temp_dC= load_keys=330.174948ms prove=2.021628749s proof=520 B
+R bb_pay2 t4 rc=0 ms=520 rss_mb=27 temp_dC= Proof saved to "out/proof" (mem: 27.67 MiB)
+R gnark_pay2 t4 rc=0 ms=4860 rss_mb=316 temp_dC= load_keys=672.621614ms prove=4.084647395s proof=520 B
+R bb_pay t8 rc=0 ms=370 rss_mb=27 temp_dC= Proof saved to "out/proof" (mem: 28.14 MiB)
+R gnark_pay t8 rc=0 ms=2430 rss_mb=145 temp_dC= load_keys=318.825469ms prove=2.024062499s proof=520 B
+R bb_pay2 t8 rc=0 ms=510 rss_mb=32 temp_dC= Proof saved to "out/proof" (mem: 33.33 MiB)
+R gnark_pay2 t8 rc=0 ms=4870 rss_mb=342 temp_dC= load_keys=627.281093ms prove=4.096796405s proof=520 B
+SUSTAINED: 40 back-to-back proofs of each, 8 threads
+ms=390 temp_dC=
+ms=390 temp_dC=
+ms=380 temp_dC=
+ms=400 temp_dC=
+ms=410 temp_dC=
+ms=2490 temp_dC=
+ms=2610 temp_dC=
+ms=2570 temp_dC=
+ms=2530 temp_dC=
+ms=2570 temp_dC=
+ms=2530 temp_dC=
+VERIFY
+bb verify (CLI, incl. process start and 256 MB CRS open) ms=40
+bb verify (CLI, incl. process start and 256 MB CRS open) ms=40
+bb verify (CLI, incl. process start and 256 MB CRS open) ms=40
+verify ok; samples 4.21448ms 5.024479ms 4.376459ms; proof=9e13306f00cbab12... tampered owed verifies: false 
+verify ok; samples 2.505729ms 4.068906ms 2.95625ms; proof=ded668c4cea045e6... 
+END temp_dC= Fri Nov  6 10:11:08 CET 2026
+# Device: Samsung Galaxy A36 5G, SM-A366B, Snapdragon 6 Gen 3 (SM6475, 4x1.8 GHz + 4x2.4 GHz), 5.5 GB RAM (1.3 GB free at start), Android 16, patch 2026-08-05.
+# Run from adb shell, NOT in an app: gnark's Go build for android/arm64, bb 5.0.0-nightly.20260522 arm64-linux under a Debian 12 glibc 2.36 loader. USB-powered, charging, battery 62%, screen on.
+# Battery temperature 29.4 -> 30.1 C over the run (results/phone_a36_temps.txt); big-core clock held 2.30-2.40 GHz. The in-script temperature column is blank (sysfs denied).

@@ -1,0 +1,32 @@
+Story 22.21, T6: the tag prefix ladder (wallet/tests/story_22_21.rs). RUN on the owed run of 2026-12-10 (laptop, worktree base 6122e6bb): 2 passed, 0 failed.
+
+Command (from wallet/): cargo test --release --locked --features test-esk --test story_22_21 -- --test-threads=1 --nocapture
+Copy the printed lines below this paragraph. Expected for N = 2^24 tags compared, for each of change_tag and recipient_tag:
+
+  first 1 byte(s) equal: about 65,536 (bound 65,536 +- 1,280, five sigma)
+  first 2 byte(s) equal: about 256 (bound 256 +- 80)
+  first 3 byte(s) equal: about 1 (at most 12)
+  first 4 byte(s) equal: about 0.004 (at most 1)
+
+The per-tag false-positive rate of a four-byte tag is 2^-32 = 2.3e-10. A scan of M foreign outputs against p watched tags is expected to open M * p * 2^-32 of them:
+  M = 1e6, p = 1: 2.3e-4;  M = 1e6, p = 100: 2.3e-2;  M = 1e9, p = 1: 0.23;  M = 1e9, p = 100: 23.
+A live scan at any feasible size shows zero, which is the measurement, with its rule-of-three bound 3 / M a tag compared.
+
+Measured counts (2026-12-10, copied from the run's --nocapture output):
+
+tag family change_tag: 16777216 tags compared (2^24)
+  first 1 byte(s) equal: 65739 found, 65536 expected (N / 2^8), within the bound
+  first 2 byte(s) equal: 248 found, 256 expected (N / 2^16), within the bound
+  first 3 byte(s) equal: 2 found, 1 expected (N / 2^24), within the bound
+  first 4 byte(s) equal: 0 found, 0.00390625 expected (N / 2^32), within the bound
+tag family recipient_tag: 16777216 tags compared (2^24)
+  first 1 byte(s) equal: 65165 found, 65536 expected (N / 2^8), within the bound
+  first 2 byte(s) equal: 251 found, 256 expected (N / 2^16), within the bound
+  first 3 byte(s) equal: 1 found, 1 expected (N / 2^24), within the bound
+  first 4 byte(s) equal: 0 found, 0.00390625 expected (N / 2^32), within the bound
+the per-tag false-positive rate of a 4-byte tag is 2^-32 = 2.33e-10; found with all four bytes equal: change 0 recipient 0 of 16777216 (expected 0.0039)
+  M = 1e6 foreign outputs, p = 1 watched tags: expected false positives 2.328e-4 (rule of three on a zero count: below 3.0e-6 a tag compared, M x p = 1e6 tags)
+  M = 1e6 foreign outputs, p = 100 watched tags: expected false positives 2.328e-2 (rule of three on a zero count: below 3.0e-8 a tag compared, M x p = 1e8 tags)
+  M = 1e9 foreign outputs, p = 1 watched tags: expected false positives 2.328e-1 (rule of three on a zero count: below 3.0e-9 a tag compared, M x p = 1e9 tags)
+  M = 1e9 foreign outputs, p = 100 watched tags: expected false positives 2.328e1 (rule of three on a zero count: below 3.0e-11 a tag compared, M x p = 1e11 tags)
+

@@ -1,0 +1,16 @@
+--- a/node/base_layer/core/src/chain_storage/agc_state/mod.rs	2026-12-09 17:44:17.552277272 +0000
++++ b/node/base_layer/core/src/chain_storage/agc_state/mod.rs	2026-12-09 17:44:17.575870056 +0000
+@@ -2743,11 +2743,8 @@
+             // Story 12.16: the cheap merge-mining checks (tag, aux-chain binding, coinbase parse, merkle root: no RandomX) come BEFORE any
+             // token or credit is spent, so a header that fails them costs the sender's budget nothing and builds nothing.
+             verify_header_at_rules_height(view, &self.aux_chain_id, &self.rules, view.height()).map_err(ValidationError::from)?;
+-            self.seeds.admit(origin.as_deref(), seed, std::time::Instant::now()).map_err(|why| AgcStateError::SeedNotAdmitted {
+-                reason: match why {
+-                    SeedRefusal::NodeBudget => "the sender holds no build credit and the node's new-seed budget is spent",
+-                },
+-            })?;
++            // STORY 19.19 RED CONTROL (H4): the new-seed budget is not consulted; every key is built.
++            let _ = (&self.seeds, SeedRefusal::NodeBudget);
+             admitted = true;
+         }
+         #[cfg(test)]

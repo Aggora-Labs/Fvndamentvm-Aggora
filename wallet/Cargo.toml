@@ -1,0 +1,118 @@
+[package]
+name = "wallet"
+version = "0.1.0"
+edition = "2021"
+description = "Story 3.1: AGC's wallet. Keys made on this device, notes kept encrypted at rest. A top-level crate OUTSIDE the Tari workspace (spike S-3; the Code Map of Story 3.1): it depends on reference/phase1-math and the published wire format, and on nothing in node/."
+publish = false
+
+# Standalone: its own lockfile, never a member of node/'s workspace, so no Mimblewimble type can be imported by accident.
+[workspace]
+
+[lib]
+name = "wallet"
+
+# DW-819: `Esk::from_bytes_for_test` and `seal_tx_with` (a CHOSEN ephemeral secret) exist only under `test-esk`, for the known-answer and repeated-esk
+# tests. No release profile, no default and no dependent crate (node/ takes the wallet as a dev-dependency WITHOUT it) enables it. The tests that need it
+# are run with `--features test-esk` (ci.yml, the maintainers' local CI runner (not published)), and a build without it makes them fail loudly, never skip.
+# Story 16.13: `fuzzing` is OFF by default and in every release profile; only `fuzz/` (the libFuzzer harness crate) turns it on. It exposes thin entry points
+# to the private readers of node replies (`grpc::fuzz_entry`) and nothing else; no existing function changes. (The words of these comments stay above the
+# table: fuzz/tests/structure.rs reads the table itself and refuses any feature set that mentions the default.)
+[features]
+test-esk = []
+fuzzing = []
+
+[[bin]]
+name = "agc-wallet"
+path = "src/main.rs"
+
+[dependencies]
+# Story 14.3: Poseidon2 (the note hash) is the standalone crate poseidon2/, in this process, the SAME crate the node calls (a second
+# implementation of this hash would be a second chain).
+agc-poseidon2 = { path = "../poseidon2" }
+# NFR4: every age and value figure comes from here, never re-implemented.
+phase1-math = { path = "../reference/phase1-math" }
+# Story 3.4 (D-91 section 3, DW-205): the per-network epoch length, defined once and read by the node too. Empty dependency list.
+agc-constants = { path = "../constants" }
+
+# Story 14.6 (Epic 14, D-233/D-234): the PLONK verifier the wallet checks its own proofs with (`src/plonk_prover.rs`), the SAME crate the
+# node calls (Story 14.8). Standalone and `=`-pinned. The old child-process prover path and the old proof codec left with the
+# cutover (Story 14.8): the wallet's only proof system is PLONK.
+agc-plonk-verifier = { path = "../plonk-verifier" }
+
+# Story 16.10: memfd_create, seals and geteuid for the prover's sealed copy and the owner/mode check (`src/plonk_prover.rs`). Already in the lockfile transitively.
+libc = "0.2"
+
+# D-52: the backup is BIP-39.
+bip39 = { version = "2", features = ["zeroize"] }
+# The view key's group (D-17: Grumpkin, as in the node's pins).
+ark-grumpkin = "0.5"
+ark-ec = "0.5"
+ark-ff = "0.5"
+ark-serialize = "0.5"
+
+# Story 3.2 (D-17, Story 1.6's measured stack): Zcash's note encryption over Grumpkin, exact pins as bench/note_encryption/
+# (a different version is a different measurement, H-4). The view tag and KDF are BLAKE2b.
+zcash_note_encryption = { version = "=0.5.0", default-features = false, features = ["alloc"] }
+blake2b_simd = { version = "=1.0.5", default-features = false }
+subtle = { version = "=2.6.1", default-features = false }
+
+# Story 24.7 (D-848 item 2): ML-KEM-512 (FIPS 203), the post-quantum half of the pair handshake (`src/pair.rs`; a library beside the running path). Pinned
+# exactly; `fips203` below is the second, independent implementation a test holds it to, with NIST's ACVP vectors (`tests/story_24_7.rs`). `getrandom`: the
+# ordinary encapsulation draws from the operating system. `zeroize`: the decapsulation key is wiped on drop. Neither crate is claimed audited.
+ml-kem = { version = "=0.3.4", features = ["zeroize", "getrandom"] }
+
+# ⭐ Story 21.31 (D-835, D-915): the two halves of a founder checkpoint's HYBRID signature (`src/founder.rs`; the rule is `phase1_math::verify_hybrid`). The node's
+# own crates at the node's exact settings (`node/base_layer/core/Cargo.toml`), resolved to the node's versions in the lockfile: `ed25519-dalek` 2.2 for the strict
+# Ed25519 half, `slh-dsa` =0.2.0 for the SLH-DSA-SHA2-128s half (FIPS 205). Neither is a node crate; neither is claimed audited.
+ed25519-dalek = { version = "2.2", default-features = false, features = ["std"] }
+slh-dsa = { version = "=0.2.0", default-features = false }
+
+# Encrypted at rest: Argon2id from the passphrase, XChaCha20-Poly1305 over the store.
+argon2 = "0.5"
+chacha20poly1305 = "0.10"
+hmac = "0.12"
+sha2 = "0.10"
+zeroize = "1"
+rand = "0.8"
+bs58 = "0.5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "1"
+rpassword = "7"
+
+# Story 3.3c: THE TRANSPORT (`src/grpc.rs`), a wire and not an import. The node serves gRPC; the wallet speaks it with messages it
+# DEFINES ITSELF (`prost::Message` derives, field numbers copied from the proto), so nothing from node/ is a dependency of this
+# crate (D-41 item 3). `tests/no_node_dependency.rs` is the guard that replaced `no_transport_dependency.rs` in the same commit.
+tonic = { version = "0.13", default-features = false, features = ["transport", "codegen", "prost"] }
+prost = "0.13"
+tokio = { version = "1", features = ["rt", "time", "net"] }
+
+# Story 21.24b (D-835, T18): TLS to the user's own node with its certificate PINNED (`src/pinned_tls.rs`). The versions are the ones node/Cargo.lock holds
+# (rustls 0.23.x, tokio-rustls 0.26.x, the `ring` provider): no second TLS stack. tonic's own `tls` features cannot take a pin in place of a name, so
+# the wallet makes the TLS connection itself and hands tonic the stream. `tower` (util) is `service_fn` for the connector, `hyper-util` (tokio) is the
+# stream adapter tonic's client reads, (Not behind a cargo feature: fuzz/tests/structure.rs refuses
+# a wallet feature table that mentions a default set.)
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+hyper-util = { version = "0.1", default-features = false, features = ["tokio"] }
+tower = { version = "0.5", default-features = false, features = ["util"] }
+
+# Story 10.6: tests/term.rs serves a stub `GetAgcTerm` to the real wallet binary (the server half of tonic is for the stub only).
+[dev-dependencies]
+# Story 24.7: the second ML-KEM-512 implementation (another author, another code base). Tests only.
+fips203 = { version = "=0.5.0", default-features = false, features = ["ml-kem-512", "default-rng"] }
+# Story 24.7: the ACVP vector files are JSON of hex strings.
+hex = "0.4"
+# Story 21.24b: `tls-ring` is the TEST SERVER's TLS (`tests/story_21_24b.rs`); the wallet's own client does not use it.
+tonic = { version = "0.13", default-features = false, features = ["transport", "codegen", "prost", "router", "tls-ring"] }
+
+[profile.release]
+opt-level = 2
+overflow-checks = true
+
+[profile.test]
+opt-level = 2
+
+[[bench]]
+name = "scan_cost"
+harness = false

@@ -1,0 +1,145 @@
+{
+  "build": {
+    "repo_head": "77690d054992a28102f10d37f455d35bfc633a8b",
+    "node_tree_last_commit": "2e204a4cb24688b953c0eb9ecfb4db631b1d2164",
+    "node_tree_uncommitted_files": 13,
+    "agc_node_bin": "./node/target/release/agc_node",
+    "agc_node_sha256": "30d0d7715d5f9e61013aba4f95fddee26e1a36270aaee2d98e40a5f8726ee729",
+    "monerod_sha256": "9b3b2676ea7868c1a7186feea9569c2cf7683ae79d2fcc769c846a91c810a1f5",
+    "localnet_foundation_signer": "on"
+  },
+  "harness_sha256": {
+    "agc_attack.py": "a5671927988af0cee2f07649a76c6117395810ad2b732bd9e7598e7c30a4c6a4",
+    "agc_live.py": "c07987b36e58c9d1010f8b74b85e3f4f4c355731925326f31500b2de2544aff6",
+    "agc_live.sh": "73c3c499dee20503a5eb13bbd397c46d2cb34c51b00ff66e2d5e8e3c20da7189",
+    "agcnet.py": "3a1362afbe39d925b9fdcbe7f8b435328ff5d6bf06f8f15f6dbea916f8820fb2",
+    "assert_single_tip.sh": "eda6a3c70bfd8d71fd6f3b67c672ccdda10e1b517272245f15d7451110776054",
+    "audit_gate_osv.sh": "08b1137668511cebd3323d4e4b89eff8e3a547ce13f8e088920fcf4e6655148c",
+    "audit_gate_plant.sh": "1b37853f4bc6bb62fce25601dc1f18b59e39a59902bec33acead7ba52458783c",
+    "audit_gate_selftest.sh": "bf9bd8adac9472ddef750e137dfd716ec465de79cf86fd5fb1e982beed40ab66",
+    "audit_gate_trees.sh": "37c680c14f711cdfa9de213a11d5a50c51de7bb1e21c228106bd972b66dd145f",
+    "audit_gate_trees_test.sh": "4bb40e3ac98b14e7e95ee7182c7c8436624e41df06ce730a1c48268a12f801a3",
+    "build_dual_aux_pool.sh": "8d152e01ab6f1d8395863b9e72bd5a68b2b86cc2707e4e792cd651442516dc96",
+    "check_no_localnet_seed.sh": "955a1238e3bf1564e5652f6888bb863b6ec141212d9e21108913bfbe7b3f5613",
+    "down.sh": "d46ece27c9a9381238bfae55f431878e570fc978f69f7fde5e04f2465a1529fd",
+    "dual_aux.sh": "8fa6cc9742f0627e0c19be559143557e0fac71d8171ff9062ce1248bc877cf64",
+    "fetch_monerod.sh": "83d31654ffd2c7584e3b980508ef14afab2773c589ae0543c66bbf016d1aad89",
+    "fetch_tari.sh": "b0d93c210e745b87159910742baa7ef670d1f21f00c644736ea18f1295f1f613",
+    "hostplan.py": "01bc98bc20bc951f764c70320ce6c25114d304d86db37f1f69104af5ccdb2675",
+    "l3_232.py": "7444a05e2a4c202aabd25027e0dff9e12dc773510e395a2376b491583f398a6a",
+    "l3_232_compact.py": "c1e3d8f107858d697c4c3db32769a9be30546b10f5fefaae996e8f6c63649fae",
+    "l3_clock_cm.py": "dc059fe8a68d95da5e30d92bc84394a4e18444ee2317d967c78cdee5aa1cb25e",
+    "l3_first_points.py": "987fe8272bea67c7a1ab196f45528728028bf0a89b6137f806399d27c5d6e1da",
+    "l3_first_points_analyse.py": "d4c07298c686add56f78675fbc4ffbfef4b6e1341cb315aa69568bdf5dff8949",
+    "l5.py": "437fa6e2eb8a1d6c1f5c04ee23a6d6d9ca95daaac6b41afa8aa6a36256e511d0",
+    "l5_prep.py": "6dc0b13957b0db6f2dc70c3b853d445e7eaf015f7b992aa69006fce213785c2a",
+    "l7.py": "5bab611e85f47648c2cada95c6a7adb4d6ee8cb266bb8f78cb8b338cd1458f38",
+    "lib.sh": "ba0eba6746a9dfdc7ef6a3f993b13e563e2f6e8110a134287d9123f5e2c1f0c8",
+    "link_shaper.py": "14ceb87e40e824977243be75b31f07c6f3e6af041a5d199a2956ae2d2b258f13",
+    "make_fault_fs.sh": "8c4b2f3f05559979aad3429b0c3b282c04e6b8b2c9ca82d22f22791d20dadfa0",
+    "mechanism4_e2e.sh": "837777c438212ca60ab4aec210146f0986fd14f8f44491d0205eea8108e49df0",
+    "mine.sh": "65785431f08af9e2e934b53d15a9b7dafaeaeaa1292bd9834c04e108ac4017d9",
+    "mvp_end_to_end.sh": "c55178887f9b2e7a09ad5dba7a424ffd1363550aed28bcc043deb96ca686f4ba",
+    "orphan_baseline.sh": "efac0de9314a05c23906c43e6199e5d3ed15fa9e8f9ee1f072b1835979040452",
+    "partition_heal.sh": "aab91ca4a51be3903fba61953b3a1f8d3d9edf0594e39240722a45c2efee479c",
+    "report.sh": "3af133f6807c91f4ced718ee279f5eeefe4f49a1b76fd3a0bfb85b96e3345c25",
+    "restart_node.sh": "8c4ce9aa60d404282aa85940059905536b2818b22bc44b90b9afbdc823c8a61f",
+    "status.sh": "561c87a906fb924969a2b4e90d6500d7109316ac385ecfa8b9ec64a03d0790c3",
+    "sync_pieces_e2e.sh": "322948514da563df8cb817b2942a016e79a4f1600b5f4a1cef6c1410dd9cbe40",
+    "term_boundary_e2e.sh": "5b97a9d608aca1714ed583eae6c5c0bf4994606b0448433c5440ec1d9b3faebb",
+    "test_agc_live.py": "92bd6f973d05f16d05363c1eb504ad04f4724e1fbb6cd056f7c27075b18563f6",
+    "test_agcnet.py": "2e3d40150d79775cae3d74b561f8201f6c63593a9122bd9076fb2860addee0bc",
+    "test_link_shaper.py": "b6de0cf5a51a994bc2571eb06171c8d3531045c710e1e036075e5a5143cbf393",
+    "test_up_hostplan.py": "8216f5d81a8893c665bedb7a8624f92b0375ca06f228c4230385a5f10725e281",
+    "up.sh": "e3cdc5c075a6dec41cd5cbb9e8c4c577c82ac73b30772dd66dfd62dc0c3e2151",
+    "up_hosts.sh": "96e93166729a3e1d3840bc75d449f4124a0112bc4ca082418d772f70868be308"
+  },
+  "argv": [
+    "eclipse",
+    "--legs-eclipse",
+    "a3"
+  ],
+  "acceptance_floor_met": true,
+  "nodes": 11,
+  "command": "eclipse",
+  "started": "2026-11-16T17:04:30",
+  "eclipse": {
+    "scope": "Loopback proves agreement under one operator, not propagation and not independence: this is agreement on one machine, not a real network.",
+    "roles": {
+      "victim": 10,
+      "honest": 0,
+      "hostile": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    "max_rewind_depth": 1440,
+    "untested_liar": "a peer that LIES about its claimed work needs a patched binary and is not built here; the unit test `an_inbound_liar_claiming_u128_max_never_holds_the_gate_while_an_outbound_peer_claims_more_than_us` (agc_peer_sync.rs) is the evidence",
+    "fork_point": {
+      "height": 0,
+      "hash": "e49ca51bc1aa655bbb665ab979dd573e11348dc0b383e21c36101c6611261b86"
+    },
+    "branches": {
+      "hostile": {
+        "blocks": 30,
+        "tip": {
+          "height": 30,
+          "hash": "87c80f13cb2e1aafbd5e3f51f3fbcdf0bfcfa3d9e09fb655054f786c9fd017d7",
+          "health": "healthy"
+        }
+      },
+      "honest": {
+        "blocks": 45,
+        "tip": {
+          "height": 45,
+          "hash": "59c3438ff8ffe7aaf3cf2691aa1e2b0e303136354c65f8d902c5e8f6d9d42e30",
+          "health": "healthy"
+        }
+      }
+    },
+    "a3": {
+      "stop": {
+        "how": "SIGINT, then SIGKILL after the grace",
+        "seconds": 10.5
+      },
+      "first_answer_s": 2.0,
+      "to_hostile_tip_s": 0.0,
+      "force_sync_peers": true,
+      "restart_with_force_sync_peers": {
+        "stop": {
+          "how": "SIGINT, then SIGKILL after the grace",
+          "seconds": 10.5
+        },
+        "first_answer_s": 2.0
+      },
+      "frozen": [
+        7,
+        8,
+        9
+      ],
+      "reached_honest_tip": true,
+      "seconds_to_honest_tip": 3.5,
+      "honest_dependence": "one honest reachable peer suffices",
+      "victim_log": {
+        "bans_and_faults": [],
+        "stuck": [],
+        "slow_polls": []
+      },
+      "victim_tip_at_end": {
+        "height": 45,
+        "hash": "59c3438ff8ffe7aaf3cf2691aa1e2b0e303136354c65f8d902c5e8f6d9d42e30",
+        "health": "healthy"
+      }
+    }
+  },
+  "verdict": "PASS",
+  "mine_retries": 0,
+  "mine_retry_log": []
+}

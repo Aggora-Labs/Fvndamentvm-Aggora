@@ -1,0 +1,23 @@
+# Toolchain
+
+Pinned versions, repository checks and git hooks. Measurements, verification keys and the genesis were produced with the versions in [`pins.env`](pins.env).
+
+| File | Purpose |
+|---|---|
+| `pins.env` | Every pinned version and hash: Rust, Go, gnark, the public setup files, the prover, the verification keys, Tari, `monerod`, P2Pool |
+| `check.sh` | Compares what is installed with the pins; exits with an error on any difference |
+| `consensus_paths.txt` | The files whose change can split the chain |
+| `commit_ruling.py`, `hooks/commit-msg` | Refuse a commit that touches those files without naming an `AIP-`, `D-` or `DW-` id. CI checks it again |
+| `install_hooks.sh` | Installs the hook (`make setup`) |
+| `check_docs.py` | Checks links and headings in the documents |
+| `check_ci_pins.py` | Checks that every GitHub Action is pinned by commit hash |
+| `audit_trees.txt` | Which dependency trees the advisory check covers |
+| `check_assurance_inputs.sh` | Fails early when the mutation suites lack an input |
+| `test_shards.py` | Runs one crate's tests in several processes |
+| `trace_ignition.sh` | Compares the pinned setup file with its published source |
+
+## Changing a pin
+
+Update `pins.env`, run every check that depends on it, and explain the change in the pull request. A new version of Go, gnark or the setup files is a change to the proving system: it needs an [improvement proposal](../proposals/README.md), and the circuits count as unreviewed again.
+
+The proving key and the setup files are not in the repository. [`../circuits/plonk/README.md`](../circuits/plonk/README.md) explains how to rebuild them byte for byte.

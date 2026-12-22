@@ -1,0 +1,31 @@
+# Story 16.23 (N-9, category 19): the ONE list of dependency trees the advisory gate covers (D-38: nothing else enumerates them).
+# Read by testnet/scripts/audit_gate_trees.sh (the gate and its positive controls), testnet/scripts/audit_gate_trees_test.sh (the unlisted-tree test)
+# and the `audit-trees` job of .github/workflows/ci.yml. `node/Cargo.lock` is also judged, with its own plant cases, by the `audit` job.
+#
+#   cargo <path-to-Cargo.lock>       a Rust tree that SHIPS (or whose code a shipped binary or a shipped test vector is built from)
+#   go <path-to-go.mod>              a Go module that ships; judged by osv-scanner on ANY finding (the node's "no RUSTSEC id" rule is Rust's)
+#   exclude <path> <reason>          a tracked lockfile that is NOT scanned, by name, with the reason
+#
+# Every tracked Cargo.lock, go.mod, package-lock.json, requirements*.txt and Pipfile.lock must be on exactly one line below, or
+# `bash testnet/scripts/audit_gate_trees_test.sh` fails naming it. A new tree is a decision: list it or exclude it, with a reason.
+
+cargo node/Cargo.lock
+cargo wallet/Cargo.lock
+cargo plonk-verifier/Cargo.lock
+cargo poseidon2/Cargo.lock
+cargo constants/Cargo.lock
+cargo reference/phase1-math/Cargo.lock
+cargo circuits/plonk/vectors/Cargo.lock
+go circuits/plonk/go.mod
+
+# measurement tools and dated evaluations: nothing in a release is built from them
+exclude testnet/sim/Cargo.lock the private-network simulator (Story 4.x measurement tool); not part of any release
+exclude testnet/tools/dual_aux_pool/Cargo.lock Story 4.2's two-chain pool tool, run beside an unmodified Tari node; not part of any release
+exclude bench/note_encryption/Cargo.lock dated measurement (the note-encryption benchmark); not part of any release
+exclude archive/experiments/noir-proof-size/vbench/Cargo.lock dated measurement (the verifier benchmark); not part of any release
+exclude bench/difficulty_lab/Cargo.lock Story 17.9's difficulty laboratory (a measurement tool over the node's LWMA); not part of any release
+exclude bench/owed_age_pinning/Cargo.lock a dated measurement (the owed/age pinning bench); not part of any release
+exclude bench/pq-migration-proof/Cargo.lock Story 24.2's measurement of a hash-based migration proof (a bench); not part of any release; audited once by hand 2026-12-07: no vulnerability, two unmaintained warnings
+exclude fuzz/Cargo.lock Story 16.13's fuzz-target library (agc-fuzz-targets, publish = false, TEST-ONLY: nothing here is a dependency of the node, the wallet or any release build)
+exclude fuzz/fuzz/Cargo.lock Story 16.13's libFuzzer harness crate (builds only under cargo-fuzz on the pinned nightly); not part of any release
+exclude bench/plonk_spike/go.mod the dated Story 14.x spike (an archival Go module); circuits/plonk/go.mod is the shipped one

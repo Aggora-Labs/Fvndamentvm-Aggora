@@ -1,0 +1,28 @@
+# Scan with: gitleaks dir .
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Public hashes, recorded test data, and key material that is published and worthless on purpose"
+paths = [
+  '''^fuzz/(fuzz/corpus|seeds)/''',
+  '''^fuzz/seed_corpus\.py$''',
+  '''^genesis/MANIFEST\.''',
+  '''^testnet/results/''',
+  '''^circuits/plonk/vendor/''',
+  '''^wallet/tests/data/tls/''',
+  '''^node/applications/agc_node/tests/story_(16_7|18_19)_''',
+  '''^node/base_layer/p2p/examples/sample_identities/''',
+  # hashes, public keys, test vectors and throwaway values, each read by hand on 2026-12-22
+  '''^archive/experiments/''',
+  '''^docs/consensus-register\.md$''',
+  '''^docs/decisions/record-130-199\.md$''',
+  '''^node/applications/agc_node/osx-pkg/ReadMe\.md$''',
+  '''^node/applications/agc_node/src/(authority_sign|checkpoint_tool)\.rs$''',
+  '''^node/applications/minotari_app_utilities/src/identity_management\.rs$''',
+  '''^node/base_layer/common_types/src/tari_address/mod\.rs$''',
+  '''^node/base_layer/core/src/chain_storage/city_keys/tests\.rs$''',
+  '''^reference/phase1-math/tests/hybrid_signature\.rs$''',
+  '''^testnet/scripts/p2pool_real\.sh$''',
+  '''^wallet/tests/story_24_7\.rs$''',
+]

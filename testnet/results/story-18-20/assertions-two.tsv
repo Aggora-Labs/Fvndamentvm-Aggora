@@ -1,0 +1,38 @@
+# written by mutants2_v2.py --check-census at 68988e6e5832b2a58dd5cf937600855945450c91 on server, 36 sites
+file	line	tag	mutant	cases	tests
+payment2/circuit.go	69	range	range check on Epoch removed	epoch_above_u32	
+payment2/circuit.go	70	range	pair: range check on KA removed, with the k lookup removed	k_a_is_p_minus_1	
+payment2/circuit.go	71	range	pair: range check on KB removed, with the k lookup removed	k_b_is_p_minus_1	
+payment2/circuit.go	72	city	range check on CityA removed	city_a_65536	
+payment2/circuit.go	73	city	range check on CityB removed	city_b_65536	
+payment2/circuit.go	74	range	range check on Fee removed	fee_wraps_modulo_p	
+payment2/circuit.go	75	range	range checks on OwedA and OwedB both removed		TestStory1726aTheOwedSplitIsRefused
+payment2/circuit.go	76	range	range checks on OwedA and OwedB both removed		TestStory1726aTheOwedSplitIsRefused
+payment2/circuit.go	77	range	range check on AmountA removed	amount_a_2_pow_64_consistent	
+payment2/circuit.go	78	range	range check on AmountB removed	amount_b_2_pow_64_consistent	
+payment2/circuit.go	79	range	range check on V0 removed	v0_wraps_modulo_p	
+payment2/circuit.go	80	range	range check on V1 removed	v1_wraps_modulo_p	
+payment2/circuit.go	81	range	range check on StampA removed	stamp_a_wraps_modulo_p	
+payment2/circuit.go	82	range	range check on StampB removed	stamp_b_wraps_modulo_p	
+payment2/circuit.go	84	range	range check on the Cipher0 bytes removed		TestStory1726aByteRange
+payment2/circuit.go	85	range	range check on the Cipher1 bytes removed		TestStory1726aByteRange
+payment2/circuit.go	88	range	range check on the Tag0 bytes removed		TestStory1726aByteRange
+payment2/circuit.go	89	range	range check on the Tag1 bytes removed		TestStory1726aByteRange
+payment2/circuit.go	111	distinct_nullifier	nullifiers may be equal (distinctness removed)	equal_commitments_at_different_indices	
+payment2/circuit.go	112	distinct_index	leaf indices may be equal (distinctness removed)		
+payment2/circuit.go	116	conservation	conservation removed	value_created	
+payment2/circuit.go	119	out0	out0 assertion removed	wrong_out0	
+payment2/circuit.go	120	out1	out1 assertion removed	wrong_out1	
+payment2/circuit.go	123	digest0	digest0 assertion removed	digest0_plus_1	
+payment2/circuit.go	124	digest1	digest1 assertion removed	digest1_plus_1	
+payment/spend.go	58	tree	membership removed	note_outside_the_tree	
+payment/spend.go	59	nullifier	nullifier assertion removed	wrong_nullifier_a	
+payment/spend.go	62	age	age assertion removed	age_a_one_below	
+payment/spend.go	65	k_lookup	k lookup removed	k_a_of_another_age	
+payment/spend.go	68	owed	owed check removed	owed_a_plus_1	
+payment/spend.go	74	range	index range weakened to 41 bits	index_a_aliasing_a_real_leaf_modulo_2_pow_40	
+payment/spend.go	90	range	range check on the remainder removed		TestStory1726aTheRemainderIsEnforcedByTheCircuit
+payment/spend.go	92	k_bound	pair: k <= 2^64 removed, with the k lookup removed	k_a_above_the_scale_zero_note	
+payment/spend.go	94	owed	owed equation assertion removed	owed_a_plus_1	
+payment/klookup.go	20	k_root	k lookup removed	k_a_of_another_age	
+payment/klookup.go	25	k_age	k lookup removed	k_a_of_another_age	

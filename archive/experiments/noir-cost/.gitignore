@@ -1,0 +1,7 @@
+b*/
+aggregate/src/
+aggregate/target/
+aggregate/Nargo.toml
+aggregate/Prover.toml
+*.log
+*.t

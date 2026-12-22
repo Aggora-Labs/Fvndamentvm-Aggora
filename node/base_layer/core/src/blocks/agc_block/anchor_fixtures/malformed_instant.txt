@@ -1,0 +1,3 @@
+timestamp = 1789711200
+AggoraCoin fixture text for the anchor check, not a genesis.
+NOT-BEFORE: 18 Sep 2026 06:00:00 +0000

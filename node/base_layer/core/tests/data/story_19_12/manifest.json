@@ -1,0 +1,23 @@
+{
+  "achieved_difficulty": 78318,
+  "block_timestamp": 1796939279,
+  "chain_id": "aa41d36de7e221701ed4c34704b838c772f5457ab2d5c344e25165ed1bed63e8",
+  "command": "testnet/scripts/make_floor_fixture.sh (AGC_FLOOR_THREADS=4; P2Pool v4.18.1 abc833598f80d7a0345b6020ced90f19957d7a7c; Monero 'Fluorine Fermi' (v0.18.5.1-release))",
+  "flipped_nonce_bit0_achieved_difficulty": 2,
+  "genesis_id": "c01d46b188fcd18363aa08418791219d015b79ecf3d582ad9c912ed48d1479f7",
+  "height": 1,
+  "merge_mining_hash": "a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa",
+  "monero_mempool_transactions": 5,
+  "monero_nonce": 17209,
+  "monero_transactions_in_block": 6,
+  "network": "TestNet",
+  "p2pool_aux_nonce": 1,
+  "p2pool_chains": 2,
+  "p2pool_path": 0,
+  "p2pool_root": "5455277849b88966d5d168612129e6757a34283407bb354d4d0bc8c9fc5a60ae",
+  "p2pool_tag": "0321185455277849b88966d5d168612129e6757a34283407bb354d4d0bc8c9fc5a60ae",
+  "randomx_seed": "418015bb9ae982a1975da7d79277c2705727a56894ba0fb246adaabb1f4632e3",
+  "solver": "agc_node::miner_solve::Solver light mode, 4 threads; 64.6 s wall clock",
+  "story": "19.12 (D-834): the TestNet floor fixture. [CANDIDATE]; nothing here clears I-9",
+  "target_difficulty": 60000
+}

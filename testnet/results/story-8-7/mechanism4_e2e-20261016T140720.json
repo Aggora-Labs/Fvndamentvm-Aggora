@@ -1,0 +1,553 @@
+{
+  "build": {
+    "repo_head": "efbc78c63aba3b9f08d80c54929627c8cfa560fc",
+    "node_tree_last_commit": "b0007084dbedaeeed1aae197d476d04387305eea",
+    "node_tree_uncommitted_files": 0,
+    "agc_node_bin": "./node/target/release/agc_node",
+    "agc_node_sha256": "3329cf7a4e48bba115ba47f13c75a12d20ea44d5d91439fb3de14531c8dc06c2",
+    "proxy_sha256": "none",
+    "monerod_sha256": "9b3b2676ea7868c1a7186feea9569c2cf7683ae79d2fcc769c846a91c810a1f5"
+  },
+  "harness_sha256": {
+    "agc_live.py": "fa67b3901f4e239c9ce33fef1023c475b4a5534a2bfc9f03711b8276e6c7e84c",
+    "agc_live.sh": "73c3c499dee20503a5eb13bbd397c46d2cb34c51b00ff66e2d5e8e3c20da7189",
+    "agcnet.py": "08ea7a85cabe7a87b41a33acfcd9147020c6887a2d4901bac62f5d7824581828",
+    "assert_single_tip.sh": "eda6a3c70bfd8d71fd6f3b67c672ccdda10e1b517272245f15d7451110776054",
+    "build_dual_aux_pool.sh": "8d152e01ab6f1d8395863b9e72bd5a68b2b86cc2707e4e792cd651442516dc96",
+    "down.sh": "e9b8d871c45e5deecafa54d722898fe26bd6268ae8e888b4a4a61f25b0c0029a",
+    "dual_aux.sh": "e9add0811503b2359a3ef05fd0ee2fabaea506f7cce78ed2bbf9a732535616dc",
+    "fetch_monerod.sh": "83d31654ffd2c7584e3b980508ef14afab2773c589ae0543c66bbf016d1aad89",
+    "fetch_tari.sh": "b0d93c210e745b87159910742baa7ef670d1f21f00c644736ea18f1295f1f613",
+    "lib.sh": "63d4b67ff0df5b6f75f0dd9f15bfa6a9770a7bc0afba45cac746597c48cdc3b8",
+    "mechanism4_e2e.sh": "837777c438212ca60ab4aec210146f0986fd14f8f44491d0205eea8108e49df0",
+    "mine.sh": "65785431f08af9e2e934b53d15a9b7dafaeaeaa1292bd9834c04e108ac4017d9",
+    "orphan_baseline.sh": "efac0de9314a05c23906c43e6199e5d3ed15fa9e8f9ee1f072b1835979040452",
+    "partition_heal.sh": "aab91ca4a51be3903fba61953b3a1f8d3d9edf0594e39240722a45c2efee479c",
+    "report.sh": "3af133f6807c91f4ced718ee279f5eeefe4f49a1b76fd3a0bfb85b96e3345c25",
+    "restart_node.sh": "8c4ce9aa60d404282aa85940059905536b2818b22bc44b90b9afbdc823c8a61f",
+    "status.sh": "561c87a906fb924969a2b4e90d6500d7109316ac385ecfa8b9ec64a03d0790c3",
+    "test_agc_live.py": "3e4aba9e1aeb951229ac1099ed1dd4adbcc0f4baf9c1a4974353da92d67cc688",
+    "test_agcnet.py": "d0f7c895cfe7eb0640778f3e43558d8cff914b42587d2ffcb3da213d3af70ed3",
+    "up.sh": "58cb26b38d07b0489968060b1766db39f528333ad42456c272377b696568dca3"
+  },
+  "argv": [
+    "mechanism4"
+  ],
+  "acceptance_floor_met": true,
+  "nodes": 10,
+  "command": "mechanism4",
+  "started": "2026-10-16T13:46:21",
+  "mechanism4": {
+    "epoch_constant_unchanged": {
+      "mainnet": 21600,
+      "testnet": 720,
+      "localnet": 10
+    },
+    "permutation_checked": true,
+    "start": {
+      "height": 0,
+      "digest": "69786f6f86bcaada543e05a58ce7e472d7d7590bc43d27083fbc9be7009bd54c",
+      "balance": "2985000000000000",
+      "cumulative_issuance": "3000000000000000",
+      "signers": [
+        "a494e4df66d1b7768f260a3f9880cda72839bea9ee100f67d7ae9973b7c1dff0"
+      ],
+      "threshold": 1
+    },
+    "walk": {
+      "year_boundaries": [
+        {
+          "epoch": 12,
+          "height": 120,
+          "block": "f09b078891bcaa02e95ce46a3b5b363849cace124993d0957071f4a833bfa020",
+          "issuance_jump": 3000000000000000,
+          "digest": "68df3769efbc97f5d3fee366dab36567b0867791858dc98bc7045e93d7dde64b",
+          "nodes_identical": 10
+        },
+        {
+          "epoch": 24,
+          "height": 240,
+          "block": "abd4bffcfa7e0c37a24ad98ccd1c4eac309ce0c822ed7c77bd199e8d6bb4eba3",
+          "issuance_jump": 3000000000000000,
+          "digest": "a08d7d029a8279d29451ee152a2700e47e17cfee7ae5e72fa588c03dbe4029f4",
+          "nodes_identical": 10
+        },
+        {
+          "epoch": 36,
+          "height": 360,
+          "block": "1f8c8a003bbcfd18cc38aedb2622cefd3f6eb9643520300ca94862d412cb3594",
+          "issuance_jump": 3000000000000000,
+          "digest": "8588d4f002361f59650059311f08771b5fd9115784083a186e61df284551efa5",
+          "nodes_identical": 10
+        },
+        {
+          "epoch": 48,
+          "height": 480,
+          "block": "2988c7b7bd5872f90df3ff1c8f53288a4d934aabc86313bf0d220810dac873e1",
+          "issuance_jump": 3000000000000000,
+          "digest": "9c1a05164509bf1a7285e17c442687205e9f07e09b56900bf1026fb36f7e202e",
+          "nodes_identical": 10
+        },
+        {
+          "epoch": 60,
+          "height": 600,
+          "block": "bf3599a0cf304dd88feb581d4acd5f71c8f4a4b7aab0b5c49cd964a4b8dae45b",
+          "issuance_jump": 3000000000000000,
+          "digest": "8d6bfe3a7fb0a3c97942014b72c1dbceb70a0874204cac02b26243ea779cf4b1",
+          "nodes_identical": 10
+        },
+        {
+          "epoch": 72,
+          "height": 720,
+          "block": "73ad785429b522f6a8f6006129ea7d2239a47fe1e2bf6fa7004485a930daf120",
+          "issuance_jump": 3000000000000000,
+          "digest": "2d5f0cc91b5cb3f73591dd4f4f43566072931ae1bd9cf981a43f64032ad59ccc",
+          "nodes_identical": 10
+        },
+        {
+          "epoch": 84,
+          "height": 840,
+          "block": "3392dbbfc42d7edc3d3eac0de1f38baee1b38e75807c881949c395c38796c9a9",
+          "issuance_jump": 3000000000000000,
+          "digest": "2441f0182be129e5b2ae05d7bd8da8d804ad7ba3f5691521c6592fe899e6b9e8",
+          "nodes_identical": 10
+        },
+        {
+          "epoch": 96,
+          "height": 960,
+          "block": "c28529ba3b8ca00fac6e5473da5e5d6cd754592c910837cf0c933c56fbc0f947",
+          "issuance_jump": 3000000000000000,
+          "digest": "3783b197de84669edcf1581292560b3b685cc461e4a0056443c64d6d694bbe6f",
+          "nodes_identical": 10
+        },
+        {
+          "epoch": 108,
+          "height": 1080,
+          "block": "6eb61eea197c6b1ba3762e520909940a93852d20e5d36dbbd2b8efd8b1eb93f2",
+          "issuance_jump": 3000000000000000,
+          "digest": "09ad8c989906d170148730cb3523280f5fe20577d29391dc609c0077e6679933",
+          "nodes_identical": 10
+        }
+      ],
+      "spills": [
+        {
+          "epoch": 1,
+          "height": 10,
+          "distinct_cities": 300,
+          "each": 49750000000,
+          "nodes_identical": 10,
+          "cities_read_per_node": 306,
+          "controls": 6
+        },
+        {
+          "epoch": 2,
+          "height": 20,
+          "distinct_cities": 300,
+          "each": 49501250000,
+          "nodes_identical": 10,
+          "cities_read_per_node": 306,
+          "controls": 6
+        },
+        {
+          "epoch": 3,
+          "height": 30,
+          "distinct_cities": 300,
+          "each": 49253743750,
+          "nodes_identical": 10,
+          "cities_read_per_node": 306,
+          "controls": 6
+        },
+        {
+          "epoch": 4,
+          "height": 40,
+          "distinct_cities": 300,
+          "each": 49007475031,
+          "nodes_identical": 10,
+          "cities_read_per_node": 306,
+          "controls": 6
+        },
+        {
+          "epoch": 5,
+          "height": 50,
+          "distinct_cities": 300,
+          "each": 48762437656,
+          "nodes_identical": 10,
+          "cities_read_per_node": 306,
+          "controls": 6
+        },
+        {
+          "epoch": 6,
+          "height": 60,
+          "distinct_cities": 300,
+          "each": 48518625467,
+          "nodes_identical": 10,
+          "cities_read_per_node": 306,
+          "controls": 6
+        },
+        {
+          "epoch": 7,
+          "height": 70,
+          "distinct_cities": 300,
+          "each": 48276032340,
+          "nodes_identical": 10,
+          "cities_read_per_node": 306,
+          "controls": 6
+        },
+        {
+          "epoch": 8,
+          "height": 80,
+          "distinct_cities": 300,
+          "each": 48034652178,
+          "nodes_identical": 10,
+          "cities_read_per_node": 306,
+          "controls": 6
+        },
+        {
+          "epoch": 9,
+          "height": 90,
+          "distinct_cities": 300,
+          "each": 47794478917,
+          "nodes_identical": 10,
+          "cities_read_per_node": 306,
+          "controls": 6
+        },
+        {
+          "epoch": 10,
+          "height": 100,
+          "distinct_cities": 300,
+          "each": 47555506523,
+          "nodes_identical": 10,
+          "cities_read_per_node": 306,
+          "controls": 6
+        },
+        {
+          "epoch": 11,
+          "height": 110,
+          "distinct_cities": 300,
+          "each": 47317728990,
+          "nodes_identical": 10,
+          "cities_read_per_node": 306,
+          "controls": 6
+        },
+        {
+          "epoch": 12,
+          "height": 120,
+          "distinct_cities": 300,
+          "each": 97081140345,
+          "nodes_identical": 10,
+          "cities_read_per_node": 306,
+          "controls": 6
+        },
+        {
+          "epoch": 112,
+          "height": 1120,
+          "distinct_cities": 300,
+          "each": 379464130711,
+          "nodes_identical": 10,
+          "cities_read_per_node": 306,
+          "controls": 6
+        },
+        {
+          "epoch": 113,
+          "height": 1130,
+          "distinct_cities": 300,
+          "each": 377566810058,
+          "nodes_identical": 10,
+          "cities_read_per_node": 306,
+          "controls": 6
+        },
+        {
+          "epoch": 114,
+          "height": 1140,
+          "distinct_cities": 300,
+          "each": 375678976008,
+          "nodes_identical": 10,
+          "cities_read_per_node": 306,
+          "controls": 6
+        }
+      ],
+      "wrap": {
+        "epoch": 113,
+        "positions": "33900..34099 then 0..99",
+        "group_size": 300,
+        "distinct": 300,
+        "roster_cities_read": 34100,
+        "nodes_read_in_full": [
+          0,
+          9
+        ],
+        "seconds": 62.0,
+        "every_city_credited_at_least_once": true,
+        "cities_credited_twice": 100
+      },
+      "boundaries_checked_by_digest": [
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95,
+        96,
+        97,
+        98,
+        99,
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108,
+        109,
+        110,
+        111,
+        115
+      ]
+    },
+    "partition_across_boundary": {
+      "fork_point": {
+        "height": 1157,
+        "hash": "a7f5dc1248bc509d7cdf45ac6d9aa87ff1ef8a13feed2391b69821bc32c4d94d"
+      },
+      "partition_established_s": 0.4,
+      "diverged": {
+        "a": {
+          "height": 1163,
+          "hash": "a16cea868a328e7c5ad18a8b9e02fc2bd293a091d7de31d4d70b432270092d30",
+          "health": "healthy",
+          "seconds": 89.77
+        },
+        "b": {
+          "height": 1168,
+          "hash": "aa86737272c3df8c8bda3e6b150210bd781658a2051ec0143e2db535c736a1da",
+          "health": "healthy",
+          "seconds": 1.05
+        }
+      },
+      "foundation_before_heal": {
+        "a": {
+          "height": 1163,
+          "epoch": 116,
+          "digest": "8f9bbf6b4105f8f91b5d31d5f5b48493f7e569bd58ffb91a288696a5220e91aa"
+        },
+        "b": {
+          "height": 1168,
+          "epoch": 116,
+          "digest": "74ecb41946f97fa9b1ca23f9ae8f9d05c67f22cc74301c333dfc714ce1ac3ebd"
+        }
+      },
+      "heal_to_convergence_s": 48.8,
+      "dialled_across_the_cut": false,
+      "agreement_after_heal": {
+        "tip_height": 1168,
+        "tip_hash": "aa86737272c3df8c8bda3e6b150210bd781658a2051ec0143e2db535c736a1da",
+        "headers_compared": 11690,
+        "nodes": 10
+      },
+      "monerod": {
+        "accepted": 17
+      },
+      "legacy_tips_after": {
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "3": 0,
+        "4": 0,
+        "5": 0,
+        "6": 0,
+        "7": 0,
+        "8": 0,
+        "9": 0
+      },
+      "after_heal": {
+        "blocks": 3,
+        "tip_height": 1171,
+        "monerod": {
+          "accepted": 3
+        }
+      },
+      "fork_height": 1157,
+      "boundary": 1160,
+      "after": {
+        "tip": {
+          "height": 1171,
+          "hash": "264c769fb06d196c671caf4f2ba55fbf48b4b2715e2007f316b006d873361c97",
+          "health": "healthy",
+          "seconds": 1.09
+        },
+        "epochs_checked": [
+          116,
+          117
+        ],
+        "cities_read_per_node": 606,
+        "controls": 6,
+        "digest": "f2c2a0e63804ff0717fed7f6e0a0e2f67d0cf9721d6ac158400dc6aab86666d8"
+      }
+    },
+    "restart_mid_epoch": {
+      "killed": {
+        "node": 9,
+        "accepted_before_kill": 19,
+        "mined_while_down": 40,
+        "monerod": {
+          "accepted": 59
+        }
+      },
+      "restart": {
+        "first_tip_after_restart": {
+          "height": 1192,
+          "hash": "dcb210292c1250da0d8cb4184a338002b572e4d88290631ce95a1d044b95b8a6",
+          "health": "healthy"
+        },
+        "seconds_to_answer": 2.5
+      },
+      "path": "victim behind: caught up",
+      "settled_tip": {
+        "height": 1213,
+        "hash": "ed4d011e9d4c0a33ff42d195fc501ca50840c7328274bf483dddc47ee1b6ddeb"
+      },
+      "caught_up_s": 8.05,
+      "agreement": {
+        "tip_height": 1213,
+        "tip_hash": "ed4d011e9d4c0a33ff42d195fc501ca50840c7328274bf483dddc47ee1b6ddeb",
+        "headers_compared": 12140,
+        "nodes": 10
+      },
+      "kept_block_report_on_restart": "clean (no mismatch reported)",
+      "after_restart_monerod": {
+        "accepted": 2
+      },
+      "legacy_tips_after": {
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "3": 0,
+        "4": 0,
+        "5": 0,
+        "6": 0,
+        "7": 0,
+        "8": 0,
+        "9": 0
+      },
+      "attempt": 1,
+      "alignment_failures_in_log": 0,
+      "after": {
+        "tip": {
+          "height": 1215,
+          "hash": "1ba9aac1a054f95c0be2b36de7052ba696a35304d16b0e448356c186c16ae77b",
+          "health": "healthy",
+          "seconds": 1.08
+        },
+        "epochs_checked": [
+          118,
+          121
+        ],
+        "cities_read_per_node": 1206,
+        "controls": 6,
+        "digest": "7152c7739fbbbaf4c656cc70f64a85104f9f5c1452dcef37c08a75f75f209535"
+      }
+    },
+    "agreement": {
+      "tip_height": 1215,
+      "tip_hash": "1ba9aac1a054f95c0be2b36de7052ba696a35304d16b0e448356c186c16ae77b",
+      "headers_compared": 12160,
+      "nodes": 10
+    },
+    "legacy_tips_after": {
+      "0": 0,
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 0,
+      "9": 0
+    },
+    "deferred": {
+      "payment_with_a_purpose": "Story 8.7d (D-107): a Foundation payment has no carrier in a block",
+      "per_city_read": "no per-city RPC exists: cities are asserted through GetAgcCityCounter and the digest only"
+    }
+  },
+  "verdict": "PASS"
+}

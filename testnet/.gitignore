@@ -1,0 +1,11 @@
+# build outputs and local chain state — never results
+sim/target/
+__pycache__/
+noir/*/target/
+noir/*/Prover.toml
+noir/proof/
+aleo/devnode-store/
+aleo/agc_testnet/build/
+aleo/agc_testnet/.env
+# Story 4.1: the private network's data dirs, logs and results (testnet/scripts/up.sh)
+/run/

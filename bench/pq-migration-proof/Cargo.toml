@@ -1,0 +1,51 @@
+# [RESEARCH-GRADE] Story 24.2 (D-845). A measuring prototype. Not audited (I-9). Never a product, never linked by the node or the wallet.
+[package]
+name = "agc-pq-migration-proof"
+version = "0.1.0"
+edition = "2021"
+description = "[RESEARCH-GRADE] Story 24.2: two hash-based migration proofs of AGC's depth-40 note membership and nullifier, measured."
+publish = false
+
+[[bin]]
+name = "pqmp"
+path = "src/main.rs"
+
+[dependencies]
+# AGC's one copy of the note hash, read only: public inputs and every known answer come from it.
+agc-poseidon2 = { path = "../../poseidon2" }
+ark-bn254 = { version = "=0.5.0", default-features = false, features = ["scalar_field"] }
+ark-ff = { version = "=0.5.0", default-features = false }
+
+# Candidate A: Plonky3 over Goldilocks, with its hiding (zero-knowledge) FRI and its LogUp lookups.
+p3-air = "=0.8.0"
+p3-batch-stark = { version = "=0.8.0", features = ["parallel"] }
+p3-challenger = "=0.8.0"
+p3-commit = "=0.8.0"
+p3-dft = { version = "=0.8.0", features = ["parallel"] }
+p3-field = "=0.8.0"
+p3-fri = { version = "=0.8.0", features = ["parallel"] }
+p3-goldilocks = "=0.8.0"
+p3-keccak = "=0.8.0"
+p3-lookup = { version = "=0.8.0", features = ["parallel"] }
+p3-matrix = "=0.8.0"
+p3-merkle-tree = { version = "=0.8.0", features = ["parallel"] }
+p3-security = "=0.8.0"
+p3-symmetric = "=0.8.0"
+p3-uni-stark = { version = "=0.8.0", features = ["parallel"] }
+rand = "=0.10.4"
+bincode = "=1.3.3"
+num-bigint = "=0.4.6"
+num-traits = "=0.2.19"
+
+# Candidate B: Winterfell, whose STARK field is a trait, so it can run over the BN254 scalar field itself.
+winterfell = { version = "=0.13.1", features = ["concurrent"] }
+winter-math = { version = "=0.13.1", features = ["concurrent"] }
+winter-utils = { version = "=0.13.1", features = ["concurrent"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+debug = false
+
+# Standalone: its own workspace, so no CI job and no other build picks it up (as bench/difficulty_lab).
+[workspace]

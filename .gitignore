@@ -1,0 +1,49 @@
+# Build output
+target/
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+
+# Private key material must never be committed. Public_keys/ accepts *.pub only.
+.env
+.env.*
+*.key
+*.pem
+Public_keys/**
+!Public_keys/**/
+!Public_keys/**/*.pub
+# The published, worthless TLS pair used by the wallet's tests
+!wallet/tests/data/tls/node-cert.pem
+!wallet/tests/data/tls/node-key.pem
+# City-key seed stores, and anything made from a rehearsal seed
+*.seedstore
+*.rehearsal
+# Wallet files
+*.agcw
+*.agcw-*
+
+# Proving keys, compiled circuits and setup files are rebuilt from pinned inputs
+circuits/plonk/**/*.pk
+circuits/plonk/**/*.vk
+circuits/plonk/**/*.ccs
+circuits/plonk/**/*.srs
+circuits/plonk/**/*.dat
+circuits/plonk/keys-out/
+.agc-plonk/
+# The two verification keys that the node compiles in are public and pinned
+!circuits/plonk/vk/agc_payment.vk
+!circuits/plonk/vk/agc_payment2.vk
+
+# Local runs
+testnet/run/
+ci-local/
+
+# Editors, systems and personal agent settings
+.DS_Store
+*.swp
+.idea/
+.vscode/
+.~lock.*#
+.claude/settings.local.json
+CLAUDE.local.md

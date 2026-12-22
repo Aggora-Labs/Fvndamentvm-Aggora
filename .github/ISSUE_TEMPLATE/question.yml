@@ -1,0 +1,10 @@
+name: Question
+description: Something the documentation did not answer
+labels: [question]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: Say which documents you read, so that we can improve them.
+    validations: { required: true }

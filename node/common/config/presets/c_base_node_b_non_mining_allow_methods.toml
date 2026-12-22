@@ -1,0 +1,45 @@
+[base_node]
+# Story 16.27 (D-815 section 5): the HOME-NODE preset prunes proofs below the rewind floor by default (a hobbyist's disk). Set to false to keep
+# every block (a seed or archive node). Local policy only: nothing in consensus reads it.
+prune_proofs = true
+#mining_enabled = false
+#second_layer_grpc_enabled = false
+# Story 21.25 (D-835, D-803): the HOME-NODE preset opens ONE door, for the owner's own wallet on this machine. The wallet reaches its OWN node (D-803).
+# The address is set here, explicitly, to loopback: never left to a default that a later change could widen. Reaching it from another device is the
+# tunnel of Story 21.24a (an SSH forward to this loopback address), never a wider address here.
+grpc_enabled = true
+grpc_readiness_enabled = false
+
+# The socket the gRPC server listens on: loopback only (the same value as the default, written out on purpose).
+grpc_address = "/ip4/127.0.0.1/tcp/18142"
+
+# gRPC authentication method (default = "none"). Left unset on purpose (Story 21.25): the door is loopback and the node has one operator, who is the
+# wallet's owner; a password in a file on the same machine would protect nothing a local user cannot already read.
+#grpc_authentication = { username = "admin", password = "xxxx" }
+
+# Use gRPC over TLS (default = false). Off: a loopback connection leaves the machine nowhere.
+#grpc_tls_enabled = false
+
+# Uncomment all gRPC server methods that should be allowed (only active when `grpc_enabled = true`).
+# Story 21.25: EXACTLY the methods the wallet calls (`wallet/src/grpc.rs`), and no other. The guard test `story_21_25_` reads the wallet's source and fails if
+# this list and the wallet's calls differ. NOT here, and never: the checkpoint door, item, mining and template methods (`submit_agc_checkpoint`, `submit_agc_item`,
+# `get_agc_template`, `submit_agc_mined`, every `get_new_block*`, `submit_block*`). The routes that read a kept block answer "not held" at a height this node
+# pruned (Story 21.8, `prune_proofs = true` above); none of them needs the pruned data.
+grpc_server_allow_methods = [
+    # Submit the wallet's payment.
+    "submit_agc_payment",
+    # Where a payment is (pending, included, refused), with its inclusion evidence.
+    "get_agc_payment_status",
+    # The paged read of every city's counter (the wallet picks its own city locally, so the node is never told which one it cares about).
+    "get_agc_city_counters",
+    # The Foundation's term decision, so the wallet can warn of a city named for removal.
+    "get_agc_term",
+    # The scan: public notes, then the encrypted outputs' view tags, then the ciphertexts of the survivors.
+    "get_agc_public_notes",
+    "get_agc_encrypted_outputs",
+    "get_agc_ciphertexts",
+    # The headers of a range, so the wallet checks that what it scanned forms one chain from its genesis (Story 21.18).
+    "get_agc_header_range",
+    # The highest signed founder checkpoint the node holds, which the wallet verifies under its own founder keys (Story 21.31).
+    "get_agc_founder_checkpoint",
+]

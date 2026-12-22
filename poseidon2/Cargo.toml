@@ -1,0 +1,21 @@
+[package]
+name = "agc-poseidon2"
+version = "0.1.0"
+edition = "2021"
+description = "AGC's note hash (Story 14.3, Epic 14, D-233): the width-4 Poseidon2 permutation over BN254 and AGC's tagged sponge, byte-identical to the pinned bb's poseidon2_hash. Shared by node/ and wallet/. Research-grade (I-9)."
+publish = false
+
+# Exact pins, like plonk-verifier/ (H-4): a change here is a change of hash, which is a fork. The hash needs BN254's
+# SCALAR field and nothing else: no proving library, no Go, no I/O.
+[dependencies]
+ark-bn254 = { version = "=0.5.0", default-features = false, features = ["scalar_field"] }
+ark-ff = { version = "=0.5.0", default-features = false }
+
+[features]
+# OFF everywhere except the harness's differential: exposes `hash_mutated`, which builds a Spec with ONE parameter broken so the differential can
+# show that it fails on a wrong hash. Never enabled by the node or the wallet.
+mutation-seam = []
+
+# Standalone, as proof-codec/, constants/, wallet/ and reference/phase1-math are: reachable from node/ (a workspace) and from the
+# wallet (excluded from it) by one path each, and never under bench/ (Story 13.6's precedent).
+[workspace]

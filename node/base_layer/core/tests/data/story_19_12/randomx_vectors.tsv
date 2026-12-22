@@ -1,0 +1,18 @@
+# Story 19.12 (D-834), deliverable A: RandomX known-answer vectors. [CANDIDATE]; nothing here clears I-9.
+# Columns (tab separated): name, key (hex), input (hex), expected RandomX v1 hash (hex).
+# rx_*: the published vectors of the RandomX test suite, copied from RandomX/src/tests/tests.cpp (tests "Hash test 1a-1f") of the
+#   RandomX tree vendored by randomx-rs 1.6.0 (the crate the node pins in node/Cargo.lock, checksum 34837f0c...; its git sha 6733ed4d2156254122c7d893a46e92f67b0e60b5).
+#   sha256 of that tests.cpp: 419bc48d069c4b766560d89e553977af3822b11a91515f125cec87a80743482f. Keys are the C++ literals (the 1f key is the 31 bytes
+#   randomx_init_cache is given: its 32nd byte is ignored). No new dependency.
+# monero_*: the two REAL Monero blocks whose hashing blob and seed the tree already holds in node/base_layer/core/src/proof_of_work/monero_rx/
+#   (merkle_tree.rs: check_tree_hash_against_mainnet_block, block 2375600 of xmrchain.net; check_tree_hash_against_empty_stagenet_block, block 672576 of
+#   stagenet.xmrchain.net; helpers.rs test_difficulty is the same stagenet block). The mainnet blob was rebuilt by the one-off testnet/tools/story_19_12_rebuild_mainnet_blob.py
+#   (Keccak-256 tree hash of the 13 transaction hashes, header and count; it prints this row's input). The expected hashes of both rows are the tree's own tests'.
+rx_1a	74657374206b657920303030	5468697320697320612074657374	639183aae1bf4c9a35884cb46b09cad9175f04efd7684e7262a0ac1c2f0b4e3f
+rx_1b	74657374206b657920303030	4c6f72656d20697073756d20646f6c6f722073697420616d6574	300a0adb47603dedb42228ccb2b211104f4da45af709cd7547cd049e9489c969
+rx_1c	74657374206b657920303030	73656420646f20656975736d6f642074656d706f7220696e6369646964756e74207574206c61626f726520657420646f6c6f7265206d61676e6120616c69717561	c36d4ed4191e617309867ed66a443be4075014e2b061bcdaf9ce7b721d2b77a8
+rx_1d	74657374206b657920303031	73656420646f20656975736d6f642074656d706f7220696e6369646964756e74207574206c61626f726520657420646f6c6f7265206d61676e6120616c69717561	e9ff4503201c0c2cca26d285c93ae883f9b1d30c9eb240b820756f2d5a7905fc
+rx_1e	74657374206b657920303031	0b0b98bea7e805e0010a2126d287a2a0cc833d312cb786385a7c2f9de69d25537f584a9bc9977b00000000666fd8753bf61a8631f12984e3fd44f4014eca629276817b56f32e9b68bd82f416	c56414121acda1713c2f2a819d8ae38aed7c80c35c2a769298d34f03833cd5f1
+rx_1f_isub_r	7797373ea4633194640bf8d8c3b66724d6aa7bd2dc20e009df2f8f1710abe8	1010e1eaf8cf067b37b5f0ee031ab23ed1755e090a3af4415830145853e2be3e1f6821fed84dae58d00e00da5214d6c1f2d0622e0abd51f9373d04e0b0f8e6d6514d90689721c4aac5a9bb0d	78af2a1864c42abce36d2e8983e13df99b2af0ce1362999af09fab004d4435a8
+monero_mainnet_2375600	85170d70e15e4035c3e664a8192f11d347d2939371d840e3f65db5a6645c571d	0e0ec7ece68506fd3ce7d80ec86167f74e52cacc0eb8bd8c9e674786fc2cbbaee5879eab906986114100007c9629e29a06a7ea86ae5193e568890d60f019af762c6e79d0b4f6f5f996ba9d0d	53f9876405e60c1d37a67b4cf09670061c745a18c70f89dc2d61020100000000
+monero_stagenet_672576	2aca6501719a5c7ab7d4acbc7cc5d277b57ad8c27c6830788c2d5a596308e5b1	0c0ca298b7fb05046f4fe371f9acdc27c377f4adee84e93b11f89246a74dd77f1bf0856141da5cfe394f1277139305ea53cfe95cf7235d2fed6fca477395b019b98060acdbc0f8fb0b8b9201	f68fbc8cc85bde856cd1323e9f8e6f024483038d728835de2f8c014ff6260000

@@ -1,0 +1,28 @@
+Story 18.20 criterion 7 (T12) [MAIN MACHINE, NOT A LOOP TASK]: the prover and both circuits' keys rebuilt on an AVX-512 machine and compared with the pins. `[CANDIDATE]`: nothing clears I-9.
+
+Machine: the main machine (laptop), 11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz, `grep -c avx512 /proc/cpuinfo` = 8 (the earlier runs were on the server, an i7-8700 with no AVX-512: DW-805).
+Run: 2026-12-10 11:14-11:19 UTC, the owed run, in a detached worktree of origin/main 6122e6bb (which holds Story 18.20's cf3213a3 and Story 18.22's prover, pin 0ec7044c...); the TREE line names the worktree's HEAD at the start, 6122e6bb plus two owed-run commits outside circuits/plonk/ (a wallet source file and a bench test).
+Command: `circuits/plonk/results/reproduce.sh > reproduce-20261210.txt` (exit 0). Result: twenty MATCH lines, no DIFF.
+
+TREE|2e66701dcbe8ccab95c311600a3700b6bdcd60e5|clean
+R1|tree build 1|0ec7044ce0a4af3e5fc01084762c430970e11808457e3caabf030e9e22c42ac6|0ec7044ce0a4af3e5fc01084762c430970e11808457e3caabf030e9e22c42ac6|MATCH
+R1|tree build 2|0ec7044ce0a4af3e5fc01084762c430970e11808457e3caabf030e9e22c42ac6|0ec7044ce0a4af3e5fc01084762c430970e11808457e3caabf030e9e22c42ac6|MATCH
+R2|git archive HEAD copy at tmp.3BLlwDsVQb|0ec7044ce0a4af3e5fc01084762c430970e11808457e3caabf030e9e22c42ac6|0ec7044ce0a4af3e5fc01084762c430970e11808457e3caabf030e9e22c42ac6|MATCH
+R3|clean HOME, empty cache|0ec7044ce0a4af3e5fc01084762c430970e11808457e3caabf030e9e22c42ac6|0ec7044ce0a4af3e5fc01084762c430970e11808457e3caabf030e9e22c42ac6|MATCH
+R4|one-input default run 1 pk|9649f53f3f9d4c722fb4db88aeff1975a2ff5526b0001486d76813315af1fd6d|9649f53f3f9d4c722fb4db88aeff1975a2ff5526b0001486d76813315af1fd6d|MATCH
+R4|one-input default run 1 vk|f23f200e3df0ded05bce82ce54acdc04d821581779b948773cf846333a70ae2f|f23f200e3df0ded05bce82ce54acdc04d821581779b948773cf846333a70ae2f|MATCH
+R4|one-input default run 2 pk|9649f53f3f9d4c722fb4db88aeff1975a2ff5526b0001486d76813315af1fd6d|9649f53f3f9d4c722fb4db88aeff1975a2ff5526b0001486d76813315af1fd6d|MATCH
+R4|one-input default run 2 vk|f23f200e3df0ded05bce82ce54acdc04d821581779b948773cf846333a70ae2f|f23f200e3df0ded05bce82ce54acdc04d821581779b948773cf846333a70ae2f|MATCH
+R4|two-input default run 1 pk|3680d1f46c71e7f3f9b90762bf3b8329d38835ceb6ab5200456ede72d139297d|3680d1f46c71e7f3f9b90762bf3b8329d38835ceb6ab5200456ede72d139297d|MATCH
+R4|two-input default run 1 vk|bb483429bd2e760be00c7400f4d36764d0cd29f9bc1b0d616859621a711df709|bb483429bd2e760be00c7400f4d36764d0cd29f9bc1b0d616859621a711df709|MATCH
+R4|two-input default run 2 pk|3680d1f46c71e7f3f9b90762bf3b8329d38835ceb6ab5200456ede72d139297d|3680d1f46c71e7f3f9b90762bf3b8329d38835ceb6ab5200456ede72d139297d|MATCH
+R4|two-input default run 2 vk|bb483429bd2e760be00c7400f4d36764d0cd29f9bc1b0d616859621a711df709|bb483429bd2e760be00c7400f4d36764d0cd29f9bc1b0d616859621a711df709|MATCH
+R5|one-input purego run 1 pk|9649f53f3f9d4c722fb4db88aeff1975a2ff5526b0001486d76813315af1fd6d|9649f53f3f9d4c722fb4db88aeff1975a2ff5526b0001486d76813315af1fd6d|MATCH
+R5|one-input purego run 1 vk|f23f200e3df0ded05bce82ce54acdc04d821581779b948773cf846333a70ae2f|f23f200e3df0ded05bce82ce54acdc04d821581779b948773cf846333a70ae2f|MATCH
+R5|one-input purego run 2 pk|9649f53f3f9d4c722fb4db88aeff1975a2ff5526b0001486d76813315af1fd6d|9649f53f3f9d4c722fb4db88aeff1975a2ff5526b0001486d76813315af1fd6d|MATCH
+R5|one-input purego run 2 vk|f23f200e3df0ded05bce82ce54acdc04d821581779b948773cf846333a70ae2f|f23f200e3df0ded05bce82ce54acdc04d821581779b948773cf846333a70ae2f|MATCH
+R5|two-input purego run 1 pk|3680d1f46c71e7f3f9b90762bf3b8329d38835ceb6ab5200456ede72d139297d|3680d1f46c71e7f3f9b90762bf3b8329d38835ceb6ab5200456ede72d139297d|MATCH
+R5|two-input purego run 1 vk|bb483429bd2e760be00c7400f4d36764d0cd29f9bc1b0d616859621a711df709|bb483429bd2e760be00c7400f4d36764d0cd29f9bc1b0d616859621a711df709|MATCH
+R5|two-input purego run 2 pk|3680d1f46c71e7f3f9b90762bf3b8329d38835ceb6ab5200456ede72d139297d|3680d1f46c71e7f3f9b90762bf3b8329d38835ceb6ab5200456ede72d139297d|MATCH
+R5|two-input purego run 2 vk|bb483429bd2e760be00c7400f4d36764d0cd29f9bc1b0d616859621a711df709|bb483429bd2e760be00c7400f4d36764d0cd29f9bc1b0d616859621a711df709|MATCH
+DONE 0 DIFF

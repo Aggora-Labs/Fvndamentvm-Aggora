@@ -1,0 +1,933 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      fuzz_seconds:
+        description: 'Story 16.13: seconds EACH fuzz target runs (the manual `fuzz` job only; default 300)'
+        required: false
+        default: '300'
+  schedule:
+    # Daily (Story 12.20, DW-400): an advisory published against an UNCHANGED lock is otherwise not seen until the next
+    # push. Only the `audit` and `audit-trees` jobs (Story 16.23) run on this trigger; every other job is guarded with `if: github.event_name != 'schedule'`
+    # (`assurance` runs only on a manual dispatch).
+    - cron: '17 5 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  phase1-math:
+    if: github.event_name != 'schedule'
+    name: reference arithmetic
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Read the pinned Rust toolchain version
+        id: pins
+        run: |
+          RUST_VERSION="$(grep -E '^RUST_VERSION=' toolchain/pins.env | cut -d= -f2 || true)"
+          if [ -z "$RUST_VERSION" ]; then
+            echo "RUST_VERSION not found in toolchain/pins.env" >&2
+            exit 1
+          fi
+          echo "rust_version=$RUST_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable on 2026-10-16 (the Rust version is the `toolchain:` input)
+        with:
+          toolchain: ${{ steps.pins.outputs.rust_version }}
+      - name: cargo test --release
+        working-directory: reference/phase1-math
+        run: cargo test --release -- --nocapture
+
+  constants:
+    if: github.event_name != 'schedule'
+    name: consensus constants
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Read the pinned Rust toolchain version
+        id: pins
+        run: |
+          RUST_VERSION="$(grep -E '^RUST_VERSION=' toolchain/pins.env | cut -d= -f2 || true)"
+          if [ -z "$RUST_VERSION" ]; then
+            echo "RUST_VERSION not found in toolchain/pins.env" >&2
+            exit 1
+          fi
+          echo "rust_version=$RUST_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable on 2026-10-16 (the Rust version is the `toolchain:` input)
+        with:
+          toolchain: ${{ steps.pins.outputs.rust_version }}
+      - name: cargo test --locked --release (Jean's two conditions)
+        # Its own [workspace], so neither the node nor the wallet job runs these tests.
+        working-directory: constants
+        run: cargo test --locked --release
+
+  roster:
+    if: github.event_name != 'schedule'
+    name: city roster and key tables
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Read the pinned Python version
+        # H-4: build_roster.py checks (and, where the social layer's source exists, re-projects) a genesis-frozen artifact, so its interpreter is pinned
+        # like every other tool, not whatever python3 the runner image happens to ship.
+        id: pins
+        run: |
+          PYTHON_VERSION="$(grep -E '^PYTHON_VERSION=' toolchain/pins.env | cut -d= -f2 || true)"
+          if [ -z "$PYTHON_VERSION" ]; then
+            echo "PYTHON_VERSION not found in toolchain/pins.env" >&2
+            exit 1
+          fi
+          echo "python_version=$PYTHON_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: ${{ steps.pins.outputs.python_version }}
+      - name: Check the interpreter matches the pin
+        run: |
+          test "$(python3 --version | cut -d' ' -f2)" = "${{ steps.pins.outputs.python_version }}"
+      - name: Install the Turkish locale
+        # D-19's own trap: the old asciiname sort broke under Turkish dotless-i collation.
+        # tr_TR.UTF-8 is not present on ubuntu-latest by default.
+        run: |
+          sudo locale-gen tr_TR.UTF-8
+          sudo update-locale
+      - name: Verify the committed roster
+        run: bash Resources/verify.sh
+
+  genesis:
+    if: github.event_name != 'schedule'
+    name: genesis manifest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Read the pinned Rust and Python versions
+        id: pins
+        run: |
+          RUST_VERSION="$(grep -E '^RUST_VERSION=' toolchain/pins.env | cut -d= -f2 || true)"
+          PYTHON_VERSION="$(grep -E '^PYTHON_VERSION=' toolchain/pins.env | cut -d= -f2 || true)"
+          if [ -z "$RUST_VERSION" ] || [ -z "$PYTHON_VERSION" ]; then
+            echo "RUST_VERSION or PYTHON_VERSION not found in toolchain/pins.env" >&2
+            exit 1
+          fi
+          echo "rust_version=$RUST_VERSION" >> "$GITHUB_OUTPUT"
+          echo "python_version=$PYTHON_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable on 2026-10-16 (the Rust version is the `toolchain:` input)
+        with:
+          toolchain: ${{ steps.pins.outputs.rust_version }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: ${{ steps.pins.outputs.python_version }}
+      - name: "Install libsqlite3-dev, protoc and the Turkish locale (D-19's trap: Resources/verify.sh fails in CI without it)"
+        run: |
+          sudo apt-get update && sudo apt-get install -y libsqlite3-dev protobuf-compiler locales
+          sudo locale-gen tr_TR.UTF-8
+      - name: Cache cargo registry and node/target
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            node/target
+          key: node-cargo-${{ steps.pins.outputs.rust_version }}-${{ hashFiles('node/Cargo.lock') }}
+      - name: Install the Python `cryptography` package (Resources/build_localnet_city_keys.py --verify imports Ed25519PrivateKey; DW-704)
+        run: python3 -m pip install --disable-pip-version-check cryptography==46.0.5
+      - name: genesis/build.sh --no-vk
+        # Rebuilds the k table and the city permutation into a scratch directory, verifies the roster and the city key tables, renders the
+        # manifests and compares them with the committed files, runs the drift tests, and runs itself twice and diffs the output.
+        # Its last line says VERIFICATION KEY NOT REBUILT: the PLONK vk is checked against its pinned sha256 here, and rebuilt by `circuits/plonk/check.sh` where Go and the Ignition files exist.
+        # The runner has no Go: toolchain/check.sh skips its Go, gnark, setup and prover lines under AGC_SKIP_PLONK (the `prover` job checks them).
+        env:
+          AGC_SKIP_PLONK: "1"
+        run: genesis/build.sh --no-vk
+
+  node:
+    if: github.event_name != 'schedule'
+    name: node
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Read the pinned Rust and Python versions
+        id: pins
+        run: |
+          RUST_VERSION="$(grep -E '^RUST_VERSION=' toolchain/pins.env | cut -d= -f2 || true)"
+          PYTHON_VERSION="$(grep -E '^PYTHON_VERSION=' toolchain/pins.env | cut -d= -f2 || true)"
+          if [ -z "$RUST_VERSION" ] || [ -z "$PYTHON_VERSION" ]; then
+            echo "RUST_VERSION or PYTHON_VERSION not found in toolchain/pins.env" >&2
+            exit 1
+          fi
+          echo "rust_version=$RUST_VERSION" >> "$GITHUB_OUTPUT"
+          echo "python_version=$PYTHON_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable on 2026-10-16 (the Rust version is the `toolchain:` input)
+        with:
+          toolchain: ${{ steps.pins.outputs.rust_version }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: ${{ steps.pins.outputs.python_version }}
+      - name: "Install libsqlite3-dev (spike-tari.md S-1, agc_node links against it)"
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev protobuf-compiler libudev-dev pkg-config
+      - name: Cache cargo registry and node/target
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            node/target
+          key: node-cargo-${{ steps.pins.outputs.rust_version }}-${{ hashFiles('node/Cargo.lock') }}
+      - name: cargo build --locked --release -p agc_node
+        working-directory: node
+        # --locked: Cargo.lock pins every dependency by version and checksum (H-4); never let CI re-resolve it.
+        run: cargo build --locked --release -p agc_node
+      - name: Release binary carries no LocalNet Foundation signer seed (Story 8.7d, D-206, Jean's gate)
+        # The seed of the LocalNet Foundation signer is PUBLISHED and worthless, and compiled only under the `localnet-foundation-signer`
+        # feature, which no release profile enables. This greps the default-features release binary just built for its 32 ASCII bytes and
+        # fails if they are there (a mainnet binary must never be able to sign for the Foundation with a published key).
+        # `testnet/scripts/check_no_localnet_seed.sh` (no argument) also builds the feature binary and checks the grep FINDS the seed there.
+        run: bash testnet/scripts/check_no_localnet_seed.sh node/target/release/agc_node node/target/release/agc_checkpoint node/target/release/agc_sign
+      - name: Release binaries carry no LocalNet Foundation signer seed, the 2-of-3 positive control (Story 16.7, DW-707)
+        # The Foundation-seed grep above had NO positive control in CI (the checkpoint one below has): given binaries, `check_no_localnet_seed.sh` skips its own
+        # self-test. This step proves the gate is not blind: it builds the 2-of-3 feature (`localnet-foundation-multisig`, which implies the 1-of-1 one) into a
+        # separate target directory and requires the grep to FIND seeds 1, 2 and 3 and the SLH-DSA label (Story 23.4) in `agc_node` and in the `agc_sign` tool.
+        run: |
+          cd node
+          CARGO_TARGET_DIR="$RUNNER_TEMP/feature-target" cargo build --locked --release -p agc_node --bin agc_node --bin agc_sign --features localnet-foundation-multisig
+          for seed in AGC-LOCALNET-WORTHLESS-FDN-KEY-1 AGC-LOCALNET-WORTHLESS-FDN-KEY-2 AGC-LOCALNET-WORTHLESS-FDN-KEY-3 AGC/v1/localnet-foundation-slh; do
+            grep -qa "$seed" "$RUNNER_TEMP/feature-target/release/agc_node" || { echo "FAIL: the grep cannot find $seed in the feature agc_node build" >&2; exit 1; }
+            grep -qa "$seed" "$RUNNER_TEMP/feature-target/release/agc_sign" || { echo "FAIL: the grep cannot find $seed in the feature agc_sign build" >&2; exit 1; }
+          done
+      - name: The 2-of-3 test set meets the account's own check (Story 16.7)
+        working-directory: node
+        # A filter that matches nothing "passes": the step fails unless at least one test ran.
+        run: |
+          set -o pipefail
+          cargo test --locked --release -p tari_core --features localnet-foundation-multisig --lib -- --test-threads=1 story_16_7_multisig_ 2>&1 | tee "$RUNNER_TEMP/fdn-multisig-core.log"
+          grep -Eq '[1-9][0-9]* passed' "$RUNNER_TEMP/fdn-multisig-core.log" || { echo "FAIL: no story_16_7_multisig_ test ran" >&2; exit 1; }
+      - name: agc_sign signs with the policy ON under each published signer set (Story 16.7)
+        working-directory: node
+        # The published seed at index 0 signs on LocalNet with the policy check on and the network's own set accepts it (1-of-1), and two published parts combine
+        # under the 2-of-3 set. Each step fails unless at least one test ran.
+        run: |
+          set -o pipefail
+          cargo test --locked --release -p agc_node --features localnet-foundation-signer --lib -- --test-threads=1 story_16_7_signer_ 2>&1 | tee "$RUNNER_TEMP/fdn-signer-agc-sign.log"
+          grep -Eq '[1-9][0-9]* passed' "$RUNNER_TEMP/fdn-signer-agc-sign.log" || { echo "FAIL: no story_16_7_signer_ test ran" >&2; exit 1; }
+          cargo test --locked --release -p agc_node --features localnet-foundation-multisig --lib -- --test-threads=1 story_16_7_multisig_ 2>&1 | tee "$RUNNER_TEMP/fdn-multisig-agc-sign.log"
+          grep -Eq '[1-9][0-9]* passed' "$RUNNER_TEMP/fdn-multisig-agc-sign.log" || { echo "FAIL: no agc_node story_16_7_multisig_ test ran" >&2; exit 1; }
+      - name: Release binaries carry no LocalNet founder checkpoint key seed (Story 12.30, D-231 §2 (5))
+        # The same gate for the LocalNet founder CHECKPOINT key (`localnet-checkpoint-signer`): `check_no_localnet_seed.sh` above greps the release
+        # `agc_node` and the `agc_checkpoint` signing tool for BOTH published seeds. This step proves the gate is not blind: it builds the
+        # feature binary into a separate target directory and requires the grep to FIND the checkpoint seed there.
+        run: |
+          cd node
+          CARGO_TARGET_DIR="$RUNNER_TEMP/feature-target" cargo build --locked --release -p agc_node --bin agc_node --bin agc_checkpoint --features localnet-checkpoint-signer
+          grep -qa 'AGC-LOCALNET-WORTHLESS-CKP-KEY-1' "$RUNNER_TEMP/feature-target/release/agc_node" || { echo "FAIL: the grep cannot find the checkpoint seed in the feature build" >&2; exit 1; }
+          grep -qa 'AGC-LOCALNET-WORTHLESS-CKP-KEY-1' "$RUNNER_TEMP/feature-target/release/agc_checkpoint" || { echo "FAIL: the grep cannot find the checkpoint seed in the feature agc_checkpoint" >&2; exit 1; }
+          grep -qa 'AGC/v1/localnet-founder-slh' "$RUNNER_TEMP/feature-target/release/agc_node" || { echo "FAIL: the grep cannot find the checkpoint SLH-DSA label in the feature build" >&2; exit 1; }
+          grep -qa 'AGC/v1/localnet-founder-slh' "$RUNNER_TEMP/feature-target/release/agc_checkpoint" || { echo "FAIL: the grep cannot find the checkpoint SLH-DSA label in the feature agc_checkpoint" >&2; exit 1; }
+      - name: Release binaries carry no LocalNet width-preset marker, the positive control (Story 4.8 T7, D-822 Q-1)
+        # `check_no_localnet_seed.sh` above greps the default-features release binaries for the marker of the `localnet-width-preset` feature (a width preset has
+        # no seed, so a marker string stands in for it). This step proves that grep is not blind: it builds the feature binary into a separate target directory and
+        # requires the grep to FIND the marker there, and not in the default binary built just above.
+        run: |
+          cd node
+          CARGO_TARGET_DIR="$RUNNER_TEMP/feature-target" cargo build --locked --release -p agc_node --bin agc_node --features localnet-width-preset
+          grep -qa 'AGC-LOCALNET-WIDTH-PRESET-v1-NOT-FOR-RELEASE' "$RUNNER_TEMP/feature-target/release/agc_node" || { echo "FAIL: the grep cannot find the width-preset marker in the feature build" >&2; exit 1; }
+          if grep -qa 'AGC-LOCALNET-WIDTH-PRESET-v1-NOT-FOR-RELEASE' target/release/agc_node; then echo "FAIL: the default release agc_node carries the width-preset marker" >&2; exit 1; fi
+      - name: LocalNet width preset feature tests (Story 4.8 T7)
+        working-directory: node
+        # With the feature ON: the start gate refuses TestNet and MainNet, the marker is the one the scripts grep for, and the preset tests hold. The step fails
+        # unless at least one test ran.
+        run: |
+          set -o pipefail
+          cargo test --locked --release -p tari_core --features localnet-width-preset --lib -- --test-threads=1 story_4_8_t7 2>&1 | tee "$RUNNER_TEMP/wpr-core.log"
+          grep -Eq '[1-9][0-9]* passed' "$RUNNER_TEMP/wpr-core.log" || { echo "FAIL: no story_4_8_t7 test ran" >&2; exit 1; }
+      - name: Release binaries carry no test-list7 marker, the positive control (Story 17.21, D-828, EA-11)
+        # `check_no_localnet_seed.sh` above greps the default-features release binaries for the marker of the `test-list7` feature (a LocalNet-only test seventh list that
+        # activates at a height; no seed, so a marker stands in). This step proves that grep is not blind: it builds the feature binary into a separate target directory and
+        # requires the grep to FIND the marker there, and not in the default binary built just above.
+        run: |
+          cd node
+          CARGO_TARGET_DIR="$RUNNER_TEMP/feature-target" cargo build --locked --release -p agc_node --bin agc_node --features test-list7
+          grep -qa 'AGC-LOCALNET-TEST-LIST7-v1-NOT-FOR-RELEASE' "$RUNNER_TEMP/feature-target/release/agc_node" || { echo "FAIL: the grep cannot find the test-list7 marker in the feature build" >&2; exit 1; }
+          test -f target/release/agc_node || { echo "FAIL: target/release/agc_node does not exist, so the default-binary grep proves nothing" >&2; exit 1; }
+          if grep -qa 'AGC-LOCALNET-TEST-LIST7-v1-NOT-FOR-RELEASE' target/release/agc_node; then echo "FAIL: the default release agc_node carries the test-list7 marker" >&2; exit 1; fi
+      - name: test-list7 feature tests (Story 17.21)
+        working-directory: node
+        # With the feature ON: the table, the codec, the schedule, the start gate, the template reserve and the reorg across H hold. The step fails unless at least one test ran
+        # in each crate.
+        run: |
+          set -o pipefail
+          for f in seventh_list story_17_21; do
+            cargo test --locked --release -p tari_core --features test-list7 --lib -- --test-threads=1 "$f" 2>&1 | tee "$RUNNER_TEMP/tl7-core-$f.log"
+            grep -Eq '[1-9][0-9]* passed' "$RUNNER_TEMP/tl7-core-$f.log" || { echo "FAIL: no $f test ran in tari_core" >&2; exit 1; }
+          done
+          cargo test --locked --release -p agc_node --features test-list7 --lib -- --test-threads=1 story_17_21 2>&1 | tee "$RUNNER_TEMP/tl7-node.log"
+          grep -Eq '[1-9][0-9]* passed' "$RUNNER_TEMP/tl7-node.log" || { echo "FAIL: no test-list7 test ran in agc_node" >&2; exit 1; }
+      - name: Release binaries carry no localnet-free-difficulty marker, the positive control (Story 19.13b, D-834)
+        # `check_no_localnet_seed.sh` above greps the default-features release binaries for the marker of the `localnet-free-difficulty` feature (a LocalNet-only profile whose
+        # difficulty is free to move, armed by AGC_LOCALNET_FREE_DIFFICULTY=1, with its own genesis; no seed, so a marker stands in). This step proves that grep is not blind: it builds the
+        # feature binary into a separate target directory and requires the grep to FIND the marker there, and not in the default binary built above.
+        run: |
+          cd node
+          CARGO_TARGET_DIR="$RUNNER_TEMP/feature-target" cargo build --locked --release -p agc_node --bin agc_node --features localnet-free-difficulty
+          grep -qa 'AGC-LOCALNET-FREE-DIFFICULTY-v1-NOT-FOR-RELEASE' "$RUNNER_TEMP/feature-target/release/agc_node" || { echo "FAIL: the grep cannot find the free-difficulty marker in the feature build" >&2; exit 1; }
+          test -f target/release/agc_node || { echo "FAIL: target/release/agc_node does not exist, so the default-binary grep proves nothing" >&2; exit 1; }
+          if grep -qa 'AGC-LOCALNET-FREE-DIFFICULTY-v1-NOT-FOR-RELEASE' target/release/agc_node; then echo "FAIL: the default release agc_node carries the free-difficulty marker" >&2; exit 1; fi
+      - name: localnet-free-difficulty feature tests (Story 19.13b)
+        working-directory: node
+        # With the feature ON (and test-list7, so the composition test is built): the constants, the switch, the start gate, the genesis, the LWMA on the profile and the database refusal hold.
+        # The step fails unless at least one test ran in each crate.
+        run: |
+          set -o pipefail
+          cargo test --locked --release -p tari_transaction_components --features localnet-free-difficulty,test-list7 --lib -- --test-threads=1 story_19_13b_ 2>&1 | tee "$RUNNER_TEMP/fd-tc.log"
+          grep -Eq '[1-9][0-9]* passed' "$RUNNER_TEMP/fd-tc.log" || { echo "FAIL: no story_19_13b test ran in tari_transaction_components" >&2; exit 1; }
+          cargo test --locked --release -p tari_core --features localnet-free-difficulty,test-list7 --lib -- --test-threads=1 story_19_13b_ 2>&1 | tee "$RUNNER_TEMP/fd-core.log"
+          grep -Eq '[1-9][0-9]* passed' "$RUNNER_TEMP/fd-core.log" || { echo "FAIL: no story_19_13b test ran in tari_core" >&2; exit 1; }
+      - name: Release binaries carry no LocalNet small-sync-message marker, the positive control (Story 4.8, D-826 §1 (i); Story 16.25 T8)
+        # `check_no_localnet_seed.sh` above greps the default-features release binaries for the marker of the `localnet-small-sync-message` feature (a LocalNet-only
+        # lowering of the sync's "one message" limit, armed by AGC_LOCALNET_ONE_MESSAGE_LIMIT; no seed, so a marker stands in). This step proves that grep is not
+        # blind: it builds the feature binary into a separate target directory and requires the grep to FIND the marker there, and not in the default binary.
+        run: |
+          cd node
+          CARGO_TARGET_DIR="$RUNNER_TEMP/feature-target" cargo build --locked --release -p agc_node --bin agc_node --features localnet-small-sync-message
+          grep -qa 'AGC-LOCALNET-SMALL-SYNC-MESSAGE-v1-NOT-FOR-RELEASE' "$RUNNER_TEMP/feature-target/release/agc_node" || { echo "FAIL: the grep cannot find the small-sync-message marker in the feature build" >&2; exit 1; }
+          if grep -qa 'AGC-LOCALNET-SMALL-SYNC-MESSAGE-v1-NOT-FOR-RELEASE' target/release/agc_node; then echo "FAIL: the default release agc_node carries the small-sync-message marker" >&2; exit 1; fi
+      - name: LocalNet small-sync-message feature tests (Story 4.8, D-826 §1 (i))
+        working-directory: node
+        # With the feature ON: the start gate refuses TestNet and MainNet, the feature alone changes nothing without AGC_LOCALNET_ONE_MESSAGE_LIMIT, the marker is the
+        # one the scripts grep for, and a block above the scaled limit crosses in real-size pieces. The step fails unless at least one test ran.
+        run: |
+          set -o pipefail
+          cargo test --locked --release -p tari_core --features localnet-small-sync-message --lib -- --test-threads=1 story_4_8_small_sync 2>&1 | tee "$RUNNER_TEMP/ssm-core.log"
+          grep -Eq '[1-9][0-9]* passed' "$RUNNER_TEMP/ssm-core.log" || { echo "FAIL: no story_4_8_small_sync test ran" >&2; exit 1; }
+      - name: Release binary carries no failpoint symbol (Story 12.28, V12.17-4)
+        # The kill points (`AGC_FAILPOINT`, `failpoints` feature) are for test builds. The default-features release binary just built must
+        # contain the parser's refusal message (the one failpoint string findable as bytes). (The `agc_node` test `release_binary_contains_no_failpoint_symbol` runs
+        # the same scan on the test build, and proves it can find the tokens when the feature is on.)
+        run: |
+          test -f node/target/release/agc_node || { echo "FAIL: node/target/release/agc_node was not built" >&2; exit 1; }
+          if grep -qa 'AGC_FAILPOINT names no kill point' node/target/release/agc_node; then
+            echo "FAIL: the release agc_node carries a failpoint symbol" >&2
+            exit 1
+          fi
+      - name: LocalNet Foundation signer feature tests (Story 8.7d)
+        working-directory: node
+        # With the feature ON: the published key is the LocalNet genesis signer, signs a payment the account accepts, and every other
+        # network is refused before a database opens. (The default-features run below covers the test that the seed is unreachable.)
+        run: cargo test --locked --release -p tari_core --features localnet-foundation-signer --lib -- --test-threads=1 foundation_localnet story_8_7d_the_localnet_signer
+      - name: LocalNet founder checkpoint key feature tests (Story 12.30)
+        working-directory: node
+        # With the feature ON: the published key is LocalNet's founder key, a checkpoint it signs is taken by a LocalNet node through the submit
+        # method, it verifies under no other network's policy, and every other network is refused before a database opens. (The default-features
+        # run below covers the test that the seed is unreachable.)
+        run: cargo test --locked --release -p tari_core --features localnet-checkpoint-signer --lib -- --test-threads=1 the_localnet_checkpoint_key
+      - name: cargo check --tests on every workspace crate the fork touched (Story 2.1)
+        working-directory: node
+        # Story 2.6x (D-117): minotari_merge_mining_proxy, minotari_mcp_common and minotari_mcp_node left the workspace
+        # (node/Cargo.toml `exclude`), so `-p` can no longer name them; Story 2.6t (D-121): nor `minotari_utils`.
+        run: >
+          cargo check --locked --release --tests -p agc_node
+          -p minotari_peer_sync
+          -p minotari_ledger_wallet_common -p minotari_ledger_wallet_comms
+      - name: cargo test every workspace crate's lib tests (network identity, genesis, supply, addresses, storage)
+        working-directory: node
+        # Every crate, not a hand-picked list: the fork touched code reached from all of them, and filtered runs
+        # hid failing supply and pre-mine tests. Single-threaded because Network is a process-wide OnceLock.
+        # Story 2.6d: Tari's wallet crates, the offline signer and the integration-test suite are no longer workspace members
+        # (`node/Cargo.toml`'s `exclude`, with its comment: Epic 3 replaces the wallet), so nothing needs excluding here.
+        # D-838 (founder, 2026-11-27): tari_core's library tests run as parallel parts (toolchain/test_shards.py): each part is ONE process at
+        # --test-threads=1, so the process-wide OnceLock and every shared fixture stay as before inside a part, and every test is in exactly
+        # one part (checked); it exits non-zero on any failure. AGC_SHARDS: 4 on the laptop, 6 on the server. The other crates as before.
+        # agc_node runs ONCE: before D-838 its library tests ran twice (inside --workspace --lib and again under -p agc_node).
+        run: |
+          python3 ../toolchain/test_shards.py "$RUNNER_TEMP/tari-core-shards" --shards "${AGC_SHARDS:-4}" --weights ../testnet/results/test-speed/tari_core-timings-20261127.json
+          cargo test --locked --release --workspace --exclude tari_core --exclude agc_node --lib -- --test-threads=1
+          # Single-threaded here too (DW-1078): the Story 16.30 drop-counter tests read process-wide counters, which parallel tests move.
+          cargo test --locked --release -p agc_node -- --test-threads=1
+      - name: The comms and DHT integration tests (Story 20.6, the AGC-09 report's package T-5)
+        timeout-minutes: 60
+        working-directory: node
+        # The step above runs library tests only (`--lib`), so the integration tests of the two crates the peer layer lives in ran in no job.
+        # `comms_integration_tests` is `node/comms/core/tests/comms_integration_tests.rs` (its `tests/` modules rpc, greeting_service and rpc_stress
+        # need the `rpc` feature; `-p tari_comms` alone does not turn it on, so it is named). `dht` and `attacks` are `node/comms/dht/tests/`
+        # (`harness.rs` is their shared module and holds no test of its own). Single-threaded like the steps above. First run OWED (the
+        # no-test window of 2026-12-09, an internal planning record (not published)).
+        run: |
+          cargo test --locked --release -p tari_comms --features rpc --test comms_integration_tests -- --test-threads=1
+          cargo test --locked --release -p tari_comms_dht --test dht -- --test-threads=1
+          cargo test --locked --release -p tari_comms_dht --test attacks -- --test-threads=1
+      - name: Known-attack suite (Story 2.9, required check)
+        timeout-minutes: 30
+        # Story 14.8: it runs the committed corpus of real payments through the real in-process PLONK verifier. Removing any attack test is an
+        # Ask First (the suite's own manifest test fails on a silent deletion).
+        working-directory: node
+        run: |
+          cargo test --locked --release -p tari_core --test known_attacks -- --test-threads=1
+      - name: Native note hash known answers and mutants (Story 14.3)
+        # poseidon2/ is a standalone crate (its own [workspace]), so the node steps above never build it. Its known answers and mutant tests are
+        # the direct pin on the hash the node and the wallet compute; the PLONK verifier crate's differential runs in the next step.
+        working-directory: poseidon2
+        run: cargo test --locked --release
+      - name: Install the pinned Go at ~/toolchains/go for the proofs of the next step (sha256 from toolchain/pins.env)
+        run: |
+          source toolchain/pins.env
+          tmp="$(mktemp -d)"
+          curl -sSfL -o "$tmp/go.tgz" "$GO_URL"
+          echo "$GO_TARBALL_SHA256  $tmp/go.tgz" | sha256sum -c --quiet
+          mkdir -p "$HOME/toolchains"
+          tar -xzf "$tmp/go.tgz" -C "$tmp"
+          mv "$tmp/go" "$HOME/toolchains/go"
+          echo "$HOME/toolchains/go/bin" >> "$GITHUB_PATH"
+      - name: Fetch the crates of the node and the wallet
+        # The next step reads both dependency trees with `cargo tree --offline` (plonk-verifier/tests/story_18_21_doors.rs).
+        run: cargo fetch --locked --manifest-path node/Cargo.toml && cargo fetch --locked --manifest-path wallet/Cargo.toml
+      - name: PLONK verifier differential from the committed corpus (Story 14.5, 14.8, DW-808)
+        # plonk-verifier/ is a standalone crate (its own [workspace]). Its corpus (gnark's verdicts, the real payments, the committed public keys) is checked in, so that
+        # half needs neither Go nor the SRS: every honest proof verifies, every flip is refused, and the two forgery tests (DW-812) kill their mutants.
+        # Story 24.7a (the cutover): the two shapes (10 and 13 public inputs) are tried on real proofs under the real keys, which are in the committed corpora
+        # (corpus/, corpus2/: made by the oracle with the pinned Ignition keys); no Go, no SRS and no environment variable is needed.
+        working-directory: plonk-verifier
+        run: cargo test --locked --release --offline
+      - name: toolchain/check.sh
+        # AGC_SKIP_PLONK=1: the Go/gnark/G2 lines of Story 14.4 need Go at ~/toolchains/go (installed above since Story 24.7c) and the BN254 G2
+        # setup file, which this runner does not have. check.sh prints that they were skipped; the PLONK side is checked where those exist (circuits/plonk/check.sh).
+        env:
+          AGC_SKIP_PLONK: "1"
+        run: bash toolchain/check.sh
+
+  audit:
+    name: advisories - node
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Read the pinned Rust toolchain version
+        id: pins
+        run: |
+          RUST_VERSION="$(grep -E '^RUST_VERSION=' toolchain/pins.env | cut -d= -f2 || true)"
+          if [ -z "$RUST_VERSION" ]; then
+            echo "RUST_VERSION not found in toolchain/pins.env" >&2
+            exit 1
+          fi
+          echo "rust_version=$RUST_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable on 2026-10-16 (the Rust version is the `toolchain:` input)
+        with:
+          toolchain: ${{ steps.pins.outputs.rust_version }}
+      - name: Install cargo-audit (pinned, --locked)
+        run: cargo install cargo-audit --version 0.22.2 --locked
+      - name: cargo audit (ignore list node/.cargo/audit.toml)
+        # Vulnerabilities fail the job; unmaintained/yanked are reported only. See node/.cargo/README.md for what this does NOT cover.
+        working-directory: node
+        run: cargo audit --file Cargo.lock
+      - name: Install osv-scanner v2.6.0 (pinned, published 2026-09-14, sha256-checked)
+        run: |
+          curl -fsSL --retry 3 --retry-all-errors -o osv-scanner https://github.com/google/osv-scanner/releases/download/v2.6.0/osv-scanner_linux_amd64
+          echo "ca69b3d3cd08f889a49dc0a383122f71cc528b83803671df5fd874d97485b108  osv-scanner" | sha256sum -c -
+          chmod +x osv-scanner
+          mkdir -p "$HOME/.local/bin" && mv osv-scanner "$HOME/.local/bin/"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: osv-scanner (GitHub-only advisories; ignore list node/osv-scanner.toml)
+        # cargo audit reads RustSec only. This step fails on any finding with no RUSTSEC id (a GHSA-only advisory).
+        run: bash testnet/scripts/audit_gate_osv.sh node/Cargo.lock
+      - name: Self-test - a planted vulnerable pin must fail the gate
+        run: bash testnet/scripts/audit_gate_selftest.sh
+      - name: Plant test - hickory-resolver 0.26.1 must FAIL the combined gate, the real lock must PASS
+        run: |
+          rc=0; bash testnet/scripts/audit_gate_plant.sh hickory || rc=$?
+          if [ "$rc" -ne 1 ]; then echo "plant hickory must exit 1 (gate FAIL), got $rc" >&2; exit 1; fi
+          bash testnet/scripts/audit_gate_plant.sh real
+
+  # Story 16.23 (N-9, category 19): the advisory gate over EVERY tree that ships, not only node/Cargo.lock. The list of trees is ONE file, toolchain/audit_trees.txt
+  # (D-38); the script judges each, the test plants a vulnerable dependency in a COPY of each (a positive control per tree) and fails on a tree nobody listed.
+  audit-trees:
+    name: advisories - every dependency tree
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Every action is pinned by a full commit hash (and the check catches an unpinned one)
+        run: |
+          python3 toolchain/check_ci_pins.py
+          python3 toolchain/check_ci_pins.py --self-test
+      - name: Read the pinned Rust toolchain version
+        id: pins
+        run: |
+          RUST_VERSION="$(grep -E '^RUST_VERSION=' toolchain/pins.env | cut -d= -f2 || true)"
+          if [ -z "$RUST_VERSION" ]; then
+            echo "RUST_VERSION not found in toolchain/pins.env" >&2
+            exit 1
+          fi
+          echo "rust_version=$RUST_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable on 2026-10-16 (the Rust version is the `toolchain:` input)
+        with:
+          toolchain: ${{ steps.pins.outputs.rust_version }}
+      - name: Install cargo-audit (pinned, --locked)
+        run: cargo install cargo-audit --version 0.22.2 --locked
+      - name: Install osv-scanner v2.6.0 (pinned, published 2026-09-14, sha256-checked)
+        run: |
+          curl -fsSL --retry 3 --retry-all-errors -o osv-scanner https://github.com/google/osv-scanner/releases/download/v2.6.0/osv-scanner_linux_amd64
+          echo "ca69b3d3cd08f889a49dc0a383122f71cc528b83803671df5fd874d97485b108  osv-scanner" | sha256sum -c -
+          chmod +x osv-scanner
+          mkdir -p "$HOME/.local/bin" && mv osv-scanner "$HOME/.local/bin/"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: The gate over every tree in toolchain/audit_trees.txt (a finding, a tool error or an unreachable database FAILS)
+        # Ignore lists are node/.cargo/audit.toml and node/osv-scanner.toml, SHARED by every tree: an entry needs a reason that holds for the tree it was added for.
+        run: bash testnet/scripts/audit_gate_trees.sh
+      - name: The unlisted-tree test, a positive control for EVERY tree, and the offline refusal
+        # A stray Cargo.lock / go.mod / package-lock.json fails; a copy of each tree with a known-vulnerable dependency planted in it must FAIL the gate naming the advisory.
+        run: bash testnet/scripts/audit_gate_trees_test.sh
+      - name: The assurance job's input check fails when an input is missing (a bad Ignition directory, too little space, a missing pin)
+        run: bash toolchain/check_assurance_inputs_test.sh
+
+  wallet:
+    if: github.event_name != 'schedule'
+    name: wallet
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Read the pinned Rust toolchain version
+        id: pins
+        run: |
+          RUST_VERSION="$(grep -E '^RUST_VERSION=' toolchain/pins.env | cut -d= -f2 || true)"
+          if [ -z "$RUST_VERSION" ]; then
+            echo "RUST_VERSION not found in toolchain/pins.env" >&2
+            exit 1
+          fi
+          echo "rust_version=$RUST_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable on 2026-10-16 (the Rust version is the `toolchain:` input)
+        with:
+          toolchain: ${{ steps.pins.outputs.rust_version }}
+      - name: cargo test -p wallet --release (the suites that need no prover assets)
+        # Story 14.8: the wallet proves through the pinned `agc_prover` (Go, gnark) and the Ignition setup. The targets of THIS step need none of it; the
+        # committed corpus of real payments is checked against the committed public key (DW-808). The last two steps of this job, after the setup steps, run
+        # the four privacy targets (Story 22.7) and the six hostile-node and trust targets (Story 21.7). This job is NOT the whole wallet suite: other files
+        # of wallet/tests (`send` and `plonk` among them) run in the `prover` job, or by hand:
+        # `cd wallet && cargo test --release --locked --features test-esk --no-fail-fast`.
+        working-directory: wallet
+        run: |
+          cargo test --locked --release -p wallet --lib
+          cargo test --locked --release -p wallet --doc
+          # DW-819: `plonk_note` chooses an esk, which only the `test-esk` feature provides; without it the file FAILS (it never skips). `--doc` above runs
+          # with the DEFAULT features: that is where the compile_fail blocks on `Esk` prove the two chosen-esk names are not in a default build.
+          cargo test --locked --release -p wallet --features test-esk --test plonk_note
+          cargo test --locked --release -p wallet --test city --test term --test value --test wallet --test scan --test no_node_dependency --test submit
+          cargo test --locked --release -p wallet --test plonk_corpus the_committed -- --test-threads=1
+      - name: Install the pinned Go at ~/toolchains/go (sha256 from toolchain/pins.env)
+        run: |
+          source toolchain/pins.env
+          tmp="$(mktemp -d)"
+          curl -sSfL -o "$tmp/go.tgz" "$GO_URL"
+          echo "$GO_TARBALL_SHA256  $tmp/go.tgz" | sha256sum -c --quiet
+          mkdir -p "$HOME/toolchains"
+          tar -xzf "$tmp/go.tgz" -C "$tmp"
+          mv "$tmp/go" "$HOME/toolchains/go"
+          echo "$HOME/toolchains/go/bin" >> "$GITHUB_PATH"
+      - name: Cache the Ignition setup files
+        id: crs
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.bb-crs
+          key: ignition-${{ hashFiles('toolchain/pins.env') }}
+      - name: Fetch the Ignition setup (the first 2^22 points of g1.dat, and g2.dat), each checked against its pin
+        if: steps.crs.outputs.cache-hit != 'true'
+        run: |
+          source toolchain/pins.env
+          mkdir -p "$HOME/.bb-crs"
+          curl -sSfL -r 0-268435455 -o "$HOME/.bb-crs/bn254_g1.dat" https://crs.aztec.network/g1.dat
+          curl -sSfL -o "$HOME/.bb-crs/bn254_g2.dat" https://crs.aztec.network/g2.dat
+      - name: The setup files are the pinned ones (a mismatch fails here, before anything proves)
+        run: |
+          source toolchain/pins.env
+          echo "$BN254_CRS_SHA256  $HOME/.bb-crs/bn254_g1.dat" | sha256sum -c --quiet
+          echo "$BN254_G2_SHA256  $HOME/.bb-crs/bn254_g2.dat" | sha256sum -c --quiet
+      # Story 22.7 (D-836, AGC-17 report package M-6): the wallet's privacy tests run in the job a wallet change selects, not only in `prover`. `award`,
+      # `public_notes` and `plonk2` prove, so the four steps above (copied from `prover`) provide the pinned Go and the pinned Ignition files; locally the
+      # `Install`/`Fetch` ones are skipped (provisioned by hand) and the pin check runs. The tests make the assets in `wallet/target/plonk-assets` themselves
+      # (tests/common). A red test here is a finding to file, never a name to take off this list. (`queries` failed intermittently until Story 17.1 gave each of
+      # its tests its own temporary directory: DW-954, the same race as DW-1077.)
+      - name: wallet - the privacy tests (queries, award, public_notes, plonk2)
+        working-directory: wallet
+        run: |
+          export GOTOOLCHAIN=local GOFLAGS=-mod=vendor AGC_PLONK_DIR="$PWD/target/plonk-assets"
+          cargo test --locked --release -p wallet --features test-esk --no-fail-fast --test queries --test award --test public_notes --test plonk2
+
+      # Story 21.7 (D-835, AGC-16 report package T-7): what a lying node can make the wallet believe, and what the wallet then says, is tested in the job a wallet
+      # change selects. `hostile_node` and `cli_send` run the real `agc-wallet` binary against a stub node over the loopback; `trust_words` reads the wallet's
+      # sources for words that claim more than the wallet checked; `route`, `tree` and `dust` hold the spend path, the wallet's own note tree and the dust bound.
+      # The environment is the privacy step's (`cli_send` and `route` prove). A red test here is a finding to file, never a name to take off this list. They run in
+      # `prover` too (the whole suite); nothing was taken from that job.
+      - name: wallet - the hostile-node tests (hostile_node, trust_words, cli_send, route, tree, dust)
+        working-directory: wallet
+        run: |
+          export GOTOOLCHAIN=local GOFLAGS=-mod=vendor AGC_PLONK_DIR="$PWD/target/plonk-assets"
+          cargo test --locked --release -p wallet --features test-esk --no-fail-fast --test hostile_node --test trust_words --test cli_send --test route --test tree --test dust
+
+  prover:
+    if: github.event_name != 'schedule'
+    name: circuits, prover and proving tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Read the pinned Rust toolchain version
+        id: pins
+        run: |
+          RUST_VERSION="$(grep -E '^RUST_VERSION=' toolchain/pins.env | cut -d= -f2)"
+          [ -n "$RUST_VERSION" ] || { echo "RUST_VERSION not found in toolchain/pins.env" >&2; exit 1; }
+          echo "rust_version=$RUST_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable on 2026-10-16 (the Rust version is the `toolchain:` input)
+        with:
+          toolchain: ${{ steps.pins.outputs.rust_version }}
+      - name: Install the pinned Go at ~/toolchains/go (sha256 from toolchain/pins.env)
+        run: |
+          source toolchain/pins.env
+          tmp="$(mktemp -d)"
+          curl -sSfL -o "$tmp/go.tgz" "$GO_URL"
+          echo "$GO_TARBALL_SHA256  $tmp/go.tgz" | sha256sum -c --quiet
+          mkdir -p "$HOME/toolchains"
+          tar -xzf "$tmp/go.tgz" -C "$tmp"
+          mv "$tmp/go" "$HOME/toolchains/go"
+          echo "$HOME/toolchains/go/bin" >> "$GITHUB_PATH"
+      - name: Cache the Ignition setup files
+        id: crs
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.bb-crs
+          key: ignition-${{ hashFiles('toolchain/pins.env') }}
+      - name: Fetch the Ignition setup (the first 2^22 points of g1.dat, and g2.dat), each checked against its pin
+        if: steps.crs.outputs.cache-hit != 'true'
+        run: |
+          source toolchain/pins.env
+          mkdir -p "$HOME/.bb-crs"
+          curl -sSfL -r 0-268435455 -o "$HOME/.bb-crs/bn254_g1.dat" https://crs.aztec.network/g1.dat
+          curl -sSfL -o "$HOME/.bb-crs/bn254_g2.dat" https://crs.aztec.network/g2.dat
+      - name: The setup files are the pinned ones (a mismatch fails here, before anything proves)
+        run: |
+          source toolchain/pins.env
+          echo "$BN254_CRS_SHA256  $HOME/.bb-crs/bn254_g1.dat" | sha256sum -c --quiet
+          echo "$BN254_G2_SHA256  $HOME/.bb-crs/bn254_g2.dat" | sha256sum -c --quiet
+      - name: toolchain/check.sh (Go, gnark, the setup, the reproducible agc_prover)
+        run: |
+          # python3 is the runner's, not the pinned 3.13.5 (the roster check has its own job), so its line is the one tolerated red.
+          out="$(GOTOOLCHAIN=local bash toolchain/check.sh 2>&1 || true)"; echo "$out"
+          bad="$(printf '%s\n' "$out" | grep '❌' | grep -v 'python3' || true)"
+          [ -z "$bad" ] || { echo "toolchain/check.sh: $bad" >&2; exit 1; }
+      - name: Diagnostics for the agc_prover hash (cross-machine reproducibility is the question; the pin is from the server)
+        if: always()
+        run: |
+          export PATH="$HOME/toolchains/go/bin:$PATH"
+          go version; go env GOAMD64 GOEXPERIMENT GOFLAGS GOOS GOARCH CGO_ENABLED
+          uname -m; grep -m1 "model name" /proc/cpuinfo || true
+          circuits/plonk/cmd/agc_prover/build.sh "$RUNNER_TEMP/ap1" && go version -m "$RUNNER_TEMP/ap1/agc_prover" | head -40
+          # DW-704: the pin reproduces on two clean builds on the server's machine and on this laptop, and not here. Which input differs?
+          echo "vendor tree: $(cd circuits/plonk && find vendor -type f | LC_ALL=C sort | xargs sha256sum | sha256sum)"
+          echo "plonk sources: $(cd circuits/plonk && find . -path ./vendor -prune -o -type f \( -name '*.go' -o -name go.mod -o -name go.sum \) -print | LC_ALL=C sort | xargs sha256sum | sha256sum)"
+          echo "go tool compile/link: $(sha256sum "$(go env GOROOT)/pkg/tool/linux_amd64/compile" "$(go env GOROOT)/pkg/tool/linux_amd64/link" | cut -c1-16 | tr '\n' ' ')"
+          echo "GOROOT=$(go env GOROOT) GOGCCFLAGS-free env: $(env | grep -E '^(GO|CGO)' | tr '\n' ' ')"
+          sha256sum "$RUNNER_TEMP/ap1/agc_prover"; ls -l "$RUNNER_TEMP/ap1/agc_prover"
+      - name: Keep the runner-built agc_prover to diff against a local build
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: agc_prover-runner-build
+          path: ${{ runner.temp }}/ap1/agc_prover
+          if-no-files-found: ignore
+      - name: circuits/plonk/check.sh (constants, Rust vectors, go vet, go test)
+        run: GOTOOLCHAIN=local GOFLAGS=-mod=vendor bash circuits/plonk/check.sh
+      - name: wallet - the whole suite, proving through the pinned agc_prover
+        working-directory: wallet
+        run: |
+          export GOTOOLCHAIN=local GOFLAGS=-mod=vendor AGC_PLONK_DIR="$PWD/target/plonk-assets"
+          cargo test --locked --release --features test-esk --no-fail-fast
+      - name: agc_node - the end-to-end tests that build a real payment
+        working-directory: node
+        run: |
+          sudo apt-get update && sudo apt-get install -y libsqlite3-dev protobuf-compiler libudev-dev pkg-config
+          export GOTOOLCHAIN=local GOFLAGS=-mod=vendor AGC_PLONK_DIR="$GITHUB_WORKSPACE/wallet/target/plonk-assets"
+          # Story 21.15: three rows of this file are KNOWN RED (`#[ignore = "red: DW-n ..."]`: DW-1536, DW-281, DW-1949) and `--include-ignored` would run them.
+          # Each is skipped BY ITS EXACT NAME; the fix that turns one green removes its `--skip` with its `#[ignore]`. Nothing else is skipped.
+          cargo test --locked --release -p agc_node --no-default-features payment_e2e -- --include-ignored --test-threads=1 \
+            --skip story_21_15_d_a_sibling_at_the_same_height_between_the_reads_answers_unknown \
+            --skip story_21_15_e_a_damaged_block_never_tells_the_winner_it_lost \
+            --skip story_21_15_the_conflict_table_follows_a_larger_configured_pool
+
+  # Story 16.23 (N-4, category 19; DW-847's CI half): the mutation suites, in a job that exists. Run by hand on GitHub (workflow_dispatch only) and locally by
+  # `the assurance job of .github/workflows/ci.yml` (a MANUAL job there: no default selection and no `--all` starts it; `--scheduled` does). It took about 70 minutes on the server (timeout-minutes is 360: the wallet suite adds one module a run).
+  # A missing input (the pinned Go, the Ignition files, a corpus, scratch space) is a FAILURE at the first step, never a skip; a surviving mutant that is not on a
+  # suite's expected list fails the suite's own step, and the step's log keeps the suite's table. A passing suite is evidence about the TESTS, not about soundness (I-9).
+  assurance:
+    if: github.event_name == 'workflow_dispatch'
+    name: mutation suites (manual)
+    runs-on: ubuntu-latest
+    timeout-minutes: 360   # 70 min of the first three suites plus a wallet module's cap of 3 h
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Every action is pinned by a full commit hash (and the check catches an unpinned one)
+        run: |
+          python3 toolchain/check_ci_pins.py
+          python3 toolchain/check_ci_pins.py --self-test
+      - name: Read the pinned Rust toolchain version
+        id: pins
+        run: |
+          RUST_VERSION="$(grep -E '^RUST_VERSION=' toolchain/pins.env | cut -d= -f2 || true)"
+          if [ -z "$RUST_VERSION" ]; then
+            echo "RUST_VERSION not found in toolchain/pins.env" >&2
+            exit 1
+          fi
+          echo "rust_version=$RUST_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable on 2026-10-16 (the Rust version is the `toolchain:` input)
+        with:
+          toolchain: ${{ steps.pins.outputs.rust_version }}
+      - name: "Install build packages (the coupling script's node stage builds tari_core: sqlite, protoc, rsync)"
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev protobuf-compiler libudev-dev pkg-config rsync
+      - name: Install the pinned Go at ~/toolchains/go (sha256 from toolchain/pins.env)
+        run: |
+          source toolchain/pins.env
+          tmp="$(mktemp -d)"
+          curl -sSfL -o "$tmp/go.tgz" "$GO_URL"
+          echo "$GO_TARBALL_SHA256  $tmp/go.tgz" | sha256sum -c --quiet
+          mkdir -p "$HOME/toolchains"
+          tar -xzf "$tmp/go.tgz" -C "$tmp"
+          mv "$tmp/go" "$HOME/toolchains/go"
+          echo "$HOME/toolchains/go/bin" >> "$GITHUB_PATH"
+      - name: Fetch the Ignition setup (the first 2^22 points of g1.dat, and g2.dat)
+        run: |
+          mkdir -p "$HOME/.bb-crs"
+          curl -sSfL -r 0-268435455 -o "$HOME/.bb-crs/bn254_g1.dat" https://crs.aztec.network/g1.dat
+          curl -sSfL -o "$HOME/.bb-crs/bn254_g2.dat" https://crs.aztec.network/g2.dat
+      - name: cargo-mutants at its pinned version (toolchain/pins.env; the wallet suite, Story 21.17)
+        run: |
+          . toolchain/pins.env
+          cargo install cargo-mutants --version "$CARGO_MUTANTS_VERSION" --locked
+      - name: "Inputs present (MISSING <thing>, then the one command that makes it; any miss fails the job before a suite starts)"
+        run: bash toolchain/check_assurance_inputs.sh "$RUNNER_TEMP"
+      - name: Suite 1 - circuits/plonk/check.sh --all (constants, vectors, wire tables, vet, tests, real proofs, then the two circuit mutation suites, one-input and two-input)
+        run: |
+          set -o pipefail; mkdir -p "$RUNNER_TEMP/assurance"
+          GOTOOLCHAIN=local GOFLAGS=-mod=vendor bash circuits/plonk/check.sh --all 2>&1 | tee "$RUNNER_TEMP/assurance/circuit.log"
+      - name: Suite 2 - plonk-verifier/mutants.py (the verifier's mutation suite, Story 14.5; scratch under the runner temp, so no stale target is reused)
+        env:
+          MUTANT_SCRATCH: ${{ runner.temp }}/verifier-mutants
+        run: |
+          set -o pipefail; mkdir -p "$RUNNER_TEMP/assurance"
+          python3 plonk-verifier/mutants.py 2>&1 | tee "$RUNNER_TEMP/assurance/verifier.log"
+      - name: "Suite 3 - node/scripts/constants_coupling_mutants.py (Story 16.5; DW-847 CI half, the scratch root is OUTSIDE the repository)"
+        run: |
+          set -o pipefail; mkdir -p "$RUNNER_TEMP/assurance"
+          python3 node/scripts/constants_coupling_mutants.py "$RUNNER_TEMP/coupling" 2>&1 | tee "$RUNNER_TEMP/assurance/coupling.log"
+      - name: "Suite 4 pre-check - the wallet runner's own logic (--self-test runs no mutant)"
+        run: python3 wallet/scripts/wallet_mutants.py --self-test
+      - name: "Suite 4 - wallet/scripts/wallet_mutants.py (Story 21.17, D-835: the wallet's trust code, submit, evidence, route, the scan's reconcile and words; a suite that ran no mutant fails: DW-911)"
+        run: |
+          set -o pipefail; mkdir -p "$RUNNER_TEMP/assurance"
+          # ONE module a run, by the day of the year (the whole five would add hours: the measured times are in testnet/results/story-21-17/wallet-mutants.md);
+          # `--modules submit,evidence,route,scan_reconcile,words` runs all of them by hand.
+          CI_LOCAL_TMP="$RUNNER_TEMP/wallet-mutants" python3 wallet/scripts/wallet_mutants.py --rotate 2>&1 | tee "$RUNNER_TEMP/assurance/wallet.log"
+      - name: The four suites' mutant counts
+        if: always()
+        run: |
+          d="$RUNNER_TEMP/assurance"; bad=0
+          show() { # <label> <log> <summary regex> [<how many summary lines>: default 1]
+            want="${4:-1}"; have="$( [ -f "$2" ] && grep -cE "$3" "$2" || true )"
+            if [ "${have:-0}" -ge "$want" ]; then grep -E "$3" "$2" | sed "s|^|  $1: |"; else echo "  $1: ${have:-0} of $want SUMMARY LINE(S) (the suite did not finish, or one of its suites was skipped)"; bad=1; fi
+          }
+          echo "mutant counts:"
+          show "circuits/plonk (one-input, two-input)" "$d/circuit.log" ' mutants killed;' 2
+          show "plonk-verifier" "$d/verifier.log" '^[0-9]+ mutants: '
+          show "constants coupling" "$d/coupling.log" '^[0-9]+ mutants, '
+          show "wallet (submit, evidence, route, scan reconcile, words)" "$d/wallet.log" '^wallet mutants: [0-9]+ run, '
+          echo "a passing mutation suite is evidence about the tests, not about soundness (I-9)"
+          exit $bad
+
+  # Story 16.13: the fuzzers' cheap half. The ordinary test suites of `fuzz/` (the guard allocator, the lying-lengths table, every bit flip of the committed real payments, and the REPLAY of every
+  # generated seed, every committed corpus input and every committed crash input through the decoders' checks) on the pinned stable. It selects by DEFAULT (the maintainers' local CI runner (not published): `fuzz/`, plus an additive
+  # rule for `node/`, `wallet/`, `plonk-verifier/`, `reference/phase1-math/`, `constants/`, `poseidon2/`).
+  fuzz-replay:
+    if: github.event_name != 'schedule'
+    name: fuzz corpus replay
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Read the pinned Rust toolchain version
+        id: pins
+        run: |
+          RUST_VERSION="$(grep -E '^RUST_VERSION=' toolchain/pins.env | cut -d= -f2 || true)"
+          if [ -z "$RUST_VERSION" ]; then
+            echo "RUST_VERSION not found in toolchain/pins.env" >&2
+            exit 1
+          fi
+          echo "rust_version=$RUST_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable on 2026-10-16 (the Rust version is the `toolchain:` input)
+        with:
+          toolchain: ${{ steps.pins.outputs.rust_version }}
+      - name: "Install build packages (tari_core needs sqlite and protoc)"
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev protobuf-compiler libudev-dev pkg-config
+      - name: The seeds are what the generators make, byte for byte
+        run: python3 fuzz/seed_corpus.py --check --rust
+      - name: cargo test --release --locked (guard allocator, lying lengths, bit flips, corpus and regression replay)
+        working-directory: fuzz
+        run: cargo test --locked --release
+
+  # Story 17.9: the difficulty laboratory (D-827 R6): the node's REAL LinearWeightedMovingAverage replayed through DR-2, DR-9 and DR-10 (bench/difficulty_lab/). It selects by
+  # `bench/difficulty_lab/`, `node/base_layer/core/src/proof_of_work/`, the consensus constants, phase1-math and `core/src/validation/helpers.rs`, whose median it compiles (the maintainers' local CI runner (not published) ADDITIVE_TRIGGERS). The DR-9 threshold test runs, un-ignored, since Story 17.15 (D-833: the future-time limit is 240 s).
+  difficulty-lab:
+    if: github.event_name != 'schedule'
+    name: difficulty rule
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Read the pinned Rust toolchain version
+        id: pins
+        run: |
+          RUST_VERSION="$(grep -E '^RUST_VERSION=' toolchain/pins.env | cut -d= -f2 || true)"
+          if [ -z "$RUST_VERSION" ]; then
+            echo "RUST_VERSION not found in toolchain/pins.env" >&2
+            exit 1
+          fi
+          echo "rust_version=$RUST_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable on 2026-10-16 (the Rust version is the `toolchain:` input)
+        with:
+          toolchain: ${{ steps.pins.outputs.rust_version }}
+      - name: "Install build packages (tari_core needs sqlite and protoc)"
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev protobuf-compiler libudev-dev pkg-config
+      - name: cargo test --release (the lab's tests on the real LWMA)
+        working-directory: bench/difficulty_lab
+        run: cargo test --release --no-default-features difficulty_lab
+
+  # Story 17.5 (D-828, AGC-31): a commit that touches a path of toolchain/consensus_paths.txt names its ruling (D-nnn or DW-nnn). The commit-msg hook refuses it at commit time; this job
+  # catches a commit made with the hook bypassed. Its input is the HISTORY, not a path: locally the maintainers' local CI runner (not published) selects it whenever HEAD moved since its last pass, over the range since that pass
+  # (the first run reports the last 50 commits and fails on none).
+  rulings:
+    if: github.event_name != 'schedule'
+    name: consensus commits name a ruling
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The rule's table (R1-R10, J1-J2) as unit tests
+        run: python3 -m unittest toolchain/test_commit_ruling.py
+      - name: Every non-merge commit since the last pass (or the push's base) that touches a consensus path names a ruling
+        env:
+          BASE: ${{ github.event.before || github.event.pull_request.base.sha }}
+        run: python3 toolchain/commit_ruling.py --ci --base "$BASE"
+
+  # Story 16.13: the fuzzers themselves. MANUAL (workflow_dispatch only; `the fuzz job of .github/workflows/ci.yml`; never in the default selection, `--all` or `--scheduled`): libFuzzer needs the pinned NIGHTLY
+  # (`FUZZ_NIGHTLY` in toolchain/pins.env), and cargo-fuzz at its pinned version. FUZZ_SECONDS (default 300) is the time EACH target runs; the rows go to testnet/results/story-16-13/fuzz-runs.md.
+  fuzz:
+    if: github.event_name == 'workflow_dispatch'
+    name: fuzzing (manual)
+    runs-on: ubuntu-latest
+    timeout-minutes: 720
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Read the pinned fuzz nightly and cargo-fuzz version
+        id: pins
+        run: |
+          FUZZ_NIGHTLY="$(grep -E '^FUZZ_NIGHTLY=' toolchain/pins.env | cut -d= -f2 || true)"
+          FUZZ_CARGO_FUZZ_VERSION="$(grep -E '^FUZZ_CARGO_FUZZ_VERSION=' toolchain/pins.env | cut -d= -f2 || true)"
+          if [ -z "$FUZZ_NIGHTLY" ] || [ -z "$FUZZ_CARGO_FUZZ_VERSION" ]; then
+            echo "FUZZ_NIGHTLY or FUZZ_CARGO_FUZZ_VERSION not found in toolchain/pins.env" >&2
+            exit 1
+          fi
+          echo "fuzz_nightly=$FUZZ_NIGHTLY" >> "$GITHUB_OUTPUT"
+          echo "cargo_fuzz=$FUZZ_CARGO_FUZZ_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable on 2026-10-16 (the Rust version is the `toolchain:` input; here the pinned nightly)
+        with:
+          toolchain: ${{ steps.pins.outputs.fuzz_nightly }}
+      - name: "Install build packages (tari_core needs sqlite and protoc; libFuzzer needs clang)"
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev protobuf-compiler libudev-dev pkg-config clang
+      - name: Install cargo-fuzz at the pinned version
+        run: cargo install cargo-fuzz --version "${{ steps.pins.outputs.cargo_fuzz }}" --locked
+      - name: cargo-fuzz is the pinned version (fails loudly, naming the tool and the command that installs it)
+        run: |
+          want="${{ steps.pins.outputs.cargo_fuzz }}"
+          have="$(cargo fuzz --version 2>/dev/null | awk '{print $2}')"
+          if [ "$have" != "$want" ]; then
+            echo "cargo-fuzz $want is required (found '${have:-none}'). Install it with: cargo install cargo-fuzz --version $want --locked --force" >&2
+            exit 1
+          fi
+      - name: Run every fuzz target (a crash fails the job and is kept under fuzz/fuzz/artifacts/)
+        env:
+          FUZZ_SECONDS: ${{ inputs.fuzz_seconds }}
+        run: bash fuzz/run.sh "${FUZZ_SECONDS:-300}"
+
+  # Story 1.28 (D-919, D-921 item 2): the RELEASE CHECK. MANUAL (workflow_dispatch only; `the freeze job of .github/workflows/ci.yml`; never in the default selection, `--all` or `--scheduled`):
+  # it is RED, on purpose, until Story 23.8 (the Foundation signer's and the founder key's real SLH-DSA halves), Story 23.9 (the MainNet city key table) and Story 6.7 (TestNet's own city table)
+  # land, and a standing job that is red for a known reason hides real failures. Run it before the freeze tag (Story 1.12) and before publication (Story 7.4). Each step names every placeholder it
+  # finds; the second runs even when the first refuses, so one run shows both networks; LocalNet is the positive control (exempt by network: `not applicable`, exit 0). The gate reads the COMPILED constants
+  # and recognises the placeholders this repository makes; it cannot know that a key is held (docs/authority-keys.md §1b).
+  freeze:
+    if: github.event_name == 'workflow_dispatch'
+    name: freeze gate (manual)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Read the pinned Rust and Python versions
+        id: pins
+        run: |
+          RUST_VERSION="$(grep -E '^RUST_VERSION=' toolchain/pins.env | cut -d= -f2 || true)"
+          PYTHON_VERSION="$(grep -E '^PYTHON_VERSION=' toolchain/pins.env | cut -d= -f2 || true)"
+          if [ -z "$RUST_VERSION" ] || [ -z "$PYTHON_VERSION" ]; then
+            echo "RUST_VERSION or PYTHON_VERSION not found in toolchain/pins.env" >&2
+            exit 1
+          fi
+          echo "rust_version=$RUST_VERSION" >> "$GITHUB_OUTPUT"
+          echo "python_version=$PYTHON_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable on 2026-10-16 (the Rust version is the `toolchain:` input)
+        with:
+          toolchain: ${{ steps.pins.outputs.rust_version }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: ${{ steps.pins.outputs.python_version }}
+      - name: "Install libsqlite3-dev and protoc (tari_core builds the report of the compiled constants)"
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev protobuf-compiler
+      - name: Cache cargo registry and node/target
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            node/target
+          key: node-cargo-${{ steps.pins.outputs.rust_version }}-${{ hashFiles('node/Cargo.lock') }}
+      - name: The freeze gates (MainNet and TestNet refuse while any placeholder remains; LocalNet is the not-applicable control)
+        run: |
+          rc=0
+          genesis/build.sh --freeze-gate mainnet || rc=1
+          genesis/build.sh --freeze-gate testnet || rc=1
+          genesis/build.sh --freeze-gate localnet || rc=1
+          exit "$rc"

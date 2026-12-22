@@ -1,0 +1,20 @@
+# Ignore list for the OSV half of the audit gate (`testnet/scripts/audit_gate_osv.sh`, Story 12.20).
+# That script fails only on findings with NO RUSTSEC id (the GitHub-only advisories cargo-audit cannot see); RUSTSEC
+# findings are cargo-audit's, judged by `node/.cargo/audit.toml`. Every entry carries a reason a reviewer can check.
+
+[[IgnoredVulns]]
+id = "GHSA-qwgh-2vcv-g2f7"
+reason = """block-buffer 0.10.4 (the `digest` 0.10.7 line; fixed only in 0.12.1, a different major that the ark-*/sha2 0.10
+users cannot take): a CAUGHT panic inside a caller-supplied `compress` callback leaves the buffer cursor corrupt. Needs
+catch_unwind around a hasher whose compress panics; the RustCrypto 0.10 hashers' compress functions do not panic, and AGC
+catches no panic around them. Revisit when the ark-* crates move to digest 0.11."""
+
+# Story 16.23: this list is SHARED with the Go module listed as `go` in toolchain/audit_trees.txt (testnet/scripts/audit_gate_trees.sh), where ANY finding fails.
+# (Wording note: wallet/tests/plonk.rs keeps the node workspace from naming the prover's Go tree by path or crate name, so this entry says "the Go module".)
+[[IgnoredVulns]]
+id = "GO-2026-5932"
+reason = """golang.org/x/crypto 0.57.0 in the Go module of toolchain/audit_trees.txt (an indirect requirement of the proof library; the advisory has no tagged fix,
+only 0.58.1-0.20261009181718-2f1f834330b2): it is about the `golang.org/x/crypto/openpgp` package, unmaintained and unsafe by design. AGC does not import it: the
+module's vendored tree carries only `golang.org/x/crypto/blake2b` and `golang.org/x/crypto/sha3` (its vendor/modules.txt, the `# golang.org/x/crypto v0.57.0`
+block; `ls vendor/golang.org/x/crypto` in the module lists exactly those two directories), and osv-scanner's own call analysis says `called: false`. Not bumped
+(a dependency change in the prover moves the pinned prover build and a proof byte: the main machine's decision). Revisit if the vendored package set ever grows `openpgp`."""

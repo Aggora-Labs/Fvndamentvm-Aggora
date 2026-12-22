@@ -1,0 +1,283 @@
+{
+  "verdict": "PASS",
+  "at": "20260928T213514",
+  "command": "testnet/scripts/dual_aux.sh --tari --agc --monero regtest",
+  "chains": [
+    "agc",
+    "tari"
+  ],
+  "build": {
+    "repo_head": "c3d3fd36a3310b02bed34f30d5f317b2efbeebcf",
+    "repo_uncommitted_files": 5,
+    "agc_node_sha256": "01ed3a29ba94abbb67da99193a5aa1d48bed2256bbcf96e36f12a721de63094b",
+    "tari": {
+      "tari_commit": "97aa59ecfaf70d8334f14e71d8f7afd6bd40e5e3",
+      "tari_tree_clean": true,
+      "minotari_node": "~/.cache/agc-testnet/tari-97aa59ec/target/release/minotari_node",
+      "minotari_node_sha256": "d5ffaed00723ad0f0ca5f07afbc3ca2eb469d2629cda0b5a046c94bcb9d9d631"
+    },
+    "monerod_sha256": "9b3b2676ea7868c1a7186feea9569c2cf7683ae79d2fcc769c846a91c810a1f5",
+    "dual_aux_pool_sha256": "6df794bedd65454603a9d7dd9295b4873a49101548dcbcb82a3552d775d1df4e",
+    "dual_aux_pool_source_sha256": "cd5da2125c42a5ab083f37ae9e4e1632ecc38e58de50e3606318037438eea6ad",
+    "dual_aux_sh_sha256": "e9add0811503b2359a3ef05fd0ee2fabaea506f7cce78ed2bbf9a732535616dc"
+  },
+  "heights": {
+    "tari_http": 3,
+    "agc_http": 11,
+    "monerod_height": 6
+  },
+  "driver": {
+    "aborted_at": null,
+    "accepted": {
+      "agc": 11,
+      "monero": 5,
+      "tari": 3
+    },
+    "failures": 0,
+    "pass": true,
+    "scenarios": [
+      {
+        "detail": {
+          "chain": "tari",
+          "monero_height": 1,
+          "tag_bytes_in_coinbase": 35,
+          "tag_chains": 1,
+          "verdict": {
+            "accepted": true,
+            "hash": "627edfb309156a18a5d4da0e135ef288ec38971441519b1dce67e91b404d75b8",
+            "height": 1
+          }
+        },
+        "pass": true,
+        "scenario": "tari-only"
+      },
+      {
+        "detail": {
+          "agc": {
+            "accepted": true,
+            "hash": "06485b578e87b7f2f9652f18f8ec98cc98b6618fb1702ac2c14374a610cde67e",
+            "height": 1
+          },
+          "both_headers_prove_work_of_the_same_monero_block": true,
+          "monero_block_id": "b0936a144d95dfe9df6a81e5d72a30e67e03fb86ee12b72f30816681f54cca9e",
+          "monero_height": 2,
+          "tag": {
+            "bytes_in_coinbase": 36,
+            "chains": 2,
+            "nonce": 10,
+            "root": "20ec7a19c90920c4e9f95a605680b6e9fb5d626f1ffbc643d43b07bd550b1530",
+            "slots": {
+              "agc": 1,
+              "tari": 0
+            }
+          },
+          "tari": {
+            "accepted": true,
+            "hash": "0cf440575707f13beb283a7d2b0bfdb0c605df25475ff32fa332435f98ceaeca",
+            "height": 2
+          },
+          "that_block_is_the_one_monerod_holds": true
+        },
+        "pass": true,
+        "scenario": "dual"
+      },
+      {
+        "detail": {
+          "agc": {
+            "accepted": true,
+            "hash": "f5a70b4610fc5dd1c8b30dd948cfe390b68d2b835c95143fc81e63f1800d0d2b",
+            "height": 2
+          },
+          "both_headers_prove_work_of_the_same_monero_block": true,
+          "monero_block_id": "4e96409eb3cc8332da282b7b0267983aefe89771cf73a3ffa94bf43e7820f3fc",
+          "monero_height": 3,
+          "tag": {
+            "bytes_in_coinbase": 36,
+            "chains": 2,
+            "nonce": 13,
+            "root": "e4df9276205c61238e329665b2cddc19d133f9128b1cdedbe0ee9a9fdc70bd41",
+            "slots": {
+              "agc": 0,
+              "tari": 1
+            }
+          },
+          "tari": {
+            "accepted": true,
+            "hash": "410b90b65c4ad0d6d5c4f459fab2ae08cf521748f822be2f45f445aac119c8f1",
+            "height": 3
+          },
+          "that_block_is_the_one_monerod_holds": true
+        },
+        "pass": true,
+        "scenario": "dual, the chains in the other leaf order"
+      },
+      {
+        "detail": {
+          "verdict": {
+            "accepted": false,
+            "reason": "Internal: Chain storage error: Validation error: Error in merge mine data:Validation error: Aux chain merkle proof rejected: the proof reconstructs root 0xf9b6…03d0 but the merge mining tag commits to 0x4122…0321; tari hash f9b64d21006384cc26796333ea86d298369d7caf5a5ebe2386a348d68d7603d0, height 4, chains 1, aux nonce 0, expected position 0, branch length 0 (expected 0), path bitmap 0x00000000, depth binding true"
+          }
+        },
+        "pass": true,
+        "scenario": "cross-chain: an AGC-only block is refused by Tari"
+      },
+      {
+        "detail": {
+          "chain": "agc",
+          "monero_height": 4,
+          "tag_bytes_in_coinbase": 35,
+          "tag_chains": 1,
+          "verdict": {
+            "accepted": true,
+            "hash": "dfeb0b4656c75d152b907691b9eea9d7c8e6662e906fa3c3aba744b4461fc926",
+            "height": 3
+          }
+        },
+        "pass": true,
+        "scenario": "agc-only"
+      },
+      {
+        "detail": {
+          "control_same_nonce_agc_in_its_own_leaf": {
+            "accepted": true,
+            "hash": "0f9bf8fa2d4d6fda06d64c3a1f7d1e4e4275cb5813c740d73a59426b387ce55c",
+            "height": 4
+          },
+          "nonce": 0,
+          "other_chain": "tari",
+          "slot_agc_is_assigned": 1,
+          "slot_used": 0,
+          "verdict": {
+            "accepted": false,
+            "reason": "Internal: Chain storage error: Validation error: Error in merge mine data:Validation error: Aux chain merkle proof rejected: the path bitmap encodes leaf position 0, but this chain is assigned position 1; tari hash 4b04229458764b18c5ce971271641c1935b925cbe8fb6ce06c717be0f53a1b9a, height 4, chains 2, aux nonce 0, expected position 1, branch length 1 (expected 1), path bitmap 0x00000000, depth binding true"
+          }
+        },
+        "pass": true,
+        "scenario": "wrong-id: AGC placed by another chain's unique_id"
+      },
+      {
+        "detail": {
+          "control_tagged_for_agc": {
+            "accepted": true,
+            "hash": "31f816ae65223efde12f475d9a4c9a75d9ff2193c469ad29bdf360fa2a355632",
+            "height": 5
+          },
+          "other_chain": "tari",
+          "verdict": {
+            "accepted": false,
+            "reason": "Internal: Chain storage error: Validation error: Error in merge mine data:Validation error: Aux chain merkle proof rejected: the proof reconstructs root 0x37a2…bcd3 but the merge mining tag commits to 0x0ab8…5668; tari hash 37a23fc92c7df225cfd9496586c76353bf7999aceb485b3897b65fc6e255bcd3, height 5, chains 1, aux nonce 0, expected position 0, branch length 0 (expected 0), path bitmap 0x00000000, depth binding true"
+          }
+        },
+        "pass": true,
+        "scenario": "wrong-id: a block tagged for the other chain alone"
+      },
+      {
+        "detail": {
+          "control_tagged_for_agc_and_the_other_chain": {
+            "accepted": true,
+            "hash": "1dc001b6d6eec8b5b2475ff2dd6679c946e3870576d21c14534ab7627a9dfa7a",
+            "height": 6
+          },
+          "other_chain": "tari",
+          "verdict": {
+            "accepted": false,
+            "reason": "Internal: Chain storage error: Validation error: Error in merge mine data:Validation error: Aux chain merkle proof rejected: the proof reconstructs root 0xdc67…a304 but the merge mining tag commits to 0xd51e…7057; tari hash 92ff75da2873f32120aec2ccd6d2cf8825b8facf4a6940303700a62508f608e9, height 6, chains 2, aux nonce 0, expected position 1, branch length 1 (expected 1), path bitmap 0x00000001, depth binding true"
+          }
+        },
+        "pass": true,
+        "scenario": "wrong-id: a tag with no AGC leaf"
+      },
+      {
+        "detail": {
+          "agc_slot": 1,
+          "control_honest_path_same_block": {
+            "accepted": true,
+            "hash": "0065fcb41ae102d25fd570ab56ff3787e32d326fb28065fdd2aba1a564f2adb7",
+            "height": 7
+          },
+          "expected_reason": "the proof reconstructs root",
+          "other_chain": "tari",
+          "verdict": {
+            "accepted": false,
+            "reason": "Internal: Chain storage error: Validation error: Error in merge mine data:Validation error: Aux chain merkle proof rejected: the proof reconstructs root 0x9718…ddb2 but the merge mining tag commits to 0x288f…2ae4; tari hash c7cde78cce74b13bc0970157e8ca5d6d884bba94248b59269906187df20d3129, height 7, chains 2, aux nonce 10, expected position 1, branch length 1 (expected 1), path bitmap 0x00000001, depth binding true"
+          }
+        },
+        "pass": true,
+        "scenario": "bad-path: the sibling hash is not the other chain's"
+      },
+      {
+        "detail": {
+          "agc_slot": 1,
+          "control_honest_path_same_block": {
+            "accepted": true,
+            "hash": "c507831c0abb8b0f221ee155f67cbdb23d6c639bcbd4a70e66a9074873274243",
+            "height": 8
+          },
+          "expected_reason": "is assigned position",
+          "other_chain": "tari",
+          "verdict": {
+            "accepted": false,
+            "reason": "Internal: Chain storage error: Validation error: Error in merge mine data:Validation error: Aux chain merkle proof rejected: the path bitmap encodes leaf position 0, but this chain is assigned position 1; tari hash 4d7a5bcffdc4a7d4728fa80de167989f0fbb0c5ceb37f28454f7596ba5c61d0a, height 8, chains 2, aux nonce 10, expected position 1, branch length 1 (expected 1), path bitmap 0x00000000, depth binding true"
+          }
+        },
+        "pass": true,
+        "scenario": "bad-path: the path bitmap names the other leaf"
+      },
+      {
+        "detail": {
+          "agc_slot": 1,
+          "control_honest_path_same_block": {
+            "accepted": true,
+            "hash": "97c0371a049c8be1273066294cde1abfd9e4e4d6fe7442c2f6020ec536a7f915",
+            "height": 9
+          },
+          "expected_reason": "branch length does not match",
+          "other_chain": "tari",
+          "verdict": {
+            "accepted": false,
+            "reason": "Internal: Chain storage error: Validation error: Error in merge mine data:Validation error: Aux chain merkle proof rejected: branch length does not match the chain count; tari hash 626542f42334acf7f16f2546bbef060d633616f95b5896ffedb713255565cd2d, height 9, chains 2, aux nonce 10, expected position 1, branch length 0 (expected 1), path bitmap 0x00000000, depth binding true"
+          }
+        },
+        "pass": true,
+        "scenario": "bad-path: the branch is empty for a two-chain tag"
+      },
+      {
+        "detail": {
+          "agc_slot": 1,
+          "control_honest_path_same_block": {
+            "accepted": true,
+            "hash": "e8ead2d4fd08f4ed7a607384805d80308798a617089a27210c97f1e7d85d8c03",
+            "height": 10
+          },
+          "expected_reason": "the proof reconstructs root",
+          "other_chain": "tari",
+          "verdict": {
+            "accepted": false,
+            "reason": "Internal: Chain storage error: Validation error: Error in merge mine data:Validation error: Aux chain merkle proof rejected: the proof reconstructs root 0x9477…b9aa but the merge mining tag commits to 0x59d4…af7a; tari hash 10b38d84f9b1fa7cc5b0243d278eb220942a385f34e0cab48167e7cb5bd06d13, height 10, chains 2, aux nonce 10, expected position 1, branch length 1 (expected 1), path bitmap 0x00000001, depth binding true"
+          }
+        },
+        "pass": true,
+        "scenario": "bad-path: the tag's root is not the tree the proof belongs to"
+      },
+      {
+        "detail": {
+          "chain": "agc",
+          "monero_height": 5,
+          "tag_bytes_in_coinbase": 35,
+          "tag_chains": 1,
+          "verdict": {
+            "accepted": true,
+            "hash": "ec5195d150ce658c6f35aef14126ae18016602e1c17f1758ac7a2784af45c940",
+            "height": 11
+          }
+        },
+        "pass": true,
+        "scenario": "agc-only again, after the rejections"
+      }
+    ],
+    "unique_ids": {
+      "agc": "b53fa8337bcc51ede3d68ac64f89e8a30200c923759bc586f223d714a1094aa7",
+      "tari": "bd2126f3f5220653d93dc6eade3d062c26845de9859ec9d0b5c758a5a0b6ef3f"
+    }
+  }
+}

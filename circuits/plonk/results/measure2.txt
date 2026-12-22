@@ -1,0 +1,6 @@
+== GOMAXPROCS=1
+bash: line 55: ~/scratch/wt147-sp/agcplonk: No such file or directory
+== GOMAXPROCS=4
+bash: line 55: ~/scratch/wt147-sp/agcplonk: No such file or directory
+== GOMAXPROCS=12
+bash: line 55: ~/scratch/wt147-sp/agcplonk: No such file or directory

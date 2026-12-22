@@ -1,0 +1,17 @@
+# Optional: `pipx install pre-commit && pre-commit install --hook-type pre-push`.
+# No hook here rewrites files, because some committed bytes are frozen by hash.
+default_stages: [pre-push]
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e # v8.30.1
+    hooks:
+      - id: gitleaks
+        stages: [pre-push]
+  - repo: local
+    hooks:
+      - id: docs
+        name: links and headings
+        entry: python3 toolchain/check_docs.py
+        language: system
+        pass_filenames: false
+        files: \.md$

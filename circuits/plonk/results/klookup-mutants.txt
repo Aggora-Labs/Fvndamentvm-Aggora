@@ -1,0 +1,15 @@
+Story 17.26: the mutation suites, circuits/plonk/check.sh --all, 2026-12-08, main machine, from baseline 211b8dfe. Evidence about the TESTS, not about soundness (I-9).
+
+One-input suite (mutants.py): the nine k-lookup mutants and the tests each turned red (the runner fails if the test KILLED_BY names is not among them).
+  k lookup removed (no equality with the root): red in TestStory1726LookupAcceptsOnlyTheTablesEntry, TestStory1726OneInputBudget
+  k lookup: the age's 13-bit check removed: red in TestStory1726AgeWiderThan13BitsIsRefused, TestStory1726OneDecompositionAndNoSecondIndex
+  k lookup: the age's check weakened to 14 bits: red in TestStory1726AgeWiderThan13BitsIsRefused, TestStory1726OneDecompositionAndNoSecondIndex
+  k lookup: the path taken from a second free index: red in TestStory1726OneDecompositionAndNoSecondIndex
+  k lookup: the tree's node hash with TAG_NODE: red in TestStory1726AgeWiderThan13BitsIsRefused, TestStory1726LookupAcceptsOnlyTheTablesEntry, TestStory1726OneDecompositionAndNoSecondIndex, TestStory1726OneInputBudget, TestStory1726RootFromTheTableThroughTheGadget
+  k lookup: the tree's leaf hash with TAG_NODE: red in TestStory1726AgeWiderThan13BitsIsRefused, TestStory1726LookupAcceptsOnlyTheTablesEntry, TestStory1726OneDecompositionAndNoSecondIndex, TestStory1726OneInputBudget, TestStory1726RootFromTheTableThroughTheGadget
+  k lookup: the leaf does not bind the age: red in TestStory1726AgeWiderThan13BitsIsRefused, TestStory1726LookupAcceptsOnlyTheTablesEntry, TestStory1726OneDecompositionAndNoSecondIndex, TestStory1726OneInputBudget, TestStory1726RootFromTheTableThroughTheGadget
+  k lookup: the leaf does not bind k: red in TestStory1726AgeWiderThan13BitsIsRefused, TestStory1726LookupAcceptsOnlyTheTablesEntry, TestStory1726OneInputBudget, TestStory1726RootFromTheTableThroughTheGadget
+  k lookup: path bit convention inverted: red in TestStory1726AgeWiderThan13BitsIsRefused, TestStory1726LookupAcceptsOnlyTheTablesEntry, TestStory1726OneDecompositionAndNoSecondIndex, TestStory1726OneInputBudget
+
+one-input: 80 of 83 mutants killed; 3 expected survivor(s)
+two-input: 96 of 101 mutants killed; 5 expected survivor(s)

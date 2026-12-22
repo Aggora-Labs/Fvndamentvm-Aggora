@@ -1,0 +1,9 @@
+network = mainnet
+foundation.signer.count = 1
+foundation.signer.0.slh_half = not-a-known-placeholder
+foundation.signer.status_label = Ed25519 half REAL (founder); SLH-DSA half HELD (Story 23.8 record: four agreeing records)
+founder.count = 1
+founder.0.slh_half = not-a-known-placeholder
+city.rows = 28414
+city.rows_placeholder = 0
+city.status_label = HELD (28,414 keys, offline custody; Story 23.9 record)

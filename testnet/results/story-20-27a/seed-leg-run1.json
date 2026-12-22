@@ -1,0 +1,207 @@
+{
+ "story": "20.27a",
+ "scope": "containers on one machine, one kernel, one bridge, one operator, IPv4 p2p; seed PEERS, not DNS",
+ "started": "2026-12-07 05:24:46 +0000",
+ "repo_head": "8a458d86aa4222b1cb305a444495d50d1b258f10",
+ "uncommitted_node_files": [
+  " M node/applications/agc_node/examples/agc_hostile_peer.rs",
+  " M node/base_layer/p2p/src/config.rs",
+  " M node/base_layer/p2p/src/dns/client.rs",
+  " M node/base_layer/p2p/src/dns/error.rs",
+  " M node/base_layer/p2p/src/initialization.rs",
+  " M node/base_layer/p2p/src/peer_seeds.rs",
+  " M node/common/config/presets/b_peer_seeds.toml"
+ ],
+ "window_s": 330,
+ "pool_min": 4,
+ "cases": [
+  {
+   "case": "main",
+   "seeds_in_order": [
+    "828fa95c4759e474c26ff5be205b697a234544c0eb2553927e4cd9095e33bb77::/ip4/10.245.0.10/tcp/46623",
+    "8e5cadf788c7ae88be8b0f8fc0ad7d315e91aea9a972ce60133e3e66d87cfb12::/ip4/10.247.0.200/tcp/28110",
+    "bad56ae7dd76bce573f9ac236f50d9a8a2ecbcfc49a7a610123e2787ccfac54d::/ip4/10.240.0.10/tcp/28110"
+   ],
+   "hostile": [
+    {
+     "name": "agc-addr-hostile0",
+     "v4": "10.245.0.10",
+     "junk": false,
+     "seed": "828fa95c4759e474c26ff5be205b697a234544c0eb2553927e4cd9095e33bb77::/ip4/10.245.0.10/tcp/46623"
+    }
+   ],
+   "seen": {
+    "honest_dialled_max": 2,
+    "honest_dialled": [
+     "10.240.0.10",
+     "10.241.0.11"
+    ],
+    "synced_after_s": 236.0,
+    "observed_s": 331.0,
+    "tip_at_end": {
+     "agc": true,
+     "has_tip": true,
+     "height": 14,
+     "hash": "ada9d8b62bbf031efe092103005c4c582aef7972e99bd58569081c01fecdbd7b",
+     "health": "healthy"
+    },
+    "tip_wanted": "ada9d8b62bbf031efe092103005c4c582aef7972e99bd58569081c01fecdbd7b",
+    "hostile_asked": {
+     "agc-addr-hostile0": {
+      "peer_list_asks": 1,
+      "tip_asks": 77,
+      "split_asks": 1
+     }
+    }
+   },
+   "verdict": "red",
+   "reasons": [
+    "it dialled 2 honest node(s), the pool needs 4"
+   ],
+   "node_log": [
+    "network.log: 2026-12-07 05:31:04.734806607 [comms::dht::network_discovery::seed_strap] [Thread:133829703976640] DEBUG SeedStrap: Successfully fetched 9 peer entries from seed peer '57c972cebc7c1b892135c9e86d'. Disconnecting before processing. // comms/dht/src/network_discovery/seed_strap.rs:525",
+    "network.log: 2026-12-07 05:31:07.546472243 [comms::dht::network_discovery::seed_strap] [Thread:133829687068352] WARN  SeedStrap: Attempt 2/3: Failed to dial seed peer 'e0170819833373c2ebe23eaaa3': ConnectionFailed: Failed to connect to peer within the maximum number of attempts. // comms/dht/src/network_discover",
+    "network.log: 2026-12-07 05:31:14.660955938 [comms::dht::network_discovery::seed_strap] [Thread:133829703976640] ERROR SeedStrap: RPC connect_rpc to seed '95930e4aecfe6537cfa1a3b12c' timed out after 10s // comms/dht/src/network_discovery/seed_strap.rs:718",
+    "network.log: 2026-12-07 05:31:14.661997700 [comms::dht::network_discovery::seed_strap] [Thread:133829687068352] INFO  SeedStrap: Added 9 (new) peers via seed nodes (1 successful seed node contacts). // comms/dht/src/network_discovery/seed_strap.rs:96",
+    "network.log: 2026-12-07 05:29:04.473373881 [p2p::initialization] [Thread:133829708204736] DEBUG Adding seed peer [PeerFlags(SEED)[95930e4aecfe6537] PK=828fa95c4759e474c26ff5be205b697a234544c0eb2553927e4cd9095e33bb77 (/ip4/10.245.0.10/tcp/46623) - . Type: BASE_NODE. User agent: <unknown>.] // base_layer/p2p/src/i",
+    "network.log: 2026-12-07 05:29:04.473835583 [p2p::initialization] [Thread:133829708204736] DEBUG Adding seed peer [PeerFlags(SEED)[e0170819833373c2] PK=8e5cadf788c7ae88be8b0f8fc0ad7d315e91aea9a972ce60133e3e66d87cfb12 (/ip4/10.247.0.200/tcp/28110) - . Type: BASE_NODE. User agent: <unknown>.] // base_layer/p2p/src/",
+    "network.log: 2026-12-07 05:29:04.474172833 [p2p::initialization] [Thread:133829708204736] DEBUG Adding seed peer [PeerFlags(SEED)[57c972cebc7c1b89] PK=bad56ae7dd76bce573f9ac236f50d9a8a2ecbcfc49a7a610123e2787ccfac54d (/ip4/10.240.0.10/tcp/28110) - . Type: BASE_NODE. User agent: <unknown>.] // base_layer/p2p/src/i",
+    "network.log: 2026-12-07 05:31:04.569203527 [comms::dht::network_discovery] [Thread:133829701838528] INFO  BOOTSTRAP DECISION: Starting SeedStrap - found 0 suitable peers (< 50 required) // comms/dht/src/network_discovery/initializing.rs:117",
+    "network.log: 2026-12-07 05:31:04.569217048 [comms::dht::network_discovery] [Thread:133829701838528] DEBUG Node is online. Starting network discovery (will proceed to SeedStrap) // comms/dht/src/network_discovery/initializing.rs:122",
+    "network.log: 2026-12-07 05:31:04.569254403 [comms::dht::network_discovery] [Thread:133829701838528] INFO  [DHT BOOTSTRAP] Bootstrap method determined: SeedStrap // comms/dht/src/network_discovery/state_machine.rs:217",
+    "network.log: 2026-12-07 05:31:04.569284623 [comms::dht::network_discovery::seed_strap] [Thread:133829701838528] DEBUG Attempting to discover peers via seed nodes (SeedStrap). // comms/dht/src/network_discovery/seed_strap.rs:64",
+    "network.log: 2026-12-07 05:31:04.570018989 [comms::dht::network_discovery::seed_strap] [Thread:133829703976640] DEBUG SeedStrap: Available seed peers from connectivity.get_seeds(): 3. Max to try (config): 5 // comms/dht/src/network_discovery/seed_strap.rs:141",
+    "network.log: 2026-12-07 05:31:04.570091958 [comms::dht::network_discovery::seed_strap] [Thread:133829703976640] DEBUG SeedStrap: Preparing to sync from up to 3 seed peers. Selected peer IDs for this round: [NodeId(95930e4aecfe6537cfa1a3b12c), NodeId(e0170819833373c2ebe23eaaa3), NodeId(57c972cebc7c1b892135c9e86d)",
+    "network.log: 2026-12-07 05:31:04.570186326 [comms::dht::network_discovery::seed_strap] [Thread:133829703976640] DEBUG SeedStrap: Attempt 3/3: Attempting to connect to seed peer '57c972cebc7c1b892135c9e86d' to get their peer list // comms/dht/src/network_discovery/seed_strap.rs:412",
+    "network.log: 2026-12-07 05:31:04.570230793 [comms::dht::network_discovery::seed_strap] [Thread:133829703976640] DEBUG SeedStrap: Attempt 1/3: Attempting to connect to seed peer '95930e4aecfe6537cfa1a3b12c' to get their peer list // comms/dht/src/network_discovery/seed_strap.rs:412",
+    "network.log: 2026-12-07 05:31:04.570267903 [comms::dht::network_discovery::seed_strap] [Thread:133829703976640] DEBUG SeedStrap: Connected to seed peer '57c972cebc7c1b892135c9e86d'. Requesting peer list. Try 1 of 3. // comms/dht/src/network_discovery/seed_strap.rs:454",
+    "network.log: 2026-12-07 05:31:04.570283296 [comms::dht::network_discovery::seed_strap] [Thread:133829701838528] DEBUG SeedStrap: Attempt 2/3: Attempting to connect to seed peer 'e0170819833373c2ebe23eaaa3' to get their peer list // comms/dht/src/network_discovery/seed_strap.rs:412",
+    "network.log: 2026-12-07 05:31:04.570340944 [comms::dht::network_discovery::seed_strap] [Thread:133829703976640] DEBUG SeedStrap: Beginning RPC client connection to seed peer '57c972cebc7c1b892135c9e86d' // comms/dht/src/network_discovery/seed_strap.rs:692",
+    "network.log: 2026-12-07 05:31:04.650259421 [comms::dht::network_discovery::seed_strap] [Thread:133829693408960] DEBUG SeedStrap: Successfully connected RPC client to seed peer '57c972cebc7c1b892135c9e86d' // comms/dht/src/network_discovery/seed_strap.rs:701",
+    "network.log: 2026-12-07 05:31:04.650272728 [comms::dht::network_discovery::seed_strap] [Thread:133829693408960] DEBUG SeedStrap: Calling get_peers RPC to request 250 peers from seed '57c972cebc7c1b892135c9e86d' // comms/dht/src/network_discovery/seed_strap.rs:743",
+    "network.log: 2026-12-07 05:31:04.650321764 [comms::dht::network_discovery::seed_strap] [Thread:133829693408960] DEBUG SeedStrap: Successfully initiated get_peers stream from seed peer '57c972cebc7c1b892135c9e86d' // comms/dht/src/network_discovery/seed_strap.rs:753",
+    "network.log: 2026-12-07 05:31:04.650365553 [comms::dht::network_discovery::seed_strap] [Thread:133829693408960] DEBUG SeedStrap: Beginning to collect peer stream items from seed '57c972cebc7c1b892135c9e86d' // comms/dht/src/network_discovery/seed_strap.rs:820",
+    "network.log: 2026-12-07 05:31:04.650374106 [comms::dht::network_discovery::seed_strap] [Thread:133829693408960] DEBUG SeedStrap: Attempting to get next peer from stream for seed '57c972cebc7c1b892135c9e86d'. Processed 0 items so far (0 with peers). // comms/dht/src/network_discovery/seed_strap.rs:826",
+    "network.log: 2026-12-07 05:31:04.658853598 [comms::dht::network_discovery::seed_strap] [Thread:133829693408960] DEBUG SeedStrap: Connected to seed peer '95930e4aecfe6537cfa1a3b12c'. Requesting peer list. Try 1 of 3. // comms/dht/src/network_discovery/seed_strap.rs:454",
+    "network.log: 2026-12-07 05:31:04.658872254 [comms::dht::network_discovery::seed_strap] [Thread:133829693408960] DEBUG SeedStrap: Beginning RPC client connection to seed peer '95930e4aecfe6537cfa1a3b12c' // comms/dht/src/network_discovery/seed_strap.rs:692",
+    "network.log: 2026-12-07 05:31:04.694090707 [comms::dht::network_discovery::seed_strap] [Thread:133829703976640] DEBUG SeedStrap: Stream item #1 (peer item #1) from seed '57c972cebc7c1b892135c9e86d' contains a peer // comms/dht/src/network_discovery/seed_strap.rs:852",
+    "network.log: 2026-12-07 05:31:04.694139259 [comms::dht::network_discovery::seed_strap] [Thread:133829703976640] DEBUG SeedStrap: Attempting to get next peer from stream for seed '57c972cebc7c1b892135c9e86d'. Processed 1 items so far (1 with peers). // comms/dht/src/network_discovery/seed_strap.rs:826",
+    "network.log: 2026-12-07 05:31:04.694159894 [comms::dht::network_discovery::seed_strap] [Thread:133829703976640] DEBUG SeedStrap: Stream item #2 (peer item #2) from seed '57c972cebc7c1b892135c9e86d' contains a peer // comms/dht/src/network_discovery/seed_strap.rs:852",
+    "network.log: 2026-12-07 05:31:04.694193412 [comms::dht::network_discovery::seed_strap] [Thread:133829703976640] DEBUG SeedStrap: Attempting to get next peer from stream for seed '57c972cebc7c1b892135c9e86d'. Processed 2 items so far (2 with peers). // comms/dht/src/network_discovery/seed_strap.rs:826",
+    "network.log: 2026-12-07 05:31:04.694208718 [comms::dht::network_discovery::seed_strap] [Thread:133829703976640] DEBUG SeedStrap: Stream item #3 (peer item #3) from seed '57c972cebc7c1b892135c9e86d' contains a peer // comms/dht/src/network_discovery/seed_strap.rs:852",
+    "network.log: 2026-12-07 05:31:04.694219224 [comms::dht::network_discovery::seed_strap] [Thread:133829703976640] DEBUG SeedStrap: Attempting to get next peer from stream for seed '57c972cebc7c1b892135c9e86d'. Processed 3 items so far (3 with peers). // comms/dht/src/network_discovery/seed_strap.rs:826",
+    "network.log: 2026-12-07 05:31:04.694232582 [comms::dht::network_discovery::seed_strap] [Thread:133829703976640] DEBUG SeedStrap: Stream item #4 (peer item #4) from seed '57c972cebc7c1b892135c9e86d' contains a peer // comms/dht/src/network_discovery/seed_strap.rs:852",
+    "network.log: 2026-12-07 05:31:04.694243395 [comms::dht::network_discovery::seed_strap] [Thread:133829703976640] DEBUG SeedStrap: Attempting to get next peer from stream for seed '57c972cebc7c1b892135c9e86d'. Processed 4 items so far (4 with peers). // comms/dht/src/network_discovery/seed_strap.rs:826",
+    "network.log: 2026-12-07 05:31:04.694256389 [comms::dht::network_discovery::seed_strap] [Thread:133829703976640] DEBUG SeedStrap: Stream item #5 (peer item #5) from seed '57c972cebc7c1b892135c9e86d' contains a peer // comms/dht/src/network_discovery/seed_strap.rs:852",
+    "network.log: 2026-12-07 05:31:04.694266826 [comms::dht::network_discovery::seed_strap] [Thread:133829703976640] DEBUG SeedStrap: Attempting to get next peer from stream for seed '57c972cebc7c1b892135c9e86d'. Processed 5 items so far (5 with peers). // comms/dht/src/network_discovery/seed_strap.rs:826",
+    "network.log: 2026-12-07 05:31:04.694320041 [comms::dht::network_discovery::seed_strap] [Thread:133829703976640] DEBUG SeedStrap: Stream item #6 (peer item #6) from seed '57c972cebc7c1b892135c9e86d' contains a peer // comms/dht/src/network_discovery/seed_strap.rs:852",
+    "network.log: 2026-12-07 05:31:04.694333698 [comms::dht::network_discovery::seed_strap] [Thread:133829703976640] DEBUG SeedStrap: Attempting to get next peer from stream for seed '57c972cebc7c1b892135c9e86d'. Processed 6 items so far (6 with peers). // comms/dht/src/network_discovery/seed_strap.rs:826",
+    "network.log: 2026-12-07 05:31:04.694347107 [comms::dht::network_discovery::seed_strap] [Thread:133829703976640] DEBUG SeedStrap: Stream item #7 (peer item #7) from seed '57c972cebc7c1b892135c9e86d' contains a peer // comms/dht/src/network_discovery/seed_strap.rs:852",
+    "network.log: 2026-12-07 05:31:04.694357362 [comms::dht::network_discovery::seed_strap] [Thread:133829703976640] DEBUG SeedStrap: Attempting to get next peer from stream for seed '57c972cebc7c1b892135c9e86d'. Processed 7 items so far (7 with peers). // comms/dht/src/network_discovery/seed_strap.rs:826",
+    "network.log: 2026-12-07 05:31:04.694369646 [comms::dht::network_discovery::seed_strap] [Thread:133829703976640] DEBUG SeedStrap: Stream item #8 (peer item #8) from seed '57c972cebc7c1b892135c9e86d' contains a peer // comms/dht/src/network_discovery/seed_strap.rs:852"
+   ]
+  },
+  {
+   "case": "control",
+   "seeds_in_order": [
+    "4ee523017cd24caa445e2b32c003cb2030f6eb7c5b66a80ecf7e3a21214acb15::/ip4/10.245.0.10/tcp/44019",
+    "d6f1a81cd70e3242dc71b9cc341e007abac64c921e40ccea36640e9c4feb997f::/ip4/10.245.0.11/tcp/35703",
+    "bc8e94b8feb1bc870f030f385e50342d39e405db5aa2e0421b1faf6c420d082d::/ip4/10.245.0.12/tcp/34777"
+   ],
+   "hostile": [
+    {
+     "name": "agc-addr-hostile0",
+     "v4": "10.245.0.10",
+     "junk": false,
+     "seed": "4ee523017cd24caa445e2b32c003cb2030f6eb7c5b66a80ecf7e3a21214acb15::/ip4/10.245.0.10/tcp/44019"
+    },
+    {
+     "name": "agc-addr-hostile1",
+     "v4": "10.245.0.11",
+     "junk": true,
+     "seed": "d6f1a81cd70e3242dc71b9cc341e007abac64c921e40ccea36640e9c4feb997f::/ip4/10.245.0.11/tcp/35703"
+    },
+    {
+     "name": "agc-addr-hostile2",
+     "v4": "10.245.0.12",
+     "junk": false,
+     "seed": "bc8e94b8feb1bc870f030f385e50342d39e405db5aa2e0421b1faf6c420d082d::/ip4/10.245.0.12/tcp/34777"
+    }
+   ],
+   "seen": {
+    "honest_dialled_max": 0,
+    "honest_dialled": [],
+    "synced_after_s": null,
+    "observed_s": 330.7,
+    "tip_at_end": {
+     "agc": true,
+     "has_tip": true,
+     "height": 0,
+     "hash": "df8a1e3670424f8edb0a18900e4de6cb310aaf4c241089e6495d0630a0f3c9a9",
+     "health": "healthy"
+    },
+    "tip_wanted": "5a13457e8419f3f7cdd26ca3af33fb32107c5a6eadeeeeea5c3f8ddb9f82f4fe",
+    "hostile_asked": {
+     "agc-addr-hostile0": {
+      "peer_list_asks": 1,
+      "tip_asks": 71,
+      "split_asks": 1
+     },
+     "agc-addr-hostile1": {
+      "peer_list_asks": 1,
+      "tip_asks": 63,
+      "split_asks": 1
+     },
+     "agc-addr-hostile2": {
+      "peer_list_asks": 1,
+      "tip_asks": 77,
+      "split_asks": 1
+     }
+    }
+   },
+   "verdict": "green",
+   "reasons": [],
+   "node_log": [
+    "network.log: 2026-12-07 05:36:49.874221617 [comms::dht::network_discovery::seed_strap] [Thread:125884468180672] ERROR SeedStrap: RPC connect_rpc to seed 'a33694af7092d393dc21f808df' timed out after 10s // comms/dht/src/network_discovery/seed_strap.rs:718",
+    "network.log: 2026-12-07 05:36:49.963802232 [comms::dht::network_discovery::seed_strap] [Thread:125884468180672] ERROR SeedStrap: RPC connect_rpc to seed '979ee0a1b68a2f88725f953053' timed out after 10s // comms/dht/src/network_discovery/seed_strap.rs:718",
+    "network.log: 2026-12-07 05:34:39.777099363 [p2p::initialization] [Thread:125884482976448] DEBUG Adding seed peer [PeerFlags(SEED)[979ee0a1b68a2f88] PK=4ee523017cd24caa445e2b32c003cb2030f6eb7c5b66a80ecf7e3a21214acb15 (/ip4/10.245.0.10/tcp/44019) - . Type: BASE_NODE. User agent: <unknown>.] // base_layer/p2p/src/i",
+    "network.log: 2026-12-07 05:34:39.777594809 [p2p::initialization] [Thread:125884482976448] DEBUG Adding seed peer [PeerFlags(SEED)[c8dc669f36cef420] PK=d6f1a81cd70e3242dc71b9cc341e007abac64c921e40ccea36640e9c4feb997f (/ip4/10.245.0.11/tcp/35703) - . Type: BASE_NODE. User agent: <unknown>.] // base_layer/p2p/src/i",
+    "network.log: 2026-12-07 05:34:39.777975500 [p2p::initialization] [Thread:125884482976448] DEBUG Adding seed peer [PeerFlags(SEED)[a33694af7092d393] PK=bc8e94b8feb1bc870f030f385e50342d39e405db5aa2e0421b1faf6c420d082d (/ip4/10.245.0.12/tcp/34777) - . Type: BASE_NODE. User agent: <unknown>.] // base_layer/p2p/src/i",
+    "network.log: 2026-12-07 05:36:39.868492610 [comms::dht::network_discovery] [Thread:125884468180672] INFO  BOOTSTRAP DECISION: Starting SeedStrap - found 0 suitable peers (< 50 required) // comms/dht/src/network_discovery/initializing.rs:117",
+    "network.log: 2026-12-07 05:36:39.868514261 [comms::dht::network_discovery] [Thread:125884468180672] DEBUG Node is online. Starting network discovery (will proceed to SeedStrap) // comms/dht/src/network_discovery/initializing.rs:122",
+    "network.log: 2026-12-07 05:36:39.868566105 [comms::dht::network_discovery] [Thread:125884468180672] INFO  [DHT BOOTSTRAP] Bootstrap method determined: SeedStrap // comms/dht/src/network_discovery/state_machine.rs:217",
+    "network.log: 2026-12-07 05:36:39.868637399 [comms::dht::network_discovery::seed_strap] [Thread:125884468180672] DEBUG Attempting to discover peers via seed nodes (SeedStrap). // comms/dht/src/network_discovery/seed_strap.rs:64",
+    "network.log: 2026-12-07 05:36:39.869848009 [comms::dht::network_discovery::seed_strap] [Thread:125884468180672] DEBUG SeedStrap: Available seed peers from connectivity.get_seeds(): 3. Max to try (config): 5 // comms/dht/src/network_discovery/seed_strap.rs:141",
+    "network.log: 2026-12-07 05:36:39.869933904 [comms::dht::network_discovery::seed_strap] [Thread:125884468180672] DEBUG SeedStrap: Preparing to sync from up to 3 seed peers. Selected peer IDs for this round: [NodeId(c8dc669f36cef420f5298adcd7), NodeId(a33694af7092d393dc21f808df), NodeId(979ee0a1b68a2f88725f953053)",
+    "network.log: 2026-12-07 05:36:39.870142557 [comms::dht::network_discovery::seed_strap] [Thread:125884468180672] DEBUG SeedStrap: Attempt 3/3: Attempting to connect to seed peer '979ee0a1b68a2f88725f953053' to get their peer list // comms/dht/src/network_discovery/seed_strap.rs:412",
+    "network.log: 2026-12-07 05:36:39.870198611 [comms::dht::network_discovery::seed_strap] [Thread:125884474533568] DEBUG SeedStrap: Attempt 2/3: Attempting to connect to seed peer 'a33694af7092d393dc21f808df' to get their peer list // comms/dht/src/network_discovery/seed_strap.rs:412",
+    "network.log: 2026-12-07 05:36:39.870244046 [comms::dht::network_discovery::seed_strap] [Thread:125884459738816] DEBUG SeedStrap: Attempt 1/3: Attempting to connect to seed peer 'c8dc669f36cef420f5298adcd7' to get their peer list // comms/dht/src/network_discovery/seed_strap.rs:412",
+    "network.log: 2026-12-07 05:36:39.871502740 [comms::dht::network_discovery::seed_strap] [Thread:125884459738816] DEBUG SeedStrap: Connected to seed peer 'c8dc669f36cef420f5298adcd7'. Requesting peer list. Try 1 of 3. // comms/dht/src/network_discovery/seed_strap.rs:454",
+    "network.log: 2026-12-07 05:36:39.871532568 [comms::dht::network_discovery::seed_strap] [Thread:125884459738816] DEBUG SeedStrap: Beginning RPC client connection to seed peer 'c8dc669f36cef420f5298adcd7' // comms/dht/src/network_discovery/seed_strap.rs:692",
+    "network.log: 2026-12-07 05:36:39.871713009 [comms::dht::network_discovery::seed_strap] [Thread:125884468180672] DEBUG SeedStrap: Connected to seed peer 'a33694af7092d393dc21f808df'. Requesting peer list. Try 1 of 3. // comms/dht/src/network_discovery/seed_strap.rs:454",
+    "network.log: 2026-12-07 05:36:39.872010049 [comms::dht::network_discovery::seed_strap] [Thread:125884468180672] DEBUG SeedStrap: Beginning RPC client connection to seed peer 'a33694af7092d393dc21f808df' // comms/dht/src/network_discovery/seed_strap.rs:692",
+    "network.log: 2026-12-07 05:36:39.951589887 [comms::dht::network_discovery::seed_strap] [Thread:125884463941312] ERROR SeedStrap: Failed to connect RPC client to seed peer c8dc669f36cef420f5298adcd7: Handshake error: Handshake frame was larger than the 1024 byte limit // comms/dht/src/network_discovery/seed_strap",
+    "network.log: 2026-12-07 05:36:39.951699433 [comms::dht::network_discovery::seed_strap] [Thread:125884463941312] WARN  SeedStrap: Attempt 1/3: Failed to fetch peers from seed peer 'c8dc669f36cef420f5298adcd7': RPC error: Handshake error: Handshake frame was larger than the 1024 byte limit. Disconnecting and conti",
+    "network.log: 2026-12-07 05:36:39.951758738 [comms::connection_manager::peer_connection] [Thread:125884463941312] DEBUG [PeerConnection(id=1, peer_node_id=c8dc669f36cef420, direction=Outbound)] Disconnect requested for Outbound connection to peer 'c8dc669f36cef420', requester: 'SeedStrap disconnect seed on Error'",
+    "network.log: 2026-12-07 05:36:39.961957711 [comms::dht::network_discovery::seed_strap] [Thread:125884463941312] DEBUG SeedStrap: Connected to seed peer '979ee0a1b68a2f88725f953053'. Requesting peer list. Try 1 of 3. // comms/dht/src/network_discovery/seed_strap.rs:454",
+    "network.log: 2026-12-07 05:36:39.961988775 [comms::dht::network_discovery::seed_strap] [Thread:125884463941312] DEBUG SeedStrap: Beginning RPC client connection to seed peer '979ee0a1b68a2f88725f953053' // comms/dht/src/network_discovery/seed_strap.rs:692",
+    "network.log: 2026-12-07 05:36:49.874380848 [comms::dht::network_discovery::seed_strap] [Thread:125884468180672] WARN  SeedStrap: Attempt 2/3: Failed to fetch peers from seed peer 'a33694af7092d393dc21f808df': Timeout waiting for connect_rpc to a33694af7092d393dc21f808df after 10.00s. Disconnecting and continuing",
+    "network.log: 2026-12-07 05:36:49.874426765 [comms::connection_manager::peer_connection] [Thread:125884468180672] DEBUG [PeerConnection(id=0, peer_node_id=a33694af7092d393, direction=Outbound)] Disconnect requested for Outbound connection to peer 'a33694af7092d393', requester: 'SeedStrap disconnect seed on Error'",
+    "network.log: 2026-12-07 05:36:49.963963413 [comms::dht::network_discovery::seed_strap] [Thread:125884468180672] WARN  SeedStrap: Attempt 3/3: Failed to fetch peers from seed peer '979ee0a1b68a2f88725f953053': Timeout waiting for connect_rpc to 979ee0a1b68a2f88725f953053 after 10.00s. Disconnecting and continuing",
+    "network.log: 2026-12-07 05:36:49.964010842 [comms::connection_manager::peer_connection] [Thread:125884468180672] DEBUG [PeerConnection(id=3, peer_node_id=979ee0a1b68a2f88, direction=Outbound)] Disconnect requested for Outbound connection to peer '979ee0a1b68a2f88', requester: 'SeedStrap disconnect seed on Error'",
+    "network.log: 2026-12-07 05:36:49.964390640 [comms::dht::network_discovery::seed_strap] [Thread:125884468180672] INFO  SeedStrap: discover_peers_via_seeds finished. Attempted to contact: 3/3. Successfully synced from: 0. Total new peers added in this round: 0. Total duplicates processed in this round: 0. // comms",
+    "network.log: 2026-12-07 05:36:49.965252834 [comms::dht::network_discovery::seed_strap] [Thread:125884463941312] INFO  SeedStrap: Peer DB counts after seed bootstrap completion: Total peers in DB = 3, Non-seed peers in DB = 0 // comms/dht/src/network_discovery/seed_strap.rs:311",
+    "network.log: 2026-12-07 05:36:49.965318822 [comms::dht::network_discovery::seed_strap] [Thread:125884463941312] WARN  SeedStrap: Failed to communicate with any seed nodes. // comms/dht/src/network_discovery/seed_strap.rs:79",
+    "network.log: 2026-12-07 05:36:49.965358472 [comms::dht::network_discovery::seed_strap] [Thread:125884463941312] DEBUG SeedStrap: Round info at completion - new_peers: 0, duplicate_peers: 0, succeeded: 0, sync_peers_contacted: 3 // comms/dht/src/network_discovery/seed_strap.rs:104",
+    "network.log: 2026-12-07 05:36:49.965385227 [comms::dht::network_discovery] [Thread:125884463941312] DEBUG Transition triggered from current state `SeedStrap` by event `DiscoveryComplete(Synced 0/3, num_new_peers = 0, num_duplicate_peers = 0)` // comms/dht/src/network_discovery/state_machine.rs:333",
+    "network.log: 2026-12-07 05:36:49.965434289 [comms::dht::network_discovery] [Thread:125884463941312] WARN  SeedStrap round was not successful. Waiting before next attempt. // comms/dht/src/network_discovery/state_machine.rs:361",
+    "network.log: 2026-12-07 05:37:39.780352515 [p2p::services::liveness] [Thread:125884468180672] DEBUG Adding seed peers to ping round as there are no other connected broadcast peers available // base_layer/p2p/src/services/liveness/service.rs:370",
+    "network.log: 2026-12-07 05:38:09.780586767 [p2p::services::liveness] [Thread:125884463941312] DEBUG Adding seed peers to ping round as there are no other connected broadcast peers available // base_layer/p2p/src/services/liveness/service.rs:370",
+    "network.log: 2026-12-07 05:38:39.779917814 [p2p::services::liveness] [Thread:125884468180672] DEBUG Adding seed peers to ping round as there are no other connected broadcast peers available // base_layer/p2p/src/services/liveness/service.rs:370",
+    "network.log: 2026-12-07 05:39:09.780339421 [p2p::services::liveness] [Thread:125884470294208] DEBUG Adding seed peers to ping round as there are no other connected broadcast peers available // base_layer/p2p/src/services/liveness/service.rs:370",
+    "network.log: 2026-12-07 05:39:39.779550746 [p2p::services::liveness] [Thread:125884480849600] DEBUG Adding seed peers to ping round as there are no other connected broadcast peers available // base_layer/p2p/src/services/liveness/service.rs:370"
+   ]
+  }
+ ],
+ "teardown": "no agc-addr-* object left"
+}

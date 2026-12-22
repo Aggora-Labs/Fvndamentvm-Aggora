@@ -1,0 +1,22 @@
+[package]
+name = "agc-plonk-vectors"
+version = "0.1.0"
+edition = "2021"
+description = "Story 14.4: the test vectors of circuits/plonk. Every hash, root, nullifier, digest and demurrage value the Go tests use is computed HERE, from the poseidon2 crate (Story 14.3) and reference/phase1-math; Go computes none of it."
+publish = false
+
+[dependencies]
+# The one copy of the note hash and the one copy of the consensus arithmetic.
+agc-poseidon2 = { path = "../../../poseidon2" }
+phase1-math = { path = "../../../reference/phase1-math" }
+# Exact big integers for values beyond u128 (2^128, the field modulus). Already in the lock of every ark-ff user.
+num-bigint = { version = "=0.4.6", default-features = false }
+# Story 17.26: the k table's committed sha256 is checked before its root is computed.
+sha2 = "=0.10.9"
+
+# Standalone, as poseidon2/, proof-codec/ and the wallet are: never part of the node workspace (the epic's rule: no Go and no vector tool in node/).
+[workspace]
+
+[profile.release]
+opt-level = 2
+overflow-checks = true

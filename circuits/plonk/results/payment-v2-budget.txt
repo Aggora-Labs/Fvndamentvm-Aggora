@@ -1,0 +1,21 @@
+Story 17.26a (2026-12-08) [CANDIDATE]: the new payment circuits (payment_v2, payment2_v2). NOT LIVE: no key is made from them.
+gnark v0.16.4, scs builder, BN254. Baseline 925366f51d85a738f50fdcb699422cff621d39a0 plus this story's tree.
+
+                 constraints  public  sum      domain   powers   stop rule      margin
+one input        57,872       10      57,882   65,536   65,539   sum <= 65,536    7,654
+two inputs       106,454      13      106,467  131,072  131,075  sum <= 131,072  24,605
+
+The stop rule does not fire: no new powers of tau, no commitment (Compile() refuses one), the note commitment, the note tree and every
+frozen tag unchanged.
+For comparison, results/klookup-budget.txt (today's circuits plus one lookup per input, before this story): 57,552 + 12 and 105,381 + 17.
+
+Prove time, ONE machine (8 cores, 15 GB RAM, load average about 5 at the start, so not an idle-machine figure), gnark's Prove alone with a
+THROWAWAY setup (gnark test/unsafekzg: not the Ignition powers, the same domain), three runs each, every proof verified:
+one input    2.70  2.68  2.69 s
+two inputs   5.04  5.04  5.01 s
+
+The timing harness is not committed: the prove times above cannot be re-run from this tree.
+Dated line, 2026-12-08 (Story 24.7c, D-909): a harness is committed now, so prove times can be re-run:  go run ./cmd/agc-prove-v2 -out DIR
+(from circuits/plonk; DIR outside the repository; the same kind of throwaway setup). Its first run is payment-v2-prove.txt; the figures above are
+that earlier, uncommitted harness's and are left as written.
+Reproduce the counts:  go test ./payment_v2/ ./payment2_v2/ -run Story1726aBudgets -count=1 -v

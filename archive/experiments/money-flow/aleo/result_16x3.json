@@ -1,0 +1,18 @@
+{
+ "wallets": 16,
+ "epochs": 3,
+ "payments": 48,
+ "seconds": 6528.9,
+ "per_payment_s": 108.03,
+ "cities_touched": 16,
+ "city_sum_onchain": 174098764420,
+ "conservation": "PASS",
+ "records_match_rules": "PASS",
+ "onchain_matches_reference_rules": "PASS",
+ "negative_tests": {
+  "wrong_k": "REJECT",
+  "city_unchanged_after_wrong_k": true,
+  "honest": "ACCEPT",
+  "double_spend": "REJECT"
+ }
+}

@@ -1,0 +1,12 @@
+story=18.20 criterion=4
+commit=04c28275eafe1b7304ed17b2a804ed3e767570bf
+tree_dirty=0
+date_utc=2026-12-10T22:35:13Z
+machine=Linux 7.0.0-38-generic x86_64
+cpu=Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz
+go=go version go1.26.8 linux/amd64
+patch_sha256=070a940dece3e237464e334c69bfbfb7bd5fa5358ac75c7678d5ac6ba60cd4ce
+agc_cheat_sha256=53b9ea9909606e724790cfc7074da52ffd5ae1b248761c5b1a08ffcd475a1191
+vendor_tree_repository=c12217e413b380ade5bb94c49a720c7398c170f3bcb95f4e4d08533301c4d92f
+vendor_tree_patched_copy=dc3727eef8cb043e4fc06ca42f22edceb8f78d6c9e68c8df258540349f2daa93
+keys=~/.agc-plonk

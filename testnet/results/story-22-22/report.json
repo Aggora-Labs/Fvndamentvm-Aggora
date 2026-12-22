@@ -1,0 +1,139 @@
+{
+  "blocks": {
+    "baseline_all_relay_at_once": 0.10000000000000005,
+    "baseline_chance": 0.1,
+    "control_oracle": 1.0,
+    "control_shuffled_origins": 0.0976,
+    "false_attributions": 0,
+    "heard": 30,
+    "heard_but_not_in_truth": 0,
+    "items": 30,
+    "median_lead_of_first_over_second_ns": 133086365,
+    "median_origin_behind_first_ns": 0,
+    "median_senders_per_item": 10,
+    "named_by_node": [
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3
+    ],
+    "origin_never_delivered": 0,
+    "right": 30,
+    "share_right": 1.0,
+    "true_origins_by_node": [
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3
+    ],
+    "unheard": 0
+  },
+  "does_not_show": [
+    "one machine, loopback: the nodes' latencies differ by almost nothing, so first-seen mostly measures local scheduling, not a network (Story 20.7's address mode with tc netem is the next step and was not run)",
+    "the spy holds one connection to EVERY node; a real adversary reaches only some fraction of a real network",
+    "the result is for the relay policy named below; Story 22.19's relay change may move it",
+    "the pool is polled through method 6 only; the method 7 and method 9 probes of DW-1401 and DW-1400 were not run",
+    "[CANDIDATE]: nothing here is external review, and nothing clears I-9"
+  ],
+  "estimator": "first-seen: the node whose delivery arrived first",
+  "label": "[CANDIDATE]",
+  "nodes": 10,
+  "payments": {
+    "baseline_all_relay_at_once": 0.09999999999999978,
+    "baseline_chance": 0.1,
+    "control_oracle": 1.0,
+    "control_shuffled_origins": 0.09959166666666666,
+    "false_attributions": 1,
+    "heard": 120,
+    "heard_but_not_in_truth": 0,
+    "items": 120,
+    "median_lead_of_first_over_second_ns": 55971772,
+    "median_origin_behind_first_ns": 0,
+    "median_senders_per_item": 10,
+    "named_by_node": [
+      12,
+      11,
+      12,
+      12,
+      12,
+      12,
+      12,
+      13,
+      12,
+      12
+    ],
+    "origin_never_delivered": 0,
+    "right": 119,
+    "share_right": 0.9916666666666667,
+    "true_origins_by_node": [
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12,
+      12
+    ],
+    "unheard": 0
+  },
+  "pool_poll": {
+    "control_tip_block_ids_asked": 5376,
+    "control_tip_block_ids_the_spy_computed_itself": 5376,
+    "control_tip_block_payments_returned": 5376,
+    "errors": {},
+    "polls": 520,
+    "polls_with_an_error": 0,
+    "pool_contents_learnt": false,
+    "unmined_payment_ids_asked": 3941,
+    "unmined_payments_returned": 0
+  },
+  "relay_policy": {
+    "node_constants": {
+      "AGC_BLOCK_RELAY_SEND_DEADLINE_MS": 10000,
+      "AGC_PEER_SYNC_POLL_INTERVAL_MS": 2000,
+      "AGC_RELAY_MAX_ATTEMPTS": 3,
+      "AGC_RELAY_RETRY_DELAY_MS": 500,
+      "AGC_RELAY_RETRY_WINDOW_MS": 30000,
+      "AGC_RELAY_SEND_DEADLINE_MS": 10000
+    },
+    "policy": "flood: every admitted item and every applied tip block is offered at once to every active connection but the one it came from; no delay, no stem, no choice of peers (Story 22.19 is not built)"
+  },
+  "script": "spy",
+  "spy_standing": {
+    "answering_at_end": 10,
+    "connections_lost_by_node": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "deliveries_from_strangers": 0,
+    "log_write_failures": 0,
+    "nodes": 10,
+    "stopped_by": "stop file",
+    "t_ns": 159314093314,
+    "tip_asks_by_the_nodes": 790,
+    "what": "end"
+  }
+}

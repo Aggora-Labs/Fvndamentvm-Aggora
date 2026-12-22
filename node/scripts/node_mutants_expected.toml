@@ -1,0 +1,14 @@
+# Story 16.34 (T4, D-823): the signed expected-survivors list of `node/scripts/node_mutants.py`.
+#
+# A survivor is a mutant no test kills (a mutant caught only by a timeout is a survivor too). Each [[survivor]] below names one, with the argument that it is equivalent or harmless.
+#   module     one of: synchronizer, relay, junk, payment_check, authority_sig, sync_gate, peer_sync, ban_policy, push_slots, pow_credits, comms_limits
+#   file       the mutated file, relative to node/ (as cargo-mutants prints it)
+#   mutant     what cargo-mutants prints, WITHOUT the `file:line:col: ` prefix (lines drift): `replace < with <= in <fn>`
+#   count      how many identical mutants of that text there are in the file (default 1)
+#   reason     one line: why it is equivalent or harmless
+#   signed_by  and date: ONLY Heiko, in a sitting between loop runs, fills these. An entry without them is an UNSIGNED proposal: it counts as a survivor and the night is red.
+# A listed survivor a test now kills turns the night red ("stale"): delete the entry.
+# The dev may PROPOSE entries; never sign one.
+#
+# Story 20.21 (D-834): the six peer-defence modules (sync_gate, peer_sync, ban_policy, push_slots, pow_credits, comms_limits) have NO entries: their first run is OWED (the no-test
+# window of 2026-12-09; an internal planning record (not published)). Every survivor that run shows is closed by a killing test or proposed here UNSIGNED, with a written reason; only Heiko signs.

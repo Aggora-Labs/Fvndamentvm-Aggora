@@ -1,0 +1,181 @@
+Story 18.20 criterion 4 (D-831): THE CHEATING PROVER. A patch to a SCRATCH COPY of the vendored gnark v0.16.4, applied by
+circuits/plonk/results/cheating-prover.sh with `patch -p1` inside <copy>/vendor/github.com/consensys/gnark. It is NEVER applied to
+circuits/plonk/vendor (PLONK_VENDOR_TREE_SHA256 in toolchain/pins.env does not move; the script checks the repository's tree before and after).
+
+What it changes (line numbers are the vendored files'):
+  constraint/bn254/solver.go  processInstruction (:397-459): an unsatisfied boolean or generic sparse constraint (:413-423), a failed hint (:437)
+                              and a failed fallback blueprint (:448) are RECORDED (AGCCheatUnsatisfied) and the solve goes on, filling L, R and O;
+                              solveGenericSparseR1C (:842, :855, :872): a wire a division by zero cannot solve is set to zero;
+                              run (:1071-1075): a wire nothing assigned is set to zero and recorded as -1, instead of "solver didn't assign...".
+  backend/plonk/bn254/prove.go computeQuotient (:711): after divideByZH (:1442, which divides pointwise and checks no remainder), the
+                              coefficients above 3(n+2) are zeroed and counted (AGCCheatDropped): for a false witness the numerator does not
+                              vanish on the domain, and this is the remainder dropped; h1, h2, h3 (:791-826) read only the first 3(n+2) anyway.
+So prove.go's solveConstraints (:416) gets a full L, R, O from a FALSE witness and the prover emits a well-formed 520 B proof (512 B on the wire).
+Every such proof must be REFUSED by the Rust verifier and by gnark's (unpatched) Verify under the pinned keys; the honest control must verify.
+`[CANDIDATE]`, test tooling only; nothing here clears I-9.
+
+diff -ruN a/backend/plonk/bn254/prove.go b/backend/plonk/bn254/prove.go
+--- a/backend/plonk/bn254/prove.go
++++ b/backend/plonk/bn254/prove.go
+@@ -14,6 +14,7 @@
+ 	"math/bits"
+ 	"runtime"
+ 	"sync"
++	"sync/atomic"
+ 	"time"
+ 
+ 	"golang.org/x/sync/errgroup"
+@@ -712,6 +713,7 @@
+ 	if err != nil {
+ 		return err
+ 	}
++	agcCheatDropRemainder(s.h, s.domain0.Cardinality) // AGC cheat: drop what the division by Z_H left above the quotient's degree
+ 
+ 	// commit to h
+ 	if err := commitToQuotient(s.h1(), s.h2(), s.h3(), s.proof, s.pk); err != nil {
+@@ -1436,6 +1438,30 @@
+ 	return g.Wait()
+ }
+ 
++// ---- AGC Story 18.20 criterion 4: THE CHEATING PROVER's quotient. Scratch copy only (circuits/plonk/results/cheating-prover.sh), never the vendored
++// tree. For an honest witness the numerator vanishes on the small domain, so divideByZH's pointwise division by X^n - 1 gives the true quotient, of at
++// most 3(n+2) coefficients, and the rest of the big domain's 4n coefficients are zero. For a FALSE witness the numerator does not vanish there: the
++// "quotient" divideByZH returns is not a polynomial quotient and has non-zero coefficients above 3(n+2). gnark's h1, h2 and h3 already read only the
++// first 3(n+2); this makes the drop explicit and counts it, so a run can show the remainder was there (forced rows) and was not (the control).
++var agcCheatDroppedCount atomic.Int64
++
++// AGCCheatDropped returns how many non-zero coefficients the last proof's quotient lost above 3(n+2).
++func AGCCheatDropped() int64 { return agcCheatDroppedCount.Load() }
++
++func agcCheatDropRemainder(h *iop.Polynomial, n uint64) {
++	c := h.Coefficients()
++	var dropped int64
++	for i := 3 * (n + 2); i < uint64(len(c)); i++ {
++		if !c[i].IsZero() {
++			dropped++
++			c[i].SetZero()
++		}
++	}
++	agcCheatDroppedCount.Store(dropped)
++}
++
++// ---- end of the AGC cheating prover's quotient
++
+ // divideByZH
+ // The input must be in LagrangeCoset.
+ // The result is in Canonical Regular. (in place using a)
+diff -ruN a/constraint/bn254/solver.go b/constraint/bn254/solver.go
+--- a/constraint/bn254/solver.go
++++ b/constraint/bn254/solver.go
+@@ -71,6 +71,38 @@
+ 	"github.com/consensys/gnark/std/math/bits.nBits":                        (*solver).solveBitsNBits,
+ }
+ 
++// ---- AGC Story 18.20 criterion 4: THE CHEATING SOLVER. This exists ONLY in a scratch copy made by circuits/plonk/results/cheating-prover.sh, never in
++// the vendored tree (PLONK_VENDOR_TREE_SHA256 does not move). A false witness does not stop the solver: each unsatisfied constraint is RECORDED here
++// and the solver goes on, filling L, R and O with the values it has, so the prover can be fed a false witness end to end. A wire a failed
++// constraint could not solve (a division by zero) is set to zero.
++var (
++	agcCheatMu sync.Mutex
++	// AGCCheatUnsatisfied: the constraint ids the last solve found unsatisfied, in the order seen (-1: a wire nothing assigned, set to zero).
++	AGCCheatUnsatisfied []int
++)
++
++func agcCheatRecord(cID int) {
++	agcCheatMu.Lock()
++	AGCCheatUnsatisfied = append(AGCCheatUnsatisfied, cID)
++	agcCheatMu.Unlock()
++}
++
++// AGCCheatReset clears the record before a solve.
++func AGCCheatReset() {
++	agcCheatMu.Lock()
++	AGCCheatUnsatisfied = nil
++	agcCheatMu.Unlock()
++}
++
++// AGCCheatRecorded returns a copy of the record of the last solve.
++func AGCCheatRecorded() []int {
++	agcCheatMu.Lock()
++	defer agcCheatMu.Unlock()
++	return append([]int(nil), AGCCheatUnsatisfied...)
++}
++
++// ---- end of the AGC cheating solver's record
++
+ func newSolver(cs *system, witness fr.Vector, opts ...csolver.Option) (*solver, error) {
+ 	// parse options
+ 	opt, err := csolver.NewConfig(opts...)
+@@ -411,13 +443,13 @@
+ 			return nil
+ 		case *constraint.BlueprintSparseR1CBool[constraint.U64]:
+ 			if err := s.solveSparseR1CBool(calldata); err != nil {
+-				return s.wrapErrWithDebugInfo(cID, err)
++				agcCheatRecord(int(cID)) // AGC cheat: record and go on (was: return s.wrapErrWithDebugInfo(cID, err))
+ 			}
+ 			s.setSparseLRO(cID, calldata[0], calldata[0], 0)
+ 			return nil
+ 		case *constraint.BlueprintGenericSparseR1C[constraint.U64]:
+ 			if err := s.solveGenericSparseR1C(calldata); err != nil {
+-				return s.wrapErrWithDebugInfo(cID, err)
++				agcCheatRecord(int(cID)) // AGC cheat: record and go on (was: return s.wrapErrWithDebugInfo(cID, err))
+ 			}
+ 			s.setSparseLRO(cID, calldata[0], calldata[1], calldata[2])
+ 			return nil
+@@ -435,7 +467,10 @@
+ 	}
+ 
+ 	if _, ok := blueprint.(*constraint.BlueprintGenericHint); ok {
+-		return s.solveGenericHint(calldata, scratch)
++		if err := s.solveGenericHint(calldata, scratch); err != nil {
++			agcCheatRecord(int(cID)) // AGC cheat: record and go on (was: return the hint's error)
++		}
++		return nil
+ 	}
+ 
+ 	// fall back to the generic BlueprintSolvable interface; for SCS blueprints
+@@ -446,7 +481,7 @@
+ 		return nil
+ 	}
+ 	if err := bc.Solve(s, inst); err != nil {
+-		return s.wrapErrWithDebugInfo(cID, err)
++		agcCheatRecord(int(cID)) // AGC cheat: record and go on (was: return s.wrapErrWithDebugInfo(cID, err))
+ 	}
+ 	if s.Type == constraint.SystemSparseR1CS {
+ 		if sparse, ok := blueprint.(constraint.BlueprintSparseR1C); ok {
+@@ -840,6 +875,7 @@
+ 		den := s.valueWithCoeff(qm, xb)
+ 		den.Add(&den, &s.Coefficients[ql])
+ 		if !inverseInPlace(&den) {
++			s.set(int(xa), fr.Element{}) // AGC cheat: the wire is set to zero so the solve goes on
+ 			return constraint.ErrDivideByZero
+ 		}
+ 		num := s.valueWithCoeff(qr, xb)
+@@ -853,6 +889,7 @@
+ 		den := s.valueWithCoeff(qm, xa)
+ 		den.Add(&den, &s.Coefficients[qr])
+ 		if !inverseInPlace(&den) {
++			s.set(int(xb), fr.Element{}) // AGC cheat: the wire is set to zero so the solve goes on
+ 			return constraint.ErrDivideByZero
+ 		}
+ 		num := s.valueWithCoeff(ql, xa)
+@@ -870,6 +907,7 @@
+ 		o.Add(&o, &l).Add(&o, &r).Add(&o, &s.Coefficients[qc])
+ 		den := s.Coefficients[qo]
+ 		if !inverseInPlace(&den) {
++			s.set(int(xc), fr.Element{}) // AGC cheat: the wire is set to zero so the solve goes on
+ 			return constraint.ErrDivideByZero
+ 		}
+ 		o.Mul(&o, &den).Neg(&o)
+@@ -1070,7 +1108,10 @@
+ 
+ 	for i := range s.solved {
+ 		if !s.solved[i] {
+-			return errors.New("solver didn't assign a value to all wires")
++			// AGC cheat: a wire nothing assigned (a failed hint) is zero, recorded as -1 (was: return errors.New("solver didn't assign a value to all wires"))
++			s.values[i].SetZero()
++			s.solved[i] = true
++			agcCheatRecord(-1)
+ 		}
+ 	}
+ 	return nil

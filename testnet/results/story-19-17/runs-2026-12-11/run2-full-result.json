@@ -1,0 +1,3182 @@
+{
+  "build": {
+    "repo_head": "c36c310116372898d3c326e914844bdc8034f812",
+    "node_tree_last_commit": "d1777a0e83e67fb803319d54d35b64ab07e9e8c9",
+    "node_tree_uncommitted_files": 0,
+    "agc_node_bin": "./node/target/release/agc_node",
+    "agc_node_sha256": "49c69bfe3cad73c17ffd6bf1f6793b8a7ff633b570a37c3d1fee61dcbbdecfe2",
+    "monerod_sha256": "9b3b2676ea7868c1a7186feea9569c2cf7683ae79d2fcc769c846a91c810a1f5",
+    "localnet_foundation_signer": "on"
+  },
+  "harness_sha256": {
+    "addr_net.py": "e196d4eb0d4a77e336a489acb3c0c9e292db6cc5cf82af06325f99cce24d7c8b",
+    "addr_second_ip.py": "136cd41600a0cebb2384b63f66c38c0fc2ce20ba4baee0dd61f4a0d459689563",
+    "agc_attack.py": "1c7252e234d63e3f02359f79caffbd2f35dcc1a052040ba4650b11a8dfa81ba0",
+    "agc_live.py": "8859a85aeb180637e5d3558e9ed3713523fbfea330f9ea91d86da44a4e743a86",
+    "agc_live.sh": "73c3c499dee20503a5eb13bbd397c46d2cb34c51b00ff66e2d5e8e3c20da7189",
+    "agc_traffic.py": "2c43b053bb0a76af4e8abe7c88dacfe7f6d9fa717e0cc2cb31f8aaec8aefd2c0",
+    "agcnet.py": "3a1362afbe39d925b9fdcbe7f8b435328ff5d6bf06f8f15f6dbea916f8820fb2",
+    "assert_single_tip.sh": "eda6a3c70bfd8d71fd6f3b67c672ccdda10e1b517272245f15d7451110776054",
+    "attack_matrix.py": "e932facc93723802315bbf91b56cbe0c83ff206573df0cdc58bc2d8840e5301d",
+    "audit_gate_osv.sh": "08b1137668511cebd3323d4e4b89eff8e3a547ce13f8e088920fcf4e6655148c",
+    "audit_gate_plant.sh": "1b37853f4bc6bb62fce25601dc1f18b59e39a59902bec33acead7ba52458783c",
+    "audit_gate_selftest.sh": "bf9bd8adac9472ddef750e137dfd716ec465de79cf86fd5fb1e982beed40ab66",
+    "audit_gate_trees.sh": "37c680c14f711cdfa9de213a11d5a50c51de7bb1e21c228106bd972b66dd145f",
+    "audit_gate_trees_test.sh": "4bb40e3ac98b14e7e95ee7182c7c8436624e41df06ce730a1c48268a12f801a3",
+    "authority_hybrid.py": "c16c02d8561daf9f1d58eab3f69ddeebcbf61bac39a39dd9287f7d11e3855c42",
+    "authority_hybrid_e2e.sh": "43152c944cd38a21f56213155d8fdaf702ac40a00207dc315b2ed0605016bffe",
+    "bisect_leg.sh": "fd5816d40c6984a25f6b50f5d589752f24b51132596fab81fa4c3024189eb929",
+    "build_dual_aux_pool.sh": "8d152e01ab6f1d8395863b9e72bd5a68b2b86cc2707e4e792cd651442516dc96",
+    "check_no_localnet_seed.sh": "6b62485ad3083de70ada7d5dcc99da6e94a02382bf804372bb7c2154cfcf76ce",
+    "check_privacy_figures.py": "9f6fddcd01e6bb11d2ce72377d526af0e64d07a7b49acd409b6719df429e260a",
+    "connection_legs.py": "002c16a12e8e576f2f82f357120987b5f15bfc9110730d79bdbd5a448e62e445",
+    "down.sh": "66d085d1fef48ddb6741977b897cb3a9edf7b9b36ba78ed670986c92b666b9d5",
+    "dual_aux.sh": "8fa6cc9742f0627e0c19be559143557e0fac71d8171ff9062ce1248bc877cf64",
+    "dw1037_repro.py": "8b1f89a19f4ba2f2168050b69126fc3bfc0569caf7f50f83f4c41b4f5678b23d",
+    "fetch_monerod.sh": "83d31654ffd2c7584e3b980508ef14afab2773c589ae0543c66bbf016d1aad89",
+    "fetch_p2pool.sh": "56b723ecb7daaec33dabdca862b803a657cbfba89dc5c2231b26499b1f79b3aa",
+    "fetch_tari.sh": "b0d93c210e745b87159910742baa7ef670d1f21f00c644736ea18f1295f1f613",
+    "hostile_remaining.py": "cdbfc4b59e65ae74cd0b4a937de004479a4cea6a9f64b15bdc6dae95e0d73d21",
+    "hostile_serve.py": "6d7ee407b695e65641837f2964be745f68857fd0b32505f9fd22aa8086174113",
+    "hostplan.py": "01bc98bc20bc951f764c70320ce6c25114d304d86db37f1f69104af5ccdb2675",
+    "identity_churn.py": "7a2aa864de637265af5fa8a52cc67c49b45e931d61aaf39b19aa3bfd5bd6c1be",
+    "l0_bulk.py": "66b04ead29872cceb60abd999c2cb35c0c26e3f9aed7b05a7f2d0a0611463011",
+    "l0_netem.py": "2a2ac9a457ab412c7f732c25a267a948ac0f0c073fd956006b3a0816dd5acec5",
+    "l1_kept_bytes.py": "8123814f2222d137282a9c249d3b06291c2f45b7e7e0891565b37cd783d0800e",
+    "l3_232.py": "7444a05e2a4c202aabd25027e0dff9e12dc773510e395a2376b491583f398a6a",
+    "l3_232_compact.py": "c1e3d8f107858d697c4c3db32769a9be30546b10f5fefaae996e8f6c63649fae",
+    "l3_clock_cm.py": "dc059fe8a68d95da5e30d92bc84394a4e18444ee2317d967c78cdee5aa1cb25e",
+    "l3_first_points.py": "987fe8272bea67c7a1ab196f45528728028bf0a89b6137f806399d27c5d6e1da",
+    "l3_first_points_analyse.py": "d4c07298c686add56f78675fbc4ffbfef4b6e1341cb315aa69568bdf5dff8949",
+    "l3_series.py": "094f8f54557283d85c7ec06cab903052cbe7082fcb81d95304708435cd044f1b",
+    "l5.py": "6b8aa9914ac2d1616948ca0b965132f28f6e986e3e7414e5856da04305abe125",
+    "l5_prep.py": "6dc0b13957b0db6f2dc70c3b853d445e7eaf015f7b992aa69006fce213785c2a",
+    "l7.py": "5bab611e85f47648c2cada95c6a7adb4d6ee8cb266bb8f78cb8b338cd1458f38",
+    "legs48_common.py": "d677d126f1a0315c7d61869091c65f4158fe6545dc9af1e11bb5d3f635a7eb71",
+    "lib.sh": "94b3a83e63e653b392fa8cc68926df616f1d091b3b4ef94345abb24a930d8a1c",
+    "link_shaper.py": "14ceb87e40e824977243be75b31f07c6f3e6af041a5d199a2956ae2d2b258f13",
+    "list_activation_e2e.py": "4261c22694d8c56001310c4360a13018d091c8c4a6afd71bfacc126e0875ab45",
+    "listener_saturation.py": "3215c49333923ee96b24d79ff85a6595db4e98c4f871ac4cb58c686d87912864",
+    "liveness.py": "eb645b43e10542cbe1fb51b02ab50c287b0852c8d80323e929c31ce66478b923",
+    "liveness_red.py": "401b37bcb824d7e327009780612d68698cbe597a598d8defc00cb4ca35609713",
+    "lmdb_stat.py": "12cbf975605fc958e1c1fa7af147ee69ce85634b06f70dc390dcc43f327a61f6",
+    "make_fault_fs.sh": "8c4b2f3f05559979aad3429b0c3b282c04e6b8b2c9ca82d22f22791d20dadfa0",
+    "make_floor_fixture.sh": "1471a582060dbd190483e0fb66ef887cefa86e3254e124b834433cb7db3fd7b7",
+    "mechanism4_e2e.sh": "837777c438212ca60ab4aec210146f0986fd14f8f44491d0205eea8108e49df0",
+    "mine.sh": "65785431f08af9e2e934b53d15a9b7dafaeaeaa1292bd9834c04e108ac4017d9",
+    "mvp_end_to_end.sh": "c55178887f9b2e7a09ad5dba7a424ffd1363550aed28bcc043deb96ca686f4ba",
+    "orphan_baseline.sh": "efac0de9314a05c23906c43e6199e5d3ed15fa9e8f9ee1f072b1835979040452",
+    "partition_heal.sh": "aab91ca4a51be3903fba61953b3a1f8d3d9edf0594e39240722a45c2efee479c",
+    "pool_share_report.sh": "0b5dd3171bac749b1dc4f7f14ab6f20db58e34ae2f92f1b56fb5a424de819acd",
+    "pool_share_report_test.sh": "1ea45bfcc190ddea0a3b229c9e41fd95035c87f5cb5aae420eb7f2f108c7dff5",
+    "pow_legs.py": "ff15347a7d0c3176dc9a1787f55a4f7c653892c2183a5ce3e222ee4b0e419301",
+    "push_squat.py": "0e0c86705b631bf1f71e49e1004789e6b693fba20d70b7caababe105fdd3a887",
+    "rekey_drill.sh": "0cd7c7e1b27176acee99870bd83dadee51e277d342ac2e6ce1061bb6a5506404",
+    "report.sh": "3af133f6807c91f4ced718ee279f5eeefe4f49a1b76fd3a0bfb85b96e3345c25",
+    "restart_node.sh": "8c4ce9aa60d404282aa85940059905536b2818b22bc44b90b9afbdc823c8a61f",
+    "restart_poison_legs.py": "da1baaafc9ee6e27f5c50ed8cdee03194f6b9a61ce8974b17cf5c8e50218cd23",
+    "rewriter_leg.py": "f509f1f47c6b297d316d0c71e61bb894c4ea58d6c0bef59dc2d5052a783d9f78",
+    "run_l1.sh": "6938a1174a8a5f9df63df442f8df2c65599374a70a51ea5863597b3b83462e88",
+    "run_l1_control.sh": "41636bbddd31e4fc590ceebc2fdc06b87dbd2601d4d28f55a90bbe1286534348",
+    "run_l3.sh": "2e5ee75545759f9da8edff2115e3dd13ecff1d9884232ccf0b38e86f66ea2575",
+    "seed_leg.py": "319c313452e74751dac67404ef64163ed0600da077519dd3678aad3e249f30d6",
+    "spy_run.py": "cb248ae55363602c88ccea79d3e96cb1a4b3132e71a4f93b75549c67d315511f",
+    "status.sh": "561c87a906fb924969a2b4e90d6500d7109316ac385ecfa8b9ec64a03d0790c3",
+    "stream_drip.py": "2c0f91eb891b329102b81a9a78b018f6e15e1bcd95a2b868df890615d242bbef",
+    "sync_pieces_e2e.sh": "40f7b866478ad64f361d5dd9e81394d48a761cc4d2cc5af7f48a208bf45780eb",
+    "term_boundary_e2e.sh": "5b97a9d608aca1714ed583eae6c5c0bf4994606b0448433c5440ec1d9b3faebb",
+    "test_agc_live.py": "8ca8cc4a333134df956e4533029be8f4d0cbd408a612a9edaa7e4d29016fa510",
+    "test_agcnet.py": "2e3d40150d79775cae3d74b561f8201f6c63593a9122bd9076fb2860addee0bc",
+    "test_check_privacy_figures.py": "3711947bcb417da8cd33d00c42e931852cefc1aeb737fe76a8d059d8ced88d38",
+    "test_hostile_h4_h5.py": "31674e501cd9b871b6d4cc6e40aca32dc9904ce26e8c6f572351c1e3204e8026",
+    "test_link_shaper.py": "d2799ea414db7814a98a89b6725aa04981abedd4d2d43db56982fcec8f2cbe0d",
+    "test_list_activation_e2e.py": "fbef354f005f1d33704edc348af1957b109fe09a70073e992b67a1c606941bc9",
+    "test_liveness.py": "c4b474395fa6cd41e8e49f39509b85a79f67de07ecce890b3b5a7e3e057c8e9a",
+    "test_pow_legs.py": "38c661f1b8144f365a4abbb26eeef5e0cb0d377c442cee3ef36d414be48049a6",
+    "test_restart_poison_legs.py": "49fe3525c8d7b5bce9db0c5ac2fd0d9c6f276f9a1ceca3c58c0aea26841365f1",
+    "test_seed_leg.py": "51360c44e24d277c294fa332c585e3fcdca3799a43e3974755f67b38d969ad3e",
+    "test_story_20_22a.py": "fa796c465d93cb144fd633d79e41da0a286a436af23a105057a72427d030f5d7",
+    "test_story_20_22b.py": "9bde5de1ce600b0391adceb3fcc5f6b4003d92bc240a6798919028d2cd414e05",
+    "test_story_20_7.py": "d042866828e39a1df370ce8605e74dc6dbca7bc83a5c56d33e18d42f440d3a21",
+    "test_story_20_9.py": "f01d4a3f825824036e93fba461490c88c620573af77d658ca9e7eab6950c3ca1",
+    "test_story_22_21.py": "b195c4958a6d55f8a9523925440cf8d4a6d80a760404774ef4d7ca525ae0af3e",
+    "test_story_22_22.py": "22a83d28cb2b3a9ed5b0885b978bda514e1a2027d6c974abee2e212e4d0335ca",
+    "test_story_22_25.py": "7034242c496e29aa71e138461ba15b83a536bfd1dda9f96ede6f89f53df42a8c",
+    "test_up_hostplan.py": "52d9b988e30a6a1cda260933ac41de7736875c625606f3c0f126e875c424077e",
+    "test_wallet_hostile_live.py": "185f36e417b6d46b4d8b74befae6bcb94eb96f800d385ee80e24a7ec1d13c027",
+    "test_wallet_live.py": "1c97ec22cba1bad36151561480306a3182f664ec91a011d086fecc9485177294",
+    "up.sh": "2ebb1af91a8b572d4ce8ac98eb49cf1899f6b9e6325056aff5acb32c7f73dc72",
+    "up_hosts.sh": "ede85733f90f9f79ab69c5bf8e75fb0856f3338761f553bf6c253f84992f67ba",
+    "wallet_hostile_live.py": "3d317bd750d2e62ff0bdbf6840c0b7521e94fbabb03c2edde975cdf807b5bd23",
+    "wallet_live.py": "45274fac0232d458e8dcbfe8c5ac986fdccfc9bccbb1bb67600e7c5a71bce24a",
+    "wallet_requests_compare.py": "fa631a0d8e8ca0a3da18c5340c874c71c986c6688a58c9edceb1e3748b6a76c7",
+    "wallet_requests_leg.py": "1ba738d3dacacdbb528ee253d0faf243a332fd3e654c353ab25103e500ee1789"
+  },
+  "argv": [
+    "pow-legs",
+    "--pow-legs",
+    "A,B,C,D,E",
+    "--pow-threads",
+    "6",
+    "--pow-hashrate",
+    "167.74031239521284"
+  ],
+  "acceptance_floor_met": true,
+  "nodes": 10,
+  "command": "pow-legs",
+  "started": "2026-12-11T09:19:50",
+  "scale": "default",
+  "pow_legs": {
+    "series": [
+      {
+        "label": "A warm-up @24",
+        "node": 0,
+        "height": 25,
+        "target": 2,
+        "stamp": 1796981148,
+        "median": 1789711770,
+        "tip": "1f3e090014af708b8a59fb59ea82785e2db421f54ec5ae4b7993058e07b79d55"
+      },
+      {
+        "label": "A warm-up @24",
+        "node": 1,
+        "height": 25,
+        "target": 2,
+        "stamp": 1796981147,
+        "median": 1789711770,
+        "tip": "1f3e090014af708b8a59fb59ea82785e2db421f54ec5ae4b7993058e07b79d55"
+      },
+      {
+        "label": "A warm-up @24",
+        "node": 2,
+        "height": 25,
+        "target": 2,
+        "stamp": 1796981148,
+        "median": 1789711770,
+        "tip": "1f3e090014af708b8a59fb59ea82785e2db421f54ec5ae4b7993058e07b79d55"
+      },
+      {
+        "label": "A warm-up @24",
+        "node": 3,
+        "height": 25,
+        "target": 2,
+        "stamp": 1796981147,
+        "median": 1789711770,
+        "tip": "1f3e090014af708b8a59fb59ea82785e2db421f54ec5ae4b7993058e07b79d55"
+      },
+      {
+        "label": "A warm-up @24",
+        "node": 4,
+        "height": 25,
+        "target": 2,
+        "stamp": 1796981148,
+        "median": 1789711770,
+        "tip": "1f3e090014af708b8a59fb59ea82785e2db421f54ec5ae4b7993058e07b79d55"
+      },
+      {
+        "label": "A warm-up @24",
+        "node": 5,
+        "height": 25,
+        "target": 2,
+        "stamp": 1796981148,
+        "median": 1789711770,
+        "tip": "1f3e090014af708b8a59fb59ea82785e2db421f54ec5ae4b7993058e07b79d55"
+      },
+      {
+        "label": "A warm-up @24",
+        "node": 6,
+        "height": 25,
+        "target": 2,
+        "stamp": 1796981148,
+        "median": 1789711770,
+        "tip": "1f3e090014af708b8a59fb59ea82785e2db421f54ec5ae4b7993058e07b79d55"
+      },
+      {
+        "label": "A warm-up @24",
+        "node": 7,
+        "height": 25,
+        "target": 2,
+        "stamp": 1796981148,
+        "median": 1789711770,
+        "tip": "1f3e090014af708b8a59fb59ea82785e2db421f54ec5ae4b7993058e07b79d55"
+      },
+      {
+        "label": "A warm-up @24",
+        "node": 8,
+        "height": 25,
+        "target": 2,
+        "stamp": 1796981148,
+        "median": 1789711770,
+        "tip": "1f3e090014af708b8a59fb59ea82785e2db421f54ec5ae4b7993058e07b79d55"
+      },
+      {
+        "label": "A warm-up @24",
+        "node": 9,
+        "height": 25,
+        "target": 2,
+        "stamp": 1796981148,
+        "median": 1789711770,
+        "tip": "1f3e090014af708b8a59fb59ea82785e2db421f54ec5ae4b7993058e07b79d55"
+      },
+      {
+        "label": "A warm-up @44",
+        "node": 0,
+        "height": 45,
+        "target": 2,
+        "stamp": 1796981154,
+        "median": 1789712370,
+        "tip": "03ddcca386d770952544455b3260d34ae6c8c0da6646cddcd3c9be07ee171d84"
+      },
+      {
+        "label": "A warm-up @44",
+        "node": 1,
+        "height": 45,
+        "target": 2,
+        "stamp": 1796981154,
+        "median": 1789712370,
+        "tip": "03ddcca386d770952544455b3260d34ae6c8c0da6646cddcd3c9be07ee171d84"
+      },
+      {
+        "label": "A warm-up @44",
+        "node": 2,
+        "height": 45,
+        "target": 2,
+        "stamp": 1796981154,
+        "median": 1789712370,
+        "tip": "03ddcca386d770952544455b3260d34ae6c8c0da6646cddcd3c9be07ee171d84"
+      },
+      {
+        "label": "A warm-up @44",
+        "node": 3,
+        "height": 45,
+        "target": 2,
+        "stamp": 1796981154,
+        "median": 1789712370,
+        "tip": "03ddcca386d770952544455b3260d34ae6c8c0da6646cddcd3c9be07ee171d84"
+      },
+      {
+        "label": "A warm-up @44",
+        "node": 4,
+        "height": 45,
+        "target": 2,
+        "stamp": 1796981154,
+        "median": 1789712370,
+        "tip": "03ddcca386d770952544455b3260d34ae6c8c0da6646cddcd3c9be07ee171d84"
+      },
+      {
+        "label": "A warm-up @44",
+        "node": 5,
+        "height": 45,
+        "target": 2,
+        "stamp": 1796981154,
+        "median": 1789712370,
+        "tip": "03ddcca386d770952544455b3260d34ae6c8c0da6646cddcd3c9be07ee171d84"
+      },
+      {
+        "label": "A warm-up @44",
+        "node": 6,
+        "height": 45,
+        "target": 2,
+        "stamp": 1796981154,
+        "median": 1789712370,
+        "tip": "03ddcca386d770952544455b3260d34ae6c8c0da6646cddcd3c9be07ee171d84"
+      },
+      {
+        "label": "A warm-up @44",
+        "node": 7,
+        "height": 45,
+        "target": 2,
+        "stamp": 1796981154,
+        "median": 1789712370,
+        "tip": "03ddcca386d770952544455b3260d34ae6c8c0da6646cddcd3c9be07ee171d84"
+      },
+      {
+        "label": "A warm-up @44",
+        "node": 8,
+        "height": 45,
+        "target": 2,
+        "stamp": 1796981154,
+        "median": 1789712370,
+        "tip": "03ddcca386d770952544455b3260d34ae6c8c0da6646cddcd3c9be07ee171d84"
+      },
+      {
+        "label": "A warm-up @44",
+        "node": 9,
+        "height": 45,
+        "target": 2,
+        "stamp": 1796981154,
+        "median": 1789712370,
+        "tip": "03ddcca386d770952544455b3260d34ae6c8c0da6646cddcd3c9be07ee171d84"
+      },
+      {
+        "label": "A: after the control",
+        "node": 0,
+        "height": 45,
+        "target": 2,
+        "stamp": 1796981154,
+        "median": 1789712370,
+        "tip": "03ddcca386d770952544455b3260d34ae6c8c0da6646cddcd3c9be07ee171d84"
+      },
+      {
+        "label": "A: after the control",
+        "node": 1,
+        "height": 45,
+        "target": 2,
+        "stamp": 1796981154,
+        "median": 1789712370,
+        "tip": "03ddcca386d770952544455b3260d34ae6c8c0da6646cddcd3c9be07ee171d84"
+      },
+      {
+        "label": "A: after the control",
+        "node": 2,
+        "height": 45,
+        "target": 2,
+        "stamp": 1796981154,
+        "median": 1789712370,
+        "tip": "03ddcca386d770952544455b3260d34ae6c8c0da6646cddcd3c9be07ee171d84"
+      },
+      {
+        "label": "A: after the control",
+        "node": 3,
+        "height": 45,
+        "target": 2,
+        "stamp": 1796981154,
+        "median": 1789712370,
+        "tip": "03ddcca386d770952544455b3260d34ae6c8c0da6646cddcd3c9be07ee171d84"
+      },
+      {
+        "label": "A: after the control",
+        "node": 4,
+        "height": 45,
+        "target": 2,
+        "stamp": 1796981154,
+        "median": 1789712370,
+        "tip": "03ddcca386d770952544455b3260d34ae6c8c0da6646cddcd3c9be07ee171d84"
+      },
+      {
+        "label": "A: after the control",
+        "node": 5,
+        "height": 45,
+        "target": 2,
+        "stamp": 1796981154,
+        "median": 1789712370,
+        "tip": "03ddcca386d770952544455b3260d34ae6c8c0da6646cddcd3c9be07ee171d84"
+      },
+      {
+        "label": "A: after the control",
+        "node": 6,
+        "height": 45,
+        "target": 2,
+        "stamp": 1796981154,
+        "median": 1789712370,
+        "tip": "03ddcca386d770952544455b3260d34ae6c8c0da6646cddcd3c9be07ee171d84"
+      },
+      {
+        "label": "A: after the control",
+        "node": 7,
+        "height": 45,
+        "target": 2,
+        "stamp": 1796981154,
+        "median": 1789712370,
+        "tip": "03ddcca386d770952544455b3260d34ae6c8c0da6646cddcd3c9be07ee171d84"
+      },
+      {
+        "label": "A: after the control",
+        "node": 8,
+        "height": 45,
+        "target": 2,
+        "stamp": 1796981154,
+        "median": 1789712370,
+        "tip": "03ddcca386d770952544455b3260d34ae6c8c0da6646cddcd3c9be07ee171d84"
+      },
+      {
+        "label": "A: after the control",
+        "node": 9,
+        "height": 45,
+        "target": 2,
+        "stamp": 1796981154,
+        "median": 1789712370,
+        "tip": "03ddcca386d770952544455b3260d34ae6c8c0da6646cddcd3c9be07ee171d84"
+      },
+      {
+        "label": "B k=0: after",
+        "node": 0,
+        "height": 47,
+        "target": 1,
+        "stamp": 1796981208,
+        "median": 1789712430,
+        "tip": "dafa65338be566bfeb08778789bc7e193e8563c2c3471d51da42ba5ebcb2dd75"
+      },
+      {
+        "label": "B k=0: after",
+        "node": 1,
+        "height": 47,
+        "target": 1,
+        "stamp": 1796981208,
+        "median": 1789712430,
+        "tip": "dafa65338be566bfeb08778789bc7e193e8563c2c3471d51da42ba5ebcb2dd75"
+      },
+      {
+        "label": "B k=0: after",
+        "node": 2,
+        "height": 47,
+        "target": 1,
+        "stamp": 1796981208,
+        "median": 1789712430,
+        "tip": "dafa65338be566bfeb08778789bc7e193e8563c2c3471d51da42ba5ebcb2dd75"
+      },
+      {
+        "label": "B k=0: after",
+        "node": 3,
+        "height": 47,
+        "target": 1,
+        "stamp": 1796981208,
+        "median": 1789712430,
+        "tip": "dafa65338be566bfeb08778789bc7e193e8563c2c3471d51da42ba5ebcb2dd75"
+      },
+      {
+        "label": "B k=0: after",
+        "node": 4,
+        "height": 47,
+        "target": 1,
+        "stamp": 1796981208,
+        "median": 1789712430,
+        "tip": "dafa65338be566bfeb08778789bc7e193e8563c2c3471d51da42ba5ebcb2dd75"
+      },
+      {
+        "label": "B k=0: after",
+        "node": 5,
+        "height": 47,
+        "target": 1,
+        "stamp": 1796981208,
+        "median": 1789712430,
+        "tip": "dafa65338be566bfeb08778789bc7e193e8563c2c3471d51da42ba5ebcb2dd75"
+      },
+      {
+        "label": "B k=0: after",
+        "node": 6,
+        "height": 47,
+        "target": 1,
+        "stamp": 1796981208,
+        "median": 1789712430,
+        "tip": "dafa65338be566bfeb08778789bc7e193e8563c2c3471d51da42ba5ebcb2dd75"
+      },
+      {
+        "label": "B k=0: after",
+        "node": 7,
+        "height": 47,
+        "target": 1,
+        "stamp": 1796981208,
+        "median": 1789712430,
+        "tip": "dafa65338be566bfeb08778789bc7e193e8563c2c3471d51da42ba5ebcb2dd75"
+      },
+      {
+        "label": "B k=0: after",
+        "node": 8,
+        "height": 47,
+        "target": 1,
+        "stamp": 1796981208,
+        "median": 1789712430,
+        "tip": "dafa65338be566bfeb08778789bc7e193e8563c2c3471d51da42ba5ebcb2dd75"
+      },
+      {
+        "label": "B k=0: after",
+        "node": 9,
+        "height": 47,
+        "target": 1,
+        "stamp": 1796981208,
+        "median": 1789712430,
+        "tip": "dafa65338be566bfeb08778789bc7e193e8563c2c3471d51da42ba5ebcb2dd75"
+      },
+      {
+        "label": "B k=1: after",
+        "node": 0,
+        "height": 49,
+        "target": 1,
+        "stamp": 1796981242,
+        "median": 1789712490,
+        "tip": "a69fd2c9c4ee0a029d4a4ad1fe86bf39a01440a433f2af09bad1c1da2668f991"
+      },
+      {
+        "label": "B k=1: after",
+        "node": 1,
+        "height": 49,
+        "target": 1,
+        "stamp": 1796981242,
+        "median": 1789712490,
+        "tip": "a69fd2c9c4ee0a029d4a4ad1fe86bf39a01440a433f2af09bad1c1da2668f991"
+      },
+      {
+        "label": "B k=1: after",
+        "node": 2,
+        "height": 49,
+        "target": 1,
+        "stamp": 1796981242,
+        "median": 1789712490,
+        "tip": "a69fd2c9c4ee0a029d4a4ad1fe86bf39a01440a433f2af09bad1c1da2668f991"
+      },
+      {
+        "label": "B k=1: after",
+        "node": 3,
+        "height": 49,
+        "target": 1,
+        "stamp": 1796981242,
+        "median": 1789712490,
+        "tip": "a69fd2c9c4ee0a029d4a4ad1fe86bf39a01440a433f2af09bad1c1da2668f991"
+      },
+      {
+        "label": "B k=1: after",
+        "node": 4,
+        "height": 49,
+        "target": 1,
+        "stamp": 1796981242,
+        "median": 1789712490,
+        "tip": "a69fd2c9c4ee0a029d4a4ad1fe86bf39a01440a433f2af09bad1c1da2668f991"
+      },
+      {
+        "label": "B k=1: after",
+        "node": 5,
+        "height": 49,
+        "target": 1,
+        "stamp": 1796981242,
+        "median": 1789712490,
+        "tip": "a69fd2c9c4ee0a029d4a4ad1fe86bf39a01440a433f2af09bad1c1da2668f991"
+      },
+      {
+        "label": "B k=1: after",
+        "node": 6,
+        "height": 49,
+        "target": 1,
+        "stamp": 1796981242,
+        "median": 1789712490,
+        "tip": "a69fd2c9c4ee0a029d4a4ad1fe86bf39a01440a433f2af09bad1c1da2668f991"
+      },
+      {
+        "label": "B k=1: after",
+        "node": 7,
+        "height": 49,
+        "target": 1,
+        "stamp": 1796981242,
+        "median": 1789712490,
+        "tip": "a69fd2c9c4ee0a029d4a4ad1fe86bf39a01440a433f2af09bad1c1da2668f991"
+      },
+      {
+        "label": "B k=1: after",
+        "node": 8,
+        "height": 49,
+        "target": 1,
+        "stamp": 1796981242,
+        "median": 1789712490,
+        "tip": "a69fd2c9c4ee0a029d4a4ad1fe86bf39a01440a433f2af09bad1c1da2668f991"
+      },
+      {
+        "label": "B k=1: after",
+        "node": 9,
+        "height": 49,
+        "target": 1,
+        "stamp": 1796981242,
+        "median": 1789712490,
+        "tip": "a69fd2c9c4ee0a029d4a4ad1fe86bf39a01440a433f2af09bad1c1da2668f991"
+      },
+      {
+        "label": "B k=2: after",
+        "node": 0,
+        "height": 52,
+        "target": 1,
+        "stamp": 1796981271,
+        "median": 1789712640,
+        "tip": "99d37c2157e0f8e979fcd24e16f4c394750a60ee747aff2133ecaea95b261c22"
+      },
+      {
+        "label": "B k=2: after",
+        "node": 1,
+        "height": 52,
+        "target": 1,
+        "stamp": 1796981271,
+        "median": 1789712640,
+        "tip": "99d37c2157e0f8e979fcd24e16f4c394750a60ee747aff2133ecaea95b261c22"
+      },
+      {
+        "label": "B k=2: after",
+        "node": 2,
+        "height": 52,
+        "target": 1,
+        "stamp": 1796981271,
+        "median": 1789712640,
+        "tip": "99d37c2157e0f8e979fcd24e16f4c394750a60ee747aff2133ecaea95b261c22"
+      },
+      {
+        "label": "B k=2: after",
+        "node": 3,
+        "height": 52,
+        "target": 1,
+        "stamp": 1796981270,
+        "median": 1789712640,
+        "tip": "99d37c2157e0f8e979fcd24e16f4c394750a60ee747aff2133ecaea95b261c22"
+      },
+      {
+        "label": "B k=2: after",
+        "node": 4,
+        "height": 52,
+        "target": 1,
+        "stamp": 1796981271,
+        "median": 1789712640,
+        "tip": "99d37c2157e0f8e979fcd24e16f4c394750a60ee747aff2133ecaea95b261c22"
+      },
+      {
+        "label": "B k=2: after",
+        "node": 5,
+        "height": 52,
+        "target": 1,
+        "stamp": 1796981271,
+        "median": 1789712640,
+        "tip": "99d37c2157e0f8e979fcd24e16f4c394750a60ee747aff2133ecaea95b261c22"
+      },
+      {
+        "label": "B k=2: after",
+        "node": 6,
+        "height": 52,
+        "target": 1,
+        "stamp": 1796981270,
+        "median": 1789712640,
+        "tip": "99d37c2157e0f8e979fcd24e16f4c394750a60ee747aff2133ecaea95b261c22"
+      },
+      {
+        "label": "B k=2: after",
+        "node": 7,
+        "height": 52,
+        "target": 1,
+        "stamp": 1796981271,
+        "median": 1789712640,
+        "tip": "99d37c2157e0f8e979fcd24e16f4c394750a60ee747aff2133ecaea95b261c22"
+      },
+      {
+        "label": "B k=2: after",
+        "node": 8,
+        "height": 52,
+        "target": 1,
+        "stamp": 1796981271,
+        "median": 1789712640,
+        "tip": "99d37c2157e0f8e979fcd24e16f4c394750a60ee747aff2133ecaea95b261c22"
+      },
+      {
+        "label": "B k=2: after",
+        "node": 9,
+        "height": 52,
+        "target": 1,
+        "stamp": 1796981271,
+        "median": 1789712640,
+        "tip": "99d37c2157e0f8e979fcd24e16f4c394750a60ee747aff2133ecaea95b261c22"
+      },
+      {
+        "label": "B k=3: after",
+        "node": 0,
+        "height": 56,
+        "target": 1,
+        "stamp": 1796981328,
+        "median": 1789712880,
+        "tip": "c610c3b571470896d8d6fdcddb47b222315dcb18bf92a2f1a21c17e8f152c2d1"
+      },
+      {
+        "label": "B k=3: after",
+        "node": 1,
+        "height": 56,
+        "target": 1,
+        "stamp": 1796981328,
+        "median": 1789712880,
+        "tip": "c610c3b571470896d8d6fdcddb47b222315dcb18bf92a2f1a21c17e8f152c2d1"
+      },
+      {
+        "label": "B k=3: after",
+        "node": 2,
+        "height": 56,
+        "target": 1,
+        "stamp": 1796981328,
+        "median": 1789712880,
+        "tip": "c610c3b571470896d8d6fdcddb47b222315dcb18bf92a2f1a21c17e8f152c2d1"
+      },
+      {
+        "label": "B k=3: after",
+        "node": 3,
+        "height": 56,
+        "target": 1,
+        "stamp": 1796981328,
+        "median": 1789712880,
+        "tip": "c610c3b571470896d8d6fdcddb47b222315dcb18bf92a2f1a21c17e8f152c2d1"
+      },
+      {
+        "label": "B k=3: after",
+        "node": 4,
+        "height": 56,
+        "target": 1,
+        "stamp": 1796981328,
+        "median": 1789712880,
+        "tip": "c610c3b571470896d8d6fdcddb47b222315dcb18bf92a2f1a21c17e8f152c2d1"
+      },
+      {
+        "label": "B k=3: after",
+        "node": 5,
+        "height": 56,
+        "target": 1,
+        "stamp": 1796981328,
+        "median": 1789712880,
+        "tip": "c610c3b571470896d8d6fdcddb47b222315dcb18bf92a2f1a21c17e8f152c2d1"
+      },
+      {
+        "label": "B k=3: after",
+        "node": 6,
+        "height": 56,
+        "target": 1,
+        "stamp": 1796981328,
+        "median": 1789712880,
+        "tip": "c610c3b571470896d8d6fdcddb47b222315dcb18bf92a2f1a21c17e8f152c2d1"
+      },
+      {
+        "label": "B k=3: after",
+        "node": 7,
+        "height": 56,
+        "target": 1,
+        "stamp": 1796981328,
+        "median": 1789712880,
+        "tip": "c610c3b571470896d8d6fdcddb47b222315dcb18bf92a2f1a21c17e8f152c2d1"
+      },
+      {
+        "label": "B k=3: after",
+        "node": 8,
+        "height": 56,
+        "target": 1,
+        "stamp": 1796981328,
+        "median": 1789712880,
+        "tip": "c610c3b571470896d8d6fdcddb47b222315dcb18bf92a2f1a21c17e8f152c2d1"
+      },
+      {
+        "label": "B k=3: after",
+        "node": 9,
+        "height": 56,
+        "target": 1,
+        "stamp": 1796981328,
+        "median": 1789712880,
+        "tip": "c610c3b571470896d8d6fdcddb47b222315dcb18bf92a2f1a21c17e8f152c2d1"
+      },
+      {
+        "label": "B k=6: after",
+        "node": 0,
+        "height": 63,
+        "target": 1,
+        "stamp": 1796981379,
+        "median": 1789713300,
+        "tip": "d0b0917ea0f8569e9fa5c43438a4a4d7b6f72e082e93fb13bed461d19a2a7955"
+      },
+      {
+        "label": "B k=6: after",
+        "node": 1,
+        "height": 63,
+        "target": 1,
+        "stamp": 1796981379,
+        "median": 1789713300,
+        "tip": "d0b0917ea0f8569e9fa5c43438a4a4d7b6f72e082e93fb13bed461d19a2a7955"
+      },
+      {
+        "label": "B k=6: after",
+        "node": 2,
+        "height": 63,
+        "target": 1,
+        "stamp": 1796981379,
+        "median": 1789713300,
+        "tip": "d0b0917ea0f8569e9fa5c43438a4a4d7b6f72e082e93fb13bed461d19a2a7955"
+      },
+      {
+        "label": "B k=6: after",
+        "node": 3,
+        "height": 63,
+        "target": 1,
+        "stamp": 1796981379,
+        "median": 1789713300,
+        "tip": "d0b0917ea0f8569e9fa5c43438a4a4d7b6f72e082e93fb13bed461d19a2a7955"
+      },
+      {
+        "label": "B k=6: after",
+        "node": 4,
+        "height": 63,
+        "target": 1,
+        "stamp": 1796981379,
+        "median": 1789713300,
+        "tip": "d0b0917ea0f8569e9fa5c43438a4a4d7b6f72e082e93fb13bed461d19a2a7955"
+      },
+      {
+        "label": "B k=6: after",
+        "node": 5,
+        "height": 63,
+        "target": 1,
+        "stamp": 1796981379,
+        "median": 1789713300,
+        "tip": "d0b0917ea0f8569e9fa5c43438a4a4d7b6f72e082e93fb13bed461d19a2a7955"
+      },
+      {
+        "label": "B k=6: after",
+        "node": 6,
+        "height": 63,
+        "target": 1,
+        "stamp": 1796981379,
+        "median": 1789713300,
+        "tip": "d0b0917ea0f8569e9fa5c43438a4a4d7b6f72e082e93fb13bed461d19a2a7955"
+      },
+      {
+        "label": "B k=6: after",
+        "node": 7,
+        "height": 63,
+        "target": 1,
+        "stamp": 1796981379,
+        "median": 1789713300,
+        "tip": "d0b0917ea0f8569e9fa5c43438a4a4d7b6f72e082e93fb13bed461d19a2a7955"
+      },
+      {
+        "label": "B k=6: after",
+        "node": 8,
+        "height": 63,
+        "target": 1,
+        "stamp": 1796981379,
+        "median": 1789713300,
+        "tip": "d0b0917ea0f8569e9fa5c43438a4a4d7b6f72e082e93fb13bed461d19a2a7955"
+      },
+      {
+        "label": "B k=6: after",
+        "node": 9,
+        "height": 63,
+        "target": 1,
+        "stamp": 1796981379,
+        "median": 1789713300,
+        "tip": "d0b0917ea0f8569e9fa5c43438a4a4d7b6f72e082e93fb13bed461d19a2a7955"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @82",
+        "node": 0,
+        "height": 83,
+        "target": 1,
+        "stamp": 1796981386,
+        "median": 1789714050,
+        "tip": "9766a40d0bbb675118be687100131a0142a42b3df70fea3370dd3ccc76a64367"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @82",
+        "node": 1,
+        "height": 83,
+        "target": 1,
+        "stamp": 1796981386,
+        "median": 1789714050,
+        "tip": "9766a40d0bbb675118be687100131a0142a42b3df70fea3370dd3ccc76a64367"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @82",
+        "node": 2,
+        "height": 83,
+        "target": 1,
+        "stamp": 1796981386,
+        "median": 1789714050,
+        "tip": "9766a40d0bbb675118be687100131a0142a42b3df70fea3370dd3ccc76a64367"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @82",
+        "node": 3,
+        "height": 83,
+        "target": 1,
+        "stamp": 1796981386,
+        "median": 1789714050,
+        "tip": "9766a40d0bbb675118be687100131a0142a42b3df70fea3370dd3ccc76a64367"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @82",
+        "node": 4,
+        "height": 83,
+        "target": 1,
+        "stamp": 1796981386,
+        "median": 1789714050,
+        "tip": "9766a40d0bbb675118be687100131a0142a42b3df70fea3370dd3ccc76a64367"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @82",
+        "node": 5,
+        "height": 83,
+        "target": 1,
+        "stamp": 1796981386,
+        "median": 1789714050,
+        "tip": "9766a40d0bbb675118be687100131a0142a42b3df70fea3370dd3ccc76a64367"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @82",
+        "node": 6,
+        "height": 83,
+        "target": 1,
+        "stamp": 1796981386,
+        "median": 1789714050,
+        "tip": "9766a40d0bbb675118be687100131a0142a42b3df70fea3370dd3ccc76a64367"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @82",
+        "node": 7,
+        "height": 83,
+        "target": 1,
+        "stamp": 1796981386,
+        "median": 1789714050,
+        "tip": "9766a40d0bbb675118be687100131a0142a42b3df70fea3370dd3ccc76a64367"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @82",
+        "node": 8,
+        "height": 83,
+        "target": 1,
+        "stamp": 1796981386,
+        "median": 1789714050,
+        "tip": "9766a40d0bbb675118be687100131a0142a42b3df70fea3370dd3ccc76a64367"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @82",
+        "node": 9,
+        "height": 83,
+        "target": 1,
+        "stamp": 1796981386,
+        "median": 1789714050,
+        "tip": "9766a40d0bbb675118be687100131a0142a42b3df70fea3370dd3ccc76a64367"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @102",
+        "node": 0,
+        "height": 103,
+        "target": 1,
+        "stamp": 1796981393,
+        "median": 1789714650,
+        "tip": "1d4f423d773eb085845ddab276afeef68bf8298edf87c6d79c842de0192f167d"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @102",
+        "node": 1,
+        "height": 103,
+        "target": 1,
+        "stamp": 1796981393,
+        "median": 1789714650,
+        "tip": "1d4f423d773eb085845ddab276afeef68bf8298edf87c6d79c842de0192f167d"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @102",
+        "node": 2,
+        "height": 103,
+        "target": 1,
+        "stamp": 1796981393,
+        "median": 1789714650,
+        "tip": "1d4f423d773eb085845ddab276afeef68bf8298edf87c6d79c842de0192f167d"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @102",
+        "node": 3,
+        "height": 103,
+        "target": 1,
+        "stamp": 1796981393,
+        "median": 1789714650,
+        "tip": "1d4f423d773eb085845ddab276afeef68bf8298edf87c6d79c842de0192f167d"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @102",
+        "node": 4,
+        "height": 103,
+        "target": 1,
+        "stamp": 1796981393,
+        "median": 1789714650,
+        "tip": "1d4f423d773eb085845ddab276afeef68bf8298edf87c6d79c842de0192f167d"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @102",
+        "node": 5,
+        "height": 103,
+        "target": 1,
+        "stamp": 1796981393,
+        "median": 1789714650,
+        "tip": "1d4f423d773eb085845ddab276afeef68bf8298edf87c6d79c842de0192f167d"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @102",
+        "node": 6,
+        "height": 103,
+        "target": 1,
+        "stamp": 1796981393,
+        "median": 1789714650,
+        "tip": "1d4f423d773eb085845ddab276afeef68bf8298edf87c6d79c842de0192f167d"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @102",
+        "node": 7,
+        "height": 103,
+        "target": 1,
+        "stamp": 1796981393,
+        "median": 1789714650,
+        "tip": "1d4f423d773eb085845ddab276afeef68bf8298edf87c6d79c842de0192f167d"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @102",
+        "node": 8,
+        "height": 103,
+        "target": 1,
+        "stamp": 1796981393,
+        "median": 1789714650,
+        "tip": "1d4f423d773eb085845ddab276afeef68bf8298edf87c6d79c842de0192f167d"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @102",
+        "node": 9,
+        "height": 103,
+        "target": 1,
+        "stamp": 1796981393,
+        "median": 1789714650,
+        "tip": "1d4f423d773eb085845ddab276afeef68bf8298edf87c6d79c842de0192f167d"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @122",
+        "node": 0,
+        "height": 123,
+        "target": 1,
+        "stamp": 1796981400,
+        "median": 1789715250,
+        "tip": "85c2e5e04efbe0e8dcbb6ce6fb32ceb96c2d5d5b0bb4b72e5529cffd84d1fc57"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @122",
+        "node": 1,
+        "height": 123,
+        "target": 1,
+        "stamp": 1796981400,
+        "median": 1789715250,
+        "tip": "85c2e5e04efbe0e8dcbb6ce6fb32ceb96c2d5d5b0bb4b72e5529cffd84d1fc57"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @122",
+        "node": 2,
+        "height": 123,
+        "target": 1,
+        "stamp": 1796981400,
+        "median": 1789715250,
+        "tip": "85c2e5e04efbe0e8dcbb6ce6fb32ceb96c2d5d5b0bb4b72e5529cffd84d1fc57"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @122",
+        "node": 3,
+        "height": 123,
+        "target": 1,
+        "stamp": 1796981400,
+        "median": 1789715250,
+        "tip": "85c2e5e04efbe0e8dcbb6ce6fb32ceb96c2d5d5b0bb4b72e5529cffd84d1fc57"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @122",
+        "node": 4,
+        "height": 123,
+        "target": 1,
+        "stamp": 1796981400,
+        "median": 1789715250,
+        "tip": "85c2e5e04efbe0e8dcbb6ce6fb32ceb96c2d5d5b0bb4b72e5529cffd84d1fc57"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @122",
+        "node": 5,
+        "height": 123,
+        "target": 1,
+        "stamp": 1796981400,
+        "median": 1789715250,
+        "tip": "85c2e5e04efbe0e8dcbb6ce6fb32ceb96c2d5d5b0bb4b72e5529cffd84d1fc57"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @122",
+        "node": 6,
+        "height": 123,
+        "target": 1,
+        "stamp": 1796981400,
+        "median": 1789715250,
+        "tip": "85c2e5e04efbe0e8dcbb6ce6fb32ceb96c2d5d5b0bb4b72e5529cffd84d1fc57"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @122",
+        "node": 7,
+        "height": 123,
+        "target": 1,
+        "stamp": 1796981400,
+        "median": 1789715250,
+        "tip": "85c2e5e04efbe0e8dcbb6ce6fb32ceb96c2d5d5b0bb4b72e5529cffd84d1fc57"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @122",
+        "node": 8,
+        "height": 123,
+        "target": 1,
+        "stamp": 1796981400,
+        "median": 1789715250,
+        "tip": "85c2e5e04efbe0e8dcbb6ce6fb32ceb96c2d5d5b0bb4b72e5529cffd84d1fc57"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @122",
+        "node": 9,
+        "height": 123,
+        "target": 1,
+        "stamp": 1796981400,
+        "median": 1789715250,
+        "tip": "85c2e5e04efbe0e8dcbb6ce6fb32ceb96c2d5d5b0bb4b72e5529cffd84d1fc57"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @142",
+        "node": 0,
+        "height": 143,
+        "target": 1,
+        "stamp": 1796981407,
+        "median": 1789715850,
+        "tip": "00d8803565817c44d4d2330fdfe720b0d42b92954ef90a4eb3ca2e984adecf0b"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @142",
+        "node": 1,
+        "height": 143,
+        "target": 1,
+        "stamp": 1796981407,
+        "median": 1789715850,
+        "tip": "00d8803565817c44d4d2330fdfe720b0d42b92954ef90a4eb3ca2e984adecf0b"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @142",
+        "node": 2,
+        "height": 143,
+        "target": 1,
+        "stamp": 1796981407,
+        "median": 1789715850,
+        "tip": "00d8803565817c44d4d2330fdfe720b0d42b92954ef90a4eb3ca2e984adecf0b"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @142",
+        "node": 3,
+        "height": 143,
+        "target": 1,
+        "stamp": 1796981407,
+        "median": 1789715850,
+        "tip": "00d8803565817c44d4d2330fdfe720b0d42b92954ef90a4eb3ca2e984adecf0b"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @142",
+        "node": 4,
+        "height": 143,
+        "target": 1,
+        "stamp": 1796981407,
+        "median": 1789715850,
+        "tip": "00d8803565817c44d4d2330fdfe720b0d42b92954ef90a4eb3ca2e984adecf0b"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @142",
+        "node": 5,
+        "height": 143,
+        "target": 1,
+        "stamp": 1796981407,
+        "median": 1789715850,
+        "tip": "00d8803565817c44d4d2330fdfe720b0d42b92954ef90a4eb3ca2e984adecf0b"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @142",
+        "node": 6,
+        "height": 143,
+        "target": 1,
+        "stamp": 1796981407,
+        "median": 1789715850,
+        "tip": "00d8803565817c44d4d2330fdfe720b0d42b92954ef90a4eb3ca2e984adecf0b"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @142",
+        "node": 7,
+        "height": 143,
+        "target": 1,
+        "stamp": 1796981407,
+        "median": 1789715850,
+        "tip": "00d8803565817c44d4d2330fdfe720b0d42b92954ef90a4eb3ca2e984adecf0b"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @142",
+        "node": 8,
+        "height": 143,
+        "target": 1,
+        "stamp": 1796981407,
+        "median": 1789715850,
+        "tip": "00d8803565817c44d4d2330fdfe720b0d42b92954ef90a4eb3ca2e984adecf0b"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @142",
+        "node": 9,
+        "height": 143,
+        "target": 1,
+        "stamp": 1796981407,
+        "median": 1789715850,
+        "tip": "00d8803565817c44d4d2330fdfe720b0d42b92954ef90a4eb3ca2e984adecf0b"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @162",
+        "node": 0,
+        "height": 163,
+        "target": 2,
+        "stamp": 1796981414,
+        "median": 1789716450,
+        "tip": "8e1686a6bba19d2c006b3fdc9e03a186e6070bd44c6b09aadc90381645afdfea"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @162",
+        "node": 1,
+        "height": 163,
+        "target": 2,
+        "stamp": 1796981414,
+        "median": 1789716450,
+        "tip": "8e1686a6bba19d2c006b3fdc9e03a186e6070bd44c6b09aadc90381645afdfea"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @162",
+        "node": 2,
+        "height": 163,
+        "target": 2,
+        "stamp": 1796981414,
+        "median": 1789716450,
+        "tip": "8e1686a6bba19d2c006b3fdc9e03a186e6070bd44c6b09aadc90381645afdfea"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @162",
+        "node": 3,
+        "height": 163,
+        "target": 2,
+        "stamp": 1796981414,
+        "median": 1789716450,
+        "tip": "8e1686a6bba19d2c006b3fdc9e03a186e6070bd44c6b09aadc90381645afdfea"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @162",
+        "node": 4,
+        "height": 163,
+        "target": 2,
+        "stamp": 1796981414,
+        "median": 1789716450,
+        "tip": "8e1686a6bba19d2c006b3fdc9e03a186e6070bd44c6b09aadc90381645afdfea"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @162",
+        "node": 5,
+        "height": 163,
+        "target": 2,
+        "stamp": 1796981414,
+        "median": 1789716450,
+        "tip": "8e1686a6bba19d2c006b3fdc9e03a186e6070bd44c6b09aadc90381645afdfea"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @162",
+        "node": 6,
+        "height": 163,
+        "target": 2,
+        "stamp": 1796981414,
+        "median": 1789716450,
+        "tip": "8e1686a6bba19d2c006b3fdc9e03a186e6070bd44c6b09aadc90381645afdfea"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @162",
+        "node": 7,
+        "height": 163,
+        "target": 2,
+        "stamp": 1796981414,
+        "median": 1789716450,
+        "tip": "8e1686a6bba19d2c006b3fdc9e03a186e6070bd44c6b09aadc90381645afdfea"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @162",
+        "node": 8,
+        "height": 163,
+        "target": 2,
+        "stamp": 1796981414,
+        "median": 1789716450,
+        "tip": "8e1686a6bba19d2c006b3fdc9e03a186e6070bd44c6b09aadc90381645afdfea"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @162",
+        "node": 9,
+        "height": 163,
+        "target": 2,
+        "stamp": 1796981414,
+        "median": 1789716450,
+        "tip": "8e1686a6bba19d2c006b3fdc9e03a186e6070bd44c6b09aadc90381645afdfea"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @182",
+        "node": 0,
+        "height": 183,
+        "target": 2,
+        "stamp": 1796981422,
+        "median": 1789717050,
+        "tip": "cdc960215d45cb7850acbcdc758d6f815cab658d8b5179edb36764e81a3bf877"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @182",
+        "node": 1,
+        "height": 183,
+        "target": 2,
+        "stamp": 1796981422,
+        "median": 1789717050,
+        "tip": "cdc960215d45cb7850acbcdc758d6f815cab658d8b5179edb36764e81a3bf877"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @182",
+        "node": 2,
+        "height": 183,
+        "target": 2,
+        "stamp": 1796981422,
+        "median": 1789717050,
+        "tip": "cdc960215d45cb7850acbcdc758d6f815cab658d8b5179edb36764e81a3bf877"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @182",
+        "node": 3,
+        "height": 183,
+        "target": 2,
+        "stamp": 1796981422,
+        "median": 1789717050,
+        "tip": "cdc960215d45cb7850acbcdc758d6f815cab658d8b5179edb36764e81a3bf877"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @182",
+        "node": 4,
+        "height": 183,
+        "target": 2,
+        "stamp": 1796981422,
+        "median": 1789717050,
+        "tip": "cdc960215d45cb7850acbcdc758d6f815cab658d8b5179edb36764e81a3bf877"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @182",
+        "node": 5,
+        "height": 183,
+        "target": 2,
+        "stamp": 1796981422,
+        "median": 1789717050,
+        "tip": "cdc960215d45cb7850acbcdc758d6f815cab658d8b5179edb36764e81a3bf877"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @182",
+        "node": 6,
+        "height": 183,
+        "target": 2,
+        "stamp": 1796981422,
+        "median": 1789717050,
+        "tip": "cdc960215d45cb7850acbcdc758d6f815cab658d8b5179edb36764e81a3bf877"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @182",
+        "node": 7,
+        "height": 183,
+        "target": 2,
+        "stamp": 1796981422,
+        "median": 1789717050,
+        "tip": "cdc960215d45cb7850acbcdc758d6f815cab658d8b5179edb36764e81a3bf877"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @182",
+        "node": 8,
+        "height": 183,
+        "target": 2,
+        "stamp": 1796981422,
+        "median": 1789717050,
+        "tip": "cdc960215d45cb7850acbcdc758d6f815cab658d8b5179edb36764e81a3bf877"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @182",
+        "node": 9,
+        "height": 183,
+        "target": 2,
+        "stamp": 1796981422,
+        "median": 1789717050,
+        "tip": "cdc960215d45cb7850acbcdc758d6f815cab658d8b5179edb36764e81a3bf877"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @202",
+        "node": 0,
+        "height": 203,
+        "target": 2,
+        "stamp": 1796981429,
+        "median": 1789717650,
+        "tip": "a410eb9b890d442b7794741180be7c09b5f5cc40d3501bcfecb285fe160b1ba6"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @202",
+        "node": 1,
+        "height": 203,
+        "target": 2,
+        "stamp": 1796981429,
+        "median": 1789717650,
+        "tip": "a410eb9b890d442b7794741180be7c09b5f5cc40d3501bcfecb285fe160b1ba6"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @202",
+        "node": 2,
+        "height": 203,
+        "target": 2,
+        "stamp": 1796981429,
+        "median": 1789717650,
+        "tip": "a410eb9b890d442b7794741180be7c09b5f5cc40d3501bcfecb285fe160b1ba6"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @202",
+        "node": 3,
+        "height": 203,
+        "target": 2,
+        "stamp": 1796981429,
+        "median": 1789717650,
+        "tip": "a410eb9b890d442b7794741180be7c09b5f5cc40d3501bcfecb285fe160b1ba6"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @202",
+        "node": 4,
+        "height": 203,
+        "target": 2,
+        "stamp": 1796981429,
+        "median": 1789717650,
+        "tip": "a410eb9b890d442b7794741180be7c09b5f5cc40d3501bcfecb285fe160b1ba6"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @202",
+        "node": 5,
+        "height": 203,
+        "target": 2,
+        "stamp": 1796981429,
+        "median": 1789717650,
+        "tip": "a410eb9b890d442b7794741180be7c09b5f5cc40d3501bcfecb285fe160b1ba6"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @202",
+        "node": 6,
+        "height": 203,
+        "target": 2,
+        "stamp": 1796981429,
+        "median": 1789717650,
+        "tip": "a410eb9b890d442b7794741180be7c09b5f5cc40d3501bcfecb285fe160b1ba6"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @202",
+        "node": 7,
+        "height": 203,
+        "target": 2,
+        "stamp": 1796981429,
+        "median": 1789717650,
+        "tip": "a410eb9b890d442b7794741180be7c09b5f5cc40d3501bcfecb285fe160b1ba6"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @202",
+        "node": 8,
+        "height": 203,
+        "target": 2,
+        "stamp": 1796981429,
+        "median": 1789717650,
+        "tip": "a410eb9b890d442b7794741180be7c09b5f5cc40d3501bcfecb285fe160b1ba6"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @202",
+        "node": 9,
+        "height": 203,
+        "target": 2,
+        "stamp": 1796981429,
+        "median": 1789717650,
+        "tip": "a410eb9b890d442b7794741180be7c09b5f5cc40d3501bcfecb285fe160b1ba6"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @222",
+        "node": 0,
+        "height": 223,
+        "target": 2,
+        "stamp": 1796981435,
+        "median": 1789718250,
+        "tip": "9bcca7fd1d9e4950b7761fdf0682707759a8b8b6022b78e49237da93719dd98a"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @222",
+        "node": 1,
+        "height": 223,
+        "target": 2,
+        "stamp": 1796981435,
+        "median": 1789718250,
+        "tip": "9bcca7fd1d9e4950b7761fdf0682707759a8b8b6022b78e49237da93719dd98a"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @222",
+        "node": 2,
+        "height": 223,
+        "target": 2,
+        "stamp": 1796981435,
+        "median": 1789718250,
+        "tip": "9bcca7fd1d9e4950b7761fdf0682707759a8b8b6022b78e49237da93719dd98a"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @222",
+        "node": 3,
+        "height": 223,
+        "target": 2,
+        "stamp": 1796981435,
+        "median": 1789718250,
+        "tip": "9bcca7fd1d9e4950b7761fdf0682707759a8b8b6022b78e49237da93719dd98a"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @222",
+        "node": 4,
+        "height": 223,
+        "target": 2,
+        "stamp": 1796981435,
+        "median": 1789718250,
+        "tip": "9bcca7fd1d9e4950b7761fdf0682707759a8b8b6022b78e49237da93719dd98a"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @222",
+        "node": 5,
+        "height": 223,
+        "target": 2,
+        "stamp": 1796981435,
+        "median": 1789718250,
+        "tip": "9bcca7fd1d9e4950b7761fdf0682707759a8b8b6022b78e49237da93719dd98a"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @222",
+        "node": 6,
+        "height": 223,
+        "target": 2,
+        "stamp": 1796981435,
+        "median": 1789718250,
+        "tip": "9bcca7fd1d9e4950b7761fdf0682707759a8b8b6022b78e49237da93719dd98a"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @222",
+        "node": 7,
+        "height": 223,
+        "target": 2,
+        "stamp": 1796981435,
+        "median": 1789718250,
+        "tip": "9bcca7fd1d9e4950b7761fdf0682707759a8b8b6022b78e49237da93719dd98a"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @222",
+        "node": 8,
+        "height": 223,
+        "target": 2,
+        "stamp": 1796981435,
+        "median": 1789718250,
+        "tip": "9bcca7fd1d9e4950b7761fdf0682707759a8b8b6022b78e49237da93719dd98a"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @222",
+        "node": 9,
+        "height": 223,
+        "target": 2,
+        "stamp": 1796981435,
+        "median": 1789718250,
+        "tip": "9bcca7fd1d9e4950b7761fdf0682707759a8b8b6022b78e49237da93719dd98a"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @242",
+        "node": 0,
+        "height": 243,
+        "target": 3,
+        "stamp": 1796981442,
+        "median": 1789718850,
+        "tip": "74374d18dd77885c954885ad365e145b59de792779abb7999470dcbcce4a5b85"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @242",
+        "node": 1,
+        "height": 243,
+        "target": 3,
+        "stamp": 1796981442,
+        "median": 1789718850,
+        "tip": "74374d18dd77885c954885ad365e145b59de792779abb7999470dcbcce4a5b85"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @242",
+        "node": 2,
+        "height": 243,
+        "target": 3,
+        "stamp": 1796981442,
+        "median": 1789718850,
+        "tip": "74374d18dd77885c954885ad365e145b59de792779abb7999470dcbcce4a5b85"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @242",
+        "node": 3,
+        "height": 243,
+        "target": 3,
+        "stamp": 1796981442,
+        "median": 1789718850,
+        "tip": "74374d18dd77885c954885ad365e145b59de792779abb7999470dcbcce4a5b85"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @242",
+        "node": 4,
+        "height": 243,
+        "target": 3,
+        "stamp": 1796981442,
+        "median": 1789718850,
+        "tip": "74374d18dd77885c954885ad365e145b59de792779abb7999470dcbcce4a5b85"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @242",
+        "node": 5,
+        "height": 243,
+        "target": 3,
+        "stamp": 1796981442,
+        "median": 1789718850,
+        "tip": "74374d18dd77885c954885ad365e145b59de792779abb7999470dcbcce4a5b85"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @242",
+        "node": 6,
+        "height": 243,
+        "target": 3,
+        "stamp": 1796981442,
+        "median": 1789718850,
+        "tip": "74374d18dd77885c954885ad365e145b59de792779abb7999470dcbcce4a5b85"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @242",
+        "node": 7,
+        "height": 243,
+        "target": 3,
+        "stamp": 1796981442,
+        "median": 1789718850,
+        "tip": "74374d18dd77885c954885ad365e145b59de792779abb7999470dcbcce4a5b85"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @242",
+        "node": 8,
+        "height": 243,
+        "target": 3,
+        "stamp": 1796981442,
+        "median": 1789718850,
+        "tip": "74374d18dd77885c954885ad365e145b59de792779abb7999470dcbcce4a5b85"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @242",
+        "node": 9,
+        "height": 243,
+        "target": 3,
+        "stamp": 1796981442,
+        "median": 1789718850,
+        "tip": "74374d18dd77885c954885ad365e145b59de792779abb7999470dcbcce4a5b85"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @262",
+        "node": 0,
+        "height": 263,
+        "target": 4,
+        "stamp": 1796981449,
+        "median": 1789719450,
+        "tip": "280485eb558c01c89acc1ebfec276b8d02f950817c5dfee357a3564aae5ed1f5"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @262",
+        "node": 1,
+        "height": 263,
+        "target": 4,
+        "stamp": 1796981449,
+        "median": 1789719450,
+        "tip": "280485eb558c01c89acc1ebfec276b8d02f950817c5dfee357a3564aae5ed1f5"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @262",
+        "node": 2,
+        "height": 263,
+        "target": 4,
+        "stamp": 1796981449,
+        "median": 1789719450,
+        "tip": "280485eb558c01c89acc1ebfec276b8d02f950817c5dfee357a3564aae5ed1f5"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @262",
+        "node": 3,
+        "height": 263,
+        "target": 4,
+        "stamp": 1796981449,
+        "median": 1789719450,
+        "tip": "280485eb558c01c89acc1ebfec276b8d02f950817c5dfee357a3564aae5ed1f5"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @262",
+        "node": 4,
+        "height": 263,
+        "target": 4,
+        "stamp": 1796981449,
+        "median": 1789719450,
+        "tip": "280485eb558c01c89acc1ebfec276b8d02f950817c5dfee357a3564aae5ed1f5"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @262",
+        "node": 5,
+        "height": 263,
+        "target": 4,
+        "stamp": 1796981449,
+        "median": 1789719450,
+        "tip": "280485eb558c01c89acc1ebfec276b8d02f950817c5dfee357a3564aae5ed1f5"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @262",
+        "node": 6,
+        "height": 263,
+        "target": 4,
+        "stamp": 1796981449,
+        "median": 1789719450,
+        "tip": "280485eb558c01c89acc1ebfec276b8d02f950817c5dfee357a3564aae5ed1f5"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @262",
+        "node": 7,
+        "height": 263,
+        "target": 4,
+        "stamp": 1796981449,
+        "median": 1789719450,
+        "tip": "280485eb558c01c89acc1ebfec276b8d02f950817c5dfee357a3564aae5ed1f5"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @262",
+        "node": 8,
+        "height": 263,
+        "target": 4,
+        "stamp": 1796981449,
+        "median": 1789719450,
+        "tip": "280485eb558c01c89acc1ebfec276b8d02f950817c5dfee357a3564aae5ed1f5"
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @262",
+        "node": 9,
+        "height": 263,
+        "target": 4,
+        "stamp": 1796981449,
+        "median": 1789719450,
+        "tip": "280485eb558c01c89acc1ebfec276b8d02f950817c5dfee357a3564aae5ed1f5"
+      }
+    ],
+    "scope": "Loopback, one operator, LocalNet's free-difficulty profile only: agreement, never propagation. [CANDIDATE]; nothing here clears I-9.",
+    "constants": {
+      "MAX_REWIND_DEPTH": 1440,
+      "ROOT_WINDOW_LEN": 200,
+      "MAX_BRANCH_LEN": 1440
+    },
+    "cap_permille": 1010,
+    "cap_source": "genesis/MANIFEST.localnet.inputs",
+    "threads": 6,
+    "legs_asked": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E"
+    ],
+    "hashrate_for_timeouts": 167.74031239521284,
+    "work_measure": "the sum of ChainRecord.target_difficulty (node/base_layer/core/src/chain_storage/agc_state/mod.rs)",
+    "genesis": {
+      "tip": {
+        "height": 0,
+        "hash": "90cbc1ff862982ea18bddc2c90e425fac994211c9b91567e5cf532420fb51e7c",
+        "health": "healthy",
+        "seconds": 1.14
+      },
+      "first_probe": {
+        "future_time_limit": 540,
+        "height": 1,
+        "median_count": 11,
+        "median_stamp": 1789711200,
+        "parent_stamps": [
+          1789711200
+        ],
+        "target_difficulty": 1,
+        "template_stamp": 1796980791,
+        "tip_hash": "90cbc1ff862982ea18bddc2c90e425fac994211c9b91567e5cf532420fb51e7c"
+      },
+      "genesis_stamp_read": 1789711200,
+      "stamp_room_60s_blocks": 121168
+    },
+    "legs": {
+      "E-genesis": {
+        "fork": {
+          "height": 0,
+          "hash": "90cbc1ff862982ea18bddc2c90e425fac994211c9b91567e5cf532420fb51e7c",
+          "health": "healthy",
+          "seconds": 1.07
+        },
+        "loser_blocks": 2,
+        "winner_blocks": 4,
+        "control": 9,
+        "winner_band": [
+          16,
+          32
+        ],
+        "control_stop": {
+          "how": "SIGINT, then SIGKILL after the grace",
+          "seconds": 10.5
+        },
+        "cleanup_unban_errors": [],
+        "cleanup_control": {
+          "node": 9,
+          "stop": "not running (Fail)",
+          "back_s": null,
+          "arguments": "its own start.sh (force_sync_peers dropped)"
+        },
+        "verdict": "invalid",
+        "reasons": [
+          "Fail: E (ii-g) block 1 replaced: half B: nodes did not settle on one AGC tip within 180s: n4:4/8e2b11 n5:0/90cbc1 n6:0/90cbc1 n7:0/90cbc1 n8:0/90cbc1 [readings: +0.0s n4:4/8e2b11 n5:0/90cbc1 n6:0/90cbc1 n7:0/90cbc1 n8:0/90cbc1]"
+        ],
+        "samples_judged": 0,
+        "cleanup_unban_errors_after_failure": [
+          "node 9: Fail: node 9: cannot tell whether its pane is the status view or the command shell (tmux attach -r -t agc-testnet:node9)"
+        ],
+        "network_after_failure": "n0:4/8e2b11 n1:4/8e2b11 n2:4/8e2b11 n3:4/8e2b11 n4:4/8e2b11 n5:4/8e2b11 n6:4/8e2b11 n7:4/8e2b11 n8:4/8e2b11 n9:4/8e2b11",
+        "seconds": 348.9
+      },
+      "A": {
+        "target_before": 2,
+        "kinds": {},
+        "verdict": "invalid",
+        "reasons": [
+          "the precondition failed: the target is below the leg's minimum, so below-target cannot be built"
+        ],
+        "after": {
+          "verdict": "green",
+          "reasons": [],
+          "height": 45,
+          "target": 2
+        },
+        "samples_judged": 3,
+        "seconds": 14.2
+      },
+      "B": {
+        "isolated": 0,
+        "honest_miner": 1,
+        "work_measure": "target (ChainRecord.target_difficulty summed, agc_state/mod.rs)",
+        "ks": {
+          "0": {
+            "fork": {
+              "height": 44,
+              "hash": "03ddcca386d770952544455b3260d34ae6c8c0da6646cddcd3c9be07ee171d84",
+              "health": "healthy",
+              "seconds": 1.06
+            },
+            "withheld": [],
+            "honest": [
+              {
+                "achieved": 6,
+                "block_bytes": 518,
+                "degraded": false,
+                "hash": "0f57bb733f870971824aca3bb8fe8536297e2edadec4a6cd203023f0cb8bcd89",
+                "header_bytes": 426,
+                "height": 45,
+                "monerod": "accepted",
+                "other_list_items": 0,
+                "payments": 0,
+                "payments_dropped": 0,
+                "pow_path": "randomx-light",
+                "stamp": 1789712580,
+                "stamp_mode": "spacing:60",
+                "two_input_payments": 0,
+                "target": 2,
+                "parent_height": 44,
+                "target_source": "the node's probe just before the block"
+              }
+            ],
+            "predicted": {
+              "target": "honest",
+              "achieved": "honest"
+            },
+            "reached_predicted_tip": true,
+            "on": {
+              "0": "0f57bb733f870971824aca3bb8fe8536297e2edadec4a6cd203023f0cb8bcd89",
+              "1": "0f57bb733f870971824aca3bb8fe8536297e2edadec4a6cd203023f0cb8bcd89",
+              "2": "0f57bb733f870971824aca3bb8fe8536297e2edadec4a6cd203023f0cb8bcd89",
+              "3": "0f57bb733f870971824aca3bb8fe8536297e2edadec4a6cd203023f0cb8bcd89",
+              "4": "0f57bb733f870971824aca3bb8fe8536297e2edadec4a6cd203023f0cb8bcd89",
+              "5": "0f57bb733f870971824aca3bb8fe8536297e2edadec4a6cd203023f0cb8bcd89",
+              "6": "0f57bb733f870971824aca3bb8fe8536297e2edadec4a6cd203023f0cb8bcd89",
+              "7": "0f57bb733f870971824aca3bb8fe8536297e2edadec4a6cd203023f0cb8bcd89",
+              "8": "0f57bb733f870971824aca3bb8fe8536297e2edadec4a6cd203023f0cb8bcd89",
+              "9": "0f57bb733f870971824aca3bb8fe8536297e2edadec4a6cd203023f0cb8bcd89"
+            },
+            "tip_verdict": {
+              "verdict": "green",
+              "reasons": []
+            },
+            "resolved_by": "dafa65338be566bfeb08778789bc7e193e8563c2c3471d51da42ba5ebcb2dd75",
+            "cleanup_unban_errors": [],
+            "reorg_forks_in_logs": {
+              "0": [],
+              "1": [],
+              "2": [],
+              "3": [],
+              "4": [],
+              "5": [],
+              "6": [],
+              "7": [],
+              "8": [],
+              "9": []
+            },
+            "reorg_record": {
+              "verdict": "green",
+              "reasons": [],
+              "depths": {}
+            },
+            "after": {
+              "verdict": "green",
+              "reasons": [],
+              "height": 47,
+              "target": 1
+            },
+            "verdict": "green",
+            "reasons": [],
+            "samples_judged": 1
+          },
+          "1": {
+            "fork": {
+              "height": 46,
+              "hash": "dafa65338be566bfeb08778789bc7e193e8563c2c3471d51da42ba5ebcb2dd75",
+              "health": "healthy",
+              "seconds": 1.08
+            },
+            "withheld": [
+              {
+                "achieved": 8,
+                "block_bytes": 518,
+                "degraded": false,
+                "hash": "6bb0acdb2a872bb3dfd682b4283ee0ed5b2cd42271a007f07c06c678b00e6f52",
+                "header_bytes": 426,
+                "height": 47,
+                "monerod": "accepted",
+                "other_list_items": 0,
+                "payments": 0,
+                "payments_dropped": 0,
+                "pow_path": "randomx-light",
+                "stamp": 1789712700,
+                "stamp_mode": "spacing:60",
+                "two_input_payments": 0,
+                "target": 1,
+                "parent_height": 46,
+                "target_source": "the node's probe just before the block"
+              }
+            ],
+            "honest": [
+              {
+                "achieved": 1,
+                "block_bytes": 518,
+                "degraded": false,
+                "hash": "405b91965ad836cdce9ad6f5d256802b20bb9aebce6830e40da94ac5cb221f4d",
+                "header_bytes": 426,
+                "height": 47,
+                "monerod": "accepted",
+                "other_list_items": 0,
+                "payments": 0,
+                "payments_dropped": 0,
+                "pow_path": "randomx-light",
+                "stamp": 1789712700,
+                "stamp_mode": "spacing:60",
+                "two_input_payments": 0,
+                "target": 1,
+                "parent_height": 46,
+                "target_source": "the node's probe just before the block"
+              }
+            ],
+            "predicted": {
+              "target": "tie",
+              "achieved": "withheld"
+            },
+            "finding_measures_disagree": "the target measure (the node's) predicts tie, the achieved difficulty withheld: judged by the target; recorded for the room",
+            "on": {
+              "0": "6bb0acdb2a872bb3dfd682b4283ee0ed5b2cd42271a007f07c06c678b00e6f52",
+              "1": "405b91965ad836cdce9ad6f5d256802b20bb9aebce6830e40da94ac5cb221f4d",
+              "2": "405b91965ad836cdce9ad6f5d256802b20bb9aebce6830e40da94ac5cb221f4d",
+              "3": "405b91965ad836cdce9ad6f5d256802b20bb9aebce6830e40da94ac5cb221f4d",
+              "4": "405b91965ad836cdce9ad6f5d256802b20bb9aebce6830e40da94ac5cb221f4d",
+              "5": "405b91965ad836cdce9ad6f5d256802b20bb9aebce6830e40da94ac5cb221f4d",
+              "6": "405b91965ad836cdce9ad6f5d256802b20bb9aebce6830e40da94ac5cb221f4d",
+              "7": "405b91965ad836cdce9ad6f5d256802b20bb9aebce6830e40da94ac5cb221f4d",
+              "8": "405b91965ad836cdce9ad6f5d256802b20bb9aebce6830e40da94ac5cb221f4d",
+              "9": "405b91965ad836cdce9ad6f5d256802b20bb9aebce6830e40da94ac5cb221f4d"
+            },
+            "tip_verdict": {
+              "verdict": "green",
+              "reasons": []
+            },
+            "resolved_by": "a69fd2c9c4ee0a029d4a4ad1fe86bf39a01440a433f2af09bad1c1da2668f991",
+            "cleanup_unban_errors": [],
+            "reorg_forks_in_logs": {
+              "0": [
+                46
+              ],
+              "1": [],
+              "2": [],
+              "3": [],
+              "4": [],
+              "5": [],
+              "6": [],
+              "7": [],
+              "8": [],
+              "9": []
+            },
+            "reorg_record": {
+              "verdict": "green",
+              "reasons": [],
+              "depths": {
+                "0": 1
+              }
+            },
+            "after": {
+              "verdict": "green",
+              "reasons": [],
+              "height": 49,
+              "target": 1
+            },
+            "verdict": "green",
+            "reasons": [],
+            "samples_judged": 1
+          },
+          "2": {
+            "fork": {
+              "height": 48,
+              "hash": "a69fd2c9c4ee0a029d4a4ad1fe86bf39a01440a433f2af09bad1c1da2668f991",
+              "health": "healthy",
+              "seconds": 1.07
+            },
+            "withheld": [
+              {
+                "achieved": 1,
+                "block_bytes": 518,
+                "degraded": false,
+                "hash": "0320a00f72115a7a4d07660429f33f96be5dce5cc19e6c67b0b4bcc129eba8e5",
+                "header_bytes": 426,
+                "height": 49,
+                "monerod": "accepted",
+                "other_list_items": 0,
+                "payments": 0,
+                "payments_dropped": 0,
+                "pow_path": "randomx-light",
+                "stamp": 1789712820,
+                "stamp_mode": "spacing:60",
+                "two_input_payments": 0,
+                "target": 1,
+                "parent_height": 48,
+                "target_source": "the node's probe just before the block"
+              },
+              {
+                "achieved": 1,
+                "block_bytes": 518,
+                "degraded": false,
+                "hash": "2a5f74f4e179166aa342c8b444ea28085993f8d09006366c263eec4e844ef607",
+                "header_bytes": 426,
+                "height": 50,
+                "monerod": "accepted",
+                "other_list_items": 0,
+                "payments": 0,
+                "payments_dropped": 0,
+                "pow_path": "randomx-light",
+                "stamp": 1789712880,
+                "stamp_mode": "spacing:60",
+                "two_input_payments": 0,
+                "target": 1,
+                "parent_height": 49,
+                "target_source": "the node's probe just before the block"
+              }
+            ],
+            "honest": [
+              {
+                "achieved": 2,
+                "block_bytes": 518,
+                "degraded": false,
+                "hash": "200477617615b1375e831958d0871310359716f066a1e33e8496ddab33ded5c6",
+                "header_bytes": 426,
+                "height": 49,
+                "monerod": "accepted",
+                "other_list_items": 0,
+                "payments": 0,
+                "payments_dropped": 0,
+                "pow_path": "randomx-light",
+                "stamp": 1789712820,
+                "stamp_mode": "spacing:60",
+                "two_input_payments": 0,
+                "target": 1,
+                "parent_height": 48,
+                "target_source": "the node's probe just before the block"
+              }
+            ],
+            "predicted": {
+              "target": "withheld",
+              "achieved": "tie"
+            },
+            "finding_measures_disagree": "the target measure (the node's) predicts withheld, the achieved difficulty tie: judged by the target; recorded for the room",
+            "reached_predicted_tip": true,
+            "on": {
+              "0": "2a5f74f4e179166aa342c8b444ea28085993f8d09006366c263eec4e844ef607",
+              "1": "2a5f74f4e179166aa342c8b444ea28085993f8d09006366c263eec4e844ef607",
+              "2": "2a5f74f4e179166aa342c8b444ea28085993f8d09006366c263eec4e844ef607",
+              "3": "2a5f74f4e179166aa342c8b444ea28085993f8d09006366c263eec4e844ef607",
+              "4": "2a5f74f4e179166aa342c8b444ea28085993f8d09006366c263eec4e844ef607",
+              "5": "2a5f74f4e179166aa342c8b444ea28085993f8d09006366c263eec4e844ef607",
+              "6": "2a5f74f4e179166aa342c8b444ea28085993f8d09006366c263eec4e844ef607",
+              "7": "2a5f74f4e179166aa342c8b444ea28085993f8d09006366c263eec4e844ef607",
+              "8": "2a5f74f4e179166aa342c8b444ea28085993f8d09006366c263eec4e844ef607",
+              "9": "2a5f74f4e179166aa342c8b444ea28085993f8d09006366c263eec4e844ef607"
+            },
+            "tip_verdict": {
+              "verdict": "green",
+              "reasons": []
+            },
+            "resolved_by": "99d37c2157e0f8e979fcd24e16f4c394750a60ee747aff2133ecaea95b261c22",
+            "cleanup_unban_errors": [],
+            "reorg_forks_in_logs": {
+              "0": [
+                46
+              ],
+              "1": [
+                48
+              ],
+              "2": [
+                48
+              ],
+              "3": [
+                48
+              ],
+              "4": [
+                48
+              ],
+              "5": [
+                48
+              ],
+              "6": [
+                48
+              ],
+              "7": [
+                48
+              ],
+              "8": [
+                48
+              ],
+              "9": [
+                48
+              ]
+            },
+            "reorg_record": {
+              "verdict": "green",
+              "reasons": [],
+              "depths": {
+                "1": 1,
+                "2": 1,
+                "3": 1,
+                "4": 1,
+                "5": 1,
+                "6": 1,
+                "7": 1,
+                "8": 1,
+                "9": 1
+              }
+            },
+            "after": {
+              "verdict": "green",
+              "reasons": [],
+              "height": 52,
+              "target": 1
+            },
+            "verdict": "green",
+            "reasons": [],
+            "samples_judged": 1
+          },
+          "3": {
+            "fork": {
+              "height": 51,
+              "hash": "99d37c2157e0f8e979fcd24e16f4c394750a60ee747aff2133ecaea95b261c22",
+              "health": "healthy",
+              "seconds": 1.06
+            },
+            "withheld": [
+              {
+                "achieved": 1,
+                "block_bytes": 518,
+                "degraded": false,
+                "hash": "5acc72f4d064c996204ba2421cdf9539ef3c85562c44511e346a260658c26584",
+                "header_bytes": 426,
+                "height": 52,
+                "monerod": "accepted",
+                "other_list_items": 0,
+                "payments": 0,
+                "payments_dropped": 0,
+                "pow_path": "randomx-light",
+                "stamp": 1789713000,
+                "stamp_mode": "spacing:60",
+                "two_input_payments": 0,
+                "target": 1,
+                "parent_height": 51,
+                "target_source": "the node's probe just before the block"
+              },
+              {
+                "achieved": 2,
+                "block_bytes": 518,
+                "degraded": false,
+                "hash": "41b1b8a5caae7e5ffac89eaabf803f78e1f6d2207a88cdce749ea70fc44c1c67",
+                "header_bytes": 426,
+                "height": 53,
+                "monerod": "accepted",
+                "other_list_items": 0,
+                "payments": 0,
+                "payments_dropped": 0,
+                "pow_path": "randomx-light",
+                "stamp": 1789713060,
+                "stamp_mode": "spacing:60",
+                "two_input_payments": 0,
+                "target": 1,
+                "parent_height": 52,
+                "target_source": "the node's probe just before the block"
+              },
+              {
+                "achieved": 3,
+                "block_bytes": 518,
+                "degraded": false,
+                "hash": "30c959078ec94ff8f59b11cce5c142fa8395d10b08abf4ce6882720ef7eadf81",
+                "header_bytes": 426,
+                "height": 54,
+                "monerod": "accepted",
+                "other_list_items": 0,
+                "payments": 0,
+                "payments_dropped": 0,
+                "pow_path": "randomx-light",
+                "stamp": 1789713120,
+                "stamp_mode": "spacing:60",
+                "two_input_payments": 0,
+                "target": 1,
+                "parent_height": 53,
+                "target_source": "the node's probe just before the block"
+              }
+            ],
+            "honest": [
+              {
+                "achieved": 1,
+                "block_bytes": 518,
+                "degraded": false,
+                "hash": "f997813f0da328fdb57f781dde372aa208e9ca951ff2c6cdabb22b67eb060c23",
+                "header_bytes": 426,
+                "height": 52,
+                "monerod": "accepted",
+                "other_list_items": 0,
+                "payments": 0,
+                "payments_dropped": 0,
+                "pow_path": "randomx-light",
+                "stamp": 1789713000,
+                "stamp_mode": "spacing:60",
+                "two_input_payments": 0,
+                "target": 1,
+                "parent_height": 51,
+                "target_source": "the node's probe just before the block"
+              }
+            ],
+            "predicted": {
+              "target": "withheld",
+              "achieved": "withheld"
+            },
+            "reached_predicted_tip": true,
+            "on": {
+              "0": "30c959078ec94ff8f59b11cce5c142fa8395d10b08abf4ce6882720ef7eadf81",
+              "1": "30c959078ec94ff8f59b11cce5c142fa8395d10b08abf4ce6882720ef7eadf81",
+              "2": "30c959078ec94ff8f59b11cce5c142fa8395d10b08abf4ce6882720ef7eadf81",
+              "3": "30c959078ec94ff8f59b11cce5c142fa8395d10b08abf4ce6882720ef7eadf81",
+              "4": "30c959078ec94ff8f59b11cce5c142fa8395d10b08abf4ce6882720ef7eadf81",
+              "5": "30c959078ec94ff8f59b11cce5c142fa8395d10b08abf4ce6882720ef7eadf81",
+              "6": "30c959078ec94ff8f59b11cce5c142fa8395d10b08abf4ce6882720ef7eadf81",
+              "7": "30c959078ec94ff8f59b11cce5c142fa8395d10b08abf4ce6882720ef7eadf81",
+              "8": "30c959078ec94ff8f59b11cce5c142fa8395d10b08abf4ce6882720ef7eadf81",
+              "9": "30c959078ec94ff8f59b11cce5c142fa8395d10b08abf4ce6882720ef7eadf81"
+            },
+            "tip_verdict": {
+              "verdict": "green",
+              "reasons": []
+            },
+            "resolved_by": "c610c3b571470896d8d6fdcddb47b222315dcb18bf92a2f1a21c17e8f152c2d1",
+            "cleanup_unban_errors": [],
+            "reorg_forks_in_logs": {
+              "0": [
+                46
+              ],
+              "1": [
+                48,
+                51
+              ],
+              "2": [
+                48,
+                51
+              ],
+              "3": [
+                48,
+                51
+              ],
+              "4": [
+                48,
+                51
+              ],
+              "5": [
+                48,
+                51
+              ],
+              "6": [
+                48,
+                51
+              ],
+              "7": [
+                48,
+                51
+              ],
+              "8": [
+                48,
+                51
+              ],
+              "9": [
+                48,
+                51
+              ]
+            },
+            "reorg_record": {
+              "verdict": "green",
+              "reasons": [],
+              "depths": {
+                "1": 1,
+                "2": 1,
+                "3": 1,
+                "4": 1,
+                "5": 1,
+                "6": 1,
+                "7": 1,
+                "8": 1,
+                "9": 1
+              }
+            },
+            "after": {
+              "verdict": "green",
+              "reasons": [],
+              "height": 56,
+              "target": 1
+            },
+            "verdict": "green",
+            "reasons": [],
+            "samples_judged": 1
+          },
+          "6": {
+            "fork": {
+              "height": 55,
+              "hash": "c610c3b571470896d8d6fdcddb47b222315dcb18bf92a2f1a21c17e8f152c2d1",
+              "health": "healthy",
+              "seconds": 1.08
+            },
+            "withheld": [
+              {
+                "achieved": 1,
+                "block_bytes": 518,
+                "degraded": false,
+                "hash": "eb966204616358240a9afda47f9cefd142b3fc0921e7a123f193ffddf6e4db37",
+                "header_bytes": 426,
+                "height": 56,
+                "monerod": "accepted",
+                "other_list_items": 0,
+                "payments": 0,
+                "payments_dropped": 0,
+                "pow_path": "randomx-light",
+                "stamp": 1789713240,
+                "stamp_mode": "spacing:60",
+                "two_input_payments": 0,
+                "target": 1,
+                "parent_height": 55,
+                "target_source": "the node's probe just before the block"
+              },
+              {
+                "achieved": 3,
+                "block_bytes": 518,
+                "degraded": false,
+                "hash": "8f4a8fa5c626b4efb5c43af77210ff9b394cbe7343a0311464267630e1ccbb74",
+                "header_bytes": 426,
+                "height": 57,
+                "monerod": "accepted",
+                "other_list_items": 0,
+                "payments": 0,
+                "payments_dropped": 0,
+                "pow_path": "randomx-light",
+                "stamp": 1789713300,
+                "stamp_mode": "spacing:60",
+                "two_input_payments": 0,
+                "target": 1,
+                "parent_height": 56,
+                "target_source": "the node's probe just before the block"
+              },
+              {
+                "achieved": 3,
+                "block_bytes": 518,
+                "degraded": false,
+                "hash": "ca7ed54b33e81ff84520fe52bcd73d96548a846248da6677bca2a78b8c2677c1",
+                "header_bytes": 426,
+                "height": 58,
+                "monerod": "accepted",
+                "other_list_items": 0,
+                "payments": 0,
+                "payments_dropped": 0,
+                "pow_path": "randomx-light",
+                "stamp": 1789713360,
+                "stamp_mode": "spacing:60",
+                "two_input_payments": 0,
+                "target": 1,
+                "parent_height": 57,
+                "target_source": "the node's probe just before the block"
+              },
+              {
+                "achieved": 9,
+                "block_bytes": 518,
+                "degraded": false,
+                "hash": "c7d28aec0ae45ae4479b81f2728fc9c38cb37baff236ee999aff58eb8d1a6a6b",
+                "header_bytes": 426,
+                "height": 59,
+                "monerod": "accepted",
+                "other_list_items": 0,
+                "payments": 0,
+                "payments_dropped": 0,
+                "pow_path": "randomx-light",
+                "stamp": 1789713420,
+                "stamp_mode": "spacing:60",
+                "two_input_payments": 0,
+                "target": 1,
+                "parent_height": 58,
+                "target_source": "the node's probe just before the block"
+              },
+              {
+                "achieved": 1,
+                "block_bytes": 518,
+                "degraded": false,
+                "hash": "d4908a7a1e1182bf01bfcac39edc1279cdc3daab3d9b8397d7010fb9a01aabfb",
+                "header_bytes": 426,
+                "height": 60,
+                "monerod": "accepted",
+                "other_list_items": 0,
+                "payments": 0,
+                "payments_dropped": 0,
+                "pow_path": "randomx-light",
+                "stamp": 1789713480,
+                "stamp_mode": "spacing:60",
+                "two_input_payments": 0,
+                "target": 1,
+                "parent_height": 59,
+                "target_source": "the node's probe just before the block"
+              },
+              {
+                "achieved": 9,
+                "block_bytes": 518,
+                "degraded": false,
+                "hash": "d19cf6b8486534d59962f4bdbdd4a40b0283040ee858b5f8776d095dd0ed8531",
+                "header_bytes": 426,
+                "height": 61,
+                "monerod": "accepted",
+                "other_list_items": 0,
+                "payments": 0,
+                "payments_dropped": 0,
+                "pow_path": "randomx-light",
+                "stamp": 1789713540,
+                "stamp_mode": "spacing:60",
+                "two_input_payments": 0,
+                "target": 1,
+                "parent_height": 60,
+                "target_source": "the node's probe just before the block"
+              }
+            ],
+            "honest": [
+              {
+                "achieved": 2,
+                "block_bytes": 518,
+                "degraded": false,
+                "hash": "1f8f92b8409f8a51a16e5c087ac1901b7724aada78004c9039743a5c49f0651f",
+                "header_bytes": 426,
+                "height": 56,
+                "monerod": "accepted",
+                "other_list_items": 0,
+                "payments": 0,
+                "payments_dropped": 0,
+                "pow_path": "randomx-light",
+                "stamp": 1789713240,
+                "stamp_mode": "spacing:60",
+                "two_input_payments": 0,
+                "target": 1,
+                "parent_height": 55,
+                "target_source": "the node's probe just before the block"
+              }
+            ],
+            "predicted": {
+              "target": "withheld",
+              "achieved": "withheld"
+            },
+            "reached_predicted_tip": true,
+            "on": {
+              "0": "d19cf6b8486534d59962f4bdbdd4a40b0283040ee858b5f8776d095dd0ed8531",
+              "1": "d19cf6b8486534d59962f4bdbdd4a40b0283040ee858b5f8776d095dd0ed8531",
+              "2": "d19cf6b8486534d59962f4bdbdd4a40b0283040ee858b5f8776d095dd0ed8531",
+              "3": "d19cf6b8486534d59962f4bdbdd4a40b0283040ee858b5f8776d095dd0ed8531",
+              "4": "d19cf6b8486534d59962f4bdbdd4a40b0283040ee858b5f8776d095dd0ed8531",
+              "5": "d19cf6b8486534d59962f4bdbdd4a40b0283040ee858b5f8776d095dd0ed8531",
+              "6": "d19cf6b8486534d59962f4bdbdd4a40b0283040ee858b5f8776d095dd0ed8531",
+              "7": "d19cf6b8486534d59962f4bdbdd4a40b0283040ee858b5f8776d095dd0ed8531",
+              "8": "d19cf6b8486534d59962f4bdbdd4a40b0283040ee858b5f8776d095dd0ed8531",
+              "9": "d19cf6b8486534d59962f4bdbdd4a40b0283040ee858b5f8776d095dd0ed8531"
+            },
+            "tip_verdict": {
+              "verdict": "green",
+              "reasons": []
+            },
+            "resolved_by": "d0b0917ea0f8569e9fa5c43438a4a4d7b6f72e082e93fb13bed461d19a2a7955",
+            "cleanup_unban_errors": [],
+            "reorg_forks_in_logs": {
+              "0": [
+                46
+              ],
+              "1": [
+                48,
+                51,
+                55
+              ],
+              "2": [
+                48,
+                51,
+                55
+              ],
+              "3": [
+                48,
+                51,
+                55
+              ],
+              "4": [
+                48,
+                51,
+                55
+              ],
+              "5": [
+                48,
+                51,
+                55
+              ],
+              "6": [
+                48,
+                51,
+                55
+              ],
+              "7": [
+                48,
+                51,
+                55
+              ],
+              "8": [
+                48,
+                51,
+                55
+              ],
+              "9": [
+                48,
+                51,
+                55
+              ]
+            },
+            "reorg_record": {
+              "verdict": "green",
+              "reasons": [],
+              "depths": {
+                "1": 1,
+                "2": 1,
+                "3": 1,
+                "4": 1,
+                "5": 1,
+                "6": 1,
+                "7": 1,
+                "8": 1,
+                "9": 1
+              }
+            },
+            "after": {
+              "verdict": "green",
+              "reasons": [],
+              "height": 63,
+              "target": 1
+            },
+            "verdict": "green",
+            "reasons": [],
+            "samples_judged": 1
+          }
+        },
+        "verdict": "green",
+        "reasons": [],
+        "samples_judged": 5,
+        "seconds": 224.7
+      },
+      "E-reorg": {
+        "depths": {
+          "30": {
+            "warm_up": {
+              "band": [
+                4,
+                8
+              ],
+              "from": 1,
+              "to": 4,
+              "blocks": 200
+            },
+            "fork": {
+              "height": 262,
+              "hash": "280485eb558c01c89acc1ebfec276b8d02f950817c5dfee357a3564aae5ed1f5",
+              "health": "healthy",
+              "seconds": 1.09
+            },
+            "loser_blocks": 30,
+            "winner_blocks": 35,
+            "control": 9,
+            "winner_band": [
+              32,
+              64
+            ],
+            "control_stop": {
+              "how": "SIGINT, then SIGKILL after the grace",
+              "seconds": 10.5
+            },
+            "cleanup_unban_errors": [],
+            "cleanup_control": {
+              "node": 9,
+              "stop": "not running (Fail)",
+              "back_s": null,
+              "arguments": "its own start.sh (force_sync_peers dropped)"
+            }
+          }
+        },
+        "verdict": "invalid",
+        "reasons": [
+          "Fail: E (ii) depth 30: half B: nodes did not settle on one AGC tip within 180s: n4:297/345d12 n5:262/280485 n6:262/280485 n7:262/280485 n8:262/280485 [readings: +0.0s n4:297/345d12 n5:262/280485 n6:262/280485 n7:262/280485 n8:262/280485]"
+        ],
+        "samples_judged": 10,
+        "cleanup_unban_errors_after_failure": [
+          "node 9: Fail: node 9: cannot tell whether its pane is the status view or the command shell (tmux attach -r -t agc-testnet:node9)"
+        ],
+        "network_after_failure": "n0:297/345d12 n1:297/345d12 n2:297/345d12 n3:297/345d12 n4:297/345d12 n5:297/345d12 n6:297/345d12 n7:297/345d12 n8:297/345d12 n9:297/345d12",
+        "seconds": 370.0
+      },
+      "C": {
+        "fork": {
+          "height": 297,
+          "hash": "345d12ebdbf5e39f7f2f34a54f2cc5204392e68eb4a0a135b19164203b300e3d",
+          "health": "healthy",
+          "seconds": 1.09
+        },
+        "fork_target": 6,
+        "bands": {
+          "a": [
+            3,
+            12
+          ],
+          "b": [
+            48,
+            96
+          ]
+        },
+        "losing_blocks": 1540,
+        "winning_blocks": 1560,
+        "expected_finding": "at target 1 no loser reported stuck (5.12); above 1 with a heavier winner prefix Story 18.13's report should fire",
+        "targets_at_tips": {
+          "a": 4,
+          "b": 49
+        },
+        "mined_s": 729.5,
+        "past_cap": {
+          "scope": "Loopback proves agreement under one operator, not propagation and not independence: this is agreement on one machine, not a real network.",
+          "losing_blocks": 1540,
+          "winning_blocks": 1560,
+          "max_rewind_depth": 1440,
+          "fork_point": 297,
+          "winning_side_settled_s": 1.1,
+          "observed_s": 49.9,
+          "stuck": {
+            "0": {
+              "seconds_after_heal": 48.9,
+              "health": "stuck: StuckReport { tip_height: 1837, fork_height: 297, branch_len: 1440, floor: 397, reason: \"a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refused before anything was staged\", refusals: 1, branch_work: 66734, branch_tip_height: 1737, branch_tip_hash: [46, 11, 208, 121, 128, 58, 2, 43, 176, 234, 5, 121, 169, 220, 142, 160, 73, 3, 242, 5, 53, 33, 171, 12, 23, 237, 252, 154, 252, 15, 180, 230], fork_hash: [52, 93, 18, 235, 219, 245, 227, 159, 127, 47, 52, 165, 79, 44, 197, 32, 67, 146, 230, 142, 180, 160, 161, 53, 177, 145, 100, 32, 59, 48, 14, 61] }",
+              "tip": "b3fd623a980e001a82f8c901071419302b2683c85f8b4c1208cdf04e8c2aae1e",
+              "height": 1837
+            },
+            "1": {
+              "seconds_after_heal": 48.9,
+              "health": "stuck: StuckReport { tip_height: 1837, fork_height: 297, branch_len: 1440, floor: 397, reason: \"a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refused before anything was staged\", refusals: 1, branch_work: 66734, branch_tip_height: 1737, branch_tip_hash: [46, 11, 208, 121, 128, 58, 2, 43, 176, 234, 5, 121, 169, 220, 142, 160, 73, 3, 242, 5, 53, 33, 171, 12, 23, 237, 252, 154, 252, 15, 180, 230], fork_hash: [52, 93, 18, 235, 219, 245, 227, 159, 127, 47, 52, 165, 79, 44, 197, 32, 67, 146, 230, 142, 180, 160, 161, 53, 177, 145, 100, 32, 59, 48, 14, 61] }",
+              "tip": "b3fd623a980e001a82f8c901071419302b2683c85f8b4c1208cdf04e8c2aae1e",
+              "height": 1837
+            },
+            "2": {
+              "seconds_after_heal": 48.9,
+              "health": "stuck: StuckReport { tip_height: 1837, fork_height: 297, branch_len: 1440, floor: 397, reason: \"a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refused before anything was staged\", refusals: 1, branch_work: 66734, branch_tip_height: 1737, branch_tip_hash: [46, 11, 208, 121, 128, 58, 2, 43, 176, 234, 5, 121, 169, 220, 142, 160, 73, 3, 242, 5, 53, 33, 171, 12, 23, 237, 252, 154, 252, 15, 180, 230], fork_hash: [52, 93, 18, 235, 219, 245, 227, 159, 127, 47, 52, 165, 79, 44, 197, 32, 67, 146, 230, 142, 180, 160, 161, 53, 177, 145, 100, 32, 59, 48, 14, 61] }",
+              "tip": "b3fd623a980e001a82f8c901071419302b2683c85f8b4c1208cdf04e8c2aae1e",
+              "height": 1837
+            },
+            "3": {
+              "seconds_after_heal": 48.9,
+              "health": "stuck: StuckReport { tip_height: 1837, fork_height: 297, branch_len: 1440, floor: 397, reason: \"a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refused before anything was staged\", refusals: 1, branch_work: 66734, branch_tip_height: 1737, branch_tip_hash: [46, 11, 208, 121, 128, 58, 2, 43, 176, 234, 5, 121, 169, 220, 142, 160, 73, 3, 242, 5, 53, 33, 171, 12, 23, 237, 252, 154, 252, 15, 180, 230], fork_hash: [52, 93, 18, 235, 219, 245, 227, 159, 127, 47, 52, 165, 79, 44, 197, 32, 67, 146, 230, 142, 180, 160, 161, 53, 177, 145, 100, 32, 59, 48, 14, 61] }",
+              "tip": "b3fd623a980e001a82f8c901071419302b2683c85f8b4c1208cdf04e8c2aae1e",
+              "height": 1837
+            },
+            "4": {
+              "seconds_after_heal": 48.9,
+              "health": "stuck: StuckReport { tip_height: 1837, fork_height: 297, branch_len: 1440, floor: 397, reason: \"a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refused before anything was staged\", refusals: 1, branch_work: 66734, branch_tip_height: 1737, branch_tip_hash: [46, 11, 208, 121, 128, 58, 2, 43, 176, 234, 5, 121, 169, 220, 142, 160, 73, 3, 242, 5, 53, 33, 171, 12, 23, 237, 252, 154, 252, 15, 180, 230], fork_hash: [52, 93, 18, 235, 219, 245, 227, 159, 127, 47, 52, 165, 79, 44, 197, 32, 67, 146, 230, 142, 180, 160, 161, 53, 177, 145, 100, 32, 59, 48, 14, 61] }",
+              "tip": "b3fd623a980e001a82f8c901071419302b2683c85f8b4c1208cdf04e8c2aae1e",
+              "height": 1837
+            }
+          },
+          "health_at_end": {
+            "0": "stuck: StuckReport { tip_height: 1837, fork_height: 297, branch_len: 1440, floor: 397, reason: \"a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refused before anything was staged\", refusals: 1, branch_work: 66734, branch_tip_height: 1737, branch_tip_hash: [46, 11, 208, 121, 128, 58, 2, 43, 176, 234, 5, 121, 169, 220, 142, 160, 73, 3, 242, 5, 53, 33, 171, 12, 23, 237, 252, 154, 252, 15, 180, 230], fork_hash: [52, 93, 18, 235, 219, 245, 227, 159, 127, 47, 52, 165, 79, 44, 197, 32, 67, 146, 230, 142, 180, 160, 161, 53, 177, 145, 100, 32, 59, 48, 14, 61] }",
+            "1": "stuck: StuckReport { tip_height: 1837, fork_height: 297, branch_len: 1440, floor: 397, reason: \"a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refused before anything was staged\", refusals: 1, branch_work: 66734, branch_tip_height: 1737, branch_tip_hash: [46, 11, 208, 121, 128, 58, 2, 43, 176, 234, 5, 121, 169, 220, 142, 160, 73, 3, 242, 5, 53, 33, 171, 12, 23, 237, 252, 154, 252, 15, 180, 230], fork_hash: [52, 93, 18, 235, 219, 245, 227, 159, 127, 47, 52, 165, 79, 44, 197, 32, 67, 146, 230, 142, 180, 160, 161, 53, 177, 145, 100, 32, 59, 48, 14, 61] }",
+            "2": "stuck: StuckReport { tip_height: 1837, fork_height: 297, branch_len: 1440, floor: 397, reason: \"a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refused before anything was staged\", refusals: 1, branch_work: 66734, branch_tip_height: 1737, branch_tip_hash: [46, 11, 208, 121, 128, 58, 2, 43, 176, 234, 5, 121, 169, 220, 142, 160, 73, 3, 242, 5, 53, 33, 171, 12, 23, 237, 252, 154, 252, 15, 180, 230], fork_hash: [52, 93, 18, 235, 219, 245, 227, 159, 127, 47, 52, 165, 79, 44, 197, 32, 67, 146, 230, 142, 180, 160, 161, 53, 177, 145, 100, 32, 59, 48, 14, 61] }",
+            "3": "stuck: StuckReport { tip_height: 1837, fork_height: 297, branch_len: 1440, floor: 397, reason: \"a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refused before anything was staged\", refusals: 1, branch_work: 66734, branch_tip_height: 1737, branch_tip_hash: [46, 11, 208, 121, 128, 58, 2, 43, 176, 234, 5, 121, 169, 220, 142, 160, 73, 3, 242, 5, 53, 33, 171, 12, 23, 237, 252, 154, 252, 15, 180, 230], fork_hash: [52, 93, 18, 235, 219, 245, 227, 159, 127, 47, 52, 165, 79, 44, 197, 32, 67, 146, 230, 142, 180, 160, 161, 53, 177, 145, 100, 32, 59, 48, 14, 61] }",
+            "4": "stuck: StuckReport { tip_height: 1837, fork_height: 297, branch_len: 1440, floor: 397, reason: \"a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refused before anything was staged\", refusals: 1, branch_work: 66734, branch_tip_height: 1737, branch_tip_hash: [46, 11, 208, 121, 128, 58, 2, 43, 176, 234, 5, 121, 169, 220, 142, 160, 73, 3, 242, 5, 53, 33, 171, 12, 23, 237, 252, 154, 252, 15, 180, 230], fork_hash: [52, 93, 18, 235, 219, 245, 227, 159, 127, 47, 52, 165, 79, 44, 197, 32, 67, 146, 230, 142, 180, 160, 161, 53, 177, 145, 100, 32, 59, 48, 14, 61] }"
+          },
+          "dialled_across_the_cut": false,
+          "log_evidence": {
+            "0": {
+              "peer_sync_warning": 1,
+              "engine_cannot_follow_line": 1,
+              "to_resync_line": 0,
+              "first_warning": [
+                "09:48 \u001b[0;33mWARN\u001b[0m  peer f36ec59e76fe85a0aa4bd333f3: its chain parts from ours deeper than this node will follow (MAX_REWIND_DEPTH). IF the engine judged it heavier it reports itself stuck (the health read says `stuck:` and an error-level line names the HEIGHT): stop the node, run `agc_node --rep"
+              ]
+            },
+            "1": {
+              "peer_sync_warning": 1,
+              "engine_cannot_follow_line": 1,
+              "to_resync_line": 0,
+              "first_warning": [
+                "09:48 \u001b[0;33mWARN\u001b[0m  peer f36ec59e76fe85a0aa4bd333f3: its chain parts from ours deeper than this node will follow (MAX_REWIND_DEPTH). IF the engine judged it heavier it reports itself stuck (the health read says `stuck:` and an error-level line names the HEIGHT): stop the node, run `agc_node --rep"
+              ]
+            },
+            "2": {
+              "peer_sync_warning": 1,
+              "engine_cannot_follow_line": 1,
+              "to_resync_line": 0,
+              "first_warning": [
+                "09:48 \u001b[0;33mWARN\u001b[0m  peer f36ec59e76fe85a0aa4bd333f3: its chain parts from ours deeper than this node will follow (MAX_REWIND_DEPTH). IF the engine judged it heavier it reports itself stuck (the health read says `stuck:` and an error-level line names the HEIGHT): stop the node, run `agc_node --rep"
+              ]
+            },
+            "3": {
+              "peer_sync_warning": 1,
+              "engine_cannot_follow_line": 1,
+              "to_resync_line": 0,
+              "first_warning": [
+                "09:48 \u001b[0;33mWARN\u001b[0m  peer f36ec59e76fe85a0aa4bd333f3: its chain parts from ours deeper than this node will follow (MAX_REWIND_DEPTH). IF the engine judged it heavier it reports itself stuck (the health read says `stuck:` and an error-level line names the HEIGHT): stop the node, run `agc_node --rep"
+              ]
+            },
+            "4": {
+              "peer_sync_warning": 1,
+              "engine_cannot_follow_line": 1,
+              "to_resync_line": 0,
+              "first_warning": [
+                "09:48 \u001b[0;33mWARN\u001b[0m  peer f36ec59e76fe85a0aa4bd333f3: its chain parts from ours deeper than this node will follow (MAX_REWIND_DEPTH). IF the engine judged it heavier it reports itself stuck (the health read says `stuck:` and an error-level line names the HEIGHT): stop the node, run `agc_node --rep"
+              ]
+            }
+          },
+          "every_losing_node_stuck": true
+        },
+        "cleanup_unban_errors": [],
+        "verdict": "invalid",
+        "reasons": [
+          "Fail: node 0: its log has no `TO RESYNC: ... --repair-agc-state N` line; the text the operator follows is missing (resync named: True)"
+        ],
+        "samples_judged": 0,
+        "cleanup_unban_errors_after_failure": [],
+        "network_after_failure": "n0:1837/b3fd62 n1:1837/b3fd62 n2:1837/b3fd62 n3:1837/b3fd62 n4:1837/b3fd62 n5:1857/5604e7 n6:1857/5604e7 n7:1857/5604e7 n8:1857/5604e7 n9:1857/5604e7",
+        "seconds": 1382.2
+      },
+      "E-stay": {
+        "verdict": "not run",
+        "reasons": [
+          "the network no longer reached one tip after leg C"
+        ]
+      },
+      "E-stamps": {
+        "verdict": "not run",
+        "reasons": [
+          "the network no longer reached one tip after leg C"
+        ]
+      },
+      "D": {
+        "verdict": "not run",
+        "reasons": [
+          "the network no longer reached one tip after leg C"
+        ]
+      }
+    },
+    "samples": [
+      {
+        "label": "A warm-up @24",
+        "nodes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "control": null,
+        "verdict": "green",
+        "reasons": [],
+        "height": 25,
+        "target": 2
+      },
+      {
+        "label": "A warm-up @44",
+        "nodes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "control": null,
+        "verdict": "green",
+        "reasons": [],
+        "height": 45,
+        "target": 2
+      },
+      {
+        "label": "A: after the control",
+        "nodes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "control": null,
+        "verdict": "green",
+        "reasons": [],
+        "height": 45,
+        "target": 2
+      },
+      {
+        "label": "B k=0: after",
+        "nodes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "control": null,
+        "verdict": "green",
+        "reasons": [],
+        "height": 47,
+        "target": 1
+      },
+      {
+        "label": "B k=1: after",
+        "nodes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "control": null,
+        "verdict": "green",
+        "reasons": [],
+        "height": 49,
+        "target": 1
+      },
+      {
+        "label": "B k=2: after",
+        "nodes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "control": null,
+        "verdict": "green",
+        "reasons": [],
+        "height": 52,
+        "target": 1
+      },
+      {
+        "label": "B k=3: after",
+        "nodes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "control": null,
+        "verdict": "green",
+        "reasons": [],
+        "height": 56,
+        "target": 1
+      },
+      {
+        "label": "B k=6: after",
+        "nodes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "control": null,
+        "verdict": "green",
+        "reasons": [],
+        "height": 63,
+        "target": 1
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @82",
+        "nodes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "control": null,
+        "verdict": "green",
+        "reasons": [],
+        "height": 83,
+        "target": 1
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @102",
+        "nodes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "control": null,
+        "verdict": "green",
+        "reasons": [],
+        "height": 103,
+        "target": 1
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @122",
+        "nodes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "control": null,
+        "verdict": "green",
+        "reasons": [],
+        "height": 123,
+        "target": 1
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @142",
+        "nodes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "control": null,
+        "verdict": "green",
+        "reasons": [],
+        "height": 143,
+        "target": 1
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @162",
+        "nodes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "control": null,
+        "verdict": "green",
+        "reasons": [],
+        "height": 163,
+        "target": 2
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @182",
+        "nodes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "control": null,
+        "verdict": "green",
+        "reasons": [],
+        "height": 183,
+        "target": 2
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @202",
+        "nodes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "control": null,
+        "verdict": "green",
+        "reasons": [],
+        "height": 203,
+        "target": 2
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @222",
+        "nodes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "control": null,
+        "verdict": "green",
+        "reasons": [],
+        "height": 223,
+        "target": 2
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @242",
+        "nodes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "control": null,
+        "verdict": "green",
+        "reasons": [],
+        "height": 243,
+        "target": 3
+      },
+      {
+        "label": "E (ii) depth 30: warm-up @262",
+        "nodes": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "control": null,
+        "verdict": "green",
+        "reasons": [],
+        "height": 263,
+        "target": 4
+      }
+    ],
+    "pow_legs_verdict": {
+      "verdict": "invalid",
+      "reasons": [
+        "E-genesis: invalid",
+        "A: invalid",
+        "E-reorg: invalid",
+        "C: invalid",
+        "E-stay: not run",
+        "E-stamps: not run",
+        "D: not run",
+        "final-sample: not run"
+      ],
+      "by": "the pure judges of pow_legs.py over each node's own answers, every sample folded in; never this prose"
+    }
+  },
+  "verdict": "FAIL: pow-legs is INVALID: E-genesis: invalid | A: invalid | E-reorg: invalid | C: invalid | E-stay: not run | E-stamps: not run",
+  "liveness": {},
+  "mine_retries": 0,
+  "mine_retry_log": []
+}

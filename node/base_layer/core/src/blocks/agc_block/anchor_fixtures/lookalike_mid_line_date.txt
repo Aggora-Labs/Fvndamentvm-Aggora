@@ -1,0 +1,3 @@
+timestamp = 1789711200
+AggoraCoin fixture text for the anchor check, not a genesis.
+It allocates nothing. Not before - 2020-01-01T00:00:00Z

@@ -1,0 +1,7 @@
+work/d32_u32: verify median 4.14 ms (min 3.80); decode+verify median 4.67 ms; rounds 7 x 40
+work/d36_u64: verify median 4.21 ms (min 3.93); decode+verify median 4.82 ms; rounds 7 x 40
+work/d40_u64: verify median 4.12 ms (min 3.81); decode+verify median 4.78 ms; rounds 7 x 40
+work/d48_u64: verify median 4.05 ms (min 3.77); decode+verify median 4.51 ms; rounds 7 x 40
+work/d51_u64: verify median 4.02 ms (min 3.83); decode+verify median 4.45 ms; rounds 7 x 40
+work/d52_u64: verify median 4.19 ms (min 3.99); decode+verify median 4.81 ms; rounds 7 x 40
+work/d64_u64: verify median 4.13 ms (min 4.00); decode+verify median 4.70 ms; rounds 7 x 40

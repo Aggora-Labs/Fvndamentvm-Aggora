@@ -1,0 +1,6 @@
+[package]
+name = "zeros"
+type = "bin"
+authors = [""]
+
+[dependencies]

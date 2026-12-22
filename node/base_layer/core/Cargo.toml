@@ -1,0 +1,175 @@
+[package]
+name = "tari_core"
+description = "Core Tari protocol components"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+license.workspace = true
+
+
+[features]
+default = []
+metrics = ["tari_metrics"]
+sqlite_bundled = ["tari_common_sqlite/bundled"]
+# Story 2.6b (D-53): the write-fault hook and the whole-store snapshot oracle of `chain_storage::atomic`. Tests turn them on by
+# `cfg(test)`; no shipped build does.
+fault-injection = []
+# Story 2.10 (D-115): the deterministic kill points of the kept-block write-ahead (`AGC_FAILPOINT`). A TEST build only: no shipped build
+# enables it, and it is honoured on LocalNet alone. Without it `Failpoint::hit` is an empty function.
+failpoints = []
+# Story 8.7d (D-206): the LocalNet Foundation signer, a 1-of-1 key with a PUBLISHED, worthless seed, so the ten-node legs can run a real
+# Foundation payment. OFF in every release profile; honoured on LocalNet alone (any other network refuses to start, before a database
+# opens). A CI step greps the default release binary for the seed's bytes.
+localnet-foundation-signer = []
+# Story 16.7: the LocalNet Foundation signer set becomes 2-of-3 over three PUBLISHED, worthless keys, so the m-of-n rule meets a ten-node block.
+# Implies the parent feature and every one of its gates (LocalNet alone, refused elsewhere before a database opens); OFF in every release profile.
+# MainNet's and TestNet's sets stay 1-of-1.
+localnet-foundation-multisig = ["localnet-foundation-signer"]
+# Story 12.30 (D-231 §2 (5)): the LocalNet founder checkpoint key, a 1-of-1 key with a PUBLISHED, worthless seed, so a checkpoint can be
+# submitted, held and survive a restart on a LocalNet node, live. OFF in every release profile; honoured on LocalNet alone (any other network
+# refuses to start, before a database opens). A CI step greps the default release binary for the seed's bytes.
+localnet-checkpoint-signer = []
+# Story 18.15 (D-828): the supply check, an alarm at the end of every block apply (`agc_state/supply_check.rs`): the node recomputes the block's reward,
+# coinbase amount, public notes and city counter credits with Story 18.14's fold and STOPS on a difference. Read-only: no byte of any block, record or hash
+# changes. In no default or workspace feature set and OFF in every release profile; honoured on LocalNet and TestNet alone (MainNet refuses to start, before a
+# database opens).
+supply-check = []
+# Story 16.25 (T8), re-armed by Story 4.8 (D-826 §1 (i), the T7 pattern): on a LocalNet node started with AGC_LOCALNET_ONE_MESSAGE_LIMIT=<bytes>, "one message"
+# of `t/agcsync/1` is that many bytes (and a piece of `t/agcsync/2` the real 1 MiB unless AGC_LOCALNET_PIECE_BYTES lowers it), so a block above it crosses the
+# pieces path; the push gate keeps the real frame. The feature ALONE changes nothing. In no default or workspace feature set and OFF in every release profile;
+# honoured on LocalNet alone (any other network refuses to start, before a database opens). CI greps the release binaries for its marker string.
+localnet-small-sync-message = []
+# Story 4.8 (T7, D-822 Q-1): on a LocalNet node started with AGC_LOCALNET_WIDTH_PRESET=1, both width windows are prefilled with 20 MiB instead of the
+# 27,230 B floor, so a young chain can carry a 1B-load-size block (a measurement of transport and verify; the width rule is NOT exercised). In no default
+# or workspace feature set and OFF in every release profile; honoured on LocalNet alone (any other network refuses to start, before a database opens); a
+# database written under it carries a sentinel row that a build without the feature refuses. A CI step greps the release binaries for its marker string.
+localnet-width-preset = []
+# Story 17.21 (D-828, EA-11): a TEST-ONLY SEVENTH LIST (`ListId::TestSeventh`, a 40 B opaque record, no fee, no state effect, no lane, no route) that enters the
+# header-version table as version 1. A LocalNet node built with it and started with AGC_LOCALNET_LIST7_HEIGHT=<H> (H >= 1) carries version 0 below H and version 1
+# from H, so the hook of Story 17.20 is used once, for real, beyond its own unit tests. The feature ALONE schedules nothing. In no default or workspace feature set
+# and OFF in every release profile; honoured on LocalNet alone (any other network refuses to start, before a database opens). A CI step greps the release
+# binaries for its marker string.
+test-list7 = ["tari_transaction_components/test-list7"]
+# Story 19.13b (D-834, AGC-07): a TEST-ONLY PROFILE of LocalNet whose difficulty is free to move: its RandomXM bounds are min 1 and max u64::MAX instead of min = max = 1, so the
+# LWMA runs and raises the target when blocks come faster than 60 s. Nothing else of LocalNet changes. A LocalNet node built with it and started with
+# AGC_LOCALNET_FREE_DIFFICULTY=1 runs the profile, which has its OWN genesis (the manifest's proof_of_work line differs), so no default node and no default database accepts
+# it. The feature ALONE changes nothing. In no default or workspace feature set and OFF in every release profile; honoured on LocalNet alone (any other network refuses to start,
+# before a database opens). A CI step greps the release binaries for its marker string.
+localnet-free-difficulty = ["tari_transaction_components/localnet-free-difficulty"]
+# Story 19.8 (D-834): `proof_of_work::monero_rx::fuzz_entry`, the doorway the fuzz crate (`fuzz/`) uses to reach the merkle proof type and the bounded
+# extra-field parser, both private otherwise. Re-exports and one call-through: no rule, no behaviour. Off by default, in no workspace feature set and named by no
+# default or release build; of the manifests only the standalone `fuzz/` workspace names it (`fuzz/tests/structure.rs` checks this). ⚠️ An `--all-features` run
+# DOES turn it on, as it does every feature here: the `ci-clippy`, `ci-test-compile`, `ci-test` (a `--release` test build) and `ci-cucumber` aliases of
+# `node/.cargo/config.toml`, `node/scripts/code_coverage.sh` and `source_coverage.sh`, and the inherited workflows under `node/.github/`.
+fuzzing = []
+
+[dependencies]
+tari_common = { workspace = true }
+tari_common_types = { workspace = true }
+tari_common_sqlite = { workspace = true }
+tari_comms = { workspace = true, features = ["rpc"] }
+tari_comms_dht = { workspace = true }
+tari_comms_rpc_macros = { workspace = true }
+tari_crypto = { workspace = true, features = ["borsh"] }
+tari_hashing = { workspace = true }
+tari_node_components = { workspace = true }
+tari_max_size = { workspace = true }
+tari_metrics = { workspace = true, optional = true }
+tari_mmr = { workspace = true }
+tari_p2p = { workspace = true }
+tari_script = { workspace = true }
+tari_sidechain = { workspace = true }
+tari_service_framework = { workspace = true }
+tari_shutdown = { workspace = true }
+tari_storage = { workspace = true }
+tari_transaction_components = { workspace = true }
+tari_test_utils = { workspace = true }
+tari_utilities = { workspace = true, features = ["borsh"] }
+
+anyhow = { workspace = true }
+async-trait = { version = "0.1.50" }
+# Story 2.6: the fee/median-width/penalty arithmetic (D-25, D-30, D-31, D-34) and `KTable::k` (U-2). The one
+# copy of the consensus arithmetic (NFR4): this crate calls it and never re-implements it.
+phase1-math = { path = "../../../reference/phase1-math" }
+# Story 14.8 (D-233, D-234): the PLONK payment-proof verifier and its strict proof codec (Story 14.5), in this process. Pure Rust, no Go, no I/O; the ONE
+# verification path of the node. Standalone and `=`-pinned, reachable from here by one path.
+agc-plonk-verifier = { path = "../../../plonk-verifier" }
+# Story 14.3: the note hash, in this process, the SAME crate the wallet calls (and, Story 14.8, the ciphertext digest).
+agc-poseidon2 = { path = "../../../poseidon2" }
+# Story 21.35 (D-835): the recent-root window's length, defined once and read by the wallet too (`chain_storage::roots` re-exports it). Empty dependency list.
+agc-constants = { path = "../../../constants" }
+# Story 5.1a: the city signing key's signature scheme -- Ed25519 (RFC 8032), checked with `verify_strict`. Chosen because a
+# hardware token (D-45 item 4's custody) signs it natively; native consensus code, so nothing is proved in a circuit.
+ed25519-dalek = { version = "2.2", default-features = false, features = ["std"] }
+# Story 5.1a: a city key must be the canonical encoding of a prime-order-subgroup point (so two byte strings cannot name one key
+# and slip past the distinctness rule); `ed25519-dalek`'s own decoder reduces a non-canonical `y` and accepts it.
+curve25519-dalek = "4.1.3"
+# Story 23.2 (D-844 item 4): the SLH-DSA-SHA2-128s half of the hybrid authority signature (FIPS 205, hash-based), RustCrypto, pure Rust,
+# NOT audited. Pinned exactly (the pin is recorded in `toolchain/pins.env`; a new version is a new primitive as far as an audit is
+# concerned). No default features: verification and the test signer need neither `alloc` nor PKCS#8 encoding; `zeroize` is Story 23.6's.
+slh-dsa = { version = "=0.2.0", default-features = false }
+bincode = "1.1.4"
+blake2 = "0.10"
+borsh = { workspace = true, features = ["derive"] }
+chrono = { version = "0.4", default-features = false, features = ["serde"] }
+digest = "0.10"
+dirs-next = "1.0.2"
+fs2 = "0.4.0"
+futures = { version = "^0.3.16", features = ["async-await"] }
+hex = "0.4.2"
+hickory-proto = { version = "0.26.1" }
+integer-encoding = "3.0"
+jmt = { version = "0.11.0", features = ["mocks"] }
+lmdb-zero = "0.4.4"
+log = { workspace = true }
+monero = { version = "0.21.0", features = ["serde-crate"] }
+once_cell = "1.8.0"
+prost = "0.13.3"
+rand = { workspace = true }
+randomx-rs = { version = "1.6" }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+serde_valid = "2"
+sha3 = "0.10"
+sha2 = "0.10"
+strum_macros = "0.22"
+tiny-keccak = { package = "tari-tiny-keccak", version = "2.0.2", features = [
+    "keccak",
+] }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["time", "sync", "macros", "net"] }
+tracing = "0.1.26"
+primitive-types = { version = "0.12", features = ["serde"] }
+url = "2.5.4"
+
+[dev-dependencies]
+# `test-util` enables tokio's paused clock, used to exercise protocol timeouts without real waits
+tokio = { workspace = true, features = ["test-util"] }
+flate2 = "1"
+tari_p2p = { workspace = true, features = ["test-mocks"] }
+tari_test_utils = { workspace = true }
+# SQLite required for the integration tests
+config = { version = "0.14.0" }
+tempfile = "3.1.0"
+quickcheck = "1.0"
+serial_test = "0.5"
+env_logger = "0.11"
+# Story 16.12: `setrlimit(RLIMIT_FSIZE)` for the real-filesystem fault tests (tier (a)); already in Cargo.lock at 0.2.186.
+libc = "0.2"
+
+[build-dependencies]
+tari_common = { workspace = true, features = ["build"] }
+tari_features = { workspace = true }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = [
+    'cfg(tari_target_network_mainnet)',
+    'cfg(tari_target_network_nextnet)',
+    'cfg(tari_target_network_testnet)',
+] }
+
+
+[package.metadata.cargo-machete]
+ignored = ["hickory-proto"]

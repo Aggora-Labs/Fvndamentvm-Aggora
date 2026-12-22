@@ -1,0 +1,103 @@
+// Copyright 2022 The Tari Project
+// SPDX-License-Identifier: BSD-3-Clause
+
+syntax = "proto3";
+
+import "google/protobuf/wrappers.proto";
+import "transaction.proto";
+import "types.proto";
+
+package tari.core;
+
+// The proof of work data structure that is included in the block header.
+message ProofOfWork {
+    // The algorithm used to mine this block. AGC accepts Monero RandomX only (Story 2.2), so the wire value is
+    // always 0.
+    uint64 pow_algo = 1;
+    // Supplemental proof of work data. For Monero merge mining this holds the Monero block header and RandomX seed
+    // hash.
+    bytes pow_data = 4;
+}
+
+// The BlockHeader contains all the metadata for the block, including proof of work, a link to the previous block
+// and the transaction kernels.
+message BlockHeader {
+    // Version of the block
+    uint32 version = 1;
+    // Height of this block since the genesis block (height 0)
+    uint64 height = 2;
+    // Hash of the block previous to this in the chain.
+    bytes prev_hash = 4;
+    // Timestamp at which the block was built.
+    uint64 timestamp = 5;
+    // This is the UTXO merkle root of the outputs in the blockchain
+    bytes output_mr = 6;
+    // This is the merkle root of all outputs in this block
+    bytes block_output_mr = 7;
+    // This is the MMR root of the kernels
+    bytes kernel_mr = 8;
+    // This is the Merkle root of the inputs in this block
+    bytes input_mr = 9;
+    // Total accumulated sum of kernel offsets since genesis block. We can derive the kernel offset sum for *this*
+    // block from the total kernel offset of the previous block header.
+    bytes total_kernel_offset = 10;
+    // Nonce increment used to mine this block.
+    uint64 nonce = 11;
+    // Proof of work metadata
+    ProofOfWork pow = 12;
+    // The size of the kernel MMR
+    uint64 kernel_mmr_size = 13;
+    // The size of the output MMR
+    uint64 output_mmr_size = 14;
+    // Sum of script offsets for all kernels in this block.
+    bytes total_script_offset = 15;
+    // Story 2.5 (DW-13): the validator-node fields. Never reuse these numbers.
+    reserved 16, 17;
+    reserved "validator_node_merkle_root", "validator_node_size";
+}
+
+// Story 2.6a (D-41): AGC's block header. The inherited version, height, prev_hash, timestamp, pow and nonce, plus
+// `note_root` and `body_root`; every Mimblewimble root and offset is absent. The block hash is not sent:
+// receivers compute it. Beside the Mimblewimble `BlockHeader`, which is untouched.
+message AgcBlockHeader {
+    uint32 version = 1;
+    uint64 height = 2;
+    bytes prev_hash = 3;
+    uint64 timestamp = 4;
+    // The note tree's Poseidon2 root after this block: a canonical field element, 32 big-endian bytes.
+    bytes note_root = 5;
+    // Blake2b-256, domain separated and outside the circuit, of the whole body except the proof bytes: the count, the
+    // coinbase output and each payment's 392 statement bytes (`body_root_for_network`, D-41 item 2).
+    bytes body_root = 6;
+    ProofOfWork pow = 7;
+    uint64 nonce = 8;
+}
+
+// Story 2.6a (D-41): AGC's block body. `coinbase` is `repeated` only because proto3 cannot say "exactly one": a
+// block above the genesis carries exactly one output, the genesis none, and the conversion rejects any other count by
+// name (each extra free output is state a miner imposes for nothing, I-10).
+message AgcBlockBody {
+    repeated tari.types.AgcCoinbaseOutput coinbase = 1;
+    repeated tari.types.AgcPaymentTransaction payments = 2;
+    // Story 2.18: Mechanism 3's items. Each element is ONE item's canonical wire encoding (`blocks/agc_block/items.rs`, the
+    // one encoding every layer uses), decoded by the same function a binary block is: a message cannot say what a block cannot.
+    // The award format is [CANDIDATE] until Q-C13 and Story 1.12. Stage actions are refused by the chain until Story 9.1.
+    repeated bytes awards = 3;
+    repeated bytes stage_actions = 4;
+    repeated bytes cancels = 5;
+    // Story 8.7d (D-206): the Foundation's payments, the FOURTH list: each element is one `FoundationPayment`'s canonical wire encoding.
+    repeated bytes foundation_payments = 6;
+    // Story 10.2 (D-215): the Foundation's term decision, the FIFTH list: each element is one seal or chunk's canonical wire encoding
+    // (`chain_storage/foundation/term.rs`): tag 0x00 seal, tag 0x01 chunk, and (Story 16.24, D-812) tag 0x02 a city re-key batch
+    // (`chain_storage/foundation/rekey.rs`). A new tag costs no byte in a block that carries none.
+    repeated bytes term_items = 7;
+    // Story 14.8a (D-234 section 3, D-813): the two-input payments, the SIXTH list, appended LAST: each element is ONE 793 B (1,593 B behind a trailer) two-input payment's
+    // canonical wire encoding (`validation/payment/wire_pair.rs`), decoded by the same function a binary block uses.
+    repeated bytes two_input_payments = 8;
+}
+
+// Story 2.6a (D-41): an AGC block.
+message AgcBlock {
+    AgcBlockHeader header = 1;
+    AgcBlockBody body = 2;
+}

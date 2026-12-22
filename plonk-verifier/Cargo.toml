@@ -1,0 +1,29 @@
+[package]
+name = "agc-plonk-verifier"
+version = "0.1.0"
+edition = "2021"
+description = "AGC's PLONK payment-proof verifier and strict proof codec (Story 14.5, Epic 14, D-233/D-234): a pure-Rust port of gnark v0.16.4's PLONK verifier for the 512 B proof, one legal encoding per proof, no Go, no I/O. gnark is the test oracle only. Research-grade (I-9): nothing here is audited."
+publish = false
+
+# Exact pins, like proof-codec/ and poseidon2/ (H-4): a change here is a change of the consensus rule for every payment. BN254 and its
+# pairing from arkworks; SHA-256 for the Fiat-Shamir transcript (gnark's default ChallengeHash and KZGFoldingHash). No I/O, no RNG, no Go.
+[dependencies]
+ark-bn254 = { version = "=0.5.0", default-features = false, features = ["curve"] }
+ark-ec = { version = "=0.5.0", default-features = false }
+ark-ff = { version = "=0.5.0", default-features = false }
+sha2 = { version = "=0.10.9", default-features = false }
+
+# DW-1020: test-only access (`verify_parsed`, `seam`, the `Proof` fields). Not default; the dev-dependency below turns it on for this crate's own tests and for
+# nothing that depends on the crate.
+[features]
+internals = []
+
+[dev-dependencies]
+agc-plonk-verifier = { path = ".", features = ["internals"] }
+
+[profile.release]
+debug = false
+
+# Standalone, as proof-codec/, poseidon2/, constants/, wallet/ and reference/phase1-math are: reachable from node/ by one path, and never
+# under bench/ (Story 13.6's precedent).
+[workspace]

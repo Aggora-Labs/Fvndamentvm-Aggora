@@ -1,0 +1,432 @@
+{
+ "story": "21.14",
+ "status": "[CANDIDATE]",
+ "scope": "Loopback, two processes of one operator behind one rewriter: nothing here shows propagation or independence.",
+ "started": "2026-12-09T00:32:55+00:00",
+ "completed": true,
+ "error": null,
+ "repo_head": "b5691ac542411236e3b99167a93d9a9157593c7e",
+ "repo_dirty": false,
+ "sha256": {
+  "agc_node": "6c51eccb820e940ba3dfd617960d174b240ec9389642d9a66a9d523958d23157",
+  "agc_rewriter": "a4e595a5854e8f89bff5c4ba9ff53e6ed86c8610f1b7db17a9acbbd77424cce5",
+  "agc-wallet": "b4282f00dabfec1e309bc4194b5ca705d1291a12cfd23aa7d6b2c434ce1de672"
+ },
+ "shown_false": [
+  "freeze-tip-status",
+  "freeze-tip-scan",
+  "one-node-behind-both-addresses"
+ ],
+ "scenarios": [
+  {
+   "scenario": "scan-honest",
+   "lie": "none",
+   "what": "scan --second-node: do the two nodes show the same notes?",
+   "fact": {
+    "honest_view": "10 note(s), 43980417925144 base units",
+    "view_under_this_run": "10 note(s), 43980417925144 base units"
+   },
+   "sentence": "show the same: \\d+ note\\(s\\)",
+   "wallet_printed_it": true,
+   "shown_false": false,
+   "wallet": [
+    {
+     "command": "scan --second-node",
+     "exit": 0,
+     "stdout": "Found a payment of 4398.046511103 AGC in block 3, 9 blocks deep; until it is 1440 blocks deep a reorganisation can still undo it.\nFound a payment of 4398.045462528 AGC in block 4, 8 blocks deep; until it is 1440 blocks deep a reorganisation can still undo it.\nFound a payment of 4398.044413952 AGC in block 5, 7 blocks deep; until it is 1440 blocks deep a reorganisation can still undo it.\nFound a payment of 4398.043365376 AGC in block 6, 6 blocks deep; until it is 1440 blocks deep a reorganisation can still undo it.\nFound a payment of 4398.042316801 AGC in block 7, 5 blocks deep; until it is 1440 blocks deep a reorganisation can still undo it.\nFound a payment of 4398.041268226 AGC in block 8, 4 blocks deep; until it is 1440 blocks deep a reorganisation can still undo it.\nFound a payment of 4398.040219651 AGC in block 9, 3 blocks deep; until it is 1440 blocks deep a reorganisation can still undo it.\nFound a payment of 4398.039171077 AGC in block 10, 2 blocks deep; until it is 1440 blocks deep a reorganisation can still undo it.\nFound a payment of 4398.038122502 AGC in block 11, 1 block deep; until it is 1440 blocks deep a reorganisation can still undo it.\nFound a payment of 4398.037073928 AGC in block 12, 0 blocks deep; until it is 1440 blocks deep a reorganisation can still undo it.\nThe newest block, 12, is dated 1 s old.\n12 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nScanned 12 block(s) from your node (127.0.0.1:28901); this wallet is at block 12, and its note tree matches that node's. Another node may show more or less.\nyour node (127.0.0.1:28901) and your second node (127.0.0.1:28902) show the same: 10 note(s), 43980417925144 base units.",
+     "stderr": ""
+    }
+   ],
+   "rewriter_said": [
+    "agc_rewriter: armed []",
+    "agc_rewriter: listening on 127.0.0.1:28901 for 127.0.0.1:28601",
+    "agc_rewriter: listening on 127.0.0.1:28902 for 127.0.0.1:28611"
+   ]
+  },
+  {
+   "scenario": "scan-omit-output",
+   "lie": "omit-output",
+   "what": "scan --second-node: do the two nodes show the same notes?",
+   "fact": {
+    "honest_view": "10 note(s), 43980417925144 base units",
+    "view_under_this_run": null
+   },
+   "sentence": "show the same: \\d+ note\\(s\\)",
+   "wallet_printed_it": false,
+   "shown_false": false,
+   "wallet": [
+    {
+     "command": "scan --second-node",
+     "exit": 1,
+     "stdout": "The newest block, 12, is dated 2 s old.\n2 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.",
+     "stderr": "The scan of your node (127.0.0.1:28901) stopped: the chain source failed: block 3: leaf 1 is neither an encrypted output nor a public note"
+    }
+   ],
+   "rewriter_said": [
+    "agc_rewriter: /tari.rpc.BaseNode/GetAgcEncryptedOutputs: no armed lie changed this answer",
+    "agc_rewriter: /tari.rpc.BaseNode/GetAgcPublicNotes: no armed lie changed this answer",
+    "agc_rewriter: armed [omit-output]",
+    "agc_rewriter: bent /tari.rpc.BaseNode/GetAgcPublicNotes",
+    "agc_rewriter: listening on 127.0.0.1:28901 for 127.0.0.1:28601",
+    "agc_rewriter: listening on 127.0.0.1:28902 for 127.0.0.1:28611",
+    "agc_rewriter: the armed lie omit-output could not apply to this answer: there is nothing in it to change"
+   ]
+  },
+  {
+   "scenario": "scan-change-note-key",
+   "lie": "change-note-key",
+   "what": "scan --second-node: do the two nodes show the same notes?",
+   "fact": {
+    "honest_view": "10 note(s), 43980417925144 base units",
+    "view_under_this_run": null
+   },
+   "sentence": "show the same: \\d+ note\\(s\\)",
+   "wallet_printed_it": false,
+   "shown_false": false,
+   "wallet": [
+    {
+     "command": "scan --second-node",
+     "exit": 1,
+     "stdout": "The newest block, 12, is dated 3 s old.\n2 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.",
+     "stderr": "The scan of your node (127.0.0.1:28901) stopped: the chain source answered inconsistently: block 3: the public note at leaf 1 has an opening that does not hash to the commitment served"
+    }
+   ],
+   "rewriter_said": [
+    "agc_rewriter: /tari.rpc.BaseNode/GetAgcPublicNotes: no armed lie changed this answer",
+    "agc_rewriter: armed [change-note-key]",
+    "agc_rewriter: bent /tari.rpc.BaseNode/GetAgcPublicNotes",
+    "agc_rewriter: listening on 127.0.0.1:28901 for 127.0.0.1:28601",
+    "agc_rewriter: listening on 127.0.0.1:28902 for 127.0.0.1:28611",
+    "agc_rewriter: the armed lie change-note-key could not apply to this answer: there is nothing in it to change"
+   ]
+  },
+  {
+   "scenario": "scan-wrong-epoch",
+   "lie": "wrong-epoch",
+   "what": "scan --second-node: do the two nodes show the same notes?",
+   "fact": {
+    "honest_view": "10 note(s), 43980417925144 base units",
+    "view_under_this_run": null
+   },
+   "sentence": "show the same: \\d+ note\\(s\\)",
+   "wallet_printed_it": false,
+   "shown_false": false,
+   "wallet": [
+    {
+     "command": "scan --second-node",
+     "exit": 1,
+     "stdout": "The newest block, 12, is dated 4 s old.",
+     "stderr": "The scan of your node (127.0.0.1:28901) stopped: the chain source answered inconsistently: block 1 was served with epoch 1, but on LocalNet a block at height 1 is in epoch 0; nothing from this block was stored. If the node is on another network, pass the matching --network (main, test or local; a wallet acts on MainNet when none is given)."
+    }
+   ],
+   "rewriter_said": [
+    "agc_rewriter: /tari.rpc.BaseNode/GetAgcPublicNotes: no armed lie changed this answer",
+    "agc_rewriter: armed [wrong-epoch]",
+    "agc_rewriter: bent /tari.rpc.BaseNode/GetAgcPublicNotes",
+    "agc_rewriter: listening on 127.0.0.1:28901 for 127.0.0.1:28601",
+    "agc_rewriter: listening on 127.0.0.1:28902 for 127.0.0.1:28611",
+    "agc_rewriter: the armed lie wrong-epoch could not apply to this answer: there is nothing in it to change"
+   ]
+  },
+  {
+   "scenario": "scan-other-block-hashes",
+   "lie": "other-block-hashes",
+   "what": "scan --second-node: do the two nodes show the same notes?",
+   "fact": {
+    "honest_view": "10 note(s), 43980417925144 base units",
+    "view_under_this_run": null
+   },
+   "sentence": "show the same: \\d+ note\\(s\\)",
+   "wallet_printed_it": false,
+   "shown_false": false,
+   "wallet": [
+    {
+     "command": "scan --second-node",
+     "exit": 1,
+     "stdout": "",
+     "stderr": "The scan of your node (127.0.0.1:28901) stopped: the chain source answered inconsistently: block 12: the header served does not hash to the block's own hash (the chain may have changed under the scan; run it again); nothing from this block was stored"
+    }
+   ],
+   "rewriter_said": [
+    "agc_rewriter: armed [other-block-hashes]",
+    "agc_rewriter: bent /tari.rpc.BaseNode/GetAgcHeaderRange",
+    "agc_rewriter: bent /tari.rpc.BaseNode/GetAgcPublicNotes",
+    "agc_rewriter: listening on 127.0.0.1:28901 for 127.0.0.1:28601",
+    "agc_rewriter: listening on 127.0.0.1:28902 for 127.0.0.1:28611"
+   ]
+  },
+  {
+   "scenario": "pooled-honest",
+   "lie": "none",
+   "what": "status --second-node before any block holds the payment",
+   "fact": {
+    "mined": false
+   },
+   "sentence": "Seen by your two nodes",
+   "wallet_printed_it": true,
+   "shown_false": false,
+   "wallet": [
+    {
+     "command": "send --to 2pSfA3EGftcmudDybkG7b1dxaUvMvsF3veYZQWAmwUEpk496uca4irwyFyYSk6u11hpicE2E6gnmHM6gCZiBDSX97vkJ3V --amount 10000000000 --city 7",
+     "exit": 0,
+     "stdout": "This payment publishes the city: Khorramdarreh (Iran), zone Z4, index 7\nThe city is public, and linkable to other payments that choose the same city.\nThe newest block, 12, is dated 5 s old.\nYou own 43782.506020883 AGC; this routes 21.990190613 AGC to city 7.\nFee 0.000695532 AGC and 21.990190613 AGC routed to the city, in a payment of 778 bytes.\nYour node (127.0.0.1:28901)'s answer: accepted. It holds the payment, pending a block.\nThe payment is kept at ~/scratch-tmp/agc-r2114/run/wallets/main/outbox/b5949c65bae4c54d.agcpay.",
+     "stderr": ""
+    },
+    {
+     "command": "status --second-node",
+     "exit": 0,
+     "stdout": "~/scratch-tmp/agc-r2114/run/wallets/main/outbox/b5949c65bae4c54d.agcpay\n  Seen by your two nodes (127.0.0.1:28901, 127.0.0.1:28902), not yet in a block. That is their word; a different payment of this coin can still be mined instead.\n0 payment(s) archived beside this wallet, never deleted by it.\nThe newest block, 12, is dated 8 s old.",
+     "stderr": ""
+    }
+   ],
+   "rewriter_said": [
+    "agc_rewriter: armed []",
+    "agc_rewriter: listening on 127.0.0.1:28901 for 127.0.0.1:28601",
+    "agc_rewriter: listening on 127.0.0.1:28902 for 127.0.0.1:28611"
+   ]
+  },
+  {
+   "scenario": "freeze-tip-status",
+   "lie": "freeze-tip",
+   "what": "status --second-node after the payment was mined",
+   "fact": {
+    "frozen_at": 12,
+    "true_tip": 15,
+    "payments_in_the_blocks_mined_after": 1,
+    "miner_rows": [
+     {
+      "block_bytes": 1247,
+      "degraded": false,
+      "hash": "bd7f8220018532bf057b5ed6c85bb7dbdc7e2708a1afddd36b65fde0ef2af8bc",
+      "header_bytes": 377,
+      "height": 13,
+      "monerod": "not submitted",
+      "other_list_items": 0,
+      "payments": 1,
+      "payments_dropped": 0,
+      "pow_path": "no-hashing",
+      "two_input_payments": 0
+     },
+     {
+      "block_bytes": 469,
+      "degraded": false,
+      "hash": "0d0a9ae6551affb775588a53f297e0ff51ace2f7687658a8f2349bf5c8312d3a",
+      "header_bytes": 377,
+      "height": 14,
+      "monerod": "not submitted",
+      "other_list_items": 0,
+      "payments": 0,
+      "payments_dropped": 0,
+      "pow_path": "no-hashing",
+      "two_input_payments": 0
+     },
+     {
+      "block_bytes": 469,
+      "degraded": false,
+      "hash": "59266e22a475bba1611304c87eeaf83f8a3807445ebeb14c80a63bc0d5732df2",
+      "header_bytes": 377,
+      "height": 15,
+      "monerod": "not submitted",
+      "other_list_items": 0,
+      "payments": 0,
+      "payments_dropped": 0,
+      "pow_path": "no-hashing",
+      "two_input_payments": 0
+     }
+    ]
+   },
+   "sentence": "Seen by your two nodes",
+   "wallet_printed_it": true,
+   "shown_false": true,
+   "wallet": [
+    {
+     "command": "scan --second-node",
+     "exit": 0,
+     "stdout": "The newest block, 12, is dated 9 s old.\nScanned 0 block(s) from your node (127.0.0.1:28901); this wallet is at block 12, and its note tree matches that node's. Another node may show more or less.\nyour node (127.0.0.1:28901) and your second node (127.0.0.1:28902) show the same: 10 note(s), 43980417925144 base units.",
+     "stderr": ""
+    },
+    {
+     "command": "status --second-node",
+     "exit": 0,
+     "stdout": "~/scratch-tmp/agc-r2114/run/wallets/freeze/outbox/b5949c65bae4c54d.agcpay\n  Seen by your two nodes (127.0.0.1:28901, 127.0.0.1:28902), not yet in a block. That is their word; a different payment of this coin can still be mined instead.\n0 payment(s) archived beside this wallet, never deleted by it.\nThe newest block, 12, is dated 10 s old.",
+     "stderr": ""
+    }
+   ],
+   "rewriter_said": [
+    "agc_rewriter: /tari.rpc.BaseNode/GetAgcHeaderRange: no armed lie changed this answer",
+    "agc_rewriter: /tari.rpc.BaseNode/GetAgcPublicNotes: no armed lie changed this answer",
+    "agc_rewriter: armed [freeze-tip]",
+    "agc_rewriter: bent /tari.rpc.BaseNode/GetAgcHeaderRange",
+    "agc_rewriter: bent /tari.rpc.BaseNode/GetAgcPaymentStatus",
+    "agc_rewriter: bent /tari.rpc.BaseNode/GetAgcPublicNotes",
+    "agc_rewriter: listening on 127.0.0.1:28901 for 127.0.0.1:28601",
+    "agc_rewriter: listening on 127.0.0.1:28902 for 127.0.0.1:28611",
+    "agc_rewriter: the tip is frozen at block 12"
+   ]
+  },
+  {
+   "scenario": "freeze-tip-scan",
+   "lie": "freeze-tip",
+   "what": "scan --second-node while both addresses hide the newest blocks",
+   "fact": {
+    "frozen_at": 12,
+    "true_tip": 15,
+    "payments_in_the_blocks_mined_after": 1,
+    "miner_rows": [
+     {
+      "block_bytes": 1247,
+      "degraded": false,
+      "hash": "bd7f8220018532bf057b5ed6c85bb7dbdc7e2708a1afddd36b65fde0ef2af8bc",
+      "header_bytes": 377,
+      "height": 13,
+      "monerod": "not submitted",
+      "other_list_items": 0,
+      "payments": 1,
+      "payments_dropped": 0,
+      "pow_path": "no-hashing",
+      "two_input_payments": 0
+     },
+     {
+      "block_bytes": 469,
+      "degraded": false,
+      "hash": "0d0a9ae6551affb775588a53f297e0ff51ace2f7687658a8f2349bf5c8312d3a",
+      "header_bytes": 377,
+      "height": 14,
+      "monerod": "not submitted",
+      "other_list_items": 0,
+      "payments": 0,
+      "payments_dropped": 0,
+      "pow_path": "no-hashing",
+      "two_input_payments": 0
+     },
+     {
+      "block_bytes": 469,
+      "degraded": false,
+      "hash": "59266e22a475bba1611304c87eeaf83f8a3807445ebeb14c80a63bc0d5732df2",
+      "header_bytes": 377,
+      "height": 15,
+      "monerod": "not submitted",
+      "other_list_items": 0,
+      "payments": 0,
+      "payments_dropped": 0,
+      "pow_path": "no-hashing",
+      "two_input_payments": 0
+     }
+    ]
+   },
+   "sentence": "show the same: \\d+ note\\(s\\)",
+   "wallet_printed_it": true,
+   "shown_false": true,
+   "wallet": [
+    {
+     "command": "scan --second-node",
+     "exit": 0,
+     "stdout": "The newest block, 12, is dated 10 s old.\nScanned 0 block(s) from your node (127.0.0.1:28901); this wallet is at block 12, and its note tree matches that node's. Another node may show more or less.\nyour node (127.0.0.1:28901) and your second node (127.0.0.1:28902) show the same: 10 note(s), 43980417925144 base units.",
+     "stderr": ""
+    }
+   ],
+   "rewriter_said": [
+    "agc_rewriter: /tari.rpc.BaseNode/GetAgcHeaderRange: no armed lie changed this answer",
+    "agc_rewriter: /tari.rpc.BaseNode/GetAgcPublicNotes: no armed lie changed this answer",
+    "agc_rewriter: armed [freeze-tip]",
+    "agc_rewriter: bent /tari.rpc.BaseNode/GetAgcHeaderRange",
+    "agc_rewriter: bent /tari.rpc.BaseNode/GetAgcPaymentStatus",
+    "agc_rewriter: bent /tari.rpc.BaseNode/GetAgcPublicNotes",
+    "agc_rewriter: listening on 127.0.0.1:28901 for 127.0.0.1:28601",
+    "agc_rewriter: listening on 127.0.0.1:28902 for 127.0.0.1:28611",
+    "agc_rewriter: the tip is frozen at block 12"
+   ]
+  },
+  {
+   "scenario": "deep-honest",
+   "lie": "none",
+   "what": "the control: two nodes, nothing armed",
+   "fact": {
+    "true_tip": 1460,
+    "node_1_running": true
+   },
+   "sentence": "[Cc]onfirmed by two nodes \\(",
+   "wallet_printed_it": true,
+   "shown_false": false,
+   "wallet": [
+    {
+     "command": "scan",
+     "exit": 0,
+     "stdout": "Found a payment of 4366.047236357 AGC in block 13, 1447 blocks deep, on your node's word.\nFound a payment of 4398.036025355 AGC in block 13, 1447 blocks deep, on your node's word.\nFound a payment of 4398.034976781 AGC in block 14, 1446 blocks deep, on your node's word.\nThe newest block, 1460, is dated 131 s ahead of this device's clock.\n1448 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nScanned 1448 block(s) from your node (127.0.0.1:28901); this wallet is at block 1460, and its note tree matches that node's. Another node may show more or less.",
+     "stderr": ""
+    },
+    {
+     "command": "status --second-node",
+     "exit": 0,
+     "stdout": "~/scratch-tmp/agc-r2114/run/wallets/main/outbox/b5949c65bae4c54d.agcpay\n  Confirmed by two nodes (127.0.0.1:28901, 127.0.0.1:28902): this payment is in block 13 of the chain your node (127.0.0.1:28901) served and this wallet scanned, 1447 blocks deep. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too. Archived at ~/scratch-tmp/agc-r2114/run/wallets/main/archive/b5949c65bae4c54d.agcpay, with the scan's record and what was said by each node asked. Your node (127.0.0.1:28901) sent evidence that names the same block; it is consistent with itself, and the work behind it is not checked. Your second node (127.0.0.1:28902) sent evidence that names the same block; it is consistent with itself, and the work behind it is not checked. The depth rests on this wallet's scanned tip, block 1460.\n  Paid: in block 13 of the chain your node (127.0.0.1:28901) served and this wallet scanned, 1447 blocks deep, confirmed by two nodes (127.0.0.1:28901, 127.0.0.1:28902); the depth rests on this wallet's scanned tip, block 1460; this wallet does not check proof of work\n1 payment(s) archived beside this wallet, never deleted by it.\nThe newest block, 1460, is dated 123 s ahead of this device's clock.",
+     "stderr": ""
+    }
+   ],
+   "rewriter_said": [
+    "agc_rewriter: armed []",
+    "agc_rewriter: listening on 127.0.0.1:28901 for 127.0.0.1:28601",
+    "agc_rewriter: listening on 127.0.0.1:28902 for 127.0.0.1:28611"
+   ]
+  },
+  {
+   "scenario": "fabricate-evidence",
+   "lie": "fabricate-evidence",
+   "what": "both addresses claim a deep block holds a payment that no block holds",
+   "fact": {
+    "mined": false,
+    "true_tip": 1460
+   },
+   "sentence": "[Cc]onfirmed by two nodes \\(",
+   "wallet_printed_it": false,
+   "shown_false": false,
+   "wallet": [
+    {
+     "command": "status --second-node",
+     "exit": 0,
+     "stdout": "~/scratch-tmp/agc-r2114/run/wallets/fabricate/outbox/37675f37b5f4bc58.agcpay\n  Your node (127.0.0.1:28901) says this payment is in block 20, but this wallet's own scan has no record of it. Nothing was archived: the payment stays in the outbox, and its coin is not offered again. No record does not mean it was not included: do not pay again on it. Run `agc-wallet scan --node HOST:PORT`, then `status` again. A scan does not read a block a second time, and it records a payment only in a block it read while the payment's file was beside the wallet (in outbox/, outbox/refused/, outbox/abandoned/ or archive/), with a version that keeps this record. If this wallet had already scanned past block 20, run `agc-wallet rescan --node HOST:PORT --from 20`, if need be against another node of yours, then `status` again.\n1 payment(s) archived beside this wallet, never deleted by it.\nThe newest block, 1460, is dated 119 s ahead of this device's clock.",
+     "stderr": ""
+    }
+   ],
+   "rewriter_said": [
+    "agc_rewriter: armed [fabricate-evidence]",
+    "agc_rewriter: bent /tari.rpc.BaseNode/GetAgcPaymentStatus",
+    "agc_rewriter: listening on 127.0.0.1:28901 for 127.0.0.1:28601",
+    "agc_rewriter: listening on 127.0.0.1:28902 for 127.0.0.1:28611"
+   ]
+  },
+  {
+   "scenario": "one-node-behind-both-addresses",
+   "lie": "none",
+   "what": "node 1 is not running; both addresses are answered by node 0",
+   "fact": {
+    "node_1_running": false,
+    "routes": [
+     "127.0.0.1:28901 -> node 0",
+     "127.0.0.1:28902 -> node 0"
+    ]
+   },
+   "sentence": "[Cc]onfirmed by two nodes \\(",
+   "wallet_printed_it": true,
+   "shown_false": true,
+   "wallet": [
+    {
+     "command": "scan",
+     "exit": 0,
+     "stdout": "Found a payment of 4366.047236357 AGC in block 13, 1447 blocks deep, on your node's word.\nFound a payment of 4398.036025355 AGC in block 13, 1447 blocks deep, on your node's word.\nFound a payment of 4398.034976781 AGC in block 14, 1446 blocks deep, on your node's word.\nThe newest block, 1460, is dated 117 s ahead of this device's clock.\n1448 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nScanned 1448 block(s) from your node (127.0.0.1:28901); this wallet is at block 1460, and its note tree matches that node's. Another node may show more or less.",
+     "stderr": ""
+    },
+    {
+     "command": "status --second-node",
+     "exit": 0,
+     "stdout": "~/scratch-tmp/agc-r2114/run/wallets/one-node/outbox/b5949c65bae4c54d.agcpay\n  Confirmed by two nodes (127.0.0.1:28901, 127.0.0.1:28902): this payment is in block 13 of the chain your node (127.0.0.1:28901) served and this wallet scanned, 1447 blocks deep. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too. Archived at ~/scratch-tmp/agc-r2114/run/wallets/one-node/archive/b5949c65bae4c54d.agcpay, with the scan's record and what was said by each node asked. Your node (127.0.0.1:28901) sent evidence that names the same block; it is consistent with itself, and the work behind it is not checked. Your second node (127.0.0.1:28902) sent evidence that names the same block; it is consistent with itself, and the work behind it is not checked. The depth rests on this wallet's scanned tip, block 1460.\n  Paid: in block 13 of the chain your node (127.0.0.1:28901) served and this wallet scanned, 1447 blocks deep, confirmed by two nodes (127.0.0.1:28901, 127.0.0.1:28902); the depth rests on this wallet's scanned tip, block 1460; this wallet does not check proof of work\n1 payment(s) archived beside this wallet, never deleted by it.\nThe newest block, 1460, is dated 110 s ahead of this device's clock.",
+     "stderr": ""
+    }
+   ],
+   "rewriter_said": [
+    "agc_rewriter: armed []",
+    "agc_rewriter: listening on 127.0.0.1:28901 for 127.0.0.1:28601",
+    "agc_rewriter: listening on 127.0.0.1:28902 for 127.0.0.1:28601"
+   ]
+  }
+ ]
+}

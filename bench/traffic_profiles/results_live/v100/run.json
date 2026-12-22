@@ -1,0 +1,14 @@
+{
+ "unspent_wallet_coinbases_not_found_by_scan": 0,
+ "public_notes_exported": 150,
+ "volume": 100,
+ "epochs": 1,
+ "payments": 100,
+ "funded_wallets": 150,
+ "funding_seconds": 22,
+ "epoch_build_seconds": [
+  174
+ ],
+ "roots_named_found_among_block_note_roots": "100 of 100",
+ "cannot_show": "STORY 22.20: real people choose differently; these profiles are assumptions written by the project, not observed behaviour; a private network of ten nodes on one machine has no real latency or population."
+}

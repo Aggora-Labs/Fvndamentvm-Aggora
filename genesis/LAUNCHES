@@ -1,0 +1,7 @@
+# Story 17.23 (D-828/D-829 A7): the append-only registry of launches. One line per launch: <network> <nonce> <UTC date> <reason>.
+# A RELAUNCH of a network (mechanisms.md section 1.2) MUST: bump ConsensusConstants::agc_launch_nonce for that network, append a line here
+# with a strictly larger nonce, and re-render the manifests through genesis/render.sh. The tests `launch_nonce_*` fail if any step is missed.
+# Never edit or delete a line.
+mainnet 1 2026-11-24 placeholder until 7.4b
+testnet 1 2026-11-24 first launch
+localnet 1 2026-11-24 first launch

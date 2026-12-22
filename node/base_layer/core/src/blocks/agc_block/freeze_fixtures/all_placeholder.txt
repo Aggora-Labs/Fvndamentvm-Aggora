@@ -1,0 +1,10 @@
+network = mainnet
+foundation.signer.count = 1
+foundation.signer.0.slh_half = placeholder
+foundation.signer.status_label = Ed25519 half REAL (Prem, director for the lean MVP; D-210); SLH-DSA half PLACEHOLDER until Story 23.8 (nobody can sign)
+founder.count = 1
+founder.0.slh_half = placeholder
+city.rows = 28414
+city.rows_placeholder = 28414
+city.rows_all_zero = 0
+city.status_label = PLACEHOLDER (secret keys held by nobody; replaced before a real genesis)

@@ -1,0 +1,228 @@
+PARITY with the live Noir circuit (nargo nargo version = 1.0.0-beta.22)
+150 cases: 135 oracle (run through both circuits), 15 digest-dependent (Rust vectors only)
+
+(a) ORACLE CASES: case, expected, new circuit, live Noir circuit
+  valid                                                expect accept new accept noir accept agree
+  age_zero_owes_nothing                                expect accept new accept noir accept agree
+  past_the_end_of_the_table_owes_everything            expect accept new accept noir accept agree
+  largest_note_at_k_zero                               expect accept new accept noir accept agree
+  largest_amount_split_across_every_term               expect accept new accept noir accept agree
+  zero_note                                            expect accept new accept noir accept agree
+  city_65535                                           expect accept new accept noir accept agree
+  city_34100                                           expect accept new accept noir accept agree
+  city_0                                               expect accept new accept noir accept agree
+  city_65536                                           expect refuse new refuse noir refuse agree
+  city_u32_max                                         expect refuse new refuse noir refuse agree
+  overpaid_owed                                        expect refuse new refuse noir refuse agree
+  underpaid_owed                                       expect refuse new refuse noir refuse agree
+  value_created                                        expect refuse new refuse noir refuse agree
+  fee_the_input_cannot_cover                           expect refuse new refuse noir refuse agree
+  value_destroyed                                      expect refuse new refuse noir refuse agree
+  balance_only_modulo_2_pow_64                         expect refuse new refuse noir refuse agree
+  note_outside_the_tree                                expect refuse new refuse noir refuse agree
+  wrong_path                                           expect refuse new refuse noir refuse agree
+  wrong_leaf_index                                     expect refuse new refuse noir refuse agree
+  amount_that_was_not_committed                        expect refuse new refuse noir refuse agree
+  key_that_does_not_own_the_note                       expect refuse new refuse noir refuse agree
+  wrong_nullifier                                      expect refuse new refuse noir refuse agree
+  nullifier_does_not_depend_on_the_index               expect accept new accept noir accept agree
+  index_2_pow_32                                       expect accept new accept noir accept agree
+  index_2_pow_32_plus_1                                expect accept new accept noir accept agree
+  index_last_leaf                                      expect accept new accept noir accept agree
+  index_2_pow_32_minus_1                               expect accept new accept noir accept agree
+  index_0                                              expect accept new accept noir accept agree
+  index_2_pow_40                                       expect refuse new refuse noir refuse agree
+  index_aliasing_a_real_leaf_modulo_2_pow_40           expect refuse new refuse noir refuse agree
+  wrong_age                                            expect refuse new refuse noir refuse agree
+  note_from_the_future                                 expect refuse new refuse noir refuse agree
+  wrong_recipient_commitment                           expect refuse new refuse noir refuse agree
+  output_stamped_with_another_epoch                    expect refuse new refuse noir refuse agree
+  wrong_change_commitment                              expect refuse new refuse noir refuse agree
+  change_to_a_key_other_than_the_spenders              expect refuse new refuse noir refuse agree
+  k_above_the_scale                                    expect refuse new refuse noir refuse agree
+  accepted_k_not_the_tables                            expect accept new accept noir accept agree
+  accepted_epoch_not_the_chains                        expect accept new accept noir accept agree
+  worked_example_owes_58377194                         expect accept new accept noir accept agree
+  worked_example_owed_plus_1                           expect refuse new refuse noir refuse agree
+  worked_example_owed_minus_1_the_floor                expect refuse new refuse noir refuse agree
+  worked_example_owes_0                                expect refuse new refuse noir refuse agree
+  worked_example_owes_the_whole_note                   expect refuse new refuse noir refuse agree
+  worked_example_owed_2_pow_64_minus_1                 expect refuse new refuse noir refuse agree
+  ceiling_3_at_half                                    expect accept new accept noir accept agree
+  ceiling_3_at_half_floor_1                            expect refuse new refuse noir refuse agree
+  ceiling_4_at_half                                    expect accept new accept noir accept agree
+  ceiling_4_at_half_3                                  expect refuse new refuse noir refuse agree
+  ceiling_never_exceeds_the_amount                     expect accept new accept noir accept agree
+  ceiling_one_below_the_amount                         expect refuse new refuse noir refuse agree
+  h_amount0                                            expect accept new accept noir accept agree
+  h_amountMax                                          expect accept new accept noir accept agree
+  h_v0                                                 expect accept new accept noir accept agree
+  h_fee0                                               expect accept new accept noir accept agree
+  h_age0                                               expect accept new accept noir accept agree
+  h_age1000                                            expect refuse new refuse noir refuse agree
+  h_epochMax                                           expect accept new accept noir accept agree
+  h_stamp0                                             expect accept new accept noir accept agree
+  h_city0                                              expect accept new accept noir accept agree
+  h_city65535                                          expect accept new accept noir accept agree
+  h_index0                                             expect accept new accept noir accept agree
+  h_indexMax                                           expect accept new accept noir accept agree
+  h_sk0                                                expect accept new accept noir accept agree
+  h_skMax                                              expect accept new accept noir accept agree
+  h_r0                                                 expect accept new accept noir accept agree
+  h_changeAll0                                         expect accept new accept noir accept agree
+  h_age1000_small_v                                    expect accept new accept noir accept agree
+  m_root_p1                                            expect refuse new refuse noir refuse agree
+  m_root_m1                                            expect refuse new refuse noir refuse agree
+  m_epoch_p1                                           expect refuse new refuse noir refuse agree
+  m_epoch_m1                                           expect refuse new refuse noir refuse agree
+  m_k_p1                                               expect accept new accept noir accept agree
+  m_k_m1                                               expect accept new accept noir accept agree
+  m_age_p1                                             expect refuse new refuse noir refuse agree
+  m_age_m1                                             expect refuse new refuse noir refuse agree
+  m_city_p1                                            expect accept new accept noir accept agree
+  m_city_m1                                            expect accept new accept noir accept agree
+  m_fee_p1                                             expect refuse new refuse noir refuse agree
+  m_fee_m1                                             expect refuse new refuse noir refuse agree
+  m_owed_p1                                            expect refuse new refuse noir refuse agree
+  m_owed_m1                                            expect refuse new refuse noir refuse agree
+  m_null_p1                                            expect refuse new refuse noir refuse agree
+  m_null_m1                                            expect refuse new refuse noir refuse agree
+  m_outR_p1                                            expect refuse new refuse noir refuse agree
+  m_outR_m1                                            expect refuse new refuse noir refuse agree
+  m_outC_p1                                            expect refuse new refuse noir refuse agree
+  m_outC_m1                                            expect refuse new refuse noir refuse agree
+  m_sk_p1                                              expect refuse new refuse noir refuse agree
+  m_sk_m1                                              expect refuse new refuse noir refuse agree
+  m_amount_p1                                          expect refuse new refuse noir refuse agree
+  m_amount_m1                                          expect refuse new refuse noir refuse agree
+  m_rIn_p1                                             expect refuse new refuse noir refuse agree
+  m_rIn_m1                                             expect refuse new refuse noir refuse agree
+  m_stamp_p1                                           expect refuse new refuse noir refuse agree
+  m_stamp_m1                                           expect refuse new refuse noir refuse agree
+  m_index_p1                                           expect refuse new refuse noir refuse agree
+  m_index_m1                                           expect refuse new refuse noir refuse agree
+  m_toPk_p1                                            expect refuse new refuse noir refuse agree
+  m_toPk_m1                                            expect refuse new refuse noir refuse agree
+  m_v_p1                                               expect refuse new refuse noir refuse agree
+  m_v_m1                                               expect refuse new refuse noir refuse agree
+  m_rTo_p1                                             expect refuse new refuse noir refuse agree
+  m_rTo_m1                                             expect refuse new refuse noir refuse agree
+  m_change_p1                                          expect refuse new refuse noir refuse agree
+  m_change_m1                                          expect refuse new refuse noir refuse agree
+  m_rChg_p1                                            expect refuse new refuse noir refuse agree
+  m_rChg_m1                                            expect refuse new refuse noir refuse agree
+  m_epoch_2p32                                         expect refuse new refuse noir refuse agree
+  m_k_2p128                                            expect refuse new refuse noir refuse agree
+  m_age_2p32                                           expect refuse new refuse noir refuse agree
+  m_fee_2p64                                           expect refuse new refuse noir refuse agree
+  m_owed_2p64                                          expect refuse new refuse noir refuse agree
+  m_amount_2p64                                        expect refuse new refuse noir refuse agree
+  m_stamp_2p32                                         expect refuse new refuse noir refuse agree
+  m_index_2p64                                         expect refuse new refuse noir refuse agree
+  m_v_2p64                                             expect refuse new refuse noir refuse agree
+  m_change_2p64                                        expect refuse new refuse noir refuse agree
+  m_path0                                              expect refuse new refuse noir refuse agree
+  m_path13                                             expect refuse new refuse noir refuse agree
+  m_path26                                             expect refuse new refuse noir refuse agree
+  m_path39                                             expect refuse new refuse noir refuse agree
+  m_v_wrap                                             expect accept new accept noir refuse DIFFER
+  m_change_negative                                    expect refuse new refuse noir refuse agree
+  m_k_p1_rem_recomputed                                expect accept new accept noir accept agree
+  m_k_m1_rem_recomputed                                expect accept new accept noir accept agree
+  fee_wraps_modulo_p                                   expect refuse new refuse noir refuse agree
+  v_wraps_modulo_p                                     expect refuse new refuse noir refuse agree
+  change_wraps_modulo_p                                expect refuse new refuse noir refuse agree
+  age_wraps_modulo_p                                   expect refuse new refuse noir refuse agree
+  stamp_wraps_modulo_p                                 expect refuse new refuse noir refuse agree
+  epoch_above_u32                                      expect refuse new refuse noir refuse agree
+  amount_2_pow_64_consistent                           expect refuse new refuse noir refuse agree
+  k_is_p_minus_1                                       expect refuse new refuse noir refuse agree
+
+  134 of 135 agree.
+
+(c) WHERE THE TWO CIRCUITS DIFFER, named and explained:
+  m_v_wrap: new accept, noir refuse
+      an INPUT-ENCODING difference, not a circuit one: the witness v + p is not a u64, so nargo refuses to parse it; gnark has only field elements and v + p IS the field element v, so the witness is the honest one and the circuit rightly accepts it
+
+(b) DIGEST-DEPENDENT CASES (the 73 B binding of D-234; the live 88 B circuit cannot express them): case, expected, new circuit
+  ct_recipient_first_byte_swapped                      expect refuse new refuse ok
+  tag_recipient_swapped                                expect refuse new refuse ok
+  ct_recipient_last_byte_bound                         expect refuse new refuse ok
+  ct_change_last_byte_swapped                          expect refuse new refuse ok
+  tag_change_swapped                                   expect refuse new refuse ok
+  outputs_ciphertexts_exchanged                        expect refuse new refuse ok
+  epk_first_byte_swapped                               expect refuse new refuse ok
+  epk_last_byte_swapped                                expect refuse new refuse ok
+  digest_recipient_plus_1                              expect refuse new refuse ok
+  digest_recipient_minus_1                             expect refuse new refuse ok
+  digest_change_plus_1                                 expect refuse new refuse ok
+  digest_change_minus_1                                expect refuse new refuse ok
+  accepted_ciphertext_that_does_not_decrypt            expect accept new accept ok
+  h_bytes0                                             expect accept new accept ok
+  h_bytes255                                           expect accept new accept ok
+
+tests.nr: 61 tests of the live circuit, and where the new circuit answers each
+  a_valid_spend_is_accepted: oracle case(s) valid
+  the_worked_example_owes_58377194: oracle case(s) worked_example_owes_58377194
+  a_spend_at_age_zero_owes_nothing: oracle case(s) age_zero_owes_nothing
+  a_note_past_the_end_of_the_table_owes_everything: oracle case(s) past_the_end_of_the_table_owes_everything
+  the_largest_note_at_k_zero_does_not_overflow: oracle case(s) largest_note_at_k_zero
+  the_largest_amount_split_across_every_term_is_conserved: oracle case(s) largest_amount_split_across_every_term
+  a_zero_note_is_spendable: oracle case(s) zero_note
+  the_last_city_on_the_roster_is_accepted: oracle case(s) city_65535
+  a_city_past_the_old_roster_is_accepted: oracle case(s) city_34100
+  the_first_city_on_the_roster_is_accepted: oracle case(s) city_0
+  the_city_id_bound_is_65536: cases city_65535 (accept) and city_65536 (refuse); mutants 'city bound 2^17' and '2^15'
+  matrix_overpaid_owed_is_rejected: oracle case(s) overpaid_owed
+  matrix_underpaid_owed_is_rejected: oracle case(s) underpaid_owed
+  matrix_city_65536_is_rejected: oracle case(s) city_65536
+  city_u32_max_is_rejected: oracle case(s) city_u32_max
+  matrix_value_created_is_rejected: oracle case(s) value_created
+  a_fee_the_input_cannot_cover_is_rejected: oracle case(s) fee_the_input_cannot_cover
+  value_destroyed_is_rejected_too: oracle case(s) value_destroyed
+  outputs_that_balance_only_modulo_2_pow_64_are_rejected: oracle case(s) balance_only_modulo_2_pow_64
+  a_note_outside_the_tree_is_rejected: oracle case(s) note_outside_the_tree
+  a_wrong_path_is_rejected: oracle case(s) wrong_path
+  a_wrong_leaf_index_is_rejected: oracle case(s) wrong_leaf_index
+  a_note_amount_that_was_not_committed_is_rejected: oracle case(s) amount_that_was_not_committed
+  a_key_that_does_not_own_the_note_is_rejected: oracle case(s) key_that_does_not_own_the_note
+  a_wrong_nullifier_is_rejected: oracle case(s) wrong_nullifier
+  the_nullifier_does_not_depend_on_the_leaf_index: oracle case(s) nullifier_does_not_depend_on_the_index
+  a_note_at_index_2_pow_32_spends: oracle case(s) index_2_pow_32
+  a_note_at_index_2_pow_32_plus_1_spends: oracle case(s) index_2_pow_32_plus_1
+  a_note_at_the_last_leaf_2_pow_40_minus_1_spends: oracle case(s) index_last_leaf
+  a_note_at_the_edges_2_pow_32_minus_1_and_0_spends: oracle case(s) index_2_pow_32_minus_1, index_0
+  the_index_is_range_checked_to_exactly_40_bits: oracle case(s) index_2_pow_40
+  an_index_that_aliases_a_real_leaf_modulo_2_pow_40_is_refused: oracle case(s) index_aliasing_a_real_leaf_modulo_2_pow_40
+  the_tree_depth_is_40: TestLayoutIsD234 (depth 40) and mutant 'tree depth 39'
+  a_wrong_age_is_rejected: oracle case(s) wrong_age
+  a_note_from_the_future_is_rejected: oracle case(s) note_from_the_future
+  a_wrong_recipient_commitment_is_rejected: oracle case(s) wrong_recipient_commitment
+  an_output_stamped_with_another_epoch_is_rejected: oracle case(s) output_stamped_with_another_epoch
+  a_wrong_change_commitment_is_rejected: oracle case(s) wrong_change_commitment
+  change_to_a_key_other_than_the_spenders_is_rejected: oracle case(s) change_to_a_key_other_than_the_spenders
+  a_ciphertext_swapped_after_proving_is_rejected: DIGEST-DEPENDENT case(s) ct_recipient_first_byte_swapped
+  a_tag_field_swapped_after_proving_is_rejected: DIGEST-DEPENDENT case(s) tag_recipient_swapped
+  the_last_byte_of_the_tag_field_is_bound: DIGEST-DEPENDENT: the tag is ONE byte now (D-234 section 1), so its last byte is the tag itself: case tag_recipient_swapped, TestDigestBindsEveryByte (byte 72) and mutant 'digest ignores the tag'
+  the_last_byte_of_the_ciphertext_is_bound: DIGEST-DEPENDENT case(s) ct_recipient_last_byte_bound
+  a_change_ciphertext_swapped_after_proving_is_rejected: DIGEST-DEPENDENT case(s) ct_change_last_byte_swapped
+  a_change_tag_field_swapped_after_proving_is_rejected: DIGEST-DEPENDENT case(s) tag_change_swapped
+  the_two_outputs_ciphertexts_cannot_be_exchanged: DIGEST-DEPENDENT case(s) outputs_ciphertexts_exchanged
+  a_k_above_the_scale_is_rejected: oracle case(s) k_above_the_scale
+  accepted_case_a_ciphertext_that_does_not_decrypt_to_the_note_still_verifies: DIGEST-DEPENDENT case(s) accepted_ciphertext_that_does_not_decrypt
+  accepted_case_a_k_that_is_not_the_tables_still_verifies: oracle case(s) accepted_k_not_the_tables
+  accepted_case_an_epoch_that_is_not_the_chains_still_verifies: oracle case(s) accepted_epoch_not_the_chains
+  the_five_tags_are_distinct_and_nonzero: TestRolesNeverCollide (the tags), mutant 'two roles share a tag'
+  hash_roles_never_collide: TestRolesNeverCollide (Rust's node and nullifier outputs on one payload differ), mutants on the tags
+  the_node_hash_is_ordered: TestHashRolesMatchRust (node(b, a) is not node(a, b))
+  a_ciphertext_digest_binds_every_byte_and_its_own_length: DIGEST-DEPENDENT: TestDigestBindsEveryByte (73 flipped bytes against Rust) and mutant 'digest ignores the blob length'
+  known_answers_match_barretenberg: TestHashRolesMatchRust (README section 3.4's known answers come from Rust, whose crate is proven equal to bb)
+  the_empty_tree_chain_matches_barretenberg: TestTreeMatchesRust (the 40-step empty chain)
+  the_path_convention_is_the_one_the_node_builds: TestTreeMatchesRust (the convention vector and its reverse)
+  owed_is_unique_around_the_worked_example: oracle case(s) worked_example_owed_plus_1, worked_example_owes_0, worked_example_owes_the_whole_note
+  owed_is_the_ceiling_not_the_floor: oracle case(s) worked_example_owed_minus_1_the_floor, ceiling_3_at_half, ceiling_3_at_half_floor_1, ceiling_4_at_half, ceiling_4_at_half_3
+  a_field_wrapping_owed_is_not_an_owed: oracle case(s) worked_example_owed_2_pow_64_minus_1
+  the_ceiling_never_exceeds_the_amount: oracle case(s) ceiling_never_exceeds_the_amount, ceiling_one_below_the_amount
+
+bench/plonk_spike differential: 83 cases; 81 appear here by name. The two not carried over, g_rem_p1 and g_rem_m1, test a remainder WITNESS;
+  the new circuit has a remainder HINT, so there is no witness to corrupt from outside (TestRemainderIsEnforcedByTheCircuitNotTheHint tests a dishonest hint instead).

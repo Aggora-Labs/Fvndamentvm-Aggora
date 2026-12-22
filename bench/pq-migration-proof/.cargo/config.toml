@@ -1,0 +1,4 @@
+# [RESEARCH-GRADE] Story 24.2. Read only when cargo runs from bench/pq-migration-proof/. The provers' SIMD packings
+# are chosen at compile time, so the measured binary is built for the machine that measures it.
+[build]
+rustflags = ["-C", "target-cpu=native"]

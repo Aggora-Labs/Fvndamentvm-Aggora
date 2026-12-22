@@ -1,0 +1,31 @@
+# written by mutants_v2.py --check-census at 68988e6e5832b2a58dd5cf937600855945450c91 on server, 29 sites
+file	line	tag	mutant	cases	tests
+payment/circuit.go	60	range	range check on Epoch removed	epoch_above_u32	
+payment/circuit.go	61	range	pair: range check on K removed, with the k lookup removed	k_is_p_minus_1_zero_note	
+payment/circuit.go	62	city	range check on City removed	city_65536	
+payment/circuit.go	63	range	range check on Fee removed	fee_wraps_modulo_p	
+payment/circuit.go	64	range	pair: range check on Owed removed, with conservation removed		TestStory1820AnOwedOfAnotherRemainderIsRefused
+payment/circuit.go	65	range	range check on Amount removed	amount_2_pow_64_consistent	
+payment/circuit.go	66	range	range check on V0 removed	v0_wraps_modulo_p	
+payment/circuit.go	67	range	range check on V1 removed	v1_wraps_modulo_p	
+payment/circuit.go	68	range	range check on Stamp removed	stamp_wraps_modulo_p	
+payment/circuit.go	70	range	range check on the Cipher0 bytes removed		TestStory1726aByteRange
+payment/circuit.go	71	range	range check on the Cipher1 bytes removed		TestStory1726aByteRange
+payment/circuit.go	74	range	range check on the Tag0 bytes removed		TestStory1726aByteRange
+payment/circuit.go	75	range	range check on the Tag1 bytes removed		TestStory1726aByteRange
+payment/circuit.go	86	conservation	conservation removed	value_created	
+payment/circuit.go	89	out0	out0 assertion removed	wrong_out0	
+payment/circuit.go	90	out1	out1 assertion removed	wrong_out1	
+payment/circuit.go	93	digest0	digest0 assertion removed	digest0_plus_1	
+payment/circuit.go	94	digest1	digest1 assertion removed	digest1_plus_1	
+payment/klookup.go	20	k_root	k lookup removed (no equality with the root)		TestStory1726LookupAcceptsOnlyTheTablesEntry
+payment/klookup.go	25	k_age	k lookup: the age's 13-bit check removed		TestStory1726AgeWiderThan13BitsIsRefused
+payment/spend.go	58	tree	membership removed	note_outside_the_tree	
+payment/spend.go	59	nullifier	nullifier assertion removed	wrong_nullifier	
+payment/spend.go	62	age	age assertion removed	age_one_below	
+payment/spend.go	65	k_lookup	k lookup removed	k_of_another_age	
+payment/spend.go	68	owed	owed check removed	overpaid_owed	
+payment/spend.go	74	range	index range weakened to 41 bits	index_aliasing_a_real_leaf_modulo_2_pow_40	
+payment/spend.go	90	range	range check on the remainder removed		TestStory1726aRemainderIsEnforcedByTheCircuitNotTheHint
+payment/spend.go	92	k_bound	k <= 2^64 removed		TestStory1726aTheOwedRuleRefusesAKAboveTheScale
+payment/spend.go	94	owed	owed equation assertion removed	overpaid_owed	

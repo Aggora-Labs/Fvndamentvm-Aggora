@@ -1,0 +1,550 @@
+
+================ Story 19.2f: the third round [SIMULATION] ================
+candidate asert_4h_cap_1010_b1, default cap_1010, today r0
+
+---- F1 DW-1912's 210 runs, tail bar   [0 s]
+asert_4h_cap_1010_b1: tail: 0 of 210 fail, worst followed 95th percentile 3.20 h; mean bar: 0 fail, worst followed mean 1.07 h; shortest tail-failing stay none; saturated 0
+  asert_4h_cap_1010_b1 published share 0.90 stay   90: runs 10 fail  0 adopted 10; next block 0.02 to 0.02 h; slowest of 11 0.02 h; back 0.0 h; x eq 0.1314; saturated 0; pool spends up to 0.17 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.90 stay  150: runs 10 fail  0 adopted 10; next block 0.02 to 0.03 h; slowest of 11 0.03 h; back 0.0 h; x eq 0.1562; saturated 0; pool spends up to 0.31 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.90 stay  300: runs 10 fail  0 adopted 10; next block 0.04 to 0.04 h; slowest of 11 0.04 h; back 0.5 h; x eq 0.2399; saturated 0; pool spends up to 0.82 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.90 stay  600: runs 10 fail  0 adopted 10; next block 0.06 to 0.07 h; slowest of 11 0.07 h; back 6.0 h; x eq 0.4395; saturated 0; pool spends up to 2.42 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.95 stay   90: runs 10 fail  0 adopted 10; next block 0.02 to 0.02 h; slowest of 11 0.02 h; back 0.0 h; x eq 0.0657; saturated 0; pool spends up to 0.09 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.95 stay  150: runs 10 fail  0 adopted 10; next block 0.03 to 0.03 h; slowest of 11 0.03 h; back 0.0 h; x eq 0.0781; saturated 0; pool spends up to 0.16 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.95 stay  300: runs 10 fail  0 adopted 10; next block 0.04 to 0.04 h; slowest of 11 0.04 h; back 1.2 h; x eq 0.1203; saturated 0; pool spends up to 0.43 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.95 stay  600: runs 10 fail  0 adopted 10; next block 0.08 to 0.10 h; slowest of 11 0.10 h; back 7.3 h; x eq 0.2854; saturated 0; pool spends up to 1.34 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.99 stay   90: runs 10 fail  0 adopted 10; next block 0.02 to 0.02 h; slowest of 11 0.02 h; back 0.0 h; x eq 0.0131; saturated 0; pool spends up to 0.02 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.99 stay  150: runs 10 fail  0 adopted 10; next block 0.03 to 0.03 h; slowest of 11 0.03 h; back 0.0 h; x eq 0.0156; saturated 0; pool spends up to 0.03 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.99 stay  300: runs 10 fail  0 adopted 10; next block 0.04 to 0.04 h; slowest of 11 0.04 h; back 1.7 h; x eq 0.0241; saturated 0; pool spends up to 0.09 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.99 stay  600: runs 10 fail  0 adopted 10; next block 0.10 to 0.10 h; slowest of 11 0.10 h; back 8.6 h; x eq 0.0571; saturated 0; pool spends up to 0.28 h; honest depth up to 0
+  asert_4h_cap_1010_b1 withheld  share 0.90 stay   90: runs  6 fail  0 adopted  6; next block 0.02 to 0.02 h; slowest of 11 0.02 h; back 0.0 h; x eq 0.1314; saturated 0; pool spends up to 0.19 h; honest depth up to 11
+  asert_4h_cap_1010_b1 withheld  share 0.90 stay  150: runs  6 fail  0 adopted  6; next block 0.03 to 0.03 h; slowest of 11 0.03 h; back 0.0 h; x eq 0.1562; saturated 0; pool spends up to 0.35 h; honest depth up to 21
+  asert_4h_cap_1010_b1 withheld  share 0.90 stay  300: runs  6 fail  0 adopted  6; next block 0.04 to 0.04 h; slowest of 11 0.04 h; back 0.3 h; x eq 0.2407; saturated 0; pool spends up to 0.96 h; honest depth up to 57
+  asert_4h_cap_1010_b1 withheld  share 0.90 stay  600: runs  6 fail  0 adopted  6; next block 0.10 to 0.10 h; slowest of 11 0.10 h; back 5.0 h; x eq 0.5710; saturated 0; pool spends up to 3.14 h; honest depth up to 188
+  asert_4h_cap_1010_b1 withheld  share 0.90 stay 1440: runs  6 fail  0 adopted  0; next block 1.07 to 1.07 h; slowest of 11 1.07 h; back 1.1 h; x eq 6.4170; saturated 0; pool spends up to 43.11 h; honest depth up to 2586
+  asert_4h_cap_1010_b1 withheld  share 0.95 stay   90: runs  6 fail  0 adopted  6; next block 0.02 to 0.02 h; slowest of 11 0.02 h; back 0.0 h; x eq 0.0657; saturated 0; pool spends up to 0.09 h; honest depth up to 5
+  asert_4h_cap_1010_b1 withheld  share 0.95 stay  150: runs  6 fail  0 adopted  6; next block 0.03 to 0.03 h; slowest of 11 0.03 h; back 0.0 h; x eq 0.0781; saturated 0; pool spends up to 0.17 h; honest depth up to 9
+  asert_4h_cap_1010_b1 withheld  share 0.95 stay  300: runs  6 fail  0 adopted  6; next block 0.04 to 0.04 h; slowest of 11 0.04 h; back 1.2 h; x eq 0.1203; saturated 0; pool spends up to 0.45 h; honest depth up to 27
+  asert_4h_cap_1010_b1 withheld  share 0.95 stay  600: runs  6 fail  0 adopted  6; next block 0.10 to 0.10 h; slowest of 11 0.10 h; back 7.1 h; x eq 0.2855; saturated 0; pool spends up to 1.49 h; honest depth up to 89
+  asert_4h_cap_1010_b1 withheld  share 0.95 stay 1440: runs  6 fail  0 adopted  6; next block 1.07 to 1.07 h; slowest of 11 1.07 h; back 1.1 h; x eq 3.2085; saturated 0; pool spends up to 20.42 h; honest depth up to 1225
+  asert_4h_cap_1010_b1 withheld  share 0.99 stay   90: runs  6 fail  0 adopted  6; next block 0.02 to 0.02 h; slowest of 11 0.02 h; back 0.0 h; x eq 0.0131; saturated 0; pool spends up to 0.02 h; honest depth up to 1
+  asert_4h_cap_1010_b1 withheld  share 0.99 stay  150: runs  6 fail  0 adopted  6; next block 0.03 to 0.03 h; slowest of 11 0.03 h; back 0.0 h; x eq 0.0156; saturated 0; pool spends up to 0.03 h; honest depth up to 1
+  asert_4h_cap_1010_b1 withheld  share 0.99 stay  300: runs  6 fail  0 adopted  6; next block 0.04 to 0.04 h; slowest of 11 0.04 h; back 1.7 h; x eq 0.0241; saturated 0; pool spends up to 0.09 h; honest depth up to 5
+  asert_4h_cap_1010_b1 withheld  share 0.99 stay  600: runs  6 fail  0 adopted  6; next block 0.10 to 0.10 h; slowest of 11 0.10 h; back 8.6 h; x eq 0.0571; saturated 0; pool spends up to 0.29 h; honest depth up to 17
+  asert_4h_cap_1010_b1 withheld  share 0.99 stay 1440: runs  6 fail  0 adopted  6; next block 1.07 to 1.07 h; slowest of 11 1.07 h; back 20.1 h; x eq 0.6417; saturated 0; pool spends up to 3.92 h; honest depth up to 235
+cap_1010: tail: 0 of 210 fail, worst followed 95th percentile 19.55 h; mean bar: 0 fail, worst followed mean 6.53 h; shortest tail-failing stay none; saturated 0
+  cap_1010 published share 0.90 stay   90: runs 10 fail  0 adopted 10; next block 0.04 to 0.04 h; slowest of 11 0.04 h; back 0.7 h; x eq 0.2449; saturated 0; pool spends up to 0.24 h; honest depth up to 0
+  cap_1010 published share 0.90 stay  150: runs 10 fail  0 adopted 10; next block 0.07 to 0.07 h; slowest of 11 0.08 h; back 1.4 h; x eq 0.4448; saturated 0; pool spends up to 0.58 h; honest depth up to 0
+  cap_1010 published share 0.90 stay  300: runs 10 fail  0 adopted 10; next block 0.24 to 0.33 h; slowest of 11 0.34 h; back 7.5 h; x eq 1.9788; saturated 0; pool spends up to 3.36 h; honest depth up to 0
+  cap_1010 published share 0.90 stay  600: runs 10 fail  0 adopted 10; next block 1.52 to 4.95 h; slowest of 11 5.00 h; back 95.9 h; x eq 29.6884; saturated 0; pool spends up to 54.18 h; honest depth up to 0
+  cap_1010 published share 0.95 stay   90: runs 10 fail  0 adopted 10; next block 0.04 to 0.04 h; slowest of 11 0.05 h; back 0.8 h; x eq 0.1224; saturated 0; pool spends up to 0.12 h; honest depth up to 0
+  cap_1010 published share 0.95 stay  150: runs 10 fail  0 adopted 10; next block 0.07 to 0.07 h; slowest of 11 0.08 h; back 1.5 h; x eq 0.2224; saturated 0; pool spends up to 0.29 h; honest depth up to 0
+  cap_1010 published share 0.95 stay  300: runs 10 fail  0 adopted 10; next block 0.33 to 0.33 h; slowest of 11 0.35 h; back 7.9 h; x eq 0.9894; saturated 0; pool spends up to 1.70 h; honest depth up to 0
+  cap_1010 published share 0.95 stay  600: runs 10 fail  0 adopted 10; next block 4.91 to 6.53 h; slowest of 11 6.79 h; back 148.6 h; x eq 19.5790; saturated 0; pool spends up to 33.86 h; honest depth up to 0
+  cap_1010 published share 0.99 stay   90: runs 10 fail  0 adopted 10; next block 0.04 to 0.04 h; slowest of 11 0.05 h; back 0.7 h; x eq 0.0245; saturated 0; pool spends up to 0.02 h; honest depth up to 0
+  cap_1010 published share 0.99 stay  150: runs 10 fail  0 adopted 10; next block 0.07 to 0.07 h; slowest of 11 0.08 h; back 1.5 h; x eq 0.0445; saturated 0; pool spends up to 0.06 h; honest depth up to 0
+  cap_1010 published share 0.99 stay  300: runs 10 fail  0 adopted 10; next block 0.33 to 0.33 h; slowest of 11 0.35 h; back 7.9 h; x eq 0.1979; saturated 0; pool spends up to 0.34 h; honest depth up to 0
+  cap_1010 published share 0.99 stay  600: runs 10 fail  0 adopted 10; next block 6.53 to 6.53 h; slowest of 11 6.84 h; back 151.0 h; x eq 3.9158; saturated 0; pool spends up to 7.20 h; honest depth up to 0
+  cap_1010 withheld  share 0.90 stay   90: runs  6 fail  0 adopted  6; next block 0.04 to 0.04 h; slowest of 11 0.05 h; back 0.7 h; x eq 0.2449; saturated 0; pool spends up to 0.27 h; honest depth up to 16
+  cap_1010 withheld  share 0.90 stay  150: runs  6 fail  0 adopted  6; next block 0.07 to 0.07 h; slowest of 11 0.08 h; back 1.5 h; x eq 0.4448; saturated 0; pool spends up to 0.65 h; honest depth up to 38
+  cap_1010 withheld  share 0.90 stay  300: runs  6 fail  0 adopted  6; next block 0.33 to 0.33 h; slowest of 11 0.35 h; back 7.9 h; x eq 1.9788; saturated 0; pool spends up to 3.78 h; honest depth up to 226
+  cap_1010 withheld  share 0.90 stay  600: runs  6 fail  0 adopted  0; next block 6.53 to 6.53 h; slowest of 11 6.84 h; back 151.0 h; x eq 39.1580; saturated 0; pool spends up to 79.95 h; honest depth up to 4796
+  cap_1010 withheld  share 0.90 stay 1440: runs  6 fail  0 adopted  0; next block 27837.08 to 27837.08 h; slowest of 11 27837.08 h; back never in the run; x eq 167022.4823; saturated 0; pool spends up to 332962.53 h; honest depth up to 19977751
+  cap_1010 withheld  share 0.95 stay   90: runs  6 fail  0 adopted  6; next block 0.04 to 0.04 h; slowest of 11 0.05 h; back 0.7 h; x eq 0.1224; saturated 0; pool spends up to 0.13 h; honest depth up to 7
+  cap_1010 withheld  share 0.95 stay  150: runs  6 fail  0 adopted  6; next block 0.07 to 0.07 h; slowest of 11 0.08 h; back 1.5 h; x eq 0.2224; saturated 0; pool spends up to 0.31 h; honest depth up to 18
+  cap_1010 withheld  share 0.95 stay  300: runs  6 fail  0 adopted  6; next block 0.33 to 0.33 h; slowest of 11 0.35 h; back 7.9 h; x eq 0.9894; saturated 0; pool spends up to 1.79 h; honest depth up to 107
+  cap_1010 withheld  share 0.95 stay  600: runs  6 fail  0 adopted  0; next block 6.53 to 6.53 h; slowest of 11 6.84 h; back 151.0 h; x eq 19.5790; saturated 0; pool spends up to 37.87 h; honest depth up to 2272
+  cap_1010 withheld  share 0.95 stay 1440: runs  6 fail  0 adopted  0; next block 27837.08 to 27837.08 h; slowest of 11 27837.08 h; back never in the run; x eq 83511.2411; saturated 0; pool spends up to 157719.09 h; honest depth up to 9463145
+  cap_1010 withheld  share 0.99 stay   90: runs  6 fail  0 adopted  6; next block 0.04 to 0.04 h; slowest of 11 0.05 h; back 0.7 h; x eq 0.0245; saturated 0; pool spends up to 0.02 h; honest depth up to 1
+  cap_1010 withheld  share 0.99 stay  150: runs  6 fail  0 adopted  6; next block 0.07 to 0.07 h; slowest of 11 0.08 h; back 1.5 h; x eq 0.0445; saturated 0; pool spends up to 0.06 h; honest depth up to 3
+  cap_1010 withheld  share 0.99 stay  300: runs  6 fail  0 adopted  6; next block 0.33 to 0.33 h; slowest of 11 0.35 h; back 7.9 h; x eq 0.1979; saturated 0; pool spends up to 0.34 h; honest depth up to 20
+  cap_1010 withheld  share 0.99 stay  600: runs  6 fail  0 adopted  6; next block 6.53 to 6.53 h; slowest of 11 6.84 h; back 151.0 h; x eq 3.9158; saturated 0; pool spends up to 7.27 h; honest depth up to 436
+  cap_1010 withheld  share 0.99 stay 1440: runs  6 fail  0 adopted  0; next block 27837.08 to 27837.08 h; slowest of 11 27837.08 h; back never in the run; x eq 16702.2482; saturated 0; pool spends up to 30269.32 h; honest depth up to 1816159
+r0: tail: 84 of 210 fail, worst followed 95th percentile 153504184898.90 h; mean bar: 81 fail, worst followed mean 51240955760.30 h; shortest tail-failing stay 90; saturated 106
+  r0 published share 0.90 stay   90: runs 10 fail  0 adopted 10; next block 0.16 to 0.45 h; slowest of 11 0.45 h; back 6.1 h; x eq 2.6934; saturated 0; pool spends up to 1.25 h; honest depth up to 0
+  r0 published share 0.90 stay  150: runs 10 fail  0 adopted 10; next block 0.50 to 0.94 h; slowest of 11 0.94 h; back 13.8 h; x eq 5.6499; saturated 0; pool spends up to 4.53 h; honest depth up to 0
+  r0 published share 0.90 stay  300: runs 10 fail  2 adopted 10; next block 2.88 to 59.65 h; slowest of 11 59.65 h; back 538.9 h; x eq 357.9233; saturated 0; pool spends up to 119.53 h; honest depth up to 0
+  r0 published share 0.90 stay  600: runs 10 fail 10 adopted 10; next block 62.26 to 4551.67 h; slowest of 11 4551.67 h; back never in the run; x eq 27310.0341; saturated 0; pool spends up to 30539.38 h; honest depth up to 0
+  r0 published share 0.95 stay   90: runs 10 fail  4 adopted 10; next block 0.68 to 133.06 h; slowest of 11 133.06 h; back 1088.6 h; x eq 399.1796; saturated 0; pool spends up to 103.28 h; honest depth up to 0
+  r0 published share 0.95 stay  150: runs 10 fail  6 adopted 10; next block 3.91 to 11414.04 h; slowest of 11 11414.04 h; back never in the run; x eq 34242.1055; saturated 0; pool spends up to 8107.94 h; honest depth up to 0
+  r0 published share 0.95 stay  300: runs 10 fail 10 adopted 10; next block 182169.14 to 36923857433.19 h; slowest of 11 36923857433.19 h; back never in the run; x eq 110771572299.5782; saturated 0; pool spends up to 2509933652.52 h; honest depth up to 0
+  r0 published share 0.95 stay  600: runs 10 fail 10 adopted 10; next block 436551708.42 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 153722867280.9129; saturated 8; pool spends up to 757524980786.18 h; honest depth up to 0
+  r0 published share 0.99 stay   90: runs 10 fail  8 adopted 10; next block 5.88 to 6174.80 h; slowest of 11 6174.80 h; back never in the run; x eq 3704.8781; saturated 0; pool spends up to 92.62 h; honest depth up to 0
+  r0 published share 0.99 stay  150: runs 10 fail 10 adopted 10; next block 16071.36 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 6; pool spends up to 16766023973.32 h; honest depth up to 0
+  r0 published share 0.99 stay  300: runs 10 fail 10 adopted 10; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 10; pool spends up to 103755196495.96 h; honest depth up to 0
+  r0 published share 0.99 stay  600: runs 10 fail 10 adopted 10; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 10; pool spends up to 259948596510.36 h; honest depth up to 0
+  r0 withheld  share 0.90 stay   90: runs  6 fail  0 adopted  0; next block 6174.80 to 6174.80 h; slowest of 11 6174.80 h; back never in the run; x eq 37048.7813; saturated 0; pool spends up to 1423.78 h; honest depth up to 85426
+  r0 withheld  share 0.90 stay  150: runs  6 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 307445734561.8259; saturated 6; pool spends up to 193864643474.08 h; honest depth up to 11631878608444
+  r0 withheld  share 0.90 stay  300: runs  6 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 307445734561.8259; saturated 6; pool spends up to 1152835516621.79 h; honest depth up to 69170130997307
+  r0 withheld  share 0.90 stay  600: runs  6 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 307445734561.8259; saturated 6; pool spends up to 2888317739004.05 h; honest depth up to 173299064340242
+  r0 withheld  share 0.90 stay 1440: runs  6 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 307445734561.8259; saturated 6; pool spends up to 7820115733787.85 h; honest depth up to 469206944027271
+  r0 withheld  share 0.95 stay   90: runs  6 fail  0 adopted  0; next block 6174.80 to 6174.80 h; slowest of 11 6174.80 h; back never in the run; x eq 18524.3906; saturated 0; pool spends up to 674.42 h; honest depth up to 40465
+  r0 withheld  share 0.95 stay  150: runs  6 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 153722867280.9129; saturated 6; pool spends up to 91830620592.99 h; honest depth up to 5509837235579
+  r0 withheld  share 0.95 stay  300: runs  6 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 153722867280.9129; saturated 6; pool spends up to 546079981557.69 h; honest depth up to 32764798893461
+  r0 withheld  share 0.95 stay  600: runs  6 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 153722867280.9129; saturated 6; pool spends up to 1368150507949.28 h; honest depth up to 82089030476957
+  r0 withheld  share 0.95 stay 1440: runs  6 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 153722867280.9129; saturated 6; pool spends up to 3704265347583.71 h; honest depth up to 222255920855022
+  r0 withheld  share 0.99 stay   90: runs  6 fail  1 adopted  1; next block 6174.80 to 6174.80 h; slowest of 11 6174.80 h; back never in the run; x eq 3704.8781; saturated 0; pool spends up to 129.43 h; honest depth up to 7766
+  r0 withheld  share 0.99 stay  150: runs  6 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 6; pool spends up to 17624058497.64 h; honest depth up to 1057443509858
+  r0 withheld  share 0.99 stay  300: runs  6 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 6; pool spends up to 104803228783.80 h; honest depth up to 6288193727027
+  r0 withheld  share 0.99 stay  600: runs  6 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 6; pool spends up to 262574339909.46 h; honest depth up to 15754460394567
+  r0 withheld  share 0.99 stay 1440: runs  6 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 6; pool spends up to 710919612162.53 h; honest depth up to 42655176729751
+
+---- F2 fake lateness (72 runs), both yardsticks   [0 s]
+asert_4h_cap_1010_b1 against r0: 0 of 72 fail, worst -1.1 blocks beyond; first: None
+asert_4h_cap_1010_b1 against cap_1010: 0 of 72 fail, worst -1.1 blocks beyond; first: None
+cap_1010 against r0: 17 of 72 fail, worst +25.3 blocks beyond; first: Some("limit Limit { ppt: 100 } Exact seed 1 (run): over schedule +17.9, r0 -0.3")
+
+---- F4 back-dating, both yardsticks   [0 s]
+asert_4h_cap_1010_b1 against r0: 10 cells worse
+    S3 stall 3600 s, 10x: gains 5 (r0 59), takes 4934 blocks (r0 562)
+    S3 stall 3600 s, 100x: gains 5 (r0 59), takes 5410 blocks (r0 557)
+    S3 stall 86400 s, 10x: gains 5 (r0 1439), takes 6468 blocks (r0 2086)
+    S3 stall 86400 s, 100x: gains 4 (r0 1439), takes 6803 blocks (r0 2046)
+    S3 stall 604800 s, 10x: gains 4 (r0 10079), takes 16068 blocks (r0 11686)
+    S3 stall 604800 s, 100x: gains 4 (r0 10079), takes 15530 blocks (r0 10641)
+    DR-2 gap 0 s: 1821 in the first hour (r0 100), 6963 to catch up (r0 550)
+    DR-2 gap 3600 s: 1881 in the first hour (r0 223), 7023 to catch up (r0 593)
+    DR-2 gap 86400 s: 3253 in the first hour (r0 1603), 8407 to catch up (r0 1899)
+    DR-2 gap 5443200 s: 60000 in the first hour (r0 60000), 97774 to catch up (r0 91422)
+asert_4h_cap_1010_b1 against cap_1010: 10 cells worse
+    S3 stall 3600 s, 10x: gains 5 (cap_1010 54), takes 4934 blocks (cap_1010 616)
+    S3 stall 3600 s, 100x: gains 5 (cap_1010 53), takes 5410 blocks (cap_1010 823)
+    S3 stall 86400 s, 10x: gains 5 (cap_1010 1434), takes 6468 blocks (cap_1010 2149)
+    S3 stall 86400 s, 100x: gains 4 (cap_1010 1433), takes 6803 blocks (cap_1010 2226)
+    S3 stall 604800 s, 10x: gains 4 (cap_1010 10074), takes 16068 blocks (cap_1010 11749)
+    S3 stall 604800 s, 100x: gains 4 (cap_1010 10073), takes 15530 blocks (cap_1010 10949)
+    DR-2 gap 0 s: 1821 in the first hour (cap_1010 647), 6963 to catch up (cap_1010 997)
+    DR-2 gap 3600 s: 1881 in the first hour (cap_1010 706), 7023 to catch up (cap_1010 1184)
+    DR-2 gap 86400 s: 3253 in the first hour (cap_1010 2085), 8407 to catch up (cap_1010 2508)
+    DR-2 gap 5443200 s: 60000 in the first hour (cap_1010 60000), 97774 to catch up (cap_1010 91833)
+cap_1010 against r0: 10 cells worse
+    S3 stall 3600 s, 10x: gains 54 (r0 59), takes 616 blocks (r0 562)
+    S3 stall 3600 s, 100x: gains 53 (r0 59), takes 823 blocks (r0 557)
+    S3 stall 86400 s, 10x: gains 1434 (r0 1439), takes 2149 blocks (r0 2086)
+    S3 stall 86400 s, 100x: gains 1433 (r0 1439), takes 2226 blocks (r0 2046)
+    S3 stall 604800 s, 10x: gains 10074 (r0 10079), takes 11749 blocks (r0 11686)
+    S3 stall 604800 s, 100x: gains 10073 (r0 10079), takes 10949 blocks (r0 10641)
+    DR-2 gap 0 s: 647 in the first hour (r0 100), 997 to catch up (r0 550)
+    DR-2 gap 3600 s: 706 in the first hour (r0 223), 1184 to catch up (r0 593)
+    DR-2 gap 86400 s: 2085 in the first hour (r0 1603), 2508 to catch up (r0 1899)
+    DR-2 gap 5443200 s: 60000 in the first hour (r0 60000), 91833 to catch up (r0 91422)
+
+---- F5 no earlier table worse, both yardsticks   [2 s]
+candidate against today: 21 lines worse
+    L1 gap 0 s: 1821 blocks in the first hour (r0 100)
+    L1 gap 0 s: 6963 blocks to catch up (r0 550)
+    L1 gap 3600 s: 1881 blocks in the first hour (r0 223)
+    L1 gap 3600 s: 7023 blocks to catch up (r0 593)
+    L1 gap 86400 s: 3253 blocks in the first hour (r0 1603)
+    L1 gap 86400 s: 8407 blocks to catch up (r0 1899)
+    L1 gap 5443200 s: 97774 blocks to catch up (r0 91422)
+    S2 stall 3600 s: mean 51.52 s
+    S2 stall 86400 s: mean 6.60 s
+    S2 stall 604800 s: mean 6.60 s
+    S4 10x: 700 blocks to catch up
+    S4 10x: 557 blocks over schedule (r0 48)
+    S4 100x: 1520 blocks to catch up
+    S4 100x: 1355 blocks over schedule (r0 78)
+    S4 1000x: 2314 blocks to catch up
+    S4 1000x: 2152 blocks over schedule (r0 89)
+    S5 100000 H/s: first hour +308 (r0 +4)
+    S5 1000000 H/s: first hour +977 (r0 +6)
+    S5 10000000 H/s: first hour +1758 (r0 +7)
+    S5 100000000 H/s: first hour +2554 (r0 +10)
+    S5 1000000000 H/s: first hour +3351 (r0 +12)
+candidate against the cap: 39 lines worse
+    L1 gap 0 s: 1821 blocks in the first hour (cap_1010 647)
+    L1 gap 0 s: 6963 blocks to catch up (cap_1010 997)
+    L1 gap 3600 s: 1881 blocks in the first hour (cap_1010 706)
+    L1 gap 3600 s: 7023 blocks to catch up (cap_1010 1184)
+    L1 gap 86400 s: 3253 blocks in the first hour (cap_1010 2085)
+    L1 gap 86400 s: 8407 blocks to catch up (cap_1010 2508)
+    L1 gap 5443200 s: 97774 blocks to catch up (cap_1010 91833)
+    L2 150 ppt: 60.00 s (cap_1010 59.88)
+    L2 200 ppt: 60.00 s (cap_1010 59.92)
+    S2 stall 3600 s: mean 51.52 s
+    S2 stall 86400 s: mean 6.60 s
+    S2 stall 604800 s: mean 6.60 s
+    S4 10x: 700 blocks to catch up
+    S4 10x: 557 blocks over schedule (cap_1010 101)
+    S4 100x: 1520 blocks to catch up
+    S4 100x: 1355 blocks over schedule (cap_1010 329)
+    S4 1000x: 2314 blocks to catch up
+    S4 1000x: 2152 blocks over schedule (cap_1010 564)
+    S5 100000 H/s: first hour +308 (cap_1010 +135)
+    S5 1000000 H/s: first hour +977 (cap_1010 +353)
+    S5 10000000 H/s: first hour +1758 (cap_1010 +583)
+    S5 100000000 H/s: first hour +2554 (cap_1010 +814)
+    S5 1000000000 H/s: first hour +3351 (cap_1010 +1045)
+    S6 100 ppt seed 11: 60.00 s (cap_1010 59.92)
+    S7 100 ppt seed 11: 60.00 s (cap_1010 59.82)
+    S6 100 ppt seed 1: 60.00 s (cap_1010 59.94)
+    S7 100 ppt seed 1: 60.00 s (cap_1010 59.84)
+    S7 100 ppt seed 2: 59.99 s (cap_1010 59.87)
+    S6 100 ppt seed 3: 60.01 s (cap_1010 59.91)
+    S7 100 ppt seed 3: 60.01 s (cap_1010 59.85)
+    S6 100 ppt seed 42: 60.00 s (cap_1010 59.94)
+    S7 100 ppt seed 42: 60.00 s (cap_1010 59.87)
+    S7 200 ppt seed 11: 60.00 s (cap_1010 59.92)
+    S7 200 ppt seed 2: 59.99 s (cap_1010 59.93)
+    S7 200 ppt seed 3: 60.01 s (cap_1010 59.94)
+    S7 200 ppt seed 42: 60.00 s (cap_1010 59.94)
+    S1 100x 180: longest outage 2.81 h (cap_1010 2.14)
+    S1 1000x 180: longest outage 2.94 h (cap_1010 2.21)
+    S1 10000x 180: longest outage 2.98 h (cap_1010 2.21)
+cap against today: 17 lines worse
+    L1 gap 0 s: 647 blocks in the first hour (r0 100)
+    L1 gap 0 s: 997 blocks to catch up (r0 550)
+    L1 gap 3600 s: 706 blocks in the first hour (r0 223)
+    L1 gap 3600 s: 1184 blocks to catch up (r0 593)
+    L1 gap 86400 s: 2085 blocks in the first hour (r0 1603)
+    L1 gap 86400 s: 2508 blocks to catch up (r0 1899)
+    L1 gap 5443200 s: 91833 blocks to catch up (r0 91422)
+    S4 10x: 101 blocks over schedule (r0 48)
+    S4 100x: 309 blocks to catch up
+    S4 100x: 329 blocks over schedule (r0 78)
+    S4 1000x: 538 blocks to catch up
+    S4 1000x: 564 blocks over schedule (r0 89)
+    S5 100000 H/s: first hour +135 (r0 +4)
+    S5 1000000 H/s: first hour +353 (r0 +6)
+    S5 10000000 H/s: first hour +583 (r0 +7)
+    S5 100000000 H/s: first hour +814 (r0 +10)
+    S5 1000000000 H/s: first hour +1045 (r0 +12)
+
+---- F6b report only (no weight): rows that can fail, of 216   [24 s]
+asert_4h_cap_1010_b1: 84 of 216 beyond the honest hopper plus 4; worst whole run +107.4, worst inside 24 h +33.8
+cap_1010: 130 of 216 beyond the honest hopper plus 4; worst whole run +225.0, worst inside 24 h +79.0
+r0: 129 of 216 beyond the honest hopper plus 4; worst whole run +885149.2, worst inside 24 h +11.2
+
+---- F7 repeated hopping: largest lead over schedule (line 1,440; 100 cycles reported only)   [26 s]
+  asert_4h_cap_1010_b1   1 cycles: 0 of 16 over; worst 10000x, 180 blocks a phase, 1 cycles: peak lead 180 blocks (+95 at the end) = 3.0 h early, 0.0042 of an epoch of 43200 blocks, 791536 AGC of block reward early, the year's 3,000,000 AGC Foundation mint 3.0 h early; most over schedule at a run's end +95
+  asert_4h_cap_1010_b1   5 cycles: 0 of 16 over; worst 10000x, 180 blocks a phase, 5 cycles: peak lead 338 blocks (+160 at the end) = 5.6 h early, 0.0078 of an epoch of 43200 blocks, 1485875 AGC of block reward early, the year's 3,000,000 AGC Foundation mint 5.6 h early; most over schedule at a run's end +178
+  asert_4h_cap_1010_b1  20 cycles: 0 of 16 over; worst 10000x, 180 blocks a phase, 20 cycles: peak lead 341 blocks (+161 at the end) = 5.7 h early, 0.0079 of an epoch of 43200 blocks, 1499741 AGC of block reward early, the year's 3,000,000 AGC Foundation mint 5.7 h early; most over schedule at a run's end +215
+  asert_4h_cap_1010_b1 100 cycles: 0 of 16 over; worst 10000x, 180 blocks a phase, 100 cycles: peak lead 341 blocks (+161 at the end) = 5.7 h early, 0.0079 of an epoch of 43200 blocks, 1499741 AGC of block reward early, the year's 3,000,000 AGC Foundation mint 5.7 h early; most over schedule at a run's end +233
+  cap_1010   1 cycles: 0 of 16 over; worst 10000x, 180 blocks a phase, 1 cycles: peak lead 180 blocks (+47 at the end) = 3.0 h early, 0.0042 of an epoch of 43200 blocks, 791420 AGC of block reward early, the year's 3,000,000 AGC Foundation mint 3.0 h early; most over schedule at a run's end +47
+  cap_1010   5 cycles: 0 of 16 over; worst 10000x, 180 blocks a phase, 5 cycles: peak lead 356 blocks (+219 at the end) = 5.9 h early, 0.0082 of an epoch of 43200 blocks, 1564306 AGC of block reward early, the year's 3,000,000 AGC Foundation mint 5.9 h early; most over schedule at a run's end +219
+  cap_1010  20 cycles: 0 of 16 over; worst 10000x, 180 blocks a phase, 20 cycles: peak lead 1000 blocks (+863 at the end) = 16.7 h early, 0.0231 of an epoch of 43200 blocks, 4396953 AGC of block reward early, the year's 3,000,000 AGC Foundation mint 16.7 h early; most over schedule at a run's end +863
+  cap_1010 100 cycles: 6 of 16 over; worst 10000x, 180 blocks a phase, 100 cycles: peak lead 4435 blocks (+4298 at the end) = 73.9 h early, 0.1027 of an epoch of 43200 blocks, 19503694 AGC of block reward early, the year's 3,000,000 AGC Foundation mint 73.9 h early; most over schedule at a run's end +4298
+  r0   1 cycles: 0 of 16 over; worst 10000x, 180 blocks a phase, 1 cycles: peak lead 107 blocks (-176984 at the end) = 1.8 h early, 0.0025 of an epoch of 43200 blocks, 472177 AGC of block reward early, the year's 3,000,000 AGC Foundation mint 1.8 h early; most over schedule at a run's end +8
+  r0   5 cycles: 0 of 16 over; worst 10000x, 180 blocks a phase, 5 cycles: peak lead 107 blocks (-872153 at the end) = 1.8 h early, 0.0025 of an epoch of 43200 blocks, 472177 AGC of block reward early, the year's 3,000,000 AGC Foundation mint 1.8 h early; most over schedule at a run's end +19
+  r0  20 cycles: 0 of 16 over; worst 10000x, 180 blocks a phase, 20 cycles: peak lead 107 blocks (-3478904 at the end) = 1.8 h early, 0.0025 of an epoch of 43200 blocks, 472177 AGC of block reward early, the year's 3,000,000 AGC Foundation mint 1.8 h early; most over schedule at a run's end +21
+
+---- F8 long stays 600 to 3,000, tail bar   [26 s]
+asert_4h_cap_1010_b1: tail: 0 of 480 fail, worst followed 95th percentile 21.72 h; mean bar: 0 fail, worst followed mean 7.25 h; shortest tail-failing stay none; saturated 0
+  asert_4h_cap_1010_b1 published share 0.90 stay  600: runs 10 fail  0 adopted 10; next block 0.06 to 0.07 h; slowest of 11 0.07 h; back 6.0 h; x eq 0.4395; saturated 0; pool spends up to 2.42 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.90 stay  700: runs 10 fail  0 adopted 10; next block 0.08 to 0.09 h; slowest of 11 0.09 h; back 7.3 h; x eq 0.5438; saturated 0; pool spends up to 3.30 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.90 stay  800: runs 10 fail  0 adopted 10; next block 0.08 to 0.10 h; slowest of 11 0.10 h; back 8.2 h; x eq 0.5724; saturated 0; pool spends up to 4.26 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.90 stay 1000: runs 10 fail  0 adopted 10; next block 0.10 to 0.12 h; slowest of 11 0.12 h; back 9.8 h; x eq 0.7204; saturated 0; pool spends up to 6.38 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.90 stay 1500: runs 10 fail  0 adopted 10; next block 0.14 to 0.18 h; slowest of 11 0.18 h; back 11.6 h; x eq 1.1012; saturated 0; pool spends up to 13.06 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.90 stay 2000: runs 10 fail  0 adopted 10; next block 0.15 to 0.17 h; slowest of 11 0.17 h; back 12.4 h; x eq 1.0200; saturated 0; pool spends up to 20.93 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.90 stay 2600: runs 10 fail  0 adopted 10; next block 0.15 to 0.20 h; slowest of 11 0.20 h; back 12.2 h; x eq 1.2179; saturated 0; pool spends up to 30.74 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.90 stay 3000: runs 10 fail  0 adopted 10; next block 0.15 to 0.18 h; slowest of 11 0.18 h; back 12.2 h; x eq 1.0600; saturated 0; pool spends up to 37.50 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.95 stay  600: runs 10 fail  0 adopted 10; next block 0.08 to 0.10 h; slowest of 11 0.10 h; back 7.3 h; x eq 0.2854; saturated 0; pool spends up to 1.34 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.95 stay  700: runs 10 fail  0 adopted 10; next block 0.10 to 0.13 h; slowest of 11 0.13 h; back 8.8 h; x eq 0.3797; saturated 0; pool spends up to 1.92 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.95 stay  800: runs 10 fail  0 adopted 10; next block 0.11 to 0.15 h; slowest of 11 0.15 h; back 10.1 h; x eq 0.4552; saturated 0; pool spends up to 2.60 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.95 stay 1000: runs 10 fail  0 adopted 10; next block 0.15 to 0.17 h; slowest of 11 0.17 h; back 12.1 h; x eq 0.5119; saturated 0; pool spends up to 4.14 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.95 stay 1500: runs 10 fail  0 adopted 10; next block 0.23 to 0.31 h; slowest of 11 0.31 h; back 15.0 h; x eq 0.9386; saturated 0; pool spends up to 10.13 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.95 stay 2000: runs 10 fail  0 adopted 10; next block 0.27 to 0.31 h; slowest of 11 0.31 h; back 15.7 h; x eq 0.9179; saturated 0; pool spends up to 17.80 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.95 stay 2600: runs 10 fail  0 adopted 10; next block 0.26 to 0.50 h; slowest of 11 0.50 h; back 15.9 h; x eq 1.4983; saturated 0; pool spends up to 27.66 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.95 stay 3000: runs 10 fail  0 adopted 10; next block 0.23 to 0.34 h; slowest of 11 0.34 h; back 15.9 h; x eq 1.0211; saturated 0; pool spends up to 35.13 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.99 stay  600: runs 10 fail  0 adopted 10; next block 0.10 to 0.10 h; slowest of 11 0.10 h; back 8.6 h; x eq 0.0571; saturated 0; pool spends up to 0.28 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.99 stay  700: runs 10 fail  0 adopted 10; next block 0.13 to 0.13 h; slowest of 11 0.13 h; back 10.4 h; x eq 0.0762; saturated 0; pool spends up to 0.41 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.99 stay  800: runs 10 fail  0 adopted 10; next block 0.16 to 0.17 h; slowest of 11 0.17 h; back 12.2 h; x eq 0.1016; saturated 0; pool spends up to 0.58 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.99 stay 1000: runs 10 fail  0 adopted 10; next block 0.26 to 0.30 h; slowest of 11 0.30 h; back 15.3 h; x eq 0.1807; saturated 0; pool spends up to 1.06 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.99 stay 1500: runs 10 fail  0 adopted 10; next block 1.13 to 1.27 h; slowest of 11 1.27 h; back 21.0 h; x eq 0.7626; saturated 0; pool spends up to 4.22 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.99 stay 2000: runs 10 fail  0 adopted 10; next block 0.85 to 3.23 h; slowest of 11 3.23 h; back 22.5 h; x eq 1.9394; saturated 0; pool spends up to 13.12 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.99 stay 2600: runs 10 fail  0 adopted 10; next block 0.09 to 7.25 h; slowest of 11 7.25 h; back 22.0 h; x eq 4.3504; saturated 0; pool spends up to 41.92 h; honest depth up to 0
+  asert_4h_cap_1010_b1 published share 0.99 stay 3000: runs 10 fail  0 adopted 10; next block 0.22 to 1.16 h; slowest of 11 1.16 h; back 21.8 h; x eq 0.6953; saturated 0; pool spends up to 42.50 h; honest depth up to 0
+  asert_4h_cap_1010_b1 withheld  share 0.90 stay  600: runs 10 fail  0 adopted 10; next block 0.10 to 0.10 h; slowest of 11 0.10 h; back 5.0 h; x eq 0.5710; saturated 0; pool spends up to 3.14 h; honest depth up to 188
+  asert_4h_cap_1010_b1 withheld  share 0.90 stay  700: runs 10 fail  0 adopted 10; next block 0.13 to 0.13 h; slowest of 11 0.13 h; back 5.8 h; x eq 0.7617; saturated 0; pool spends up to 4.54 h; honest depth up to 272
+  asert_4h_cap_1010_b1 withheld  share 0.90 stay  800: runs 10 fail  0 adopted 10; next block 0.17 to 0.17 h; slowest of 11 0.17 h; back 5.6 h; x eq 1.0157; saturated 0; pool spends up to 6.40 h; honest depth up to 383
+  asert_4h_cap_1010_b1 withheld  share 0.90 stay 1000: runs 10 fail  0 adopted 10; next block 0.30 to 0.30 h; slowest of 11 0.30 h; back 3.6 h; x eq 1.8072; saturated 0; pool spends up to 11.81 h; honest depth up to 708
+  asert_4h_cap_1010_b1 withheld  share 0.90 stay 1500: runs 10 fail  0 adopted  0; next block 1.27 to 1.27 h; slowest of 11 1.27 h; back 1.3 h; x eq 7.6275; saturated 0; pool spends up to 50.37 h; honest depth up to 3022
+  asert_4h_cap_1010_b1 withheld  share 0.90 stay 2000: runs 10 fail  0 adopted  0; next block 5.37 to 5.37 h; slowest of 11 5.37 h; back 5.4 h; x eq 32.1922; saturated 0; pool spends up to 215.21 h; honest depth up to 12912
+  asert_4h_cap_1010_b1 withheld  share 0.90 stay 2600: runs 10 fail  0 adopted  0; next block 30.21 to 30.21 h; slowest of 11 30.21 h; back 30.2 h; x eq 181.2578; saturated 0; pool spends up to 1178.95 h; honest depth up to 70737
+  asert_4h_cap_1010_b1 withheld  share 0.90 stay 3000: runs 10 fail  0 adopted  0; next block 95.59 to 95.59 h; slowest of 11 95.59 h; back 95.6 h; x eq 573.5250; saturated 0; pool spends up to 3790.41 h; honest depth up to 227424
+  asert_4h_cap_1010_b1 withheld  share 0.95 stay  600: runs 10 fail  0 adopted 10; next block 0.10 to 0.10 h; slowest of 11 0.10 h; back 7.1 h; x eq 0.2855; saturated 0; pool spends up to 1.49 h; honest depth up to 89
+  asert_4h_cap_1010_b1 withheld  share 0.95 stay  700: runs 10 fail  0 adopted 10; next block 0.13 to 0.13 h; slowest of 11 0.13 h; back 8.5 h; x eq 0.3808; saturated 0; pool spends up to 2.15 h; honest depth up to 129
+  asert_4h_cap_1010_b1 withheld  share 0.95 stay  800: runs 10 fail  0 adopted 10; next block 0.17 to 0.17 h; slowest of 11 0.17 h; back 9.5 h; x eq 0.5079; saturated 0; pool spends up to 3.03 h; honest depth up to 181
+  asert_4h_cap_1010_b1 withheld  share 0.95 stay 1000: runs 10 fail  0 adopted 10; next block 0.30 to 0.30 h; slowest of 11 0.30 h; back 10.9 h; x eq 0.9036; saturated 0; pool spends up to 5.59 h; honest depth up to 335
+  asert_4h_cap_1010_b1 withheld  share 0.95 stay 1500: runs 10 fail  0 adopted 10; next block 1.27 to 1.27 h; slowest of 11 1.27 h; back 1.3 h; x eq 3.8138; saturated 0; pool spends up to 23.86 h; honest depth up to 1431
+  asert_4h_cap_1010_b1 withheld  share 0.95 stay 2000: runs 10 fail  0 adopted  0; next block 5.37 to 5.37 h; slowest of 11 5.37 h; back 5.4 h; x eq 16.0961; saturated 0; pool spends up to 101.94 h; honest depth up to 6116
+  asert_4h_cap_1010_b1 withheld  share 0.95 stay 2600: runs 10 fail  0 adopted  0; next block 30.21 to 30.21 h; slowest of 11 30.21 h; back 30.2 h; x eq 90.6289; saturated 0; pool spends up to 558.45 h; honest depth up to 33507
+  asert_4h_cap_1010_b1 withheld  share 0.95 stay 3000: runs 10 fail  0 adopted  0; next block 95.59 to 95.59 h; slowest of 11 95.59 h; back 95.6 h; x eq 286.7625; saturated 0; pool spends up to 1795.46 h; honest depth up to 107727
+  asert_4h_cap_1010_b1 withheld  share 0.99 stay  600: runs 10 fail  0 adopted 10; next block 0.10 to 0.10 h; slowest of 11 0.10 h; back 8.6 h; x eq 0.0571; saturated 0; pool spends up to 0.29 h; honest depth up to 17
+  asert_4h_cap_1010_b1 withheld  share 0.99 stay  700: runs 10 fail  0 adopted 10; next block 0.13 to 0.13 h; slowest of 11 0.13 h; back 10.4 h; x eq 0.0762; saturated 0; pool spends up to 0.41 h; honest depth up to 24
+  asert_4h_cap_1010_b1 withheld  share 0.99 stay  800: runs 10 fail  0 adopted 10; next block 0.17 to 0.17 h; slowest of 11 0.17 h; back 12.1 h; x eq 0.1016; saturated 0; pool spends up to 0.58 h; honest depth up to 34
+  asert_4h_cap_1010_b1 withheld  share 0.99 stay 1000: runs 10 fail  0 adopted 10; next block 0.30 to 0.30 h; slowest of 11 0.30 h; back 15.3 h; x eq 0.1807; saturated 0; pool spends up to 1.07 h; honest depth up to 64
+  asert_4h_cap_1010_b1 withheld  share 0.99 stay 1500: runs 10 fail  0 adopted 10; next block 1.27 to 1.27 h; slowest of 11 1.27 h; back 20.5 h; x eq 0.7628; saturated 0; pool spends up to 4.58 h; honest depth up to 274
+  asert_4h_cap_1010_b1 withheld  share 0.99 stay 2000: runs 10 fail  0 adopted 10; next block 5.37 to 5.37 h; slowest of 11 5.37 h; back 14.5 h; x eq 3.2192; saturated 0; pool spends up to 19.56 h; honest depth up to 1173
+  asert_4h_cap_1010_b1 withheld  share 0.99 stay 2600: runs 10 fail  0 adopted  0; next block 30.21 to 30.21 h; slowest of 11 30.21 h; back 30.2 h; x eq 18.1258; saturated 0; pool spends up to 107.18 h; honest depth up to 6430
+  asert_4h_cap_1010_b1 withheld  share 0.99 stay 3000: runs 10 fail  0 adopted  0; next block 95.59 to 95.59 h; slowest of 11 95.59 h; back 95.6 h; x eq 57.3525; saturated 0; pool spends up to 344.58 h; honest depth up to 20674
+cap_1010: tail: 206 of 480 fail, worst followed 95th percentile 153504184898.90 h; mean bar: 169 fail, worst followed mean 51240955760.30 h; shortest tail-failing stay 700; saturated 50
+  cap_1010 published share 0.90 stay  600: runs 10 fail  0 adopted 10; next block 1.52 to 4.95 h; slowest of 11 5.00 h; back 95.9 h; x eq 29.6884; saturated 0; pool spends up to 54.18 h; honest depth up to 0
+  cap_1010 published share 0.90 stay  700: runs 10 fail  0 adopted 10; next block 1.71 to 11.98 h; slowest of 11 12.34 h; back 259.6 h; x eq 71.8803; saturated 0; pool spends up to 142.02 h; honest depth up to 0
+  cap_1010 published share 0.90 stay  800: runs 10 fail  2 adopted 10; next block 3.05 to 31.39 h; slowest of 11 31.39 h; back 589.5 h; x eq 188.3440; saturated 0; pool spends up to 306.09 h; honest depth up to 0
+  cap_1010 published share 0.90 stay 1000: runs 10 fail  7 adopted 10; next block 10.48 to 170.77 h; slowest of 11 172.47 h; back 3446.5 h; x eq 1024.5957; saturated 0; pool spends up to 2002.44 h; honest depth up to 0
+  cap_1010 published share 0.90 stay 1500: runs 10 fail 10 adopted 10; next block 208.63 to 3511.38 h; slowest of 11 3511.38 h; back never in the run; x eq 21068.2950; saturated 0; pool spends up to 66048.18 h; honest depth up to 0
+  cap_1010 published share 0.90 stay 2000: runs 10 fail 10 adopted 10; next block 4358.86 to 63818.01 h; slowest of 11 63818.01 h; back never in the run; x eq 382908.0376; saturated 0; pool spends up to 914536.47 h; honest depth up to 0
+  cap_1010 published share 0.90 stay 2600: runs 10 fail 10 adopted 10; next block 317424.13 to 2745911.90 h; slowest of 11 2745911.90 h; back never in the run; x eq 16475471.4262; saturated 0; pool spends up to 46306379.00 h; honest depth up to 0
+  cap_1010 published share 0.90 stay 3000: runs 10 fail 10 adopted 10; next block 5419373.24 to 61567131.06 h; slowest of 11 61567131.06 h; back never in the run; x eq 369402786.3345; saturated 0; pool spends up to 848443736.34 h; honest depth up to 0
+  cap_1010 published share 0.95 stay  600: runs 10 fail  0 adopted 10; next block 4.91 to 6.53 h; slowest of 11 6.79 h; back 148.6 h; x eq 19.5790; saturated 0; pool spends up to 33.86 h; honest depth up to 0
+  cap_1010 published share 0.95 stay  700: runs 10 fail  0 adopted 10; next block 13.27 to 17.65 h; slowest of 11 18.37 h; back 406.8 h; x eq 52.9576; saturated 0; pool spends up to 97.36 h; honest depth up to 0
+  cap_1010 published share 0.95 stay  800: runs 10 fail 10 adopted 10; next block 35.89 to 47.75 h; slowest of 11 49.69 h; back 1071.3 h; x eq 143.2405; saturated 0; pool spends up to 252.22 h; honest depth up to 0
+  cap_1010 published share 0.95 stay 1000: runs 10 fail 10 adopted 10; next block 262.54 to 349.32 h; slowest of 11 356.34 h; back 7033.1 h; x eq 1047.9498; saturated 0; pool spends up to 1746.50 h; honest depth up to 0
+  cap_1010 published share 0.95 stay 1500: runs 10 fail 10 adopted 10; next block 26958.56 to 40918.94 h; slowest of 11 40918.94 h; back never in the run; x eq 122756.8158; saturated 0; pool spends up to 208374.17 h; honest depth up to 0
+  cap_1010 published share 0.95 stay 2000: runs 10 fail 10 adopted 10; next block 3312189.61 to 5738727.77 h; slowest of 11 5738727.77 h; back never in the run; x eq 17216183.2975; saturated 0; pool spends up to 29185404.27 h; honest depth up to 0
+  cap_1010 published share 0.95 stay 2600: runs 10 fail 10 adopted 10; next block 1261113152.45 to 1811060671.51 h; slowest of 11 1811060671.51 h; back never in the run; x eq 5433182014.5245; saturated 0; pool spends up to 9182617769.02 h; honest depth up to 0
+  cap_1010 published share 0.95 stay 3000: runs 10 fail 10 adopted 10; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 153722867280.9129; saturated 10; pool spends up to 431747135731.83 h; honest depth up to 0
+  cap_1010 published share 0.99 stay  600: runs 10 fail  0 adopted 10; next block 6.53 to 6.53 h; slowest of 11 6.84 h; back 151.0 h; x eq 3.9158; saturated 0; pool spends up to 7.20 h; honest depth up to 0
+  cap_1010 published share 0.99 stay  700: runs 10 fail  0 adopted 10; next block 17.65 to 17.65 h; slowest of 11 18.49 h; back 408.5 h; x eq 10.5915; saturated 0; pool spends up to 20.62 h; honest depth up to 0
+  cap_1010 published share 0.99 stay  800: runs 10 fail 10 adopted 10; next block 47.75 to 47.75 h; slowest of 11 50.01 h; back 1105.8 h; x eq 28.6481; saturated 0; pool spends up to 54.27 h; honest depth up to 0
+  cap_1010 published share 0.99 stay 1000: runs 10 fail 10 adopted 10; next block 349.32 to 349.32 h; slowest of 11 365.90 h; back 8091.0 h; x eq 209.5900; saturated 0; pool spends up to 390.13 h; honest depth up to 0
+  cap_1010 published share 0.99 stay 1500: runs 10 fail 10 adopted 10; next block 50571.53 to 50571.53 h; slowest of 11 50571.53 h; back never in the run; x eq 30342.9192; saturated 0; pool spends up to 53675.72 h; honest depth up to 0
+  cap_1010 published share 0.99 stay 2000: runs 10 fail 10 adopted 10; next block 7321380.90 to 7321380.90 h; slowest of 11 7321380.90 h; back never in the run; x eq 4392828.5385; saturated 0; pool spends up to 7432224.62 h; honest depth up to 0
+  cap_1010 published share 0.99 stay 2600: runs 10 fail 10 adopted 10; next block 2866931202.59 to 2866931202.59 h; slowest of 11 2866931202.59 h; back never in the run; x eq 1720158721.5523; saturated 0; pool spends up to 2907222707.45 h; honest depth up to 0
+  cap_1010 published share 0.99 stay 3000: runs 10 fail 10 adopted 10; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 10; pool spends up to 113987100223.40 h; honest depth up to 0
+  cap_1010 withheld  share 0.90 stay  600: runs 10 fail  0 adopted  0; next block 6.53 to 6.53 h; slowest of 11 6.84 h; back 151.0 h; x eq 39.1580; saturated 0; pool spends up to 79.95 h; honest depth up to 4796
+  cap_1010 withheld  share 0.90 stay  700: runs 10 fail  0 adopted  0; next block 17.65 to 17.65 h; slowest of 11 18.49 h; back 408.5 h; x eq 105.9152; saturated 0; pool spends up to 229.11 h; honest depth up to 13746
+  cap_1010 withheld  share 0.90 stay  800: runs 10 fail  0 adopted  0; next block 47.75 to 47.75 h; slowest of 11 50.01 h; back 1105.8 h; x eq 286.4809; saturated 0; pool spends up to 603.03 h; honest depth up to 36181
+  cap_1010 withheld  share 0.90 stay 1000: runs 10 fail  0 adopted  0; next block 349.32 to 349.32 h; slowest of 11 365.90 h; back 8091.0 h; x eq 2095.8996; saturated 0; pool spends up to 4334.80 h; honest depth up to 260088
+  cap_1010 withheld  share 0.90 stay 1500: runs 10 fail  0 adopted  0; next block 50571.53 to 50571.53 h; slowest of 11 50571.53 h; back never in the run; x eq 303429.1922; saturated 0; pool spends up to 596396.94 h; honest depth up to 35783816
+  cap_1010 withheld  share 0.90 stay 2000: runs 10 fail  0 adopted  0; next block 7321380.90 to 7321380.90 h; slowest of 11 7321380.90 h; back never in the run; x eq 43928285.3853; saturated 0; pool spends up to 82580273.55 h; honest depth up to 4954816413
+  cap_1010 withheld  share 0.90 stay 2600: runs 10 fail  0 adopted  0; next block 2866931202.59 to 2866931202.59 h; slowest of 11 2866931202.59 h; back never in the run; x eq 17201587215.5233; saturated 0; pool spends up to 32302474527.19 h; honest depth up to 1938148471631
+  cap_1010 withheld  share 0.90 stay 3000: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 307445734561.8259; saturated 10; pool spends up to 1266523335815.50 h; honest depth up to 75991400148930
+  cap_1010 withheld  share 0.95 stay  600: runs 10 fail  0 adopted  0; next block 6.53 to 6.53 h; slowest of 11 6.84 h; back 151.0 h; x eq 19.5790; saturated 0; pool spends up to 37.87 h; honest depth up to 2272
+  cap_1010 withheld  share 0.95 stay  700: runs 10 fail  0 adopted  0; next block 17.65 to 17.65 h; slowest of 11 18.49 h; back 408.5 h; x eq 52.9576; saturated 0; pool spends up to 108.53 h; honest depth up to 6511
+  cap_1010 withheld  share 0.95 stay  800: runs 10 fail  0 adopted  0; next block 47.75 to 47.75 h; slowest of 11 50.01 h; back 1105.8 h; x eq 143.2405; saturated 0; pool spends up to 285.64 h; honest depth up to 17138
+  cap_1010 withheld  share 0.95 stay 1000: runs 10 fail  0 adopted  0; next block 349.32 to 349.32 h; slowest of 11 365.90 h; back 8091.0 h; x eq 1047.9498; saturated 0; pool spends up to 2053.33 h; honest depth up to 123199
+  cap_1010 withheld  share 0.95 stay 1500: runs 10 fail  0 adopted  0; next block 50571.53 to 50571.53 h; slowest of 11 50571.53 h; back never in the run; x eq 151714.5961; saturated 0; pool spends up to 282503.81 h; honest depth up to 16950228
+  cap_1010 withheld  share 0.95 stay 2000: runs 10 fail  0 adopted  0; next block 7321380.90 to 7321380.90 h; slowest of 11 7321380.90 h; back never in the run; x eq 21964142.6926; saturated 0; pool spends up to 39116971.68 h; honest depth up to 2347018300
+  cap_1010 withheld  share 0.95 stay 2600: runs 10 fail  0 adopted  0; next block 2866931202.59 to 2866931202.59 h; slowest of 11 2866931202.59 h; back never in the run; x eq 8600793607.7616; saturated 0; pool spends up to 15301172144.46 h; honest depth up to 918070328667
+  cap_1010 withheld  share 0.95 stay 3000: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 153722867280.9129; saturated 10; pool spends up to 599932106438.92 h; honest depth up to 35995926386335
+  cap_1010 withheld  share 0.99 stay  600: runs 10 fail  0 adopted 10; next block 6.53 to 6.53 h; slowest of 11 6.84 h; back 151.0 h; x eq 3.9158; saturated 0; pool spends up to 7.27 h; honest depth up to 436
+  cap_1010 withheld  share 0.99 stay  700: runs 10 fail  0 adopted 10; next block 17.65 to 17.65 h; slowest of 11 18.49 h; back 408.5 h; x eq 10.5915; saturated 0; pool spends up to 20.83 h; honest depth up to 1249
+  cap_1010 withheld  share 0.99 stay  800: runs 10 fail  0 adopted  0; next block 47.75 to 47.75 h; slowest of 11 50.01 h; back 1105.8 h; x eq 28.6481; saturated 0; pool spends up to 54.82 h; honest depth up to 3289
+  cap_1010 withheld  share 0.99 stay 1000: runs 10 fail  0 adopted  0; next block 349.32 to 349.32 h; slowest of 11 365.90 h; back 8091.0 h; x eq 209.5900; saturated 0; pool spends up to 394.07 h; honest depth up to 23644
+  cap_1010 withheld  share 0.99 stay 1500: runs 10 fail  0 adopted  0; next block 50571.53 to 50571.53 h; slowest of 11 50571.53 h; back never in the run; x eq 30342.9192; saturated 0; pool spends up to 54217.90 h; honest depth up to 3253074
+  cap_1010 withheld  share 0.99 stay 2000: runs 10 fail  0 adopted  0; next block 7321380.90 to 7321380.90 h; slowest of 11 7321380.90 h; back never in the run; x eq 4392828.5385; saturated 0; pool spends up to 7507297.60 h; honest depth up to 450437855
+  cap_1010 withheld  share 0.99 stay 2600: runs 10 fail  0 adopted  0; next block 2866931202.59 to 2866931202.59 h; slowest of 11 2866931202.59 h; back never in the run; x eq 1720158721.5523; saturated 0; pool spends up to 2936588593.38 h; honest depth up to 176195315602
+  cap_1010 withheld  share 0.99 stay 3000: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 10; pool spends up to 115138485074.14 h; honest depth up to 6908309104448
+r0: tail: 240 of 480 fail, worst followed 95th percentile 153504184898.90 h; mean bar: 240 fail, worst followed mean 51240955760.30 h; shortest tail-failing stay 600; saturated 428
+  r0 published share 0.90 stay  600: runs 10 fail 10 adopted 10; next block 62.26 to 4551.67 h; slowest of 11 4551.67 h; back never in the run; x eq 27310.0341; saturated 0; pool spends up to 30539.38 h; honest depth up to 0
+  r0 published share 0.90 stay  700: runs 10 fail 10 adopted 10; next block 122.44 to 78570.20 h; slowest of 11 78570.20 h; back never in the run; x eq 471421.1775; saturated 0; pool spends up to 237844.15 h; honest depth up to 0
+  r0 published share 0.90 stay  800: runs 10 fail 10 adopted 10; next block 318.11 to 1188146.99 h; slowest of 11 1188146.99 h; back never in the run; x eq 7128881.9450; saturated 0; pool spends up to 5461383.54 h; honest depth up to 0
+  r0 published share 0.90 stay 1000: runs 10 fail 10 adopted 10; next block 4144.83 to 909023651.67 h; slowest of 11 909023651.67 h; back never in the run; x eq 5454141909.9978; saturated 0; pool spends up to 5312917576.52 h; honest depth up to 0
+  r0 published share 0.90 stay 1500: runs 10 fail 10 adopted 10; next block 1667931.96 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 307445734561.8259; saturated 2; pool spends up to 1902950023201.56 h; honest depth up to 0
+  r0 published share 0.90 stay 2000: runs 10 fail 10 adopted 10; next block 23862386510.06 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 307445734561.8259; saturated 8; pool spends up to 4285564741587.79 h; honest depth up to 0
+  r0 published share 0.90 stay 2600: runs 10 fail 10 adopted 10; next block 31427862409.48 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 307445734561.8259; saturated 10; pool spends up to 7246963798952.97 h; honest depth up to 0
+  r0 published share 0.90 stay 3000: runs 10 fail 10 adopted 10; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 307445734561.8259; saturated 10; pool spends up to 9400756341886.97 h; honest depth up to 0
+  r0 published share 0.95 stay  600: runs 10 fail 10 adopted 10; next block 436551708.42 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 153722867280.9129; saturated 8; pool spends up to 757524980786.18 h; honest depth up to 0
+  r0 published share 0.95 stay  700: runs 10 fail 10 adopted 10; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 153722867280.9129; saturated 10; pool spends up to 1042079172846.61 h; honest depth up to 0
+  r0 published share 0.95 stay  800: runs 10 fail 10 adopted 10; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 153722867280.9129; saturated 10; pool spends up to 1255604756535.33 h; honest depth up to 0
+  r0 published share 0.95 stay 1000: runs 10 fail 10 adopted 10; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 153722867280.9129; saturated 10; pool spends up to 1751234387122.73 h; honest depth up to 0
+  r0 published share 0.95 stay 1500: runs 10 fail 10 adopted 10; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 153722867280.9129; saturated 10; pool spends up to 3107826276922.40 h; honest depth up to 0
+  r0 published share 0.95 stay 2000: runs 10 fail 10 adopted 10; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 153722867280.9129; saturated 10; pool spends up to 4313282175137.82 h; honest depth up to 0
+  r0 published share 0.95 stay 2600: runs 10 fail 10 adopted 10; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 153722867280.9129; saturated 10; pool spends up to 5850510847947.00 h; honest depth up to 0
+  r0 published share 0.95 stay 3000: runs 10 fail 10 adopted 10; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 153722867280.9129; saturated 10; pool spends up to 6901135201181.29 h; honest depth up to 0
+  r0 published share 0.99 stay  600: runs 10 fail 10 adopted 10; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 10; pool spends up to 259948596510.36 h; honest depth up to 0
+  r0 published share 0.99 stay  700: runs 10 fail 10 adopted 10; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 10; pool spends up to 312907419427.63 h; honest depth up to 0
+  r0 published share 0.99 stay  800: runs 10 fail 10 adopted 10; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 10; pool spends up to 368652550671.67 h; honest depth up to 0
+  r0 published share 0.99 stay 1000: runs 10 fail 10 adopted 10; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 10; pool spends up to 480396207574.13 h; honest depth up to 0
+  r0 published share 0.99 stay 1500: runs 10 fail 10 adopted 10; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 10; pool spends up to 732022114638.72 h; honest depth up to 0
+  r0 published share 0.99 stay 2000: runs 10 fail 10 adopted 10; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 10; pool spends up to 994962544446.78 h; honest depth up to 0
+  r0 published share 0.99 stay 2600: runs 10 fail 10 adopted 10; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 10; pool spends up to 1302202627806.06 h; honest depth up to 0
+  r0 published share 0.99 stay 3000: runs 10 fail 10 adopted 10; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 10; pool spends up to 1503017746422.46 h; honest depth up to 0
+  r0 withheld  share 0.90 stay  600: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 307445734561.8259; saturated 10; pool spends up to 2888317739004.05 h; honest depth up to 173299064340242
+  r0 withheld  share 0.90 stay  700: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 307445734561.8259; saturated 10; pool spends up to 3504580369439.31 h; honest depth up to 210274822166358
+  r0 withheld  share 0.90 stay  800: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 307445734561.8259; saturated 10; pool spends up to 4096139451907.49 h; honest depth up to 245768367114449
+  r0 withheld  share 0.90 stay 1000: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 307445734561.8259; saturated 10; pool spends up to 5337735639712.53 h; honest depth up to 320264138382751
+  r0 withheld  share 0.90 stay 1500: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 307445734561.8259; saturated 10; pool spends up to 8133579051541.32 h; honest depth up to 488014743092479
+  r0 withheld  share 0.90 stay 2000: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 307445734561.8259; saturated 10; pool spends up to 11055139382742.00 h; honest depth up to 663308362964520
+  r0 withheld  share 0.90 stay 2600: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 307445734561.8259; saturated 10; pool spends up to 14468918086733.97 h; honest depth up to 868135085204038
+  r0 withheld  share 0.90 stay 3000: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 307445734561.8259; saturated 10; pool spends up to 16710022339041.00 h; honest depth up to 1002601340342460
+  r0 withheld  share 0.95 stay  600: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 153722867280.9129; saturated 10; pool spends up to 1368150507949.28 h; honest depth up to 82089030476957
+  r0 withheld  share 0.95 stay  700: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 153722867280.9129; saturated 10; pool spends up to 1660064385523.88 h; honest depth up to 99603863131432
+  r0 withheld  share 0.95 stay  800: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 153722867280.9129; saturated 10; pool spends up to 1940276582482.49 h; honest depth up to 116416594948949
+  r0 withheld  share 0.95 stay 1000: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 153722867280.9129; saturated 10; pool spends up to 2528401092495.40 h; honest depth up to 151704065549724
+  r0 withheld  share 0.95 stay 1500: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 153722867280.9129; saturated 10; pool spends up to 3852747971782.72 h; honest depth up to 231164878306963
+  r0 withheld  share 0.95 stay 2000: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 153722867280.9129; saturated 10; pool spends up to 5236644970772.52 h; honest depth up to 314198698246351
+  r0 withheld  share 0.95 stay 2600: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 153722867280.9129; saturated 10; pool spends up to 6853698041084.50 h; honest depth up to 411221882465069
+  r0 withheld  share 0.95 stay 3000: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 153722867280.9129; saturated 10; pool spends up to 7915273739545.76 h; honest depth up to 474916424372745
+  r0 withheld  share 0.99 stay  600: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 10; pool spends up to 262574339909.46 h; honest depth up to 15754460394567
+  r0 withheld  share 0.99 stay  700: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 10; pool spends up to 318598215403.57 h; honest depth up to 19115892924214
+  r0 withheld  share 0.99 stay  800: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 10; pool spends up to 372376313809.77 h; honest depth up to 22342578828586
+  r0 withheld  share 0.99 stay 1000: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 10; pool spends up to 485248694519.32 h; honest depth up to 29114921671159
+  r0 withheld  share 0.99 stay 1500: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 10; pool spends up to 739416277412.85 h; honest depth up to 44364976644770
+  r0 withheld  share 0.99 stay 2000: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 10; pool spends up to 1005012671158.37 h; honest depth up to 60300760269501
+  r0 withheld  share 0.99 stay 2600: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 10; pool spends up to 1315356189703.09 h; honest depth up to 78921371382185
+  r0 withheld  share 0.99 stay 3000: runs 10 fail  0 adopted  0; next block 51240955760.30 to 51240955760.30 h; slowest of 11 51240955760.30 h; back never in the run; x eq 30744573456.1826; saturated 10; pool spends up to 1519092939912.82 h; honest depth up to 91145576394769
+
+---- F8x published stays 4,000 to 40,000 (followed = published)   [28 s]
+  asert_4h_cap_1010_b1 share 0.90 stay   4000: 0 of 10 fail the tail bar; saturated 0; worst mean next wait 2.051e-1 h
+  asert_4h_cap_1010_b1 share 0.95 stay   4000: 0 of 10 fail the tail bar; saturated 0; worst mean next wait 5.063e-1 h
+  asert_4h_cap_1010_b1 share 0.99 stay   4000: 0 of 10 fail the tail bar; saturated 0; worst mean next wait 3.554e0 h
+  asert_4h_cap_1010_b1 share 0.90 stay   6000: 0 of 10 fail the tail bar; saturated 0; worst mean next wait 1.607e-1 h
+  asert_4h_cap_1010_b1 share 0.95 stay   6000: 0 of 10 fail the tail bar; saturated 0; worst mean next wait 2.998e-1 h
+  asert_4h_cap_1010_b1 share 0.99 stay   6000: 0 of 10 fail the tail bar; saturated 0; worst mean next wait 1.308e0 h
+  asert_4h_cap_1010_b1 share 0.90 stay  10000: 0 of 10 fail the tail bar; saturated 0; worst mean next wait 1.787e-1 h
+  asert_4h_cap_1010_b1 share 0.95 stay  10000: 0 of 10 fail the tail bar; saturated 0; worst mean next wait 4.587e-1 h
+  asert_4h_cap_1010_b1 share 0.99 stay  10000: 2 of 10 fail the tail bar; saturated 0; worst mean next wait 1.648e1 h
+  asert_4h_cap_1010_b1 share 0.90 stay  20000: 0 of 10 fail the tail bar; saturated 0; worst mean next wait 1.681e-1 h
+  asert_4h_cap_1010_b1 share 0.95 stay  20000: 0 of 10 fail the tail bar; saturated 0; worst mean next wait 4.294e-1 h
+  asert_4h_cap_1010_b1 share 0.99 stay  20000: 0 of 10 fail the tail bar; saturated 0; worst mean next wait 1.894e0 h
+  asert_4h_cap_1010_b1 share 0.90 stay  40000: 0 of 10 fail the tail bar; saturated 0; worst mean next wait 1.942e-1 h
+  asert_4h_cap_1010_b1 share 0.95 stay  40000: 0 of 10 fail the tail bar; saturated 0; worst mean next wait 6.298e-1 h
+  asert_4h_cap_1010_b1 share 0.99 stay  40000: 0 of 10 fail the tail bar; saturated 0; worst mean next wait 1.063e0 h
+  cap_1010 share 0.90 stay   4000: 10 of 10 fail the tail bar; saturated 2; worst mean next wait 5.124e10 h
+  cap_1010 share 0.95 stay   4000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  cap_1010 share 0.99 stay   4000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  cap_1010 share 0.90 stay   6000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  cap_1010 share 0.95 stay   6000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  cap_1010 share 0.99 stay   6000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  cap_1010 share 0.90 stay  10000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  cap_1010 share 0.95 stay  10000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  cap_1010 share 0.99 stay  10000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  cap_1010 share 0.90 stay  20000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  cap_1010 share 0.95 stay  20000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  cap_1010 share 0.99 stay  20000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  cap_1010 share 0.90 stay  40000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  cap_1010 share 0.95 stay  40000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  cap_1010 share 0.99 stay  40000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  asert_4h share 0.90 stay   4000: 8 of 10 fail the tail bar; saturated 0; worst mean next wait 1.696e3 h
+  asert_4h share 0.95 stay   4000: 10 of 10 fail the tail bar; saturated 0; worst mean next wait 1.700e3 h
+  asert_4h share 0.99 stay   4000: 10 of 10 fail the tail bar; saturated 0; worst mean next wait 1.702e3 h
+  asert_4h share 0.90 stay   6000: 6 of 10 fail the tail bar; saturated 0; worst mean next wait 5.371e5 h
+  asert_4h share 0.95 stay   6000: 6 of 10 fail the tail bar; saturated 0; worst mean next wait 5.391e5 h
+  asert_4h share 0.99 stay   6000: 10 of 10 fail the tail bar; saturated 0; worst mean next wait 5.403e5 h
+  asert_4h share 0.90 stay  10000: 6 of 10 fail the tail bar; saturated 4; worst mean next wait 5.124e10 h
+  asert_4h share 0.95 stay  10000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  asert_4h share 0.99 stay  10000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  asert_4h share 0.90 stay  20000: 6 of 10 fail the tail bar; saturated 6; worst mean next wait 5.124e10 h
+  asert_4h share 0.95 stay  20000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  asert_4h share 0.99 stay  20000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  asert_4h share 0.90 stay  40000: 6 of 10 fail the tail bar; saturated 6; worst mean next wait 5.124e10 h
+  asert_4h share 0.95 stay  40000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  asert_4h share 0.99 stay  40000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  r0 share 0.90 stay   4000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  r0 share 0.95 stay   4000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  r0 share 0.99 stay   4000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  r0 share 0.90 stay   6000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  r0 share 0.95 stay   6000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  r0 share 0.99 stay   6000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  r0 share 0.90 stay  10000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  r0 share 0.95 stay  10000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  r0 share 0.99 stay  10000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  r0 share 0.90 stay  20000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  r0 share 0.95 stay  20000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  r0 share 0.99 stay  20000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  r0 share 0.90 stay  40000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  r0 share 0.95 stay  40000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+  r0 share 0.99 stay  40000: 10 of 10 fail the tail bar; saturated 10; worst mean next wait 5.124e10 h
+
+---- F8x first failing published stay (tail | 19.2e's mean line), and the first block at u64::MAX (exact, seed 11; limit 40,000)   [35 s]
+  asert_4h_cap_1010_b1   shares 0.90/0.95/0.99: tail [None, None, Some(2202)]; mean [None, None, Some(4576)]; saturation (block, hours) [None, None, None]
+  cap_1010               shares 0.90/0.95/0.99: tail [Some(660), Some(621), Some(621)]; mean [Some(770), Some(731), Some(731)]; saturation (block, hours) [Some((4120, 796930683376.5)), Some((2973, 259767575207.6)), Some((2890, 51358894659.6))]
+  asert_4h               shares 0.90/0.95/0.99: tail [Some(2140), Some(2140), Some(2140)]; mean [Some(2522), Some(2521), Some(2521)]; saturation (block, hours) [None, Some((9981, 845893570712.8)), Some((9980, 177061984113.0))]
+  r0                     shares 0.90/0.95/0.99: tail [Some(263), Some(77), Some(75)]; mean [Some(288), Some(80), Some(78)]; saturation (block, hours) [Some((1984, 179041570760.6)), Some((640, 13378275127.7)), Some((142, 5739768976.0))]
+
+---- F9 early release without the 1,440 ceiling (to 40,000), seeds 1 to 20   [68 s]
+asert_4h_cap_1010_b1: 0 of 120 rows fail (0 censored); longest followed stay 2101; shortest of the rows' longest followed 1230
+  asert_4h_cap_1010_b1 0 of 20 seeds fail; worst sits at the longest followed stay on 20 of 20; worst share 0.90 Exact seed 20: 95th percentile 1.91 h (mean 0.64 h) at 1261 blocks; longest followed stay 1261 (worst sits at it: true); 1232 followed; ended by the honest rewind depth at stay 1262; first stay over the tail bar None; saturated false
+  asert_4h_cap_1010_b1 0 of 20 seeds fail; worst sits at the longest followed stay on 20 of 20; worst share 0.90 Random seed 16: 95th percentile 2.04 h (mean 0.68 h) at 1283 blocks; longest followed stay 1283 (worst sits at it: true); 1254 followed; ended by the honest rewind depth at stay 1284; first stay over the tail bar None; saturated false
+  asert_4h_cap_1010_b1 0 of 20 seeds fail; worst sits at the longest followed stay on 20 of 20; worst share 0.95 Exact seed 20: 95th percentile 3.99 h (mean 1.33 h) at 1516 blocks; longest followed stay 1516 (worst sits at it: true); 1487 followed; ended by the honest rewind depth at stay 1517; first stay over the tail bar None; saturated false
+  asert_4h_cap_1010_b1 0 of 20 seeds fail; worst sits at the longest followed stay on 20 of 20; worst share 0.95 Random seed 16: 95th percentile 4.22 h (mean 1.41 h) at 1536 blocks; longest followed stay 1536 (worst sits at it: true); 1507 followed; ended by the honest rewind depth at stay 1537; first stay over the tail bar None; saturated false
+  asert_4h_cap_1010_b1 0 of 20 seeds fail; worst sits at the longest followed stay on 20 of 20; worst share 0.99 Exact seed 20: 95th percentile 20.59 h (mean 6.87 h) at 2086 blocks; longest followed stay 2086 (worst sits at it: true); 2057 followed; ended by the honest rewind depth at stay 2087; first stay over the tail bar None; saturated false
+  asert_4h_cap_1010_b1 0 of 20 seeds fail; worst sits at the longest followed stay on 20 of 20; worst share 0.99 Random seed 16: 95th percentile 21.50 h (mean 7.18 h) at 2101 blocks; longest followed stay 2101 (worst sits at it: true); 2072 followed; ended by the honest rewind depth at stay 2102; first stay over the tail bar None; saturated false
+cap_1010: 40 of 120 rows fail (0 censored); longest followed stay 736; shortest of the rows' longest followed 477
+  cap_1010 0 of 20 seeds fail; worst sits at the longest followed stay on 20 of 20; worst share 0.90 Exact seed 20: 95th percentile 6.48 h (mean 2.16 h) at 489 blocks; longest followed stay 489 (worst sits at it: true); 460 followed; ended by the honest rewind depth at stay 490; first stay over the tail bar None; saturated false
+  cap_1010 0 of 20 seeds fail; worst sits at the longest followed stay on 20 of 20; worst share 0.90 Random seed 2: 95th percentile 7.37 h (mean 2.46 h) at 502 blocks; longest followed stay 502 (worst sits at it: true); 473 followed; ended by the honest rewind depth at stay 503; first stay over the tail bar None; saturated false
+  cap_1010 0 of 20 seeds fail; worst sits at the longest followed stay on 20 of 20; worst share 0.95 Exact seed 20: 95th percentile 13.66 h (mean 4.56 h) at 564 blocks; longest followed stay 564 (worst sits at it: true); 535 followed; ended by the honest rewind depth at stay 565; first stay over the tail bar None; saturated false
+  cap_1010 0 of 20 seeds fail; worst sits at the longest followed stay on 20 of 20; worst share 0.95 Random seed 18: 95th percentile 15.86 h (mean 5.30 h) at 579 blocks; longest followed stay 579 (worst sits at it: true); 550 followed; ended by the honest rewind depth at stay 580; first stay over the tail bar None; saturated false
+  cap_1010 20 of 20 seeds fail; worst sits at the longest followed stay on 20 of 20; worst share 0.99 Exact seed 20: 95th percentile 71.28 h (mean 23.79 h) at 730 blocks; longest followed stay 730 (worst sits at it: true); 701 followed; ended by the honest rewind depth at stay 731; first stay over the tail bar Some(621); saturated false
+  cap_1010 20 of 20 seeds fail; worst sits at the longest followed stay on 20 of 20; worst share 0.99 Random seed 2: 95th percentile 75.66 h (mean 25.26 h) at 736 blocks; longest followed stay 736 (worst sits at it: true); 707 followed; ended by the honest rewind depth at stay 737; first stay over the tail bar Some(621); saturated false
+r0: 120 of 120 rows fail (0 censored); longest followed stay 90; shortest of the rows' longest followed 80
+  r0 20 of 20 seeds fail; worst sits at the longest followed stay on 20 of 20; worst share 0.90 Exact seed 20: 95th percentile 231.90 h (mean 77.41 h) at 81 blocks; longest followed stay 81 (worst sits at it: true); 52 followed; ended by the honest rewind depth at stay 82; first stay over the tail bar Some(75); saturated false
+  r0 20 of 20 seeds fail; worst sits at the longest followed stay on 20 of 20; worst share 0.90 Random seed 13: 95th percentile 353.48 h (mean 117.99 h) at 82 blocks; longest followed stay 82 (worst sits at it: true); 53 followed; ended by the honest rewind depth at stay 83; first stay over the tail bar Some(75); saturated false
+  r0 20 of 20 seeds fail; worst sits at the longest followed stay on 20 of 20; worst share 0.95 Exact seed 20: 95th percentile 550.40 h (mean 183.73 h) at 83 blocks; longest followed stay 83 (worst sits at it: true); 54 followed; ended by the honest rewind depth at stay 84; first stay over the tail bar Some(75); saturated false
+  r0 20 of 20 seeds fail; worst sits at the longest followed stay on 20 of 20; worst share 0.95 Random seed 18: 95th percentile 874.70 h (mean 291.98 h) at 84 blocks; longest followed stay 84 (worst sits at it: true); 55 followed; ended by the honest rewind depth at stay 85; first stay over the tail bar Some(75); saturated false
+  r0 20 of 20 seeds fail; worst sits at the longest followed stay on 20 of 20; worst share 0.99 Exact seed 20: 95th percentile 3884.67 h (mean 1296.74 h) at 87 blocks; longest followed stay 87 (worst sits at it: true); 58 followed; ended by the honest rewind depth at stay 88; first stay over the tail bar Some(75); saturated false
+  r0 20 of 20 seeds fail; worst sits at the longest followed stay on 20 of 20; worst share 0.99 Random seed 11: 95th percentile 18498.04 h (mean 6174.80 h) at 90 blocks; longest followed stay 90 (worst sits at it: true); 61 followed; ended by the honest rewind depth at stay 91; first stay over the tail bar Some(75); saturated false
+
+---- F12 the anchor: (first hour, blocks to catch up)   [68 s]
+  gap        0 s, block 1 true-stamped: candidate (1822, 6965); cap (643, 1233); today (92, 400); (19.2e asert_4h_cap_1010 anchored at the genesis (1821, 6964))
+  gap        0 s, block 1 back-dated : candidate (1821, 6963); cap (647, 997); today (100, 550); (19.2e asert_4h_cap_1010 anchored at the genesis (1821, 6963))
+  gap    86400 s, block 1 true-stamped: candidate (1822, 6964); cap (648, 1005); today (109, 441); (19.2e asert_4h_cap_1010 anchored at the genesis (3253, 8407))
+  gap    86400 s, block 1 back-dated : candidate (3253, 8407); cap (2085, 2508); today (1603, 1899); (19.2e asert_4h_cap_1010 anchored at the genesis (3253, 8407))
+  gap  2592000 s, block 1 true-stamped: candidate (1822, 6964); cap (648, 1005); today (109, 441); (19.2e asert_4h_cap_1010 anchored at the genesis (44606, 50207))
+  gap  2592000 s, block 1 back-dated : candidate (44606, 50207); cap (43762, 44348); today (43348, 43701); (19.2e asert_4h_cap_1010 anchored at the genesis (44606, 50207))
+  gap 31536000 s, block 1 true-stamped: candidate (1822, 6964); cap (648, 1005); today (109, 441); (19.2e asert_4h_cap_1010 anchored at the genesis (60000, 533091))
+  gap 31536000 s, block 1 back-dated : candidate (60000, 533091); cap (60000, 527210); today (60000, 527156); (19.2e asert_4h_cap_1010 anchored at the genesis (60000, 533091))
+asert_4h_cap_1010_b1 against r0: 8 of 8 break the line
+    gap 0 s, block 1 true-stamped: 1822 in the first hour (r0 92), 6965 to catch up (r0 400)
+    gap 0 s, block 1 back-dated: 1821 in the first hour (r0 100), 6963 to catch up (r0 550)
+    gap 86400 s, block 1 true-stamped: 1822 in the first hour (r0 109), 6964 to catch up (r0 441)
+    gap 86400 s, block 1 back-dated: 3253 in the first hour (r0 1603), 8407 to catch up (r0 1899)
+    gap 2592000 s, block 1 true-stamped: 1822 in the first hour (r0 109), 6964 to catch up (r0 441)
+    gap 2592000 s, block 1 back-dated: 44606 in the first hour (r0 43348), 50207 to catch up (r0 43701)
+    gap 31536000 s, block 1 true-stamped: 1822 in the first hour (r0 109), 6964 to catch up (r0 441)
+    gap 31536000 s, block 1 back-dated: 60000 in the first hour (r0 60000), 533091 to catch up (r0 527156)
+asert_4h_cap_1010_b1 against cap_1010: 8 of 8 break the line
+    gap 0 s, block 1 true-stamped: 1822 in the first hour (cap_1010 643), 6965 to catch up (cap_1010 1233)
+    gap 0 s, block 1 back-dated: 1821 in the first hour (cap_1010 647), 6963 to catch up (cap_1010 997)
+    gap 86400 s, block 1 true-stamped: 1822 in the first hour (cap_1010 648), 6964 to catch up (cap_1010 1005)
+    gap 86400 s, block 1 back-dated: 3253 in the first hour (cap_1010 2085), 8407 to catch up (cap_1010 2508)
+    gap 2592000 s, block 1 true-stamped: 1822 in the first hour (cap_1010 648), 6964 to catch up (cap_1010 1005)
+    gap 2592000 s, block 1 back-dated: 44606 in the first hour (cap_1010 43762), 50207 to catch up (cap_1010 44348)
+    gap 31536000 s, block 1 true-stamped: 1822 in the first hour (cap_1010 648), 6964 to catch up (cap_1010 1005)
+    gap 31536000 s, block 1 back-dated: 60000 in the first hour (cap_1010 60000), 533091 to catch up (cap_1010 527210)
+cap_1010 against r0: 8 of 8 break the line
+    gap 0 s, block 1 true-stamped: 643 in the first hour (r0 92), 1233 to catch up (r0 400)
+    gap 0 s, block 1 back-dated: 647 in the first hour (r0 100), 997 to catch up (r0 550)
+    gap 86400 s, block 1 true-stamped: 648 in the first hour (r0 109), 1005 to catch up (r0 441)
+    gap 86400 s, block 1 back-dated: 2085 in the first hour (r0 1603), 2508 to catch up (r0 1899)
+    gap 2592000 s, block 1 true-stamped: 648 in the first hour (r0 109), 1005 to catch up (r0 441)
+    gap 2592000 s, block 1 back-dated: 43762 in the first hour (r0 43348), 44348 to catch up (r0 43701)
+    gap 31536000 s, block 1 true-stamped: 648 in the first hour (r0 109), 1005 to catch up (r0 441)
+    gap 31536000 s, block 1 back-dated: 60000 in the first hour (r0 60000), 527210 to catch up (r0 527156)
+
+---- F14 DW-1305: mean block time with a lying minority (bar 61.2 s)   [77 s]
+asert_4h_cap_1010_b1: 0 of 75 over 61.2 s; fastest 59.99; slowest 60.01
+  asert_4h_cap_1010_b1  10 ppt: 59.99 to 60.01 s
+  asert_4h_cap_1010_b1 100 ppt: 59.99 to 60.01 s
+  asert_4h_cap_1010_b1 200 ppt: 59.99 to 60.01 s
+  asert_4h_cap_1010_b1 330 ppt: 59.99 to 60.01 s
+  asert_4h_cap_1010_b1 490 ppt: 59.99 to 60.01 s
+cap_1010: 15 of 75 over 61.2 s; fastest 59.82; slowest 62.64
+  cap_1010  10 ppt: 60.04 to 60.19 s
+  cap_1010 100 ppt: 59.82 to 60.73 s
+  cap_1010 200 ppt: 59.92 to 61.30 s
+  cap_1010 330 ppt: 60.02 to 61.96 s
+  cap_1010 490 ppt: 60.06 to 62.64 s
+r0: 45 of 75 over 61.2 s; fastest 60.61; slowest 64.22
+  r0  10 ppt: 60.61 to 60.67 s
+  r0 100 ppt: 61.08 to 61.43 s
+  r0 200 ppt: 61.34 to 62.24 s
+  r0 330 ppt: 61.27 to 63.21 s
+  r0 490 ppt: 61.05 to 64.22 s
+
+---- join costs: S4 (blocks to catch up / over schedule), S5 (first hour over schedule), DR-2 (first hour / total)   [94 s]
+  asert_4h_cap_1010_b1   S4 10x/100x/1000x: 700/557 1520/1355 2314/2152; S5 1k..1G H/s: -54 +0 +308 +977 +1758 +2554 +3351; longest S5 block s: 600 60 15 10 10 10 10; DR-2 gaps 0/1h/1d/63d: 1821/6963 1881/7023 3253/8407 60000/97774
+  cap_1010               S4 10x/100x/1000x: 83/101 309/329 538/564; S5 1k..1G H/s: -54 +0 +135 +353 +583 +814 +1045; longest S5 block s: 600 60 42 37 36 36 36; DR-2 gaps 0/1h/1d/63d: 647/997 706/1184 2085/2508 60000/91833
+  r0                     S4 10x/100x/1000x: 10/48 24/78 24/89; S5 1k..1G H/s: -54 +0 +4 +6 +7 +10 +12; longest S5 block s: 600 60 60 60 66 60 60; DR-2 gaps 0/1h/1d/63d: 100/550 223/593 1603/1899 60000/91422
+
+---- F11 the form (report; the zero-difference line is its test), and the re-anchor check   [94 s]
+  tau 14,400: difficulty form from f64 1.273e-4; from the vector-verified target form 2.303e-4
+  re-anchored at block 4,000 (its solve 60 s): 818 of 1000 heights differ by more than 2e-6; worst 6.167e-6; cap bound 0
+
+---- verdicts: line, PASS/RED (as the line stands), against the default, material (F10, F11 and F13 are judged by their tests)   [94 s]
+  F1   PASS BETTER not material failing runs: candidate 0, cap 0, today 84
+  F2   PASS BETTER not material failing: candidate vs today 0, candidate vs cap 0, cap vs today 17
+  F4   RED  EQUAL  MATERIAL     cells: candidate vs today 10, candidate vs cap 10, cap vs today 10
+  F5   RED  WORSE  MATERIAL     lines: candidate vs today 21, candidate vs cap 39, cap vs today 17
+  F7   PASS BETTER not material worst lead (to 20 cycles): candidate 341, cap 1000, today 107
+  F8   PASS BETTER not material failing runs of 480: candidate 0, cap 206, today 240
+  F8x  PASS BETTER not material first tail-failing stay: candidate [None, None, Some(2202)], cap [Some(660), Some(621), Some(621)]
+  F9   PASS BETTER not material failing rows of 120: candidate 0, cap 40, today 120
+  F12  RED  EQUAL  MATERIAL     gap runs of 8: candidate vs today 8, candidate vs cap 8, cap vs today 8
+  F14  PASS BETTER not material slowest mean block s: candidate 60.01, cap 62.64, today 64.22
+  material failures among the lines printed here: ["F4", "F5", "F12"]
+
+---- done   [94 s]

@@ -1,0 +1,7 @@
+# no_peers: one node, no seeds (up.sh --nodes 1 --no-proxy), 2026-11-19, sampled every 5 s
+$ grep -rn AGC_ALERT testnet/run/node0
+testnet/run/node0/localnet/log/base_node/base_layer.log:26:2026-11-19 20:27:42.285197061 [agc::alerts] [,] WARN  AGC_ALERT raise no_peers: no active connection for 60 s
+$ curl -s http://127.0.0.1:28202/get_agc_alerts
+{"alerts":[{"name":"no_peers","since_unix":1795116462,"detail":"no active connection for 60 s"}],"health":"healthy"}
+$ curl -s http://127.0.0.1:28202/get_agc_tip
+{"agc":true,"has_tip":true,"height":0,"hash":"e49ca51bc1aa655bbb665ab979dd573e11348dc0b383e21c36101c6611261b86","health":"healthy"}

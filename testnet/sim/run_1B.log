@@ -1,0 +1,54 @@
+  shards 3/100  44.8s
+  shards 6/100  93.7s
+  shards 9/100  144.4s
+  shards 12/100  205.5s
+  shards 15/100  262.3s
+  shards 18/100  324.5s
+  shards 21/100  403.3s
+  shards 24/100  497.1s
+  shards 27/100  577.9s
+  shards 30/100  640.5s
+  shards 33/100  702.0s
+  shards 36/100  766.1s
+  shards 39/100  840.8s
+  shards 42/100  932.7s
+  shards 45/100  1023.0s
+  shards 48/100  1093.9s
+  shards 51/100  1154.0s
+  shards 54/100  1215.7s
+  shards 57/100  1276.0s
+  shards 60/100  1357.9s
+  shards 63/100  1452.2s
+  shards 66/100  1542.3s
+  shards 69/100  1632.8s
+  shards 72/100  1717.9s
+  shards 75/100  1798.0s
+  shards 78/100  1878.0s
+  shards 81/100  1961.0s
+  shards 84/100  2041.9s
+  shards 87/100  2127.8s
+  shards 90/100  2208.0s
+  shards 93/100  2281.6s
+  shards 96/100  2367.1s
+  shards 99/100  2448.8s
+  shards 100/100  2511.6s
+wallets=1000000000 epochs=12 shards=100 threads=3
+  epoch  1: spends=   1000000000 owed_to_cities=   5000000001000000000 units (5000000001.000 AGC)
+  epoch  2: spends=   1000000000 owed_to_cities=   2487481533979373715 units (2487481533.979 AGC)
+  epoch  3: spends=   1000000000 owed_to_cities=   3592234966997204554 units (3592234966.997 AGC)
+  epoch  4: spends=   1000000000 owed_to_cities=   3547078898263383737 units (3547078898.263 AGC)
+  epoch  5: spends=   1000000000 owed_to_cities=   3372371913604946334 units (3372371913.605 AGC)
+  epoch  6: spends=   1000000000 owed_to_cities=   3391648714986038830 units (3391648714.986 AGC)
+  epoch  7: spends=   1000000000 owed_to_cities=   3465196981361571966 units (3465196981.362 AGC)
+  epoch  8: spends=   1000000000 owed_to_cities=   3497383497399032206 units (3497383497.399 AGC)
+  epoch  9: spends=   1000000000 owed_to_cities=   3491148264775353723 units (3491148264.775 AGC)
+  epoch 10: spends=   1000000000 owed_to_cities=   3468928842822330826 units (3468928842.822 AGC)
+  epoch 11: spends=   1000000000 owed_to_cities=   3443350413488329973 units (3443350413.488 AGC)
+  epoch 12: spends=   1000000000 owed_to_cities=   3421382192034320572 units (3421382192.034 AGC)
+spends_total=12000000000 wall_s=2511.6 spends_per_s=4777896 live_notes=13000000000
+supply=1000000000000000000000 notes=957821793779288113564 cities=42178206220711886436
+CHECK conservation (notes + cities == supply): PASS
+CHECK accounting   (sum city_in == sum owed): PASS
+cities_receiving=15000/15000  city_in min=2766006600844048 max=2858919972318125  wallets/city (first 50000000) min=3103 max=3568
+digest=0xba53b8a7e08c3960
+MEM maxrss=5569544 KB wall=2511.84 s

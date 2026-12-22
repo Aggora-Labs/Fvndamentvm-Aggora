@@ -1,0 +1,95 @@
+{
+ "started": "2026-11-19T20:32:41",
+ "mined": {
+  "tip": 1700,
+  "seconds": 287.9
+ },
+ "stale": {
+  "0": {
+   "seconds_after_last_block": 610.2,
+   "report": {
+    "alerts": [
+     {
+      "name": "stale",
+      "since_unix": 1795117651,
+      "detail": "tip height 1700 unchanged for 600 s (10 target intervals of 60 s)"
+     }
+    ],
+    "health": "healthy"
+   }
+  },
+  "1": {
+   "seconds_after_last_block": 610.2,
+   "report": {
+    "alerts": [
+     {
+      "name": "stale",
+      "since_unix": 1795117651,
+      "detail": "tip height 1700 unchanged for 601 s (10 target intervals of 60 s)"
+     }
+    ],
+    "health": "healthy"
+   }
+  },
+  "2": {
+   "seconds_after_last_block": 610.2,
+   "report": {
+    "alerts": [
+     {
+      "name": "stale",
+      "since_unix": 1795117651,
+      "detail": "tip height 1700 unchanged for 600 s (10 target intervals of 60 s)"
+     }
+    ],
+    "health": "healthy"
+   }
+  }
+ },
+ "stale_lines": {
+  "0": [
+   "2026-11-19 20:47:31.129252608 [agc::alerts] [,] WARN  AGC_ALERT raise stale: tip height 1700 unchanged for 600 s (10 target intervals of 60 s)"
+  ],
+  "1": [
+   "2026-11-19 20:47:31.240822923 [agc::alerts] [,] WARN  AGC_ALERT raise stale: tip height 1700 unchanged for 601 s (10 target intervals of 60 s)"
+  ],
+  "2": [
+   "2026-11-19 20:47:31.264364333 [agc::alerts] [,] WARN  AGC_ALERT raise stale: tip height 1700 unchanged for 600 s (10 target intervals of 60 s)"
+  ]
+ },
+ "stale_only_one_alert": {
+  "0": [
+   "stale"
+  ],
+  "1": [
+   "stale"
+  ],
+  "2": [
+   "stale"
+  ]
+ },
+ "pruned_history": {
+  "seconds_after_restart": 10.0,
+  "report": {
+   "alerts": [
+    {
+     "name": "pruned_history",
+     "since_unix": 1795117679,
+     "detail": "peers refused the missing blocks as pruned and none has served them since"
+    }
+   ],
+   "health": "healthy"
+  },
+  "tip": {
+   "agc": true,
+   "has_tip": true,
+   "height": 0,
+   "hash": "e49ca51bc1aa655bbb665ab979dd573e11348dc0b383e21c36101c6611261b86",
+   "health": "healthy"
+  }
+ },
+ "pruned_lines": [
+  "2026-11-19 20:47:31.264364333 [agc::alerts] [,] WARN  AGC_ALERT raise stale: tip height 1700 unchanged for 600 s (10 target intervals of 60 s)",
+  "2026-11-19 20:47:59.196751531 [agc::alerts] [,] WARN  AGC_ALERT raise pruned_history: peers refused the missing blocks as pruned and none has served them since"
+ ],
+ "finished": "2026-11-19T20:48:00"
+}

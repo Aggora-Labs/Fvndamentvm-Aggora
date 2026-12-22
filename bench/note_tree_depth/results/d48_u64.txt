@@ -1,0 +1,6 @@
+load average: 12.55, 7.15, 5.14
+ROW depth=48 index_ty=u64 gates=7936 log_n=13 acir_json_B=89071 vk_B=1888 vk_sha256=cb339c38695c864a88d2736ea01e055effd917676cf75e94ee5e1e92aaf7e6ce proof_raw_B=7616 raw_formula_B=7616 raw_formula_ok=true wire_B=6528 wire_formula_B=6528 raw_minus_wire_B=1088 payment_wire_B=6920 prove_def_wall_s=1.200 prove_def_cpu_s=2.580 prove_def_peak_MB=37 prove_1t_wall_s=1.610 prove_1t_cpu_s=1.600 prove_1t_peak_MB=29 verify_api_ms=11.05 verify_cli_ms=24.0 wrong_root=Ok(false) witness_path_B=1536 prover_toml_B=6105 compile_s=1.08 execute_s=0.98 index=140737488367673 runs=5
+RAW def=[(1.2, 2.6, 37.23046875), (1.04, 2.55, 36.3515625), (0.87, 2.5, 34.48046875), (1.4, 2.58, 36.1953125), (1.56, 2.6, 34.09375)]
+RAW one=[(1.61, 1.59, 29.046875), (1.68, 1.6400000000000001, 29.078125), (1.59, 1.58, 29.0703125), (1.62, 1.61, 29.07421875), (1.61, 1.6, 29.07421875)]
+RAW verify_api_ms=[11.0475505, 11.087777125, 11.243802975, 10.8009285, 10.777290625]
+RAW verify_cli_ms=[24.032056, 29.04727, 23.052906, 26.155694999999998, 22.500352]

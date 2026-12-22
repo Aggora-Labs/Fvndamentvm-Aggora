@@ -1,0 +1,26 @@
+  shards 1/1  0.7s
+wallets=1000000 epochs=3 cities=34100 shards=1 threads=1
+  epoch  1: spends=      1000000 owed_to_cities=      5000000001000000 units (5000000.001 AGC)
+  epoch  2: spends=      1000000 owed_to_cities=      2488426843132488 units (2488426.843 AGC)
+  epoch  3: spends=      1000000 owed_to_cities=      3590448455456803 units (3590448.455 AGC)
+spends_total=3000000 wall_s=0.7 spends_per_s=4379167 live_notes=4000000
+supply=1000000000000000000 notes=988921124700410709 cities=11078875299589291
+CHECK conservation (notes + cities == supply): PASS
+CHECK accounting   (sum city_in == sum owed): PASS
+CHECK every wallet assigned to exactly one city: PASS
+cities_receiving=33941/34100  users/city min=0 max=5999  worst deviation from population share: 377.148% (Cotorra , expected 4, got 19)
+by zone: name | cities | population | users | demurrage to its cities (AGC) | AGC per user
+  Z1             |    573 |    1619784726 |       397630 |        4405376.896 |   11.079
+  Z2             |    637 |     436686112 |       107110 |        1187732.641 |   11.089
+  Z3             |   5067 |    1008324074 |       247447 |        2740468.763 |   11.075
+  Z4             |   8851 |     546379091 |       134838 |        1493480.402 |   11.076
+  Z5             |  18972 |     460907471 |       112975 |        1251816.596 |   11.080
+by continent: name | cities | population | users | demurrage to its cities (AGC) | AGC per user
+  Africa         |   4041 |     515419099 |       126427 |        1400548.004 |   11.078
+  Asia           |  12575 |    2234975623 |       548743 |        6081268.794 |   11.082
+  Europe         |   8159 |     531778023 |       130781 |        1447216.927 |   11.066
+  North America  |   5180 |     396994137 |        97508 |        1080064.491 |   11.077
+  Oceania        |    426 |      37111917 |         8986 |          99267.307 |   11.047
+  South America  |   3719 |     355802675 |        87555 |         970509.776 |   11.085
+digest=0x3bab1ea967dbfc02
+plan /tmp/work/s28/plan.bin: 36000056 bytes, checksum=0x992f84643623bbe0

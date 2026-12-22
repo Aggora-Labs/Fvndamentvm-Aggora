@@ -1,0 +1,35 @@
+[package]
+name = "note_encryption"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95"
+publish = false
+default-run = "note_encryption"
+
+# Story 1.6 (D-17): AGC's note encryption, measured. Exact pins on everything the wire format or the
+# cost depends on, like archive/experiments/noir-proof-size/vbench (H-4): a different crate version is a different measurement.
+[dependencies]
+# D-17: "Zcash's construction via the zcash_note_encryption crate". 0.5.0 is the first release whose Domain
+# trait carries its byte sizes as associated types, which is what lets AGC drop the 512-byte memo.
+zcash_note_encryption = { version = "=0.5.0", default-features = false, features = ["alloc"] }
+# D-17: the key exchange is on Grumpkin. ark-grumpkin's parameters are copied from Barretenberg's (curves/mod.rs).
+ark-grumpkin = { version = "=0.5.0", default-features = false }
+ark-ec = { version = "=0.5.0", default-features = false }
+ark-ff = { version = "=0.5.0", default-features = false }
+ark-serialize = { version = "=0.5.0", default-features = false }
+ark-std = { version = "=0.5.0", default-features = false, features = ["std"] }
+# The AEAD zcash_note_encryption itself uses; the KDF and the view tag use BLAKE2b, as Zcash's KDF does.
+chacha20poly1305 = { version = "=0.10.1", default-features = false }
+blake2b_simd = { version = "=1.0.5", default-features = false }
+subtle = { version = "=2.6.1", default-features = false }
+# A control only (README §4): the same ECDH step on Curve25519, to price what the curve choice costs a scanner.
+curve25519-dalek = { version = "=4.1.3", default-features = false, features = ["alloc"] }
+
+[profile.release]
+opt-level = 3
+debug = false
+
+[features]
+# README §3: ark-ff's x86-64 assembly for field multiplication (needs -C target-feature=+bmi2,+adx). Off by default:
+# a phone is not an x86-64 with ADX, so the default build is the fairer floor.
+asm = ["ark-ff/asm"]

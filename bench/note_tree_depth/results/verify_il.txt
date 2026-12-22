@@ -1,0 +1,6 @@
+d32_u32: verify median 10.92 ms (min 4.96); decode+verify median 11.93 ms; rounds 9 x 40
+d33_u64: verify median 10.72 ms (min 6.31); decode+verify median 11.86 ms; rounds 9 x 40
+d48_u64: verify median 10.96 ms (min 5.61); decode+verify median 11.98 ms; rounds 9 x 40
+d51_u64: verify median 11.06 ms (min 5.31); decode+verify median 12.16 ms; rounds 9 x 40
+d52_u64: verify median 11.14 ms (min 5.07); decode+verify median 12.08 ms; rounds 9 x 40
+d64_u64: verify median 10.98 ms (min 5.32); decode+verify median 11.92 ms; rounds 9 x 40

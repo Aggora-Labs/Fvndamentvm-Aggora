@@ -1,0 +1,3 @@
+base gates=7310 log_circuit_size=0x0d
+two_in_two_out gates=10736 log_circuit_size=0x0e
+two_in_one_out gates=10242 log_circuit_size=0x0e

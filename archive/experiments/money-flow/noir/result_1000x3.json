@@ -1,0 +1,24 @@
+{
+ "wallets": 1000,
+ "epochs": 3,
+ "payments": 3000,
+ "rejected": 0,
+ "seconds": 9985.7,
+ "per_payment_s": {
+  "witness": 0.699,
+  "prove": 1.204,
+  "node_verify_and_insert": 1.424
+ },
+ "city_sum": 11075412662756,
+ "cities_receiving": 982,
+ "digest": "0x1b651c0e8db755e1",
+ "conservation": "PASS",
+ "matches_reference_rules": "PASS",
+ "negative_tests": {
+  "tampered_owed": "REJECT proof does not verify",
+  "wrong_k": "REJECT k is not the table value for this age",
+  "honest": "ACCEPT",
+  "replayed_same_proof": "REJECT stale root",
+  "double_spend_fresh_proof": "REJECT double spend"
+ }
+}

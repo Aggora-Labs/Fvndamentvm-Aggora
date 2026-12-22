@@ -1,0 +1,19 @@
+# Who is asked to review a change. The last matching line wins. See MAINTAINERS.md.
+*                                   @Aggora-Labs/maintainers
+
+# Consensus, circuits and genesis. Split these among maintainers as they join.
+/node/base_layer/core/              @Aggora-Labs/maintainers
+/constants/                         @Aggora-Labs/maintainers
+/reference/                         @Aggora-Labs/maintainers
+/circuits/                          @Aggora-Labs/maintainers
+/plonk-verifier/                    @Aggora-Labs/maintainers
+/poseidon2/                         @Aggora-Labs/maintainers
+/genesis/                           @Aggora-Labs/core-team
+/Resources/                         @Aggora-Labs/core-team
+/Public_keys/                       @Aggora-Labs/core-team
+/docs/mechanisms.md                 @Aggora-Labs/core-team
+/docs/note-encryption.md            @Aggora-Labs/maintainers
+/toolchain/                         @Aggora-Labs/maintainers
+/.github/                           @Aggora-Labs/core-team
+/GOVERNANCE.md                      @Aggora-Labs/core-team
+/MAINTAINERS.md                     @Aggora-Labs/core-team

@@ -1,0 +1,72 @@
+{
+ "rows": [
+  {
+   "payments_per_epoch": 100,
+   "frac_outputs_spent": 1.0,
+   "sketch_pinned_share": 1.0,
+   "exact_pinned_share": 0.83,
+   "exact_pinned_and_right_share": 0.83,
+   "exact_false_positive_rate": 0.0,
+   "exact_false_positives": 0,
+   "evaluated": 100
+  },
+  {
+   "payments_per_epoch": 100,
+   "frac_outputs_spent": 0.5,
+   "sketch_pinned_share": 0.23,
+   "exact_pinned_share": 0.29,
+   "exact_pinned_and_right_share": 0.25,
+   "exact_false_positive_rate": 0.13793103448275862,
+   "exact_false_positives": 4,
+   "evaluated": 100
+  },
+  {
+   "payments_per_epoch": 1000,
+   "frac_outputs_spent": 1.0,
+   "sketch_pinned_share": 0.9725,
+   "exact_pinned_share": 0.6675,
+   "exact_pinned_and_right_share": 0.6675,
+   "exact_false_positive_rate": 0.0,
+   "exact_false_positives": 0,
+   "evaluated": 400
+  },
+  {
+   "payments_per_epoch": 1000,
+   "frac_outputs_spent": 0.5,
+   "sketch_pinned_share": 0.2275,
+   "exact_pinned_share": 0.195,
+   "exact_pinned_and_right_share": 0.1675,
+   "exact_false_positive_rate": 0.14102564102564102,
+   "exact_false_positives": 11,
+   "evaluated": 400
+  },
+  {
+   "payments_per_epoch": 10000,
+   "frac_outputs_spent": 1.0,
+   "sketch_pinned_share": 0.535,
+   "exact_pinned_share": 0.425,
+   "exact_pinned_and_right_share": 0.425,
+   "exact_false_positive_rate": 0.0,
+   "exact_false_positives": 0,
+   "evaluated": 400
+  },
+  {
+   "payments_per_epoch": 10000,
+   "frac_outputs_spent": 0.5,
+   "sketch_pinned_share": 0.195,
+   "exact_pinned_share": 0.1975,
+   "exact_pinned_and_right_share": 0.1375,
+   "exact_false_positive_rate": 0.3037974683544304,
+   "exact_false_positives": 24,
+   "evaluated": 400
+  }
+ ],
+ "corrections": [
+  "owed comes from the frozen k table (k(1) = 0.995 x 2^64 exactly, owed = the minimum integer), not ceil(A x 0.005): the amount interval it gives is exact, not +-600 base units",
+  "the fee is the floor 894 x 778 = 695,532 base units (D-25, D-234), not 696,000",
+  "candidates are counted per SPEND, so notes of the same round value are separate candidates (the sketch counted distinct values: it pins more)",
+  "a payment is judged against the truth: a pin whose pair is wrong (an output never spent, or another payment's notes) is a FALSE POSITIVE and is counted; the sketch only counted pins among payments with both outputs spent",
+  "the observer also faces the public notes and every other spend of the same stamp, not only the cohort's"
+ ],
+ "note": "sketch = the audit's toy ported to pure Python (labelled); exact = the exact model at the same settings. 100,000 payments an epoch are not run here (pure Python): the sketch's own row for 100,000 stays the audit's"
+}

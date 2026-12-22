@@ -1,0 +1,62 @@
+[profile.ci]
+slow-timeout = { period = "120s", terminate-after=3}
+
+# The trybuild compile-fail tests build the macro crate's dev-dependencies (tari_comms and friends) in their own target
+# directory on first run, which can take several minutes on a loaded runner.
+[[profile.ci.overrides]]
+filter = 'package(tari_comms_rpc_macros) and binary(compile_fail)'
+slow-timeout = { period = "300s", terminate-after = 3 }
+
+[profile.ci.junit]  # this can be some other profile, too
+path = "junit.xml"
+
+[profile.intellij]
+retries = 0
+slow-timeout = { period = "30s" }
+failure-output = "immediate-final"
+fail-fast = false
+
+[profile.intellij.junit]  # this can be some other profile, too
+path = "junit.xml"
+
+
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# AGC additions, 2026-11-26. DRAFT: being proven by three whole runs; not yet used by CI or the specs.
+#
+# Why nextest: it runs every test in its own process, so the process-wide state that forced
+# `--test-threads=1` since Story 2.1 (the current-network OnceLock and AGC_NETWORK, ci.yml:334;
+# the agc_node drop counters, DW-1078; env vars set by lists_tests and poseidon2; RLIMIT_FSIZE in
+# story_16_12) can no longer leak from one test into another.
+#
+# What process isolation does NOT fix is CPU contention, so the tests that assert a wall-clock
+# bound run ALONE (threads-required = all slots), and a few groups keep their old one-at-a-time
+# order for safety.
+
+[test-groups]
+one-at-a-time = { max-threads = 1 }
+
+[profile.default]
+# 4 physical cores on the laptop (i5-1135G7); each test process may build a RandomX light cache
+# (~256 MB), so memory, not CPU, is the second limit.
+test-threads = 4
+fail-fast = false
+slow-timeout = { period = "60s" }
+status-level = "fail"
+final-status-level = "slow"
+
+[profile.default.junit]
+# per-test durations, read by toolchain tooling to find the slowest tests
+path = "junit.xml"
+
+# Tests that assert a real-clock bound: run with every other slot idle.
+[[profile.default.overrides]]
+filter = 'test(/story_4_7_the_per_announcement_hashing_cost/) | test(/story_4_7_a_payment_is_admitted_while_a_rebuild_waits_on_its_fetch/) | test(/agc_driver_a_health_request_behind_a_long_command_times_out/) | test(/an_unread_stream_gives_up_its_place_within_the_stated_time/) | test(/agc_payment_e2e::/)'
+threads-required = "num-test-threads"
+
+# Tests already serialised in the old runner (#[serial] genesis and dual-aux, the fault-injection
+# file-size tests): keep them one at a time; costs little.
+[[profile.default.overrides]]
+filter = 'test(/^blocks::genesis_block::/) | test(/dual_aux_merge_mining/) | test(/story_16_12/)'
+test-group = "one-at-a-time"

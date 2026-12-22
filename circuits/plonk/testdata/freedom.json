@@ -1,0 +1,19 @@
+{
+  "story": "18.20 criterion 3 (D-831) [CANDIDATE]",
+  "note": "The accepted freedom of each payment circuit, every public input held fixed except where an entry says otherwise. single: the variables with an accepted single change (+1, -1 or +p/2), every other variable as the valid case has it; payment/story_18_20_test.go and payment2/story_18_20_test.go TestStory1820TheSingleWireSweepOnTheEdgeCases require the swept free set to equal this list AND the test's own constant, on at least 20 valid cases. pairs: the compensating changes wires[0] += d, wires[1] -= c*d (c named as the test names it: -1, 2^i, 2^64-K, 2^64-KA, 2^64-KB) that the circuit accepts; TestStory1820TheJointFreedomIsTheCommittedList fails on an accepted change not listed here and on a listed change it tries and the circuit refuses. Each entry carries the reason it moves no money and breaks no privacy. The list starts from Story 17.26a's printed free set (payment/cases_test.go TestStory1726aEverySingleWireIsPinned, payment2/statement_test.go TestStory1726aEverySingleWireIsPinned) and only a reviewed commit may lengthen it; an accepted change with no reason that holds is a finding (R6), never an entry. Not external review (I-9).",
+  "circuits": {
+    "one": {
+      "single": [
+        {"wire": "City", "reason": "The city is a PUBLIC input that the circuit only bounds below 2^16 (circuit.go bits(City, 16), why:city): it is the holder's choice of the city that receives this spend's demurrage, so every city below 65,536 is a correct statement and the circuit has nothing to pin it to. It moves no value: owed, the fee and both outputs are pinned by their own equations whichever city is named. It is bound to the proof as a public input, so a relay cannot change it without a new proof (which needs sk); that it is a roster city a payment may name is the node's check (circuit.go's header, the city of a payment), not the circuit's. Its privacy is that of any public input: the chain publishes it by design (each spend publishes (city, owed))."}
+      ],
+      "pairs": []
+    },
+    "two": {
+      "single": [
+        {"wire": "CityA", "reason": "As the one-input circuit's City, for input A: a PUBLIC input only bounded below 2^16 (payment2/circuit.go bits(CityA, 16), why:city), the holder's choice of the city that receives input A's demurrage; it moves no value (owed_a, the fee and the outputs are pinned by their own equations), it is bound to the proof as a public input, and roster membership is the node's check."},
+        {"wire": "CityB", "reason": "As CityA, for input B: a PUBLIC input only bounded below 2^16 (why:city), the holder's choice of the city that receives input B's demurrage; it moves no value, is bound to the proof as a public input, and roster membership is the node's check."}
+      ],
+      "pairs": []
+    }
+  }
+}

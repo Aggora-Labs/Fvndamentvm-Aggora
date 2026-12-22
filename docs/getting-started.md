@@ -1,0 +1,77 @@
+# Getting started
+
+By the end of this page you will have built the node and the wallet, and run a small private network on your machine.
+
+## Requirements
+
+- Linux on x86-64. Other platforms are untested.
+- 16 GB of RAM for building the node (use `-j 4`), and about 20 GB of free disk.
+- The versions pinned in [`../toolchain/pins.env`](../toolchain/pins.env): Rust 1.95.0, Python 3.13 and, only for proving, Go 1.26.8.
+
+On Debian or Ubuntu:
+
+```bash
+sudo apt-get install -y build-essential libsqlite3-dev protobuf-compiler libudev-dev pkg-config clang git curl
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh   # rustup installs the pinned Rust version by itself
+```
+
+## Set up the clone
+
+```bash
+git clone https://github.com/Aggora-Labs/Fvndamentvm-Aggora.git
+cd Fvndamentvm-Aggora
+make setup
+```
+
+This installs the git hooks and runs `toolchain/check.sh`. The check also looks at tools you need only for proving, so on a first run it is normal for the Go, setup-file and `monerod` lines to fail.
+
+## Build
+
+```bash
+make node      # node/target/release/agc_node, agc_miner and tools; about 10 minutes the first time
+make wallet    # wallet/target/release/agc-wallet
+```
+
+If the linker cannot find SQLite, install `libsqlite3-dev`, or set `LIBRARY_PATH` to the directory that holds `libsqlite3.so`.
+
+## Run the arithmetic tests
+
+A good first check that your machine agrees with the specification:
+
+```bash
+make test-math
+```
+
+## Run a private network
+
+You need `tmux`, `jq`, `curl` and about 5 GB of free RAM for ten nodes; three nodes are enough to look around. This starts a Monero regtest daemon and the AGC nodes:
+
+```bash
+testnet/scripts/fetch_monerod.sh               # download monerod and check it against its pin
+testnet/scripts/up.sh --nodes 3 --build        # build and start three nodes
+testnet/scripts/status.sh                      # tips and peers
+testnet/scripts/down.sh                        # stop everything
+```
+
+[`operations/private-testnet.md`](operations/private-testnet.md) describes the ten-node network and its tests. LocalNet runs at difficulty 1 with published keys: it shows that nodes agree, not that the chain is secure.
+
+## Use the wallet
+
+```bash
+cd wallet
+W="target/release/agc-wallet --wallet my.agcw"
+$W create --network local                          # makes an encrypted file and shows your seed words once
+$W address --network local
+$W city search lisbon
+$W scan --network local --node 127.0.0.1:28201     # node 0 of the private network
+```
+
+On the private network, node *i* answers the wallet on port 28201 + 10*i*. [`../wallet/README.md`](../wallet/README.md) explains what the wallet checks for itself and what it takes on trust.
+
+**Sending needs the prover.** It uses the pinned Go toolchain and a 256 MB public setup file; [`../circuits/plonk/README.md`](../circuits/plonk/README.md) explains how to build and install it.
+
+## Next steps
+
+- [`architecture.md`](architecture.md) if you have not read it yet
+- [`contributing/testing.md`](contributing/testing.md) before you change code
+- [`../CONTRIBUTING.md`](../CONTRIBUTING.md) before you open a pull request

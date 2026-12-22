@@ -1,0 +1,36 @@
+# Story 19.16, T6 (LS-8): how P2Pool treats an aux chain's reward, and how large its coinbase can grow
+
+`[CANDIDATE]`. Read on 2026-12-11 from the pinned P2Pool SOURCE (`P2POOL_COMMIT` `abc833598f80d7a0345b6020ced90f19957d7a7c`, v4.18.1; the tree under `~/.cache/agc-testnet/p2pool-v4.18.1/p2pool/`; every `file:line` below is in its `src/` unless named otherwise) and from the run's own logs (`step2/run/`). The binary that ran is the maintainer's release of the same version (`pins.md`); that it was built from this source is the maintainer's word. Nothing here clears I-9.
+
+## (a) What P2Pool sends an aux chain as `address`
+
+- `--merge-mine HOST WALLET` stores one `(host, wallet)` pair per flag (`params.cpp:460-462`); `IMergeMiningClient::create` makes one client per pair, keeping that one `wallet` (`merge_mining_client.cpp:39-53`, stored as `m_auxWallet` at `:55-60`).
+- The JSON-RPC client sends that same string as `address` in every `merge_mining_get_aux_block` (`merge_mining_client_json_rpc.cpp:121`, the request text `:234-239`). Nothing in it depends on which miner found a share or on the PPLNS window.
+- The Tari client sends it as the one coinbase's `address`, with `value` 1 and the comment "TODO this should be equal to the total weight of shares in the PPLNS window for each wallet" (`merge_mining_client_tari.cpp:502-506`).
+- From the run: the tap (`step2/run/tap.jsonl`, `address_len`) shows the label P2Pool sent with each `merge_mining_get_aux_block`; it never changed within one P2Pool process (see the README's label lengths).
+
+## (b) Who submits a solution to the aux chain
+
+- A share is checked on the P2Pool node whose stratum the miner is connected to: first against Monero's difficulty (a Monero block is submitted), then against the lowest aux difficulty, and for each aux chain whose own difficulty it meets, `submit_aux_block_async` (`stratum_server.cpp:428-450`; the job's target is already lowered to the aux difficulty when that is easier, `:178` and `:294`). P2Pool's own built-in miner does the same (`miner.cpp:270-281`).
+- `submit_aux_block` rebuilds the Monero block from the held template and calls `submit_solution` on **this node's** merge-mining client for that chain id (`p2pool.cpp:938-1018`, the call at `:1011`).
+- No other path calls `submit_aux_block_async` (a grep of `src/`: `stratum_server.cpp:449` and `miner.cpp:281` only). A share relayed from another P2Pool node over the sidechain is never submitted to an aux chain by the node that receives it.
+- From the run: every `found an aux block` line is on the one stratum client (xmrig) of the one P2Pool node, and every submit went to the one `--merge-mine` host (`step2/run/p2pool.log`).
+
+## (c) How P2Pool splits an aux chain's reward among its miners
+
+**It does not split it.** P2Pool's PPLNS window (`side_chain.cpp:388-442`, `get_shares`: the window's shares by wallet, weight-limited to twice Monero's difficulty) is used to build the **Monero** coinbase only: one output per wallet in the window (`block_template.cpp:906-907`, "Number of outputs (1 output per miner)"). An aux chain receives one fixed `address` per P2Pool node (a) and a solution only from the node whose miner met its difficulty (b); whatever that aux chain pays goes wherever the aux chain's own node puts it. P2Pool's README says the same of Tari: "Tari will be mined in solo mode (only full Tari blocks can be mined for now). This doesn't affect P2Pool payouts - they will stay the same" (`README.md:153`). **The hypothesis of the spec is confirmed from the source**: an aux chain's block reward goes to the address (for AGC: the key file) of the node that took the solution; the miners of the P2Pool sidechain share only Monero's reward. One more path exists and is not ours: P2Pool's "merge mining donation" (`README.md:404-412`, `p2pool.cpp:680-730`) lets a node mine aux chains for the author's wallet when donation jobs arrive over P2Pool's p2p network; a chain the user merge-mines itself is removed from the donation jobs (`p2pool.cpp:711-712`), and the run's node had no peers, so no such job arrived.
+
+## (d) What that makes of "no single pool dominates" for AGC
+
+An AGC block mined through P2Pool pays the key the **operator of the AGC node P2Pool polls** wrote into `merge_mining_coinbase_keys` (D-858; `docs/operations/merge-mining-beside-tari.md` section 7, "Who is paid"), whatever label P2Pool sends. So P2Pool's decentralisation does not carry over to AGC's reward: every AGC block found through one P2Pool node pays that node operator's key file, and the many miners of the sidechain are paid in Monero only. "No single pool dominates" for AGC's **reward** reduces to how many P2Pool node operators run their own AGC node with their own key file; for AGC's **hash power** (who can rewrite AGC's chain) nothing changes: the work is the miners' wherever the reward goes. The founders' published payout address of `docs/security/launch-security.md` B.2 item 5 is, on this reading, a key file of the founders' own AGC node, and it is paid only for solutions that node takes. Not shown by this run: a second P2Pool node, a shared sidechain, or what miners of a public sidechain would do on learning that AGC pays the node operator.
+
+## (e) How many outputs P2Pool's coinbase can reach, against `MAX_MONERO_COINBASE_PREFIX_SIZE` (44,052)
+
+- AGC's bound (`node/base_layer/transaction_components/src/consensus/consensus_constants.rs:370-392`): 52 bytes of fixed prefix plus **1,000 outputs** of 44 bytes = 44,052, on the comment's claim that "Monero itself enforces a 1,000 output limit on a coinbase transaction". **That claim was not re-checked here** against Monero's source.
+- P2Pool's coinbase has one output per distinct wallet in the PPLNS window (above). The window is at most `pplns_window` sidechain blocks (`side_chain.cpp:2615`: 60 to 2,160) and their uncles (at most `MAX_UNCLES_PER_BLOCK` = 5 each, `pool_block.h:80`), cut early once the window's weight passes twice Monero's difficulty (`side_chain.cpp:388-442`). **Nothing in the code read caps the output count at 1,000.** The one ceiling found is the pool block's own size, `MAX_BLOCK_SIZE` = 131,067 bytes (`pool_block.h:54`), against at least 39 bytes an output (`block_template.cpp:888`, the reserve `num_outputs * 39 + 55`; P2Pool's own bound estimate is 39 bytes an output, `:856-857`): about **3,360 outputs**, some 148,000 bytes of coinbase prefix at AGC's 44 bytes an output, over three times the bound.
+- From the run (one miner): every template P2Pool built had **1 output** (`step2/run/p2pool.log`, `BlockTemplate final reward = ..., outputs = 1`). The run cannot show a large window.
+- **So the deferred finding of Story 19.15 (the coinbase payout count) is NOT closed by the number**: a P2Pool main sidechain with more than about 1,000 distinct wallets in its window would build a Monero coinbase whose prefix exceeds 44,052 bytes, and AGC would refuse every solution from it, if Monero's own limit is not 1,000. Re-filed with these numbers (DW-2075).
+
+## Not shown
+
+The split with many miners; a public sidechain; P2Pool's p2p network; whether Monero enforces 1,000 coinbase outputs; the actual distinct-wallet count of P2Pool's main, mini and nano sidechains today (a public read, not made).

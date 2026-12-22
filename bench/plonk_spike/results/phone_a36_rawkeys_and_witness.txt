@@ -1,0 +1,18 @@
+R plonk_rawpk mask=0f t4 rc=0 ms=11600 load_keys=147.127031ms prove=11.3021201s proof=520 B
+R g16_rawpk mask=0f t4 rc=0 ms=1990 load_keys=145.545573ms prove=1.709469843s verify=7.432916ms ok=true proof=164 B
+R nargo_execute mask=0f t4 rc=127 ms=60 /data/local/tmp/agc_spike/nargo: error while loading shared libraries: libgcc_s.so.1: cannot op
+R plonk_rawpk mask=f0 t4 rc=0 ms=1940 load_keys=29.252396ms prove=1.861126822s proof=520 B
+R g16_rawpk mask=f0 t4 rc=0 ms=400 load_keys=32.232344ms prove=323.0525ms verify=1.657917ms ok=true proof=164 B
+R nargo_execute mask=f0 t4 rc=127 ms=30 /data/local/tmp/agc_spike/nargo: error while loading shared libraries: libgcc_s.so.1: cannot op
+R plonk_rawpk mask=0f t4 rc=0 ms=11570 load_keys=167.982969ms prove=11.255479267s proof=520 B
+R g16_rawpk mask=0f t4 rc=0 ms=2020 load_keys=153.119896ms prove=1.734293332s verify=10.06625ms ok=true proof=164 B
+R nargo_execute mask=0f t4 rc=127 ms=50 /data/local/tmp/agc_spike/nargo: error while loading shared libraries: libgcc_s.so.1: cannot op
+R plonk_rawpk mask=f0 t4 rc=0 ms=1930 load_keys=29.327291ms prove=1.857193177s proof=520 B
+R g16_rawpk mask=f0 t4 rc=0 ms=340 load_keys=33.064584ms prove=261.747136ms verify=1.570573ms ok=true proof=164 B
+R nargo_execute mask=f0 t4 rc=127 ms=30 /data/local/tmp/agc_spike/nargo: error while loading shared libraries: libgcc_s.so.1: cannot op
+R plonk_rawpk mask=0f t4 rc=0 ms=11900 load_keys=169.668177ms prove=11.576803172s proof=520 B
+R g16_rawpk mask=0f t4 rc=0 ms=1970 load_keys=148.215ms prove=1.677214791s verify=9.112916ms ok=true proof=164 B
+R nargo_execute mask=0f t4 rc=127 ms=40 /data/local/tmp/agc_spike/nargo: error while loading shared libraries: libgcc_s.so.1: cannot op
+R plonk_rawpk mask=f0 t4 rc=0 ms=1950 load_keys=33.272187ms prove=1.852091093s proof=520 B
+R g16_rawpk mask=f0 t4 rc=0 ms=410 load_keys=31.923593ms prove=305.169114ms verify=1.507969ms ok=true proof=164 B
+R nargo_execute mask=f0 t4 rc=127 ms=30 /data/local/tmp/agc_spike/nargo: error while loading shared libraries: libgcc_s.so.1: cannot op

@@ -1,0 +1,15 @@
+case gnark_accepts noir_accepts (same witness)
+honest true true
+owed_plus_1 false false
+owed_minus_1 false false
+mint_v_plus_1 false false
+wrong_root false false
+wrong_sibling false false
+wrong_sk false false
+wrong_nullifier false false
+age_lies false false
+city_65536 false false
+k_above_scale false false
+index_2pow40 false false
+wrong_ct_byte false false
+wrong_tag_byte false false

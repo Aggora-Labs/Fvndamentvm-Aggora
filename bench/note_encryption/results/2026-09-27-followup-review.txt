@@ -1,0 +1,133 @@
+# Story 1.6 follow-up review, 2026-09-27T02:28Z, repo HEAD a8cd8ee, working tree carrying this review's uncommitted patches
+# machine: 11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz, 8 threads · rustc 1.95.0 (59807616e 2026-04-14) · nargo 1.0.0-beta.22 · bb 5.0.0-nightly.20260522
+
+## $ bench/note_encryption/bind/payment.sh   (exit 0)
+circuits/payment: HEAD a8cd8ee, content sha256 3ba7785cbe56b85a, uncommitted: ''
+scratch copy: 'pub global CT_LEN: u32 = 100;' -> 'pub global CT_LEN: u32 = 88;'
+nargo 1.0.0-beta.22 · bb 5.0.0-nightly.20260522 · rustc 1.95.0 (59807616e 2026-04-14)
+
+== 1. cargo test --release --locked --test spends   (Story 2.4's harness, CT_LEN = 88)
+test a_wrong_age_has_no_valid_proof ... ok
+test a_note_that_is_not_in_the_tree_has_no_valid_proof ... ok
+test accepted_case_a_ciphertext_that_does_not_decrypt_to_the_note_still_verifies ... ok
+test a_valid_spend_proves_and_verifies_under_the_genesis_configuration ... ok
+test matrix_overpaid_owed_has_no_valid_proof ... ok
+test a_ciphertext_or_tag_field_swapped_after_proving_is_rejected ... ok
+test a_proof_verifies_for_exactly_one_statement ... ok
+test matrix_underpaid_owed_has_no_valid_proof ... ok
+test the_verification_key_is_deterministic ... ok
+test matrix_city_34100_has_no_valid_proof ... ok
+test a_poseidon2_transcript_proof_or_a_zk_disabled_proof_is_rejected_by_the_genesis_key ... ok
+test matrix_value_created_has_no_valid_proof ... ok
+test the_two_edges_of_an_output_are_accepted ... ok
+test proofs_are_randomised_so_zero_knowledge_is_on ... ok
+test honest_spends_are_accepted_across_ages_and_amounts ... ok
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 31.45s
+  the three tests Story 1.6 names passed: a_ciphertext_or_tag_field_swapped_after_proving_is_rejected a_valid_spend_proves_and_verifies_under_the_genesis_configuration accepted_case_a_ciphertext_that_does_not_decrypt_to_the_note_still_verifies
+
+== 2. cargo run --release --locked --bin measure   (Story 2.4's report, CT_LEN = 88)
+machine: 11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz, 8 threads, load average (1/5/15 min) 4.52 2.86 3.18
+nargo:   nargo version = 1.0.0-beta.22
+bb:      5.0.0-nightly.20260522
+CT_LEN = 88 B [OPEN - Story 1.6: a placeholder, D-17's ceiling]
+
+== circuit ==
+gates (bb gates, before bb's own overhead): 6682   [test circuit: 8,979; 2x = 17,958]
+log_circuit_size (the vk's first word):     13   (2^13 = 8192 gates)  [ceiling: 15 (D-23 [RECOMMENDED]); Ask First above 14]
+public-input words in the vk:               20 = 12 + 8 pairing-object words
+vk: 1888 B, sha256 b9a6b3d33e0c7dcc51268547e189b085c78475c5891c7ee29f6bf14756f18b8d
+
+== proof, D-22 configuration (UltraHonk, zero-knowledge, Keccak transcript: bb -t evm) ==
+proof: 7616 B = 2,624 + 384 x 13 [formula holds]
+proof, Story 1.19's compressed points [CANDIDATE, D-23 pending]: 6784 B (-832 B); round trip byte-identical, decoded proof verifies
+public inputs as bb writes them: 384 B (12 words); the node rebuilds them, they are not sent
+for comparison, and REJECTED by the genesis key: -no-zk 6720 B, Poseidon2 transcript 14656 B
+
+== time (this machine) ==
+prove (bb prove, 5 runs, median): 0.36 s wall, 1.77 s CPU, 31 MB peak
+verify through barretenberg-rs (PipeBackend: a resident `bb` over a pipe; keccak, ZK on, one thread, 200 runs): 4.45 ms; decode + verify 4.11 ms
+
+== the transaction: what is not the proof [DERIVED from the circuit's interface; wire format is Story 2.6's] ==
+  nullifier                    32 B   public input; the node checks it is unspent
+  recipient's commitment       32 B   public input; appended to the note tree
+  change commitment            32 B   public input; appended to the note tree
+  root                         32 B   public input; a 4-byte reference into the root window would be smaller, the full root is counted
+  city                          2 B   34,100 < 65,536
+  age                           2 B   a u16 (65,535 epochs, about 5,400 years): the TRUE age, never clamped, since the circuit proves stamp + age = epoch
+  owed                          8 B   u64
+  fee                           8 B   u64
+  epoch                         4 B   u32; may be derivable from the block, counted to be safe
+  recipient's ciphertext       88 B   CT_LEN [OPEN - Story 1.6]
+  recipient's tag field        32 B   D-17: 32 bytes, byte 0 the view tag
+  change note's ciphertext     88 B   CT_LEN [OPEN - Story 1.6]
+  change note's tag field      32 B   D-17
+  (nothing)                     0 B   not sent: k (the node reads it from the frozen table by age), the two ciphertext digests (the node recomputes them)
+  non-proof total             392 B   = 216 + 2 x CT_LEN
+
+== against D-18's <= 8 KB (the story counts 1 KB as 1,000 B) ==
+  uncompressed proof (D-22 as bb writes it)      proof  7616 B + 392 B =  8008 B   vs 8,000 B: A MISS, by 8 B   vs 8,192 B: within, 184 B to spare
+  compressed points (Story 1.19, D-23 pending)   proof  6784 B + 392 B =  7176 B   vs 8,000 B: WITHIN, 824 B to spare   vs 8,192 B: within, 1016 B to spare
+  the non-proof part may be up to 1216 B with compression (it is 392 B); at 2^15 the ceiling is 512 B (it is 392 B)
+  it stays under 512 B while CT_LEN <= 148
+
+== what the placeholder CT_LEN does to the circuit (a scratch copy of the circuit at each length) ==
+  CT_LEN | gates | log_circuit_size | proof (uncompressed) | proof (compressed)
+      68 |  6618 |               13 |                 7616 |               6784
+     100 |  6866 |               13 |                 7616 |               6784
+     148 |  7020 |               13 |                 7616 |               6784
+     200 |  7334 |               13 |                 7616 |               6784
+     400 |  8266 |               14 |                 8000 |               7136
+
+== RESULT (circuits/payment, CT_LEN = 88, D-22: UltraHonk, ZK, Keccak transcript)
+RESULT spends_passed=15 ct_len=88 gates=6682 log_circuit_size=13 proof_B=7616 non_proof_B=392 tx_B=8008
+circuits/payment and reference archive/experiments/noir-proof-size Resources toolchain: git state and content unchanged by this run
+
+## $ PATH=<a dir with a fake bb printing 9.9.9>:$PATH bench/note_encryption/bind/payment.sh   (the pin guard, expected to refuse)
+payment.sh: bb is not the pinned 5.0.0-nightly.20260522 (toolchain/pins.env)
+
+## $ bench/note_encryption/bind/bind.sh   (exit 0; last lines)
+baseline gates=9025 log_circuit_size=14 proof_B=8000 public_inputs_B=288 vk_B=1888 verify=PASS
+bound gates=9026 log_circuit_size=14 proof_B=8000 public_inputs_B=320 vk_B=1888 verify=PASS
+verify with the honest binding:            PASS   (expected PASS: the control)
+verify with one ciphertext bit flipped:    FAIL   (expected FAIL, and it is bb's verification failure: "Proof verification failed")
+
+## $ bench/note_encryption/mutants.sh   (exit 0, 1 min 40 s)
+CAUGHT    M1  the view tag is a constant  <- the_view_tag_and_full_trial_decryption_find_the_same_notes
+CAUGHT    M2  the commitment ignores the value  <- griefing_a_commitment_to_100_and_a_ciphertext_for_5_is_caught_by_the_recipient_and_only_burns_the_sender
+CAUGHT    M3  Point::new accepts the identity and off-curve points  <- an_address_cannot_hold_an_identity_key_so_encrypt_cannot_be_asked_to_use_one,the_identity_and_an_off_curve_pair_are_not_points
+CAUGHT    M4  the wallet accepts a view-tag mismatch  <- the_view_tag_and_full_trial_decryption_find_the_same_notes
+CAUGHT    M5  the KDF ignores the shared secret  <- the_wrong_key_cannot_open_the_ciphertext_at_the_aead_level
+CAUGHT    M6  the plaintext is one byte longer  <- known_answer_vectors_from_an_independent_blake2b,flip_helper_touches_exactly_one_bound_byte,every_bit_of_a_byte_matters_not_only_the_lowest,dropping_or_duplicating_an_output_changes_the_binding,it_is_deterministic,flipping_any_single_bound_byte_of_either_output_changes_the_binding,swapping_the_two_outputs_changes_the_binding,the_top_byte_is_zero_so_it_is_a_bn254_field_element,the_commitment_is_not_in_the_binding_because_the_circuit_already_has_it
+CAUGHT    M7  ct_binding hashes only the first output  <- known_answer_vectors_from_an_independent_blake2b,dropping_or_duplicating_an_output_changes_the_binding,flipping_any_single_bound_byte_of_either_output_changes_the_binding
+CAUGHT    M8  ct_binding keeps 32 hash bytes (top byte not 0)  <- known_answer_vectors_from_an_independent_blake2b,the_top_byte_is_zero_so_it_is_a_bn254_field_element
+CAUGHT    M9  shared_secret_x defaults an identity to x = 0  <- the_identity_has_no_shared_secret_and_a_real_point_has_a_nonzero_one
+CAUGHT    M10 the view-tag scan does not count a bad epk as malformed  <- bytes_that_do_not_parse_are_skipped_and_counted_never_a_panic
+CAUGHT    M11 the scan does not count wrong-length records  <- bytes_that_do_not_parse_are_skipped_and_counted_never_a_panic
+SURVIVES  M12 from_bytes accepts a longer record  (equivalent to the original, as expected)
+CAUGHT    M13 the crate's ZIP 212 esk-vs-epk check is disabled  <- the_zip_212_check_refuses_an_output_whose_aead_opens_and_whose_commitment_matches
+all mutants behaved as expected
+
+## $ cd bench/note_encryption && cargo test --release --locked
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+## $ python3 bench/note_encryption/throughput.py, diff against the script before this review (the tag-path download now counts the ~1/256 ciphertexts everywhere)
+51c51
+<   x 126.7-185.0 us = 16.2-23.7 CPU s a block x 720 blocks = 3.24-4.73 core-hours a day, 3.04 GB a day (tag path) per wallet
+---
+>   x 126.7-185.0 us = 16.2-23.7 CPU s a block x 720 blocks = 3.24-4.73 core-hours a day, 3.06 GB a day (tag path) per wallet
+57,59c57,59
+<   100M: 2,433,528,000 outputs = 86-125 core-hours and 80.31 GB (tag path); 214.15 GB without the tag
+<     1B: 24,333,177,600 outputs = 856-1,250 core-hours and 802.99 GB (tag path); 2141.32 GB without the tag
+<   a month of the tag path at 100M wallets: 6.60 GB (mobile data)
+---
+>   100M: 2,433,528,000 outputs = 86-125 core-hours and 80.84 GB (tag path); 214.15 GB without the tag
+>     1B: 24,333,177,600 outputs = 856-1,250 core-hours and 808.32 GB (tag path); 2141.32 GB without the tag
+>   a month of the tag path at 100M wallets: 6.64 GB (mobile data)
+# exit status: 0

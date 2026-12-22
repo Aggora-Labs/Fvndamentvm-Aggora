@@ -1,0 +1,6 @@
+building the replay driver (node/base_layer/core/examples/agc_replay.rs)...
+building the simulator in ./testnet/sim...
+simulator: 1000000 wallets, 3 epochs (the model: reference/phase1-math)
+simulator: all 34100 city counters identical to the unit
+replayed 3 blocks, 3000000 credits; node == model at every height
+state_sha256=913184c8be1b5e7f30f7cf0dde0e1eddae30e7131a5fec0b53421f70734e76bd

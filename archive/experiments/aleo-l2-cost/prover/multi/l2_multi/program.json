@@ -1,0 +1,2 @@
+{"program":"l2_multi.aleo","version":"0.1.0","description":"","license":"MIT","leo":"4.4.4",
+ "dependencies":[{"name":"l2_unit.aleo","location":"local","path":"../l2_unit"}],"dev_dependencies":null}

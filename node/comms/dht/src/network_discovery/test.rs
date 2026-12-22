@@ -1,0 +1,403 @@
+//  Copyright 2020, The Tari Project
+//
+//  Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+//  following conditions are met:
+//
+//  1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
+//  disclaimer.
+//
+//  2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
+//  following disclaimer in the documentation and/or other materials provided with the distribution.
+//
+//  3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote
+//  products derived from this software without specific prior written permission.
+//
+//  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+//  INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+//  DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+//  SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+//  SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+//  WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
+//  USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+use std::{sync::Arc, time::Duration};
+
+use tari_comms::{
+    NodeIdentity,
+    PeerManager,
+    peer_manager::{Peer, PeerFeatures},
+    test_utils::{
+        mocks::{ConnectivityManagerMockState, create_connectivity_mock},
+        node_identity::build_node_identity,
+    },
+};
+use tari_shutdown::Shutdown;
+use tari_test_utils::unpack_enum;
+use tokio::sync::broadcast;
+
+use super::{DhtNetworkDiscovery, NetworkDiscoveryConfig};
+use crate::{
+    DhtConfig,
+    event::DhtEvent,
+    test_utils::{build_peer_manager, make_node_identity},
+};
+
+mod state_machine {
+    use super::*;
+
+    async fn setup(
+        mut config: DhtConfig,
+        node_identity: Arc<NodeIdentity>,
+        initial_peers: Vec<Peer>,
+    ) -> (
+        DhtNetworkDiscovery,
+        ConnectivityManagerMockState,
+        Arc<PeerManager>,
+        Arc<NodeIdentity>,
+        broadcast::Receiver<Arc<DhtEvent>>,
+        Shutdown,
+    ) {
+        // Every test needs these to be enabled
+        config.network_discovery.enabled = true;
+
+        let peer_manager = build_peer_manager();
+        for peer in initial_peers {
+            peer_manager.add_or_update_peer(peer).await.unwrap();
+        }
+
+        let shutdown = Shutdown::new();
+        let (connectivity, mock) = create_connectivity_mock();
+        let connectivity_state = mock.get_shared_state();
+        mock.spawn();
+        // let (dht_requester, mock) = create_dht_actor_mock(1);
+        // let dht_state = mock.get_shared_state();
+        // mock.spawn();
+
+        let (event_tx, event_rx) = broadcast::channel(2);
+
+        let network_discovery = DhtNetworkDiscovery::new(
+            Arc::new(config),
+            node_identity.clone(),
+            peer_manager.clone(),
+            connectivity,
+            event_tx,
+            shutdown.to_signal(),
+        );
+
+        (
+            network_discovery,
+            connectivity_state,
+            peer_manager,
+            node_identity,
+            event_rx,
+            shutdown,
+        )
+    }
+
+    #[tokio::test]
+    async fn it_shuts_down() {
+        let (discovery, _, _, _, _, shutdown) = setup(Default::default(), make_node_identity(), vec![]).await;
+
+        shutdown.trigger();
+        tokio::time::timeout(Duration::from_secs(5), discovery.run())
+            .await
+            .unwrap();
+    }
+}
+
+mod discovery_ready {
+    use tari_comms::test_utils::{mocks::ConnectivityManagerMock, node_identity::build_many_node_identities};
+    use tokio::sync::RwLock;
+
+    use super::*;
+    use crate::{
+        BootstrapMethod,
+        network_discovery::{
+            DhtNetworkDiscoveryRoundInfo,
+            ready::DiscoveryReady,
+            state_machine::{NetworkDiscoveryContext, StateEvent},
+        },
+    };
+    fn setup(
+        config: NetworkDiscoveryConfig,
+    ) -> (
+        Arc<NodeIdentity>,
+        Arc<PeerManager>,
+        ConnectivityManagerMock,
+        DiscoveryReady,
+        NetworkDiscoveryContext,
+    ) {
+        let peer_manager = build_peer_manager();
+        let node_identity = build_node_identity(PeerFeatures::COMMUNICATION_NODE);
+        let (connectivity, connectivity_mock) = create_connectivity_mock();
+        let (event_tx, _) = broadcast::channel(1);
+        let context = NetworkDiscoveryContext {
+            config: Arc::new(DhtConfig {
+                network_discovery: config,
+                ..Default::default()
+            }),
+            peer_manager: peer_manager.clone(),
+            connectivity,
+            node_identity: node_identity.clone(),
+            num_rounds: Default::default(),
+            all_attempted_peers: Default::default(),
+            event_tx,
+            last_round: Default::default(),
+            bootstrap_method: Arc::new(RwLock::new(BootstrapMethod::None)),
+            bootstrap_started_at: Arc::new(RwLock::new(None)),
+        };
+
+        let ready = DiscoveryReady::new(context.clone());
+        (node_identity, peer_manager, connectivity_mock, ready, context)
+    }
+
+    #[tokio::test]
+    async fn it_begins_aggressive_discovery() {
+        let (_, pm, _, mut ready, _) = setup(Default::default());
+        let node_identities = build_many_node_identities(1, PeerFeatures::COMMUNICATION_NODE);
+        for identity in node_identities {
+            let mut peer = identity.to_peer();
+            let addresses: Vec<_> = peer.addresses.address_iter().cloned().collect();
+            for addr in &addresses {
+                peer.addresses.mark_last_seen_now(addr);
+            }
+            pm.add_or_update_peer(peer).await.unwrap();
+        }
+        let state_event = ready.next_event().await;
+        unpack_enum!(StateEvent::BeginDiscovery(params) = state_event);
+        assert_eq!(
+            params.num_peers_to_request,
+            NetworkDiscoveryConfig::default().max_peers_to_sync_per_round
+        );
+    }
+
+    #[tokio::test]
+    async fn it_idles_if_no_sync_peers() {
+        let (_, _, _, mut ready, _) = setup(Default::default());
+        let state_event = ready.next_event().await;
+        unpack_enum!(StateEvent::Idle = state_event);
+    }
+
+    #[tokio::test]
+    async fn it_idles_if_num_rounds_reached() {
+        let config = NetworkDiscoveryConfig {
+            min_desired_peers: 0,
+            idle_after_num_rounds: 0,
+            initial_peer_sync_delay: None,
+            ..Default::default()
+        };
+        let (_, _, _, mut ready, context) = setup(config);
+        context
+            .set_last_round(DhtNetworkDiscoveryRoundInfo {
+                num_new_peers: 1,
+                num_duplicate_peers: 0,
+                num_succeeded: 1,
+                sync_peers: vec![],
+                ..Default::default()
+            })
+            .await;
+        let state_event = ready.next_event().await;
+        unpack_enum!(StateEvent::Idle = state_event);
+    }
+
+    #[tokio::test]
+    async fn it_transitions_to_idle() {
+        let config = NetworkDiscoveryConfig {
+            min_desired_peers: 0,
+            idle_after_num_rounds: 0,
+            initial_peer_sync_delay: None,
+            ..Default::default()
+        };
+        let (_, _, _, mut ready, context) = setup(config);
+        context
+            .set_last_round(DhtNetworkDiscoveryRoundInfo {
+                num_succeeded: 1,
+                ..Default::default()
+            })
+            .await;
+        let state_event = ready.next_event().await;
+        unpack_enum!(StateEvent::Idle = state_event);
+    }
+}
+
+mod story_20_2 {
+    use std::collections::HashMap;
+
+    use futures::StreamExt;
+    use tari_comms::peer_manager::{MAX_UNREACHED_PEERS_PER_SOURCE, NodeId};
+    use tokio::sync::RwLock;
+
+    use super::*;
+    use crate::{
+        BootstrapMethod,
+        network_discovery::{
+            DhtNetworkDiscoveryRoundInfo,
+            discovering::Discovering,
+            on_connect::{MAX_PREV_SYNCED_PEERS, OnConnect},
+            state_machine::{DiscoveryParams, MAX_ATTEMPTED_SYNC_PEERS, NetworkDiscoveryContext},
+        },
+        rpc::UnvalidatedPeerInfo,
+    };
+
+    fn context() -> NetworkDiscoveryContext {
+        let (connectivity, _) = create_connectivity_mock();
+        let (event_tx, _) = broadcast::channel(1);
+        NetworkDiscoveryContext {
+            config: Arc::new(DhtConfig::default()),
+            peer_manager: build_peer_manager(),
+            connectivity,
+            node_identity: build_node_identity(PeerFeatures::COMMUNICATION_NODE),
+            num_rounds: Default::default(),
+            all_attempted_peers: Default::default(),
+            event_tx,
+            last_round: Default::default(),
+            bootstrap_method: Arc::new(RwLock::new(BootstrapMethod::None)),
+            bootstrap_started_at: Arc::new(RwLock::new(None)),
+        }
+    }
+
+    /// A signed claim as a sync peer relays it, with one public address of its own network group
+    fn relayed_peer(n: usize) -> UnvalidatedPeerInfo {
+        let address = format!("/ip4/{}.{}.1.1/tcp/18189", 11 + n / 250, n % 250)
+            .parse()
+            .unwrap();
+        let identity = NodeIdentity::random(&mut rand::rng(), address, PeerFeatures::COMMUNICATION_NODE);
+        let signature = identity.identity_signature_read().as_ref().unwrap().clone();
+        UnvalidatedPeerInfo {
+            public_key: identity.public_key().clone(),
+            claims: vec![tari_comms::peer_manager::PeerIdentityClaim {
+                addresses: identity.public_addresses(),
+                features: PeerFeatures::COMMUNICATION_NODE,
+                signature,
+            }],
+        }
+    }
+
+    async fn dial_candidates(context: &NetworkDiscoveryContext) -> usize {
+        context
+            .peer_manager
+            .get_available_dial_candidates(&[], None, false, true, &HashMap::new(), chrono::NaiveDateTime::MIN)
+            .await
+            .unwrap()
+            .len()
+    }
+
+    /// Both ways a connected sync peer's reply is stored hold it to its source's quota
+    #[tokio::test]
+    async fn story_20_2_peer_sync_replies_from_one_source_add_at_most_the_quota() {
+        for on_connect in [true, false] {
+            let context = context();
+            let on_connect_state = OnConnect::new(context.clone());
+            let mut discovering = Discovering::new(
+                DiscoveryParams {
+                    peers: vec![],
+                    num_peers_to_request: 500,
+                },
+                context.clone(),
+            );
+            let source = "range:ip4:99.9";
+            let rows = MAX_UNREACHED_PEERS_PER_SOURCE + 30;
+            for n in 0..rows {
+                if on_connect {
+                    on_connect_state
+                        .validate_and_add_peer(relayed_peer(n), source)
+                        .await
+                        .unwrap();
+                } else {
+                    discovering
+                        .validate_and_add_peer(relayed_peer(n), source)
+                        .await
+                        .unwrap();
+                }
+            }
+            assert_eq!(context.peer_manager.count().await, rows, "on_connect: {on_connect}");
+            assert_eq!(
+                dial_candidates(&context).await,
+                MAX_UNREACHED_PEERS_PER_SOURCE,
+                "on_connect: {on_connect}"
+            );
+        }
+    }
+
+    #[test]
+    fn story_20_2_the_list_of_peers_synced_on_connect_is_bounded() {
+        let mut on_connect = OnConnect::new(context());
+        let ids = (0..MAX_PREV_SYNCED_PEERS + 50)
+            .map(|_| NodeId::from_public_key(make_node_identity().public_key()))
+            .collect::<Vec<_>>();
+        for id in &ids {
+            on_connect.remember_synced(id.clone());
+            assert!(on_connect.prev_synced.len() <= MAX_PREV_SYNCED_PEERS);
+        }
+        // The ones remembered longest are forgotten
+        assert_eq!(on_connect.prev_synced, ids[50..]);
+    }
+
+    #[tokio::test]
+    async fn story_20_2_the_list_of_attempted_sync_peers_is_bounded() {
+        let context = context();
+        let ids = (0..MAX_ATTEMPTED_SYNC_PEERS + 50)
+            .map(|_| NodeId::from_public_key(make_node_identity().public_key()))
+            .collect::<Vec<_>>();
+        for round in ids.chunks(5) {
+            // Each round's peers twice: one already held is not added again
+            for _ in 0..2 {
+                context
+                    .set_last_round(DhtNetworkDiscoveryRoundInfo {
+                        sync_peers: round.to_vec(),
+                        ..Default::default()
+                    })
+                    .await;
+            }
+            assert!(context.all_attempted_peers.read().await.len() <= MAX_ATTEMPTED_SYNC_PEERS);
+        }
+        assert_eq!(*context.all_attempted_peers.read().await, ids[50..]);
+    }
+
+    fn reply_of(count: usize, pulled: Arc<std::sync::atomic::AtomicUsize>) -> impl futures::Stream<Item = Result<crate::proto::rpc::GetPeersResponse, tari_comms::protocol::rpc::RpcError>> + Unpin {
+        Box::pin(futures::stream::iter(0..count).map(move |n| {
+            pulled.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(crate::proto::rpc::GetPeersResponse {
+                peer: Some(relayed_peer(n).into()),
+            })
+        }))
+    }
+
+    /// Story 20.17 (D-834, AGC-09 N-6, E11): the first peer that reaches a node cannot hand it its table. Whatever a
+    /// peer's `get_peers` reply holds, the node takes `FIRST_CONTACT_PEER_ROWS` rows of it and stops reading.
+    #[tokio::test]
+    async fn first_contact_peer_cannot_supply_more_than_n_rows() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        use crate::network_discovery::{FIRST_CONTACT_PEER_ROWS, absorb_first_contact_rows};
+
+        let n = FIRST_CONTACT_PEER_ROWS as usize;
+        assert!(n < MAX_UNREACHED_PEERS_PER_SOURCE, "the first contact is held tighter than a source's quota");
+        for sent in [n + 1, 500, 10_000] {
+            let context = context();
+            let pulled = Arc::new(AtomicUsize::new(0));
+            let added = absorb_first_contact_rows(
+                &context.peer_manager,
+                &context.config,
+                "range:ip4:99.9",
+                &NodeId::from_public_key(make_node_identity().public_key()),
+                reply_of(sent, pulled.clone()),
+            )
+            .await;
+            assert_eq!(added, n, "a peer that sent {sent} rows");
+            assert_eq!(context.peer_manager.count().await, n, "a peer that sent {sent} rows");
+            assert_eq!(dial_candidates(&context).await, n, "a peer that sent {sent} rows");
+            assert!(pulled.load(Ordering::SeqCst) <= n, "{} rows were read of {sent}", pulled.load(Ordering::SeqCst));
+        }
+        // A peer with fewer rows than the bound gives them all
+        let context = context();
+        let added = absorb_first_contact_rows(
+            &context.peer_manager,
+            &context.config,
+            "range:ip4:99.9",
+            &NodeId::from_public_key(make_node_identity().public_key()),
+            reply_of(8, Arc::new(AtomicUsize::new(0))),
+        )
+        .await;
+        assert_eq!(added, 8);
+    }
+}

@@ -1,0 +1,22 @@
+# Story 16.12: each recovery, timed (the file Story 16.20's runbook reads)
+
+Machine: the server (12 cores, ext4 on LVM, release build), 2026-11-15. ⚠️ **These are floors, not costs on a long chain:** the unit rows run on a LocalNet chain of 20 empty blocks (a few hundred KB of state);
+the ten-node rows are LocalNet at difficulty 1. A row says which it is. The unit rows come from `story_16_12_recovery_times_are_measured`
+(`cd node && cargo test --release -p tari_core --lib -- --test-threads=1 --nocapture story_16_12_recovery_times`), filesystem tier (a): `RLIMIT_FSIZE`
+on ext4, so the OS code is `EFBIG`; tier (b), a genuine `ENOSPC`, was NOT run (it needs `sudo` once: `testnet/scripts/make_fault_fs.sh`; the code classifies 27, 28 and 122 the same way).
+
+Log tokens an alert can match: `AGC_STORAGE_DISK_FULL` (an `ENOSPC`, `EDQUOT` or `EFBIG`, by OS code), `AGC_STORAGE_CORRUPT` (a stored value that fails its length check; carries the table and the key).
+
+| Fault | Signal (type, token) | What the operator does | Measured | Where measured |
+|---|---|---|---|---|
+| Disk full on the engine (`commit_batch`) | `StoreError::DiskFull`, `AGC_STORAGE_DISK_FULL`; `AgcStateError::Store`, a `MachineFault`; the batch is not applied, the digest of the store is unchanged | free space; the next block commits. If the live engine stays unwell, restart the node: it opens at the last committed tip | 0.005 s from the refusal to the next commit once space is back | unit test |
+| Disk full on the kept blocks (the write-ahead stage) | the host logs `could not stage the block ... AGC_STORAGE_DISK_FULL ... the block is not applied`; the caller gets `DriverError::ModelFault` carrying the token; the tip does not move | free space; the peer's next push of the same block applies it (or restart) | 0.037 s from the refusal through the same block applied and a restart at that tip | unit test, real host |
+| A corrupt engine row (length prefix, truncation, zero length) | `StoreError::Corrupt { table, key_hex, why }`, `AGC_STORAGE_CORRUPT`; `ChainModelHost::start` refuses by name | `agc_node --repair-agc-state <H>` then `--confirm-repair <H>` when the store passes its alignment check; else the resync from scratch the engine prints (`RESYNC_FROM_SCRATCH`): stop, remove `<data_dir>/agc_state` and `<data_dir>/agc_blocks`, start | 0.003 s to refuse; 0.425 s to replay 20 blocks locally after a resync (a NETWORK resync is the ten-node `prune` leg's `fresh_node.synced_s`, not re-measured here) | unit test (the replay has no network) |
+| A corrupt kept file (header of the tip block) | the startup report: not `healthy` until healed; the engine is rewound to the last servable height (here 19 of 20), then the node re-fetches the block | none: restart; the node heals itself | 0.052 s restart to a clean report | unit test, real host |
+| A staged file left by a kill between the stage and the engine commit | the startup report `dropped_staged=1` (a stage the chain index does not record is swept); after the engine commit, `adopted the staged (write-ahead) copies of blocks [N]` | none: restart | 0.024 s (sweep); the adoption case: restart answers in 3.0 s, 2.0 s, 2.5 s (all three `all` runs) and 4.0 s, 3.5 s, 4.5 s (the three standalone runs) and node 9 settles at the one tip | unit test (sweep); ten-node `restart-failpoint` leg (adopt) |
+| The SIGKILL restart (`agc_live.py restart`) | node 9 killed at a random point in a burst; no `KEPT_REFUSAL`; `healthy`, one tip, mines 2 blocks | none: restart the node | `seconds_to_answer`: 3.0, 2.0, 2.5 (in `all`), 4.0, 3.5, 4.5 (standalone) | ten-node network |
+| The poisoned-state restart | `AgcStateError::DurablyPoisoned { reason }`, the restart refuses, `THIS STORE IS POISONED AND THE NODE WILL NOT START OVER IT` | `agc_node --repair-agc-state <H>` then `--confirm-repair <H>` (a founder checkpoint cannot repair it, D-42) | 0.000 s to refuse; 0.077 s for the repair to height 18 of 20 and the reopen | unit test (the library call the CLI makes; the CLI's own wall clock is not separately timed) |
+
+A refusal is not a repair: a damaged record is detected and named, never "fixed" by guessing. **The limit:** LMDB keeps no page checksum, so a flipped byte INSIDE a value's payload decodes to different data
+and the store layer does not notice (`story_16_12_a_flipped_payload_byte_is_not_detected_by_the_store_layer`); only structural damage is detected here. Higher layers (`check_aligned`, the audit,
+the root checks) are what could notice it.

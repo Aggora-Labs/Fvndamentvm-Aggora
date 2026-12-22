@@ -1,0 +1,24 @@
+STORY 22.20: real people choose differently; these profiles are assumptions written by the project, not observed behaviour; a private network of ten nodes on one machine has no real latency or population.
+LINKAGE OBSERVER REPORT (Story 22.1) [RESEARCH-GRADE] [CANDIDATE]
+WHAT THIS DOES NOT SHOW: real people choose differently; the model's profiles are assumptions; an observer who also sees the network layer (22.22's spy peer) can do more; nothing here is a guarantee of privacy. [RESEARCH-GRADE] [CANDIDATE]; nothing here clears I-9; no privacy claim leaves this story (22.29a/b write the sentences).
+
+Statement: Fields used: per block (height, epoch, note_root); per payment (id, root, epoch, fee, output commitments in wire order, and per input: nullifier, city, owed, age when published); per public note (kind, commitment, amount, stamp). Never used: any private note's amount, which note a spend spends, an input's amount, keys, addresses, plaintexts, wallet records or the ground truth.
+Inputs: {'payments': 4829, 'spends': 5074, 'blocks': 6, 'reading': 'age NOT published (the reading 17.26 would give)', 'mode': 'model', 'volume_per_epoch': 1000, 'sampling': {'txs_per_epoch': 150, 'spends': 100, 'public_notes': 100}, 'profile': 'random', 'epochs': 6, 'seed': 1, 'miner_style': None, 'evaluated_payments_unconstrained_by_hyp_cap': 0, 'hyp_cap': 400}
+Payments left unconstrained by the hypothesis cap (400), among those evaluated: 0 (a capped payment is never pinned, so the no-age share is biased LOW by them)
+
+Outputs matched to exactly one later spend, per epoch (a payment is PINNED when exactly one pair of later spends fits its outputs):
+  epoch  1: 948 payments, 150 evaluated, pinned 79 (52.7%); false-positive rate 3.8%
+  epoch  2: 987 payments, 150 evaluated, pinned 52 (34.7%); false-positive rate 21.2%
+  epoch  3: 972 payments, 150 evaluated, pinned 21 (14.0%); false-positive rate 47.6%
+  epoch  4: 965 payments, 150 evaluated, pinned 13 (8.7%); false-positive rate 23.1%
+  epoch  5: 957 payments, 150 evaluated, pinned 0 (0.0%); false-positive rate n/a
+
+Per spend: 100 evaluated; paired candidate-set size histogram {'11-100': 2, '0': 19, '1': 21, '2': 42, '3-10': 16}, sound-set {'>100': 82, '1': 18}; 63 have exactly one; false-positive rate 3.2%; random guess scores 0.1%
+Pinned payments, all epochs: 165 of 750; false-positive rate 16.4%
+Change chains: 144 edges followed, lengths {1: 141, 2: 3}; false-positive rate 0.7%
+Public notes (coinbase): 68 followed to one spend; false-positive rate 0.0%
+Public notes (foundation): 2 followed to one spend; false-positive rate 0.0%
+Public notes (release): 5 followed to one spend; false-positive rate 0.0%
+Releases followed past the sweep (L2): 0; false-positive rate n/a
+Histograms: 64 cities, root ages (blocks) {'1': 1582, '2': 1267, '3': 977, 'older than the range read': 1003}
+Controls: oracle precision 100.0%, deliberately wrong precision 0.0%

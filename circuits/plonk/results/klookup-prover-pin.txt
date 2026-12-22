@@ -1,0 +1,22 @@
+Story 17.26: why AGC_PROVER_SHA256 moved, and that no key did. 2026-12-08, main machine (i5-1135G7), Go 1.26.8, build.sh, baseline 211b8dfe.
+
+old  57250cef9e896e330d27f9bcfdb42c5a78c1575a71c5d9ec78583587ed8b95a0   (reproduced here from a `git archive` copy of the baseline)
+new  afcb47fc790a6d6e35840a0fd6f76a47e96366c5881915ed9c76bfddf68e8261   (working tree; again from a copy of the baseline at another path plus the three new files;
+                                                                         again with an empty HOME and an empty build cache)
+
+What differs between the two binaries (same size, 9,388,158 B):
+- .text and .rodata: not one byte. With symbols kept, `go tool nm -size` lists the same 11,871 symbols with the same sizes.
+- the ELF headers' few offset bytes and .gopclntab.
+
+The cause, tried one variant at a time on copies of the baseline (code and read-only data identical to the old binary in every one):
+  baseline + one unrelated dead function in a new file of package payment      hash moves (1f641f351f45a7e0...)
+  baseline + kroot_gen.go alone (one constant, no function)                    hash moves (20e7345daa7861f0...)
+  baseline + klookup.go, klookup_hash.go, kroot_gen.go                         hash = afcb47fc...
+So any new source file in package payment moves the pin, whether or not the prover reaches it. Read from that: Go's table of a package's files in .gopclntab
+gains an entry (an inference from the variants; the table was not decoded).
+
+Unchanged: PLONK_PK_SHA256, PLONK_VK_SHA256, PLONK2_PK_SHA256, PLONK2_VK_SHA256 (circuits/plonk/keys rebuilt both and passed), the vendored tree, k_table.bin.
+
+Each machine that holds the old binary in $AGC_PLONK_DIR must run circuits/plonk/cmd/agc_prover/install.sh after taking this commit: the wallet refuses a
+prover that is not the pin.
+Not done here: a second CPU class for the new pin (DW-805's question is unchanged).

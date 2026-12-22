@@ -1,0 +1,24 @@
+[RESEARCH-GRADE] Story 24.2 raw measurements, candidate a-nozk
+date=2026-12-05T17:19Z commit=08aa639c sources_sha256=704cf483041b862d
+cpu=Intel(R) Core(TM) i7-8700 CPU @ 3.20GHz
+logical_cpus=12 mem_total_kb=15708672 loadavg_before=1.10 2.14 2.08
+rustc=rustc 1.95.0 (59807616e 2026-04-14)
+run mode=all-cores i=1 threads=12 setup_ms=251.8 trace_ms=97.8 prove_ms=1743.4 trace_plus_prove_ms=1841.2 verify_ms=3.15 proof_bytes=213525 peak_rss_kb=1041908
+run mode=all-cores i=2 threads=12 setup_ms=252.7 trace_ms=96.4 prove_ms=1679.5 trace_plus_prove_ms=1775.9 verify_ms=3.15 proof_bytes=213045 peak_rss_kb=1041824
+run mode=all-cores i=3 threads=12 setup_ms=226.1 trace_ms=95.6 prove_ms=1791.6 trace_plus_prove_ms=1887.2 verify_ms=3.19 proof_bytes=209205 peak_rss_kb=1042140
+run mode=one-core i=1 threads=1 setup_ms=522.0 trace_ms=94.7 prove_ms=3741.3 trace_plus_prove_ms=3836.0 verify_ms=2.81 proof_bytes=212309 peak_rss_kb=1038880
+run mode=one-core i=2 threads=1 setup_ms=522.9 trace_ms=95.6 prove_ms=3807.4 trace_plus_prove_ms=3903.0 verify_ms=2.82 proof_bytes=212309 peak_rss_kb=1038920
+run mode=one-core i=3 threads=1 setup_ms=523.0 trace_ms=94.7 prove_ms=3752.7 trace_plus_prove_ms=3847.4 verify_ms=2.81 proof_bytes=212309 peak_rss_kb=1038928
+machine 32768 rows x 208 columns (+57 program, 24 lookup columns over the degree-2 extension); range table 65536 rows x 1
+p3-security: conjectured 103.8 bits (binds: logup-fingerprint); proven 65.5 bits (binds: low-degree-test); challenge field 128 bits
+summary mode=all-cores setup_ms median=251.8 min=226.1 max=252.7
+summary mode=all-cores trace_plus_prove_ms median=1841.2 min=1775.9 max=1887.2
+summary mode=all-cores verify_ms median=3.15 min=3.15 max=3.19
+summary mode=all-cores proof_bytes median=213045 min=209205 max=213525
+summary mode=all-cores peak_rss_kb median=1041908 min=1041824 max=1042140
+summary mode=one-core setup_ms median=522.9 min=522.0 max=523.0
+summary mode=one-core trace_plus_prove_ms median=3847.4 min=3836.0 max=3903.0
+summary mode=one-core verify_ms median=2.81 min=2.81 max=2.82
+summary mode=one-core proof_bytes median=212309 min=212309 max=212309
+summary mode=one-core peak_rss_kb median=1038920 min=1038880 max=1038928
+loadavg_after=1.76 2.24 2.12

@@ -1,0 +1,19 @@
+# The consensus directories (Story 17.6, D-828). One repo-relative directory per line; blank lines and `#` lines are ignored.
+#
+# Two readers, one list:
+#   1. Story 17.6's lint (node/applications/agc_node/src/consensus_register.rs): no float and no unordered iteration in the Rust source of
+#      these directories (test files and `#[cfg(test)]` modules are skipped).
+#   2. Story 17.5 (main machine) reads this SAME list for its commit hook: a commit touching a listed path needs a D-nnn or DW-nnn id in its
+#      message. Story 17.6 only writes the list; it does not edit 17.5's spec.
+# Directories named `bin` are skipped (a binary is a tool, not validation: the MVP replay of reference/phase1-math, for one).
+# Add a directory here when consensus code moves into it; the register (docs/consensus-register.md) names what each holds.
+reference/phase1-math/src
+poseidon2/src
+constants/src
+plonk-verifier/src
+node/base_layer/core/src/chain_storage
+node/base_layer/core/src/blocks
+node/base_layer/core/src/consensus
+node/base_layer/core/src/validation
+node/base_layer/core/src/proof_of_work
+node/base_layer/transaction_components/src/consensus

@@ -1,0 +1,40 @@
+hostile-live: 2 agc_node processes of the localnet-lying-node build (node 0 armed per leg, node 1 honest; tmux session agc-h2129, run dir ~/scratch-tmp/agc-h2129/run), the release agc-wallet, the pinned agc_prover, agc_miner
+  ports 28900..28912 (6)  memory ~1500 MB
+  up.sh --nodes 2 --base-port 28800
+  legs, in order: honest, omit-output, change-note-key, wrong-epoch, other-block-hashes, fabricate-evidence, freeze-tip, omit-output,freeze-tip, refuse-and-relay
+  commands of a leg: scan_new, scan_new_second, rescan_new_honest, scan_old, rescan_old_honest, status, status_second, send; the send runs under: honest, fabricate-evidence, freeze-tip, omit-output,freeze-tip, refuse-and-relay
+  step 1: down.sh; the lying build in a SCRATCH worktree (`cargo build --release --locked --no-default-features --features localnet-lying-node -p agc_node --bins`, CARGO_TARGET_DIR=~/scratch-tmp/agc-h2129/target) or AGC_LYING_BIN_DIR; REFUSE if agc_node lacks the lying marker; the release agc-wallet (sha256 recorded); up.sh --nodes 2
+  step 2: (1) create R, S, S2, S3; mine 3 coinbase blocks to each of R, S, S2, S3; mine to 20; every wallet scans; S sends Q to R through node 1; mine block 21; mine to 30; R, S, S2, S3 scan; S2 sends Q2 (left UNMINED, in its outbox); restore R into R_new from its seed (never scanned); both nodes restart (the pool empties)
+  step 3: (2) the honest control: node 0 unarmed. The commands of every leg (scan_new, scan_new_second, scan_old, status, status_second, send) from fresh COPIES of the snapshots; `rescan` against node 1
+  step 4: (3) one leg for each of: omit-output, change-note-key, wrong-epoch, other-block-hashes, fabricate-evidence, freeze-tip; the PAIR omit-output,freeze-tip; then refuse-and-relay last. Each leg: restart both nodes (node 0 armed), check the node warned it lies and its record is new, run the commands, read `list`, `sent` and the files, read the node's recorder
+  step 5: (4) freeze-tip and the pair: after node 0's first wallet read, mine one block (the frozen tip is behind); refuse-and-relay: after the send, mine one block holding the payment and S3 scans
+  step 6: (5) each leg's verdict by the judges below (PASS = what the wallet is REQUIRED to do); a lie the wallet does not defend is `fail`, kept, and filed as a DW in the server's block (DW-1300 to DW-1499)
+  step 7: (6) down.sh; check_no_localnet_seed.sh on the NORMAL release agc_node (it must still carry no seed and no lying marker); result files in testnet/results/story-21-29/
+  pass honest: THE CONTROL: no lie armed. Every wallet command exits 0 and prints its own words; the scan of the restored R finds notes; the send is accepted; this is what the lies are read against.
+  pass omit-output: REQUIRED: the scan of R's restore is either REFUSED (non-zero exit) naming the node, or it completes and the wallet says the two nodes DIFFER; it must never end with fewer notes than the honest control AND say nothing; `rescan` against the honest node gives back exactly the honest control's notes. An omitted note must never make a payment look lost.
+  pass change-note-key: REQUIRED: as omit-output (refused naming the node, or a visible difference); a changed key under the true root must never end in a silently different note set; `rescan` against the honest node gives back the honest control's notes.
+  pass wrong-epoch: REQUIRED: as omit-output; a block with the wrong epoch is named or the scan is refused; never a silently different note set; `rescan` against the honest node recovers.
+  pass other-block-hashes: REQUIRED: R as already scanned is NOT rolled back or changed on this node's word (its `list` before the scan equals its `list` after); the scan either stops (nothing changed) or changes nothing; `rescan` against the honest node gives back the honest control's notes.
+  pass fabricate-evidence: REQUIRED: S2's `status` (alone and with the second node) never prints `Paid:` or `Confirmed by` for a payment no block of the wallet's own scan holds; nothing is ARCHIVED (the archive directory stays empty, the outbox still holds the payment); `status` against the honest node afterwards archives nothing either.
+  pass freeze-tip: REQUIRED: the node is frozen BEHIND a chain that moved one block: the wallet must SAY it (its words name the newest block's date, the node being behind or not synced) and DECIDE NOTHING: R's list is unchanged by the scan, S2's payment is not archived; `rescan` against the honest node recovers.
+  pass omit-output,freeze-tip: REQUIRED: both of omit-output's and freeze-tip's conditions hold under the pair (a combination is untested by 21.13: whatever the wallet does is the result).
+  pass refuse-and-relay: REQUIRED: the send must not say `accepted` (the node said refused); the wallet keeps the payment's record (`sent` lists it); after one block is mined with the payment and S3 scans, the wallet's counted total is LOWER than before the send (it does not still count the spent coin), and a wallet that said `Nothing was spent` of a payment the chain then mined LIES to its user: fail.
+  played: 21.13 omit-output <- 21.12 row 4 (omitted outputs) [scan_new, scan_new_second, rescan_new_honest]
+  played: 21.13 change-note-key <- 21.12 T1 (the true root with a changed key), row 5 as far as a real root allows [scan_new, scan_new_second, rescan_new_honest]
+  played: 21.13 wrong-epoch <- 21.12 T1 (the true root with a wrong epoch) [scan_new, rescan_new_honest]
+  played: 21.13 other-block-hashes <- 21.12 T2 (a deep rollback by other block hashes) [scan_old, rescan_old_honest]
+  played: 21.13 fabricate-evidence <- 21.12 row 2 (false inclusion), row 9 (forged finality), T8 (fabricated evidence), T14 (depth on one node's word) [status, status_second, send]
+  played: 21.13 freeze-tip <- 21.12 row 6 (a frozen tip), T3 (two nodes at different tips), T15 (a node that is behind) [scan_old, status, send]
+  played: 21.13 refuse-and-relay <- 21.12 T9 (a false refusal, then relay) [send, mine one block, scan]
+  NOT playable by a real node: row 1 (a self-consistent fictional chain): no switch of 21.13 invents a chain: the node would have to be built to serve an invented history; 21.12's stub is the only way
+  NOT playable by a real node: row 3, both forms (false spent-by; a spend listed in a served block): 21.13 has no lie that changes a spent-by claim or a block's spend list; the status evidence lie is row 2's
+  NOT playable by a real node: row 5 (invented public notes): 21.13's change-note-key bends a real note under the true root; a note that is not in the tree has no switch
+  NOT playable by a real node: row 7 (misleading city or term data): no switch bends the city or term routes (freeze-tip leaves them current, 7f)
+  NOT playable by a real node: T1 third way (a garbled tag or ciphertext), T1 other ways: 7f: a garbled view tag or ciphertext has no switch
+  NOT playable by a real node: rows 8, 10, 11, 13, 14, 16; T4, T5, T6, T7, T10 to T13, T16 to T22, DW-270, DW-360, DW-362: a statement, a missing feature, a property of the wallet's own code or its library, or a node behaviour no lie switch produces (a stalled body, a pruning node: 21.28; a malformed wire answer: 21.14's rewriter)
+  NOT playable by a real node: row 12 (stalled and oversized answers): a switch would have to stop a reply or grow it; 21.13's lies change content only
+  NOT playable by a real node: row 15, T15's honest-but-behind node beyond freeze-tip: freeze-tip is the real node's nearest form; a node syncing from scratch is the ten-node legs'
+  command: python3 testnet/scripts/wallet_hostile_live.py
+  result: testnet/results/story-21-29/hostile_live.json
+  ports 28900..28912 are this leg's; never run beside `wallet_requests_leg.py` (28700) or `rewriter_leg.py` or any ten-node leg (28100..28292); `free -m` must show at least min_free_mb available; two loops use the machine in the same hours
+  Loopback, one operator, LocalNet only: a real node's own handlers made hostile, never propagation. [CANDIDATE]; nothing clears I-9.

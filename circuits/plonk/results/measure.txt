@@ -1,0 +1,18 @@
+--- GOMAXPROCS=12
+go1.26.8, GOMAXPROCS 12; constraints 46036, domain 65536; ccs 987205 B, pk 4228752 B, vk 34344 B; key load 141ms
+prove 1: 1.617s
+prove 2: 1.678s
+prove 3: 1.54s
+proof 520 B as gnark writes it (512 B without its two slice counts); verify (20 runs) 1.519976ms ... 1.319287ms
+--- GOMAXPROCS=4
+go1.26.8, GOMAXPROCS 4; constraints 46036, domain 65536; ccs 987205 B, pk 4228752 B, vk 34344 B; key load 204ms
+prove 1: 1.238s
+prove 2: 1.233s
+prove 3: 1.183s
+proof 520 B as gnark writes it (512 B without its two slice counts); verify (20 runs) 1.415344ms ... 1.259217ms
+--- GOMAXPROCS=1
+go1.26.8, GOMAXPROCS 1; constraints 46036, domain 65536; ccs 987205 B, pk 4228752 B, vk 34344 B; key load 625ms
+prove 1: 4.092s
+prove 2: 4.076s
+prove 3: 4.074s
+proof 520 B as gnark writes it (512 B without its two slice counts); verify (20 runs) 1.747077ms ... 1.645081ms

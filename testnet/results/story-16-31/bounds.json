@@ -1,0 +1,30 @@
+{
+  "block_apply_s": {
+    "what": "seconds for one mined block to reach and be applied on all ten nodes (the payment leg's `included.all_nodes_settled_s`, from agc_miner's return to one tip hash on every node)",
+    "runs_s": [
+      1.68,
+      1.59,
+      1.59
+    ],
+    "record_files": [
+      "testnet/results/story-16-31/payment-good-main-run1.json",
+      "testnet/results/story-16-31/payment-good-main-run2.json",
+      "testnet/results/story-16-31/payment-good-main-run3.json"
+    ]
+  },
+  "wiped_sync_s": {
+    "what": "seconds from the wiped node's start until the whole network (it included) holds one tip hash (`prune` leg, fresh_node.synced_s), seeded from a pruned node; this host (server), loopback. The 74.3 s run is the main machine's (story-14-9)",
+    "runs_s": [
+      119.3,
+      121.2,
+      126.9,
+      74.3
+    ],
+    "record_files": [
+      "testnet/results/story-16-31/prune-good-main-run1.json",
+      "testnet/results/story-16-31/prune-good-main-run2.json",
+      "testnet/results/story-16-31/prune-good-main-run3.json",
+      "testnet/results/story-14-9/prune_6_4-PASS-a5fc9117-20261116T042601.json"
+    ]
+  }
+}

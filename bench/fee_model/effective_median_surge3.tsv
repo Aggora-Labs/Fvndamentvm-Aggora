@@ -1,0 +1,23 @@
+# Story 17.28 (D-919 item 1, B3 (b)): the effective median at SURGE_FACTOR 3, HAND-DERIVED from the rule, not printed by the code:
+#   M = max(27,230, min(max(ml, ms), 3 x ml))      (reference/phase1-math/src/lib.rs `effective_median`; docs/fees.md C9)
+# Read by BOTH reference/phase1-math/tests/fee_model.rs `story_17_28_the_surge_cap_is_three_times_the_long_median` (the Rust)
+# and bench/fee_model/h8_sim.py --check (the Python), so the two rules are held to one file. [DERIVED] by arithmetic.
+# Columns, tab-separated: ml  ms  effective_median   (a trailing comment after the third column is allowed after a '#')
+0	0	27230	# below the floor: both medians impossibly low, the floor binds
+10000	20000	27230	# ml below the floor, ms under 3 ml: the floor binds
+5000	100000	27230	# ml below the floor, the cap 3 ml = 15,000 is under the floor: the floor binds
+10000	100000	30000	# ml below the floor, ms above 3 ml: the cap 3 ml = 30,000 is above the floor
+27230	0	27230	# at the floor, ms empty: M tracks ml
+27230	27230	27230	# at the floor, the genesis prefill
+27230	50000	50000	# at the floor, ms under 3 ml: M tracks ms
+27230	81689	81689	# ms one under 3 ml
+27230	81690	81690	# ms at 3 ml: the surge cap at the floor, 81,690 B
+27230	81691	81690	# ms one above 3 ml: capped
+27230	272300	81690	# ms at the old cap (10 x the floor): capped at 3 x
+27230	40000000	81690	# ms far above: capped
+272300	9000000	816900	# ml above the floor, ms above 3 ml: capped at 3 ml
+1000000	1	1000000	# ml above the floor, ms far under: M tracks ml, never below it
+1000000	2999999	2999999	# ms one under 3 ml
+1000000	3000000	3000000	# ms at 3 ml
+1000000	50000000	3000000	# ms far above 3 ml: capped (10,000,000 at the factor 10)
+11184810	33554432	33554430	# near the ceiling: 3 x 11,184,810 = 33,554,430, two under 2^25

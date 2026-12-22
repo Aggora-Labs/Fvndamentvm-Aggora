@@ -1,0 +1,31 @@
+AggoraCoin (AGC)
+Copyright (c) 2026, Aggora-Labs
+
+This product includes software and data from other projects.
+
+node/
+  Derived from Tari v6.0.0 (https://github.com/tari-project/tari), copyright
+  (c) 2019 The Tari Developer Community, BSD 3-Clause. See node/LICENSE. Parts
+  carry their own notices, among them node/base_layer/LICENCE-APACHE.
+  The commit forked from is TARI_COMMIT in toolchain/pins.env.
+
+circuits/plonk/vendor/
+  Vendored Go dependencies, among them gnark and gnark-crypto (ConsenSys,
+  Apache License 2.0). Each package keeps its own licence file.
+
+Ignition setup
+  The circuits use Aztec's public Ignition setup. The files are downloaded and
+  checked against toolchain/pins.env; they are not in this repository.
+
+Resources/city-zone-roster.csv
+  Compiled from the United Nations World Urbanization Prospects 2025 and from
+  GeoNames (https://www.geonames.org, CC BY 4.0), with changes.
+
+Resources/allocation-inputs-worldbank.csv
+  World Bank Open Data (https://data.worldbank.org, CC BY 4.0), with changes.
+
+reference/phase1-math/tests/vectors/slh-dsa-sha2-128s/
+  NIST ACVP test vectors.
+
+CODE_OF_CONDUCT.md
+  Adapted from the Contributor Covenant.

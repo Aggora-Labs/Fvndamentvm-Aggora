@@ -1,0 +1,73 @@
+[  373.8s] deployed agc_testnet.aleo
+[  510.2s] k table seeded for ages 0..4
+[  999.4s] 16 accounts created and funded
+[ 1259.2s] genesis: every wallet holds one 1,000 AGC Note record
+[ 1403.7s]   payment 1: wallet 0 -> 10, city 1363, owed 5000000001, 113s
+[ 1505.0s]   payment 2: wallet 1 -> 0, city 14451, owed 5000000001, 101s
+[ 1608.8s]   payment 3: wallet 2 -> 12, city 8565, owed 5000000001, 104s
+[ 1707.4s]   payment 4: wallet 3 -> 8, city 13240, owed 5000000001, 99s
+[ 1804.0s]   payment 5: wallet 4 -> 10, city 3520, owed 5000000001, 97s
+[ 1903.0s]   payment 6: wallet 5 -> 9, city 1826, owed 5000000001, 99s
+[ 2000.7s]   payment 7: wallet 6 -> 4, city 3448, owed 5000000001, 98s
+[ 2099.4s]   payment 8: wallet 7 -> 15, city 978, owed 5000000001, 99s
+[ 2200.8s]   payment 9: wallet 8 -> 14, city 6603, owed 5000000001, 101s
+[ 2300.3s]   payment 10: wallet 9 -> 0, city 8949, owed 5000000001, 99s
+[ 2412.5s]   payment 11: wallet 10 -> 15, city 9083, owed 5000000001, 112s
+[ 2525.8s]   payment 12: wallet 11 -> 0, city 14485, owed 5000000001, 113s
+[ 2632.9s]   payment 13: wallet 12 -> 5, city 10843, owed 5000000001, 107s
+[ 2737.8s]   payment 14: wallet 13 -> 8, city 11012, owed 5000000001, 105s
+[ 2834.5s]   payment 15: wallet 14 -> 9, city 5031, owed 5000000001, 97s
+[ 2938.9s]   payment 16: wallet 15 -> 2, city 168, owed 5000000001, 104s
+[ 2938.9s] epoch 1: 16 payments on chain
+[ 3077.1s]   payment 17: wallet 0 -> 4, city 1363, owed 3383000001, 111s
+[ 3183.3s]   payment 18: wallet 1 -> 10, city 14451, owed 2288500001, 106s
+[ 3291.6s]   payment 19: wallet 2 -> 14, city 8565, owed 4179000001, 108s
+[ 3400.4s]   payment 20: wallet 3 -> 6, city 13240, owed 1990000001, 109s
+[ 3496.3s]   payment 21: wallet 4 -> 7, city 3520, owed 2388000001, 96s
+[ 3592.6s]   payment 22: wallet 5 -> 4, city 1826, owed 3980000001, 96s
+[ 3695.9s]   payment 23: wallet 6 -> 0, city 3448, owed 696500001, 103s
+[ 3804.9s]   payment 24: wallet 7 -> 13, city 978, owed 3333250001, 109s
+[ 3904.7s]   payment 25: wallet 8 -> 12, city 6603, owed 2985000000, 100s
+[ 4007.0s]   payment 26: wallet 9 -> 10, city 8949, owed 995000000, 102s
+[ 4114.0s]   payment 27: wallet 10 -> 11, city 9083, owed 1592000000, 107s
+[ 4217.0s]   payment 28: wallet 11 -> 12, city 14485, owed 3233750001, 103s
+[ 4322.0s]   payment 29: wallet 12 -> 5, city 10843, owed 796000000, 105s
+[ 4418.1s]   payment 30: wallet 13 -> 5, city 11012, owed 3134250001, 96s
+[ 4517.2s]   payment 31: wallet 14 -> 1, city 5031, owed 1791000000, 99s
+[ 4613.5s]   payment 32: wallet 15 -> 4, city 168, owed 1641750000, 96s
+[ 4613.5s] epoch 2: 32 payments on chain
+[ 4740.2s]   payment 33: wallet 0 -> 9, city 1363, owed 5359567500, 105s
+[ 4850.9s]   payment 34: wallet 1 -> 3, city 14451, owed 546493801, 111s
+[ 4958.4s]   payment 35: wallet 2 -> 3, city 8565, owed 3573045000, 107s
+[ 5059.3s]   payment 36: wallet 3 -> 7, city 13240, owed 514813001, 101s
+[ 5157.7s]   payment 37: wallet 4 -> 6, city 3520, owed 8535607500, 98s
+[ 5255.5s]   payment 38: wallet 5 -> 11, city 1826, owed 1985025000, 98s
+[ 5362.4s]   payment 39: wallet 6 -> 15, city 3448, owed 1465237000, 107s
+[ 5464.0s]   payment 40: wallet 7 -> 0, city 978, owed 261366600, 102s
+[ 5599.5s]   payment 41: wallet 8 -> 4, city 6603, owed 6352080001, 136s
+[ 5758.5s]   payment 42: wallet 9 -> 15, city 8949, owed 6749085001, 159s
+[ 5928.8s]   payment 43: wallet 10 -> 12, city 9083, owed 5161065000, 170s
+[ 6095.0s]   payment 44: wallet 11 -> 5, city 14485, owed 427690800, 166s
+[ 6258.3s]   payment 45: wallet 12 -> 8, city 10843, owed 7940100001, 163s
+[ 6409.5s]   payment 46: wallet 13 -> 1, city 11012, owed 2155779438, 151s
+[ 6469.4s]   payment 47: wallet 14 -> 0, city 5031, owed 2282778751, 60s
+[ 6528.9s]   payment 48: wallet 15 -> 5, city 168, owed 2382030000, 59s
+[ 6528.9s] epoch 3: 48 payments on chain
+{
+ "wallets": 16,
+ "epochs": 3,
+ "payments": 48,
+ "seconds": 6528.9,
+ "per_payment_s": 108.03,
+ "cities_touched": 16,
+ "city_sum_onchain": 174098764420,
+ "conservation": "PASS",
+ "records_match_rules": "PASS",
+ "onchain_matches_reference_rules": "PASS",
+ "negative_tests": {
+  "wrong_k": "REJECT",
+  "city_unchanged_after_wrong_k": true,
+  "honest": "ACCEPT",
+  "double_spend": "REJECT"
+ }
+}

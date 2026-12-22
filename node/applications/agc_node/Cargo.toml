@@ -1,0 +1,190 @@
+[package]
+name = "agc_node"
+description = "AggoraCoin's full node -- forked from Tari's minotari_node (Story 2.1)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+license.workspace = true
+
+[dependencies]
+minotari_app_grpc = { workspace = true }
+minotari_app_utilities = { workspace = true }
+tari_common = { workspace = true }
+tari_comms = { workspace = true, features = ["rpc"] }
+tari_common_types = { workspace = true }
+tari_transaction_components = { workspace = true }
+tari_node_components = { workspace = true }
+tari_comms_dht = { workspace = true }
+tari_core = { workspace = true }
+tari_libtor = { workspace = true, optional = true }
+tari_p2p = { workspace = true, features = ["auto-update"] }
+tari_storage = { workspace = true }
+tari_service_framework = { workspace = true }
+tari_shutdown = { workspace = true }
+tari_utilities = { workspace = true }
+anyhow = "1.0.103"
+async-trait = "0.1.52"
+bincode = "1.3.1"
+borsh = { workspace = true }
+chrono = { version = "0.4", default-features = false }
+clap = { version = "4", features = ["derive", "env"] }
+console-subscriber = "0.4"
+config = { version = "0.14.0" }
+crossterm = { version = "0.28.1", default-features = false, features = [
+    "event-stream",
+    "use-dev-tty",
+    # we do not need libc feature however 0.28.1 has a bug that requires it
+    # https://github.com/crossterm-rs/crossterm/issues/935
+    "libc",
+    "windows",
+] }
+derive_more = "0.99.17"
+dhat = "0.3.3"
+either = "1.6.1"
+futures = { version = "^0.3.16", default-features = false, features = [
+    "alloc",
+] }
+qrcode = { version = "0.12" }
+# Story 19.11 (D-834): `miner_solve` (agc_miner's solver) hashes with the node's own RandomX library; tari_core already depends on it, so the lock gains no package.
+randomx-rs = { version = "1.6" }
+# Story 18.19 (D-828): the sealed key store of the offline signing tools (`key_store.rs`). Every one of these packages was already in `node/Cargo.lock`
+# at these versions, so the lock gains no package.
+argon2 = { version = "0.5.3", default-features = false, features = ["alloc", "zeroize"] }
+chacha20poly1305 = "0.10.1"
+zeroize = "1"
+rpassword = "7.5"
+getrandom = "0.4"
+# Story 22.19 (D-836): the relay's per-item shuffle of peers (was a dev dependency only). Already in `node/Cargo.lock`.
+rand = { workspace = true }
+# Story 23.6 (D-844): the fingerprint of a hybrid public key (`keygen.rs`). Already in `node/Cargo.lock`, so the lock gains no package.
+sha2 = "0.10"
+# Story 23.6 (DW-1570): turns on `zeroize` for the SLH-DSA secrets the signing tools hold; tari_core's exact pin. Feature unification gives it to every
+# build of this package, the node's too: the node only verifies, holds no SLH-DSA secret, and does not need it (it adds a wiping `Drop`, no more).
+slh-dsa = { version = "=0.2.0", default-features = false, features = ["zeroize"] }
+log = { workspace = true, features = ["std"] }
+log4rs = { workspace = true, default-features = false, features = [
+    "config_parsing",
+    "threshold_filter",
+    "yaml_format",
+    "console_appender",
+    "rolling_file_appender",
+    "compound_policy",
+    "size_trigger",
+    "fixed_window_roller",
+] }
+nom = "7.1"
+rustyline = "9.0"
+rustyline-derive = "0.5"
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+# Story 10.6 (the wire round-trip test) and Story 21.13 (`lying_node.rs` sizes and hashes the requests it records) encode the node's own messages
+# (`prost::Message`); the same version `minotari_app_grpc` uses, already in the lock.
+prost = "0.13.3"
+strum = { version = "0.22", features = ["derive"] }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["signal"] }
+tonic = { version = "0.13.1", features = ["tls-ring", "tls-native-roots"] }
+tonic-health = "0.13.1"
+tari_metrics = { workspace = true, optional = true, features = ["server"] }
+url = { version = "2.5.4", features = ["default", "serde"] }
+axum = { version = "0.8.4", features = ["default", "http2"] }
+http = "0.2.12"
+utoipa = "5.3.1"
+tower-http = { version = "0.6", features = ["limit"] }
+# XMRig proxy dependencies
+bytes = "1.1"
+hex = "0.4.2"
+# Story 16.7: `authority_sign` (the library of the `agc_sign` tool) names the model's award and cancellation terms; it was a dev-dependency (Story 3.3d: `examples/agc_pay.rs`
+# derives a coinbase amount with the one copy of the reward rule). tari_core already depends on it, so the lock gains no package.
+phase1-math = { path = "../../../reference/phase1-math" }
+monero = { version = "0.21.0", features = ["serde-crate"] }
+reqwest = { version = "0.12", features = ["json", "native-tls"] }
+hyper = { version = "1.6.0", features = ["full"] }
+# Story 21.14: `rewriter.rs` (feature `localnet-lying-node`) uses `TokioIo` and `TokioExecutor`; the lock gains no package.
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+
+[features]
+# Story 22.18 (D-853): Tor is NOT in the default build. `libtor` is an opt-in, unsupported feature (docs/research/tor-research-note.md); without it the node
+# refuses every Tor setting at start (`config::refuse_tor_settings`).
+default = []
+metrics = ["tari_metrics", "tari_comms/metrics", "tari_comms_dht/metrics"]
+safe = []
+libtor = ["tari_libtor"]
+# If you are doing heap profiling, use 'dhat-heap' and enable debug symbols:
+#   CARGO_PROFILE_RELEASE_DEBUG=true cargo build --release --bin agc_node --features=dhat-heap            ...(Linux)
+#   $env:CARGO_PROFILE_RELEASE_DEBUG = "true"; cargo build --release --bin agc_node --features=dhat-heap  ...(PowerShell)
+dhat-heap = []
+# Story 2.10 (D-115): compiles the kept-block kill points into the node (LocalNet test builds only; see tari_core's `failpoints`).
+failpoints = ["tari_core/failpoints"]
+# Story 8.7d (D-206): the LocalNet Foundation signer (a published, worthless key), LocalNet builds only. A node built with it refuses any
+# other network before a database opens; see tari_core's `localnet-foundation-signer`.
+localnet-foundation-signer = ["tari_core/localnet-foundation-signer"]
+# Story 16.25 (T8), Story 4.8 (D-826): see tari_core's `localnet-small-sync-message` (LocalNet alone; armed by AGC_LOCALNET_ONE_MESSAGE_LIMIT=<bytes>; refused elsewhere before a database opens).
+localnet-small-sync-message = ["tari_core/localnet-small-sync-message"]
+# Story 4.8 (T7): see tari_core's `localnet-width-preset` (LocalNet alone; armed by AGC_LOCALNET_WIDTH_PRESET=1; refused elsewhere before a database opens).
+localnet-width-preset = ["tari_core/localnet-width-preset"]
+# Story 17.21 (D-828): see tari_core's `test-list7` (LocalNet alone; armed by AGC_LOCALNET_LIST7_HEIGHT=<H>; refused elsewhere before a database opens).
+test-list7 = ["tari_core/test-list7"]
+# Story 19.13b (D-834): see tari_core's `localnet-free-difficulty` (LocalNet alone; armed by AGC_LOCALNET_FREE_DIFFICULTY=1; refused elsewhere before a database opens).
+localnet-free-difficulty = ["tari_core/localnet-free-difficulty"]
+# Story 16.7: the LocalNet Foundation signer set becomes 2-of-3 over three PUBLISHED, worthless keys (implies the feature above and every one of its
+# gates; LocalNet alone; off in every release profile), so the m-of-n rule meets a ten-node block.
+localnet-foundation-multisig = ["localnet-foundation-signer", "tari_core/localnet-foundation-multisig"]
+# Story 12.30 (D-231 §2 (5)): the LocalNet founder checkpoint key (a published, worthless one), LocalNet builds only. A node built with it
+# refuses any other network before a database opens; see tari_core's `localnet-checkpoint-signer`.
+localnet-checkpoint-signer = ["tari_core/localnet-checkpoint-signer"]
+# Story 18.15 (D-828): the supply check (LocalNet and TestNet builds only; see tari_core's `supply-check`; MainNet refuses it before a database opens).
+supply-check = ["tari_core/supply-check"]
+# Story 21.13 (D-835): the lying node (`src/lying_node.rs`): the node's own handlers bend one answer to a wallet, one switch a lie, and record every wallet
+# request. A TEST TOOL: LocalNet alone (refused elsewhere before a database opens), armed by AGC_LOCALNET_LIE=<name>[,<name>...], off in every release
+# profile; check_no_localnet_seed.sh greps the release binaries for its marker. Implies nothing.
+localnet-lying-node = []
+# Story 20.20 (D-834): the sync gate, exported for `fuzz/` alone (`agc_node::fuzz_entry`). OFF by default, in no default set and in every release profile; no node, wallet or release
+# build names it, and it changes nothing the node accepts or refuses (a re-export of items that are already `pub` in a private module).
+fuzzing = []
+
+# Story 21.14 (D-835): the rewriter on the wire between wallet and node (`src/rewriter.rs`): a TEST TOOL, built only with the lying node's feature.
+[[example]]
+name = "agc_rewriter"
+required-features = ["localnet-lying-node"]
+
+# Story 19.17a (D-834, D-914): the proof-of-work forge (test tooling, never shipped). `test = true` so the ordinary `cargo test -p agc_node` (and the
+# nextest plan) runs its unit tests; it needs no feature.
+[[example]]
+name = "agc_pow_forge"
+test = true
+
+[build-dependencies]
+tari_features = { workspace = true }
+
+[package.metadata.cargo-machete]
+ignored = [
+    # We need to specify extra features for log4rs even though it is not used directly in this crate
+    "log4rs",
+]
+
+[dev-dependencies]
+# Story 12.15: virtual time (`start_paused`) for the 15 s, 59 s and past-60 s sync-gate tests.
+tokio = { workspace = true, features = ["signal", "test-util", "macros", "rt-multi-thread"] }
+# Story 3.3c: the two-wallet end-to-end test (`src/grpc/agc_payment_e2e.rs`) drives the REAL wallet crate against an in-process node.
+# A DEV dependency only, and in this direction only: the wallet imports nothing from node/ (`wallet/tests/no_node_dependency.rs`).
+wallet = { path = "../../../wallet" }
+# Story 16.6: the test that holds the wallet's copy of the network bytes against the node's names the wallet's own `Network` (an empty dependency list; already a dependency of transaction_components).
+agc-constants = { path = "../../../constants" }
+# Story 9.3: `examples/agc_pay.rs` signs Mechanism 3 items with the LocalNet city key (published secret) and `k1`: Ed25519 over SHA-256 digests,
+# the same crates tari_core uses.
+ed25519-dalek = { version = "2.2", default-features = false, features = ["std"] }
+toml = { version = "0.5" }
+serde_json = "1.0.108"
+tempfile = "3.1.0"
+# Story 18.10: `examples/agc_hostile_peer.rs` builds throwaway `tari_comms` identities over the node's own peer-storage type, each with an
+# in-memory (temp-file) peer database, to speak the real wire as a hostile peer. A DEV dependency only, same reason as `wallet` above.
+tari_common_sqlite = { workspace = true }
+# Story 22.22 (D-836): the spy's pool poll computes the node's salted short id of a payment it was relayed (`examples/hostile_peer/verdict.rs`):
+# the node's own keyed hash. DEV dependencies only; all three are already in `node/Cargo.lock`, so the lock gains no package.
+blake2 = "0.10"
+digest = "0.10"
+tari_hashing = { workspace = true }

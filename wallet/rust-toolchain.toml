@@ -1,0 +1,3 @@
+# AGC pins this to toolchain/pins.env RUST_VERSION (H-4); toolchain/check.sh checks they agree.
+[toolchain]
+channel = "1.95.0"

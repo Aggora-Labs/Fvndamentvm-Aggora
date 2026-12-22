@@ -1,0 +1,177 @@
+Story 4.2 (docs/operations/merge-mining-beside-tari.md section 5.3): step 1 of 3 of what Tari's own merge-mining proxy needs to carry a second aux chain.
+Against Tari v6.0.0 (github.com/tari-project/tari, commit 97aa59ecfaf70d8334f14e71d8f7afd6bd40e5e3). The files it changes are Tari's, under
+Tari's BSD-3-Clause licence (each carries the notice). Apply it to a COPY of that tree: fetch_tari.sh refuses a modified checkout.
+    cp -r ~/.cache/agc-testnet/tari-97aa59ec/src /tmp/tari-mm && cd /tmp/tari-mm && git apply <repo>/testnet/tools/dual_aux_pool/tari-proxy-multi-aux.patch
+Text before the first "diff --git" line is ignored by git apply.
+
+diff --git a/Cargo.lock b/Cargo.lock
+index b59cd71..e9dfe80 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -4483,6 +4483,7 @@ dependencies = [
+  "reqwest",
+  "serde",
+  "serde_json",
++ "sha2",
+  "tari_common",
+  "tari_common_types",
+  "tari_comms",
+diff --git a/applications/minotari_merge_mining_proxy/Cargo.toml b/applications/minotari_merge_mining_proxy/Cargo.toml
+index 9b4888c..a384858 100644
+--- a/applications/minotari_merge_mining_proxy/Cargo.toml
++++ b/applications/minotari_merge_mining_proxy/Cargo.toml
+@@ -57,6 +57,7 @@ tokio = { workspace = true, features = ["macros", "net", "signal"] }
+ url = "2.1.1"
+ rand = { workspace = true }
+ blake2 = "0.10"
++sha2 = "0.10"
+ 
+ [build-dependencies]
+ tari_features = { workspace = true }
+diff --git a/applications/minotari_merge_mining_proxy/src/block_template_manager.rs b/applications/minotari_merge_mining_proxy/src/block_template_manager.rs
+index 9ee4746..4077020 100644
+--- a/applications/minotari_merge_mining_proxy/src/block_template_manager.rs
++++ b/applications/minotari_merge_mining_proxy/src/block_template_manager.rs
+@@ -28,6 +28,7 @@ use minotari_app_grpc::tari_rpc::{GetNewBlockRequest, MinerData, NewBlockTemplat
+ use minotari_app_utilities::parse_miner_input::{BaseNodeGrpcClient, ShaP2PoolGrpcClient};
+ use minotari_node_grpc_client::grpc;
+ use monero::blockdata::transaction::{ExtraField, RawExtraField, SubField};
++use sha2::{Digest, Sha256};
+ use tari_common_types::{tari_address::TariAddress, types::FixedHash};
+ use tari_core::{
+     AuxChainHashes,
+@@ -255,18 +256,58 @@ impl BlockTemplateManager<'_> {
+ }
+ use tari_transaction_components::transaction_components::memo_field::TxType;
+ 
+-/// This is an interim solution to calculate the merkle root for the aux chains when multiple aux chains will be
+-/// merge mined with Monero. It needs to be replaced with a more general solution in the future.
+-pub fn calculate_aux_chain_merkle_root(hashes: AuxChainHashes) -> Result<(monero::Hash, u32), MmProxyError> {
+-    if hashes.len() > 1 {
+-        unimplemented!("Multiple aux chains for Monero is not supported yet, only Tari.");
+-    }
+-    Ok((
+-        *hashes.first().ok_or(MmProxyError::MissingDataError(
++/// P2Pool's tag for several aux chains (SChernykh/p2pool `docs/MERGE_MINING.MD`): each chain's hash goes in the leaf
++/// its `unique_id` assigns, `SHA256(unique_id | nonce | "m") % N`, for the smallest nonce that gives every chain a leaf
++/// of its own (`find_aux_nonce`), and the tag commits to the root of that tree. `chains` is `(unique_id, merge mining
++/// hash)` for every aux chain: a Tari-family node returns its `unique_id` (its genesis hash) with every block, as
++/// `tari_unique_id`. Returns the root, the aux nonce (write both into the tag with
++/// `insert_aux_chain_mr_and_info_into_block(.., n, nonce)`) and the hashes in leaf order (what `construct_monero_data`
++/// builds each chain's merkle path from).
++pub fn calculate_aux_chain_merkle_root(
++    chains: &[(FixedHash, monero::Hash)],
++) -> Result<(monero::Hash, u32, AuxChainHashes), MmProxyError> {
++    let n = u8::try_from(chains.len()).map_err(|_| {
++        MmProxyError::ConversionError(format!(
++            "{} aux chains is more than a merge mining tag can carry",
++            chains.len()
++        ))
++    })?;
++    if n == 0 {
++        return Err(MmProxyError::MissingDataError(
+             "No aux chain hashes provided".to_string(),
+-        ))?,
+-        0,
+-    ))
++        ));
++    }
++    if n == 1 {
++        // One chain: a zero-depth tree, whose root is the hash itself (the tag is written as `VarInt(0)`).
++        let hash = chains[0].1;
++        return Ok((hash, 0, AuxChainHashes::try_from(vec![hash])?));
++    }
++    let leaf = |unique_id: &FixedHash, nonce: u32| {
++        let digest = Sha256::new()
++            .chain_update(unique_id.as_slice())
++            .chain_update(nonce.to_le_bytes())
++            .chain_update([b'm'])
++            .finalize();
++        u32::from_le_bytes([digest[0], digest[1], digest[2], digest[3]]) % u32::from(n)
++    };
++    let nonce = (0..10_000u32)
++        .find(|nonce| {
++            let mut leaves: Vec<u32> = chains.iter().map(|(id, _)| leaf(id, *nonce)).collect();
++            leaves.sort_unstable();
++            leaves.dedup();
++            leaves.len() == chains.len()
++        })
++        .ok_or_else(|| {
++            MmProxyError::ConversionError(
++                "no aux nonce gives the chains leaves of their own (equal unique_ids?)".to_string(),
++            )
++        })?;
++    let mut ordered = vec![monero::Hash::null(); usize::from(n)];
++    for (unique_id, hash) in chains {
++        ordered[leaf(unique_id, nonce) as usize] = *hash;
++    }
++    let root = monero_rx::tree_hash(&ordered)?;
++    Ok((root, nonce, AuxChainHashes::try_from(ordered)?))
+ }
+ 
+ /// Build the [FinalBlockTemplateData] from [template](NewBlockTemplateData) and with
+@@ -279,7 +320,13 @@ fn add_monero_data(
+     let merge_mining_hash = FixedHash::try_from(tari_block_result.merge_mining_hash.clone())
+         .map_err(|e| MmProxyError::ConversionError(e.to_string()))?;
+ 
+-    let aux_chain_hashes = AuxChainHashes::try_from(vec![monero::Hash::from_slice(merge_mining_hash.as_slice())])?;
++    // Every block the node returns carries its chain's `unique_id`. This proxy still serves one chain; a pool that
++    // serves two passes both chains' `(unique_id, merge mining hash)` here (and submits each chain's block on a
++    // solution).
++    let unique_id = FixedHash::try_from(tari_block_result.tari_unique_id.clone())
++        .map_err(|e| MmProxyError::ConversionError(e.to_string()))?;
++    let (aux_chain_mr, aux_nonce, aux_chain_hashes) =
++        calculate_aux_chain_merkle_root(&[(unique_id, monero::Hash::from_slice(merge_mining_hash.as_slice()))])?;
+     let tari_difficulty = miner_data.target_difficulty;
+     let block_template_data = BlockTemplateDataBuilder::new()
+         .tari_block(
+@@ -300,8 +347,14 @@ fn add_monero_data(
+     let mut monero_block = monero_rx::deserialize_monero_block_from_hex(&monero_mining_data.blocktemplate_blob)?;
+ 
+     debug!(target: LOG_TARGET, "Insert aux chain merkle root (merge_mining_hash) into Monero block");
+-    let aux_chain_mr = calculate_aux_chain_merkle_root(aux_chain_hashes.clone())?.0;
+-    monero_rx::insert_aux_chain_mr_and_info_into_block(&mut monero_block, aux_chain_mr.to_bytes(), 1, 0)?;
++    let aux_chain_count = u8::try_from(aux_chain_hashes.len())
++        .map_err(|_| MmProxyError::ConversionError("too many aux chains".to_string()))?;
++    monero_rx::insert_aux_chain_mr_and_info_into_block(
++        &mut monero_block,
++        aux_chain_mr.to_bytes(),
++        aux_chain_count,
++        aux_nonce,
++    )?;
+     remove_reserved_merge_mining_tag_space(&mut monero_block.miner_tx.prefix.extra)?;
+ 
+     debug!(target: LOG_TARGET, "Create blockhashing blob from blocktemplate blob",);
+@@ -432,6 +485,32 @@ mod tests {
+         assert_eq!(nonce, &miner_nonce);
+     }
+ 
++    #[test]
++    fn it_puts_each_aux_chain_in_the_leaf_its_unique_id_assigns() {
++        let (id_a, id_b) = (FixedHash::from([0xA6; 32]), FixedHash::from([0x7A; 32]));
++        let (hash_a, hash_b) = (Hash::from_slice(&[1; 32]), Hash::from_slice(&[2; 32]));
++
++        // One chain: the hash itself, nonce 0 (the tag is then the plain `VarInt(0)` form).
++        let (root, nonce, ordered) = calculate_aux_chain_merkle_root(&[(id_a, hash_a)]).unwrap();
++        assert_eq!((root, nonce, ordered.to_vec()), (hash_a, 0, vec![hash_a]));
++
++        // Two chains: both hashes, in the order the ids assign, under the root of both.
++        let (root, nonce, ordered) = calculate_aux_chain_merkle_root(&[(id_a, hash_a), (id_b, hash_b)]).unwrap();
++        assert_eq!(ordered.len(), 2);
++        assert!(ordered.contains(&hash_a) && ordered.contains(&hash_b));
++        assert_eq!(root, monero_rx::tree_hash(&ordered).unwrap());
++        // The same chains in the other order give the same tag: the ids, not the caller, decide the leaves.
++        let swapped = calculate_aux_chain_merkle_root(&[(id_b, hash_b), (id_a, hash_a)]).unwrap();
++        assert_eq!(
++            (root, nonce, ordered.to_vec()),
++            (swapped.0, swapped.1, swapped.2.to_vec())
++        );
++
++        // No chains is an error, and so are two chains that share an id (they can never be given separate leaves).
++        assert!(calculate_aux_chain_merkle_root(&[]).is_err());
++        assert!(calculate_aux_chain_merkle_root(&[(id_a, hash_a), (id_a, hash_b)]).is_err());
++    }
++
+     #[test]
+     fn it_rejects_nonce_fields_smaller_than_the_proxy_reservation() {
+         let mut extra = extra_with_nonce(vec![0; TARI_MERGE_MINING_TAG_SIZE - 1]);

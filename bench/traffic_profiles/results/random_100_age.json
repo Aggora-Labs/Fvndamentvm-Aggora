@@ -1,0 +1,696 @@
+{
+ "header": {
+  "statement": "Fields used: per block (height, epoch, note_root); per payment (id, root, epoch, fee, output commitments in wire order, and per input: nullifier, city, owed, age when published); per public note (kind, commitment, amount, stamp). Never used: any private note's amount, which note a spend spends, an input's amount, keys, addresses, plaintexts, wallet records or the ground truth.",
+  "disclaimer": "WHAT THIS DOES NOT SHOW: real people choose differently; the model's profiles are assumptions; an observer who also sees the network layer (22.22's spy peer) can do more; nothing here is a guarantee of privacy. [RESEARCH-GRADE] [CANDIDATE]; nothing here clears I-9; no privacy claim leaves this story (22.29a/b write the sentences).",
+  "inputs": {
+   "payments": 478,
+   "spends": 507,
+   "blocks": 6,
+   "reading": "age published",
+   "mode": "model",
+   "volume_per_epoch": 100,
+   "sampling": {
+    "txs_per_epoch": 150,
+    "spends": 100,
+    "public_notes": 100
+   },
+   "profile": "random",
+   "epochs": 6,
+   "seed": 1,
+   "miner_style": null,
+   "evaluated_payments_unconstrained_by_hyp_cap": 0,
+   "hyp_cap": 400
+  },
+  "story_22_20_cannot_show": "STORY 22.20: real people choose differently; these profiles are assumptions written by the project, not observed behaviour; a private network of ten nodes on one machine has no real latency or population."
+ },
+ "figures": {
+  "per_epoch_outputs_matched_to_one_later_spend": [
+   {
+    "epoch": 1,
+    "payments": 93,
+    "evaluated": 93,
+    "pinned": 59,
+    "ambiguous": 6,
+    "none": 28,
+    "unconstrained": 0,
+    "share_of_outputs_matched_to_exactly_one_later_spend": 0.6344086021505376,
+    "pairs_right": 59,
+    "pairs_false_positive": 0,
+    "false_positive_rate": 0.0,
+    "inputs": {
+     "payments_in_epoch": 93,
+     "evaluated": 93,
+     "volume_per_epoch": 100
+    }
+   },
+   {
+    "epoch": 2,
+    "payments": 99,
+    "evaluated": 99,
+    "pinned": 39,
+    "ambiguous": 3,
+    "none": 57,
+    "unconstrained": 0,
+    "share_of_outputs_matched_to_exactly_one_later_spend": 0.3939393939393939,
+    "pairs_right": 36,
+    "pairs_false_positive": 3,
+    "false_positive_rate": 0.07692307692307693,
+    "inputs": {
+     "payments_in_epoch": 99,
+     "evaluated": 99,
+     "volume_per_epoch": 100
+    }
+   },
+   {
+    "epoch": 3,
+    "payments": 96,
+    "evaluated": 96,
+    "pinned": 11,
+    "ambiguous": 1,
+    "none": 84,
+    "unconstrained": 0,
+    "share_of_outputs_matched_to_exactly_one_later_spend": 0.11458333333333333,
+    "pairs_right": 9,
+    "pairs_false_positive": 2,
+    "false_positive_rate": 0.18181818181818182,
+    "inputs": {
+     "payments_in_epoch": 96,
+     "evaluated": 96,
+     "volume_per_epoch": 100
+    }
+   },
+   {
+    "epoch": 4,
+    "payments": 96,
+    "evaluated": 96,
+    "pinned": 10,
+    "ambiguous": 0,
+    "none": 86,
+    "unconstrained": 0,
+    "share_of_outputs_matched_to_exactly_one_later_spend": 0.10416666666666667,
+    "pairs_right": 8,
+    "pairs_false_positive": 2,
+    "false_positive_rate": 0.2,
+    "inputs": {
+     "payments_in_epoch": 96,
+     "evaluated": 96,
+     "volume_per_epoch": 100
+    }
+   },
+   {
+    "epoch": 5,
+    "payments": 94,
+    "evaluated": 94,
+    "pinned": 0,
+    "ambiguous": 0,
+    "none": 94,
+    "unconstrained": 0,
+    "share_of_outputs_matched_to_exactly_one_later_spend": 0.0,
+    "pairs_right": 0,
+    "pairs_false_positive": 0,
+    "false_positive_rate": null,
+    "inputs": {
+     "payments_in_epoch": 94,
+     "evaluated": 94,
+     "volume_per_epoch": 100
+    }
+   }
+  ],
+  "per_spend_candidate_sets": {
+   "spends_evaluated": 100,
+   "set_size_histogram_notes": {
+    "1": 23,
+    "0": 26,
+    "2": 50,
+    "3-10": 1
+   },
+   "sound_set_size_histogram_notes": {
+    "1": 16,
+    "11-100": 34,
+    ">100": 47,
+    "3-10": 3
+   },
+   "spends_with_exactly_one_candidate": 73,
+   "score_of_those": {
+    "matches_made": 73,
+    "right": 72,
+    "false_positives": 1,
+    "unscorable": 0,
+    "precision": 0.9863013698630136,
+    "false_positive_rate": 0.0136986301369863,
+    "random_guess_precision": 0.009603366584123864,
+    "random_guess_precision_empirical": 0.0
+   },
+   "false_positive_rate": 0.0136986301369863,
+   "first_sets": [
+    {
+     "spend": "21feb7c06a5aa9cc#0",
+     "size": 1,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "899918a76ec15d384c8670622d9b8ebf3497553cb0894f5afca7cb5fbf05f8fa"
+     ]
+    },
+    {
+     "spend": "d0b21839554231eb#0",
+     "size": 1,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "4f4c8db65c70610670d07ebab73b6062e4d4ad86235a63d5c7495df9237c9540"
+     ]
+    },
+    {
+     "spend": "db3232d85bc80b65#0",
+     "size": 0,
+     "candidate_payments": [],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "147e9353eda7031d#0",
+     "size": 1,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "8d56ff7c59446d5091d8141e41d4d43876974833ebec68b6e09ba9059275306c"
+     ]
+    },
+    {
+     "spend": "60b3362e449bb72a#0",
+     "size": 2,
+     "candidate_payments": [
+      "d910ccb7d2956e87"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "ed53bda455bdab5f#0",
+     "size": 1,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "cebcc1ba943863a59c842b6a8b525b4f19d7b4035596dfde3eefe7344d84e990"
+     ]
+    },
+    {
+     "spend": "e77aa693825048b2#0",
+     "size": 2,
+     "candidate_payments": [
+      "911eace3426b7d57"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "c0c441bad966009a#0",
+     "size": 1,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "f86668c16d05c8189450085b63a029a5adb5555600e6a30586b46f015c03151c"
+     ]
+    },
+    {
+     "spend": "e8dc6665a7ec9d5b#0",
+     "size": 0,
+     "candidate_payments": [],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "62338e800f935794#0",
+     "size": 0,
+     "candidate_payments": [],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "f5f1c83738dce1f8#0",
+     "size": 2,
+     "candidate_payments": [
+      "4d3b39be6308633d"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "0d7e541ae6d9c9c4#0",
+     "size": 2,
+     "candidate_payments": [
+      "eec1b37d29b55232"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "b1a93d787fc8f76f#0",
+     "size": 2,
+     "candidate_payments": [
+      "307e41500f91dfad"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "ac816b736cf7e6d4#0",
+     "size": 2,
+     "candidate_payments": [
+      "b246548991270564"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "efcc7bf1f0264901#0",
+     "size": 0,
+     "candidate_payments": [],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "cf73bd51c3ea00da#0",
+     "size": 2,
+     "candidate_payments": [
+      "140ca1a807fac177"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "825f088382bcde55#0",
+     "size": 1,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "1f2e490cdb0f01266b82ed5c7da5ad525b616e428b9dd3d42b00b570f93ee7cc"
+     ]
+    },
+    {
+     "spend": "f7f796d16b5c7caa#0",
+     "size": 0,
+     "candidate_payments": [],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "a03b4b0ba48ae5e0#0",
+     "size": 1,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "bb2b92c3c87868fa56e0a246663f423b8a0f42834e0751d759a78b137315d969"
+     ]
+    },
+    {
+     "spend": "2ec05fdfc6648c76#0",
+     "size": 2,
+     "candidate_payments": [
+      "40fa74fca1c537bf"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "37723143fec315fc#0",
+     "size": 0,
+     "candidate_payments": [],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "e682c02788f863d9#0",
+     "size": 2,
+     "candidate_payments": [
+      "99d8886c0280910b"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "ab6024f092ca1bfd#0",
+     "size": 2,
+     "candidate_payments": [
+      "15731872744c9013"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "91e30215829ac065#0",
+     "size": 0,
+     "candidate_payments": [],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "a9f8fc0df406d883#0",
+     "size": 0,
+     "candidate_payments": [],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "fb8837e04c6a5351#0",
+     "size": 2,
+     "candidate_payments": [
+      "bdf5fce41ec328e8"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "7c68d11cdc6da46e#0",
+     "size": 1,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "de3a5db5154ed51212093d26ac512b01f18dd1eed77c96c0084f3dd6415af341"
+     ]
+    },
+    {
+     "spend": "74e0e7d663fdaca4#0",
+     "size": 2,
+     "candidate_payments": [
+      "0aca02672047c396"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "83aa4cae39f1b142#0",
+     "size": 2,
+     "candidate_payments": [
+      "c50b73eafdd8e097"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "4ef89d802cd69f6e#0",
+     "size": 2,
+     "candidate_payments": [
+      "e10f238ab801fbbc"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "bc40f51aad093305#0",
+     "size": 0,
+     "candidate_payments": [],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "006f501f40b8a02c#0",
+     "size": 0,
+     "candidate_payments": [],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "b5672a0b7996a4b8#0",
+     "size": 2,
+     "candidate_payments": [
+      "4160ede64257ae5b"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "7844e83c92c6945f#0",
+     "size": 0,
+     "candidate_payments": [],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "b246548991270564#0",
+     "size": 1,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "65b699ecefe6f675c76330afa23c4b2727f52fa9a117511fb8a61715683115a8"
+     ]
+    },
+    {
+     "spend": "20668559534ce62a#0",
+     "size": 2,
+     "candidate_payments": [
+      "b421b90e49a530f6"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "0a8bc0ea56836780#0",
+     "size": 2,
+     "candidate_payments": [
+      "3dab0850b8160826"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "b926e626a9c6057c#0",
+     "size": 1,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "89be4b4bd9ee50e2707c70b48a97b9d8400e67ed8c9cf4406e1fb6adcee9a4fd"
+     ]
+    },
+    {
+     "spend": "9a8b0920a38d1ead#0",
+     "size": 1,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "4dbd3dc98b53c16baf5e490bdfbaaafa6940776cb540cce4cc5d375a43bbba66"
+     ]
+    },
+    {
+     "spend": "504e8c60b43ce7fa#0",
+     "size": 1,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "ab3920349eba8775730b19ec2b999f07b3f0b94c4e2a89f5fcd26dadfcd2cf1e"
+     ]
+    },
+    {
+     "spend": "7b700f82be86b2b8#0",
+     "size": 0,
+     "candidate_payments": [],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "a0852838aa5bef89#0",
+     "size": 2,
+     "candidate_payments": [
+      "7ce0e0af0dbd3cc0"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "7e6522429f5f48b4#0",
+     "size": 1,
+     "candidate_payments": [],
+     "candidate_public_notes": [
+      "82fa4d7a28d2e08e5e6279dbe09edd5aa5319f4782fe3a4ac360b3b71251310b"
+     ]
+    },
+    {
+     "spend": "602331deb65716da#0",
+     "size": 2,
+     "candidate_payments": [
+      "10d95a8af6c218db"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "518842f224a01610#0",
+     "size": 2,
+     "candidate_payments": [
+      "50f2279d12f2ec76"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "aeae0e0b34617ab6#0",
+     "size": 2,
+     "candidate_payments": [
+      "bff5887a811196ca"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "a7f9febb168be21f#0",
+     "size": 2,
+     "candidate_payments": [
+      "911eace3426b7d57"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "c999fb19a28d0c83#0",
+     "size": 2,
+     "candidate_payments": [
+      "c10aab1f39023305"
+     ],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "ab5495e608fa94a0#0",
+     "size": 0,
+     "candidate_payments": [],
+     "candidate_public_notes": []
+    },
+    {
+     "spend": "9608134a12771a6b#0",
+     "size": 2,
+     "candidate_payments": [
+      "0965eb626eeee2cc"
+     ],
+     "candidate_public_notes": []
+    }
+   ],
+   "note": "size counts notes: two outputs per candidate payment, plus public notes. The paired set needs the other output spent too (it can miss the truth); the sound set always holds the truth",
+   "inputs": {
+    "payments": 478,
+    "spends_evaluated": 100,
+    "volume_per_epoch": 100
+   }
+  },
+  "pinned_payments_all_epochs": {
+   "evaluated": 478,
+   "pinned": 119,
+   "pair_scores": {
+    "pinned_scored": 119,
+    "right": 112,
+    "false_positives": 7,
+    "unscorable": 0
+   },
+   "spend_level_score": {
+    "matches_made": 238,
+    "right": 229,
+    "false_positives": 9,
+    "unscorable": 0,
+    "precision": 0.9621848739495799,
+    "false_positive_rate": 0.037815126050420166,
+    "random_guess_precision": 0.009485100056011487,
+    "random_guess_precision_empirical": 0.008403361344537815
+   },
+   "false_positive_rate": 0.058823529411764705,
+   "inputs": {
+    "payments": 478,
+    "volume_per_epoch": 100
+   }
+  },
+  "change_chain": {
+   "edges_followed": 111,
+   "edges_right": 111,
+   "edges_false_positive": 0,
+   "observed_chain_length_histogram_hops": {
+    "1": 87,
+    "2": 21,
+    "3": 2,
+    "4": 1
+   },
+   "true_chain_length_histogram_hops_for_the_same_payments": {
+    "0": 278,
+    "1": 137,
+    "2": 51,
+    "3": 10,
+    "4": 2
+   },
+   "false_positive_rate": 0.0,
+   "note": "an edge is followed only when exactly one spend of a pinned payment's pair is in the payer's city; the chain follows only payments evaluated (sampled), so observed lengths are LOWER BOUNDS",
+   "inputs": {
+    "payments": 478,
+    "evaluated": 478,
+    "volume_per_epoch": 100
+   }
+  },
+  "public_notes_followed": {
+   "by_kind": {
+    "coinbase": {
+     "followed": 68,
+     "unique_direct": 68,
+     "right": 68,
+     "false_positives": 0,
+     "no_direct_candidate": 8,
+     "ambiguous": 0,
+     "false_positive_rate": 0.0
+    },
+    "release": {
+     "followed": 3,
+     "unique_direct": 3,
+     "right": 3,
+     "false_positives": 0,
+     "no_direct_candidate": 10,
+     "ambiguous": 0,
+     "false_positive_rate": 0.0
+    },
+    "foundation": {
+     "followed": 6,
+     "unique_direct": 6,
+     "right": 6,
+     "false_positives": 0,
+     "no_direct_candidate": 5,
+     "ambiguous": 0,
+     "false_positive_rate": 0.0
+    }
+   },
+   "false_positive_rate": 0.0,
+   "note": "direct: the spend of age >= 1 whose amount interval holds the note's public amount",
+   "inputs": {
+    "public_notes_in_chain": 150,
+    "public_notes_evaluated": 100,
+    "volume_per_epoch": 100
+   }
+  },
+  "releases_followed_past_the_sweep": {
+   "releases_matched_past_a_sweep": 0,
+   "right": 0,
+   "false_positives": 0,
+   "false_positive_rate": null,
+   "note": "L2: a release with no direct spend whose value (less a fee floor) reappears as exactly one pair of later spends; zero when the profile has no age-0 sweeps",
+   "inputs": {
+    "public_notes_in_chain": 150,
+    "public_notes_evaluated": 100,
+    "volume_per_epoch": 100
+   }
+  },
+  "histograms": {
+   "cities": {
+    "0": 92,
+    "1": 62,
+    "2": 30,
+    "5": 25,
+    "3": 24,
+    "4": 18,
+    "8": 18,
+    "10": 14,
+    "18": 12,
+    "7": 12,
+    "26": 11,
+    "6": 11,
+    "20": 10,
+    "60": 9,
+    "17": 8,
+    "9": 7,
+    "13": 7,
+    "25": 7,
+    "55": 7,
+    "15": 7,
+    "53": 6,
+    "38": 6,
+    "41": 6,
+    "23": 6,
+    "12": 6,
+    "11": 6,
+    "59": 5,
+    "22": 5,
+    "16": 5,
+    "14": 5
+   },
+   "cities_distinct": 53,
+   "root_ages_blocks": {
+    "1": 158,
+    "2": 152,
+    "3": 78,
+    "older than the range read": 90
+   },
+   "false_positive_rate": "not applicable: a count of public fields, no join",
+   "inputs": {
+    "payments": 478,
+    "spends": 507
+   }
+  },
+  "controls": {
+   "oracle": {
+    "matches_made": 73,
+    "right": 73,
+    "false_positives": 0,
+    "unscorable": 0,
+    "precision": 1.0,
+    "false_positive_rate": 0.0,
+    "random_guess_precision": 0.009603366584123864
+   },
+   "wrong": {
+    "matches_made": 73,
+    "right": 0,
+    "false_positives": 73,
+    "unscorable": 0,
+    "precision": 0.0,
+    "false_positive_rate": 1.0,
+    "random_guess_precision": 0.009603366584123864
+   },
+   "false_positive_rate": "the oracle must score 100 %, the deliberately wrong set about 0 %"
+  }
+ }
+}

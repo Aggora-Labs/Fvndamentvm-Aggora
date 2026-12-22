@@ -1,0 +1,34 @@
+{
+  "id": "0",
+  "jsonrpc": "2.0",
+  "result": {
+    "block_header": {
+      "block_size": 1642,
+      "block_weight": 1642,
+      "cumulative_difficulty": 737895775902172177,
+      "cumulative_difficulty_top64": 0,
+      "depth": 16,
+      "difficulty": 674683564831,
+      "difficulty_top64": 0,
+      "hash": "3dab161ece5444ea284b584305d9acc6b2b229e34907eae4211d3859d6589b6f",
+      "height": 3822000,
+      "long_term_weight": 176470,
+      "major_version": 16,
+      "miner_tx_hash": "8df52e682e1a9ce9bcbbe19e8953749c58cf19ecefba02238c7115e359387031",
+      "minor_version": 16,
+      "nonce": 1213300,
+      "num_txes": 1,
+      "orphan_status": false,
+      "pow_hash": "",
+      "prev_hash": "1fb300a8bb14dc098c7b1cf64537ef031b79c92c7b16eca8825fe8d4039322cd",
+      "reward": 600030720000,
+      "timestamp": 1796564444,
+      "wide_cumulative_difficulty": "0xa3d884c73e90411",
+      "wide_difficulty": "0x9d1646331f"
+    },
+    "credits": 0,
+    "status": "OK",
+    "top_hash": "",
+    "untrusted": false
+  }
+}

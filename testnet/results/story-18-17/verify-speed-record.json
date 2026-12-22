@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "format_doc": "One record per named machine at a named load; the same figures as the markdown record beside it. A record's median_ms is the MEDIAN of the runs' medians; its p99_ms is the MAX of the runs' p99s (the slowest honest quiet run). The speed test fails a run whose median exceeds median_factor x median_ms or whose p99 exceeds p99_factor x p99_ms. median_factor 2.0: the three quiet runs spread 1.87 to 1.96 ms (5%), so 2.0 never fails an honest quiet run, and 3.76 ms catches the 7 ms busy case (3.7x). p99_factor 2.5: the quiet p99s spread 2.04 to 2.25 ms, and 2.5 x 2.25 = 5.6 ms is under the 7 ms case. quiet_load_limit 1.5: a 1-minute load average above it is reported NOT QUIET, never a verdict (server was 0.5 when measured).",
+  "median_factor": 2.0,
+  "p99_factor": 2.5,
+  "quiet_load_limit": 1.5,
+  "records": [
+    {
+      "machine": "server",
+      "cpu": "Intel Core i7-8700 @ 3.20 GHz",
+      "governor": "powersave",
+      "commit": "3c7f5f3d",
+      "date": "2026-11-23",
+      "load_before": 0.49,
+      "load_after": 0.53,
+      "runs": 3,
+      "verifies_per_run": 400,
+      "one_input": { "median_ms": 1.88, "p99_ms": 2.19 },
+      "two_input": { "median_ms": 1.90, "p99_ms": 2.25 },
+      "markdown": "verify-speed-server-2026-11-23.md"
+    }
+  ],
+  "junk_charge": {
+    "reference_machine": "server",
+    "one_input_charge_us": 6400,
+    "two_input_charge_us": 7178,
+    "one_input_charge_over_median": 3.4,
+    "one_input_charge_over_p99": 2.9,
+    "two_input_charge_over_median": 3.8,
+    "two_input_charge_over_p99": 3.2,
+    "ceiling_payments_per_sec": 718.8,
+    "ceiling_day_cores_at_recorded_median": 1.35,
+    "ceiling_day_four_core_limit_ms": 5.56
+  }
+}

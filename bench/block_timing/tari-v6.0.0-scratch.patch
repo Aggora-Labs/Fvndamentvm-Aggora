@@ -1,0 +1,30 @@
+diff --git a/base_layer/transaction_components/src/consensus/consensus_constants.rs b/base_layer/transaction_components/src/consensus/consensus_constants.rs
+index 0948b2365..f09a1cfe9 100644
+--- a/base_layer/transaction_components/src/consensus/consensus_constants.rs
++++ b/base_layer/transaction_components/src/consensus/consensus_constants.rs
+@@ -885,10 +885,13 @@ impl ConsensusConstants {
+             max_difficulty: Difficulty::min(),
+             target_time: 360,
+         });
++        // STORY 1.8 SCRATCH PATCH (never committed to the AGC repo): a retargeting RandomXM window with AGC's 120 s target.
++        let spike_min: u64 = std::env::var("AGC_SPIKE_MIN_DIFF").ok().and_then(|v| v.parse().ok()).unwrap_or(1000);
++        let spike_target: u64 = std::env::var("AGC_SPIKE_TARGET").ok().and_then(|v| v.parse().ok()).unwrap_or(120);
+         algos.insert(PowAlgorithm::RandomXM, PowAlgorithmConstants {
+-            min_difficulty: Difficulty::min(),
+-            max_difficulty: Difficulty::min(),
+-            target_time: 360,
++            min_difficulty: Difficulty::from_u64(spike_min).expect("valid difficulty"),
++            max_difficulty: Difficulty::from_u64(u64::MAX / 1024).expect("valid difficulty"),
++            target_time: spike_target,
+         });
+         algos.insert(PowAlgorithm::RandomXT, PowAlgorithmConstants {
+             min_difficulty: Difficulty::min(),
+@@ -949,7 +952,7 @@ impl ConsensusConstants {
+             strict_merkle_tree_parameter_decoding: true,
+             // Same reasoning: LocalNet never uses the legacy Monero coinbase wire format at all.
+             derive_monero_coinbase_hasher: true,
+-            pow_backoff_cap: POW_BACKOFF_CAP,
++            pow_backoff_cap: POW_BACKOFF_DISABLED,
+         }];
+         consensus_constants
+     }

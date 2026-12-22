@@ -1,0 +1,9 @@
+share   25% | never in 14,400 blocks (0/40)
+share   30% | never in 14,400 blocks (0/40)
+share   40% | never in 14,400 blocks (0/40)
+share   45% | never in 14,400 blocks (0/40)
+share   50% | 6,063 blk (101.0 h); 152.7 AGC; hold a day: 9% of it at cap, 25.2 AGC  [reached in 26/40 seeds]
+share   55% | 732 blk (12.2 h); 36.6 AGC; hold a day: 58% of it at cap, 34.9 AGC
+share   60% | 672 blk (11.2 h); 36.5 AGC; hold a day: 99% of it at cap, 0.0 AGC
+share   75% | 533 blk (8.9 h); 36.5 AGC; hold a day: 100% of it at cap, 0.0 AGC
+share  100% | 401 blk (6.7 h); 36.5 AGC; hold a day: 100% of it at cap, 0.0 AGC
