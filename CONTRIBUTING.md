@@ -72,7 +72,7 @@ The author of a change never counts as one of its approvers. Waiting periods can
 
 ## Tests
 
-Run what your change touches; CI runs the rest. [`docs/contributing/testing.md`](docs/contributing/testing.md) has the commands.
+Run what your change touches; CI runs the rest. [`docs/contributing/testing.md`](docs/contributing/testing.md) has the commands. A pull request from a fork runs only the quick checks until a maintainer has read it: see [`docs/contributing/ci.md`](docs/contributing/ci.md).
 
 ```bash
 make check     # documents, links and commit messages: seconds

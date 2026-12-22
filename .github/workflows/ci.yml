@@ -3,7 +3,11 @@ name: CI
 on:
   push:
     branches: [main]
+  # Never `pull_request_target`: it would run a stranger's code with this repository's own token and caches.
+  # A pull request from a fork runs the quick jobs. The heavy ones (genesis, node, wallet, prover, fuzz-replay, difficulty-lab) wait until a
+  # maintainer has read the change and added the `full-ci` label, which only someone with triage access can do. docs/contributing/ci.md.
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
     inputs:
       fuzz_seconds:
@@ -16,6 +20,7 @@ on:
     # (`assurance` runs only on a manual dispatch).
     - cron: '17 5 * * *'
 
+# The runner image is pinned: `ubuntu-latest` moved to 26.04, which has no build of the pinned Python.
 permissions:
   contents: read
 
@@ -27,7 +32,8 @@ jobs:
   phase1-math:
     if: github.event_name != 'schedule'
     name: reference arithmetic
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -51,7 +57,8 @@ jobs:
   constants:
     if: github.event_name != 'schedule'
     name: consensus constants
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -76,7 +83,8 @@ jobs:
   roster:
     if: github.event_name != 'schedule'
     name: city roster and key tables
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -108,9 +116,10 @@ jobs:
         run: bash Resources/verify.sh
 
   genesis:
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci'))
     name: genesis manifest
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -155,9 +164,10 @@ jobs:
         run: genesis/build.sh --no-vk
 
   node:
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci'))
     name: node
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -410,7 +420,8 @@ jobs:
 
   audit:
     name: advisories - node
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -455,7 +466,8 @@ jobs:
   # (D-38); the script judges each, the test plants a vulnerable dependency in a COPY of each (a positive control per tree) and fails on a tree nobody listed.
   audit-trees:
     name: advisories - every dependency tree
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -495,9 +507,9 @@ jobs:
         run: bash toolchain/check_assurance_inputs_test.sh
 
   wallet:
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci'))
     name: wallet
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -581,9 +593,9 @@ jobs:
           cargo test --locked --release -p wallet --features test-esk --no-fail-fast --test hostile_node --test trust_words --test cli_send --test route --test tree --test dust
 
   prover:
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci'))
     name: circuits, prover and proving tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -652,6 +664,8 @@ jobs:
           name: agc_prover-runner-build
           path: ${{ runner.temp }}/ap1/agc_prover
           if-no-files-found: ignore
+      - name: Make the proving keys in ~/.agc-plonk (the cheating prover inside check.sh proves with them; never committed)
+        run: GOTOOLCHAIN=local GOFLAGS=-mod=vendor bash circuits/plonk/cmd/agc_prover/install.sh
       - name: circuits/plonk/check.sh (constants, Rust vectors, go vet, go test)
         run: GOTOOLCHAIN=local GOFLAGS=-mod=vendor bash circuits/plonk/check.sh
       - name: wallet - the whole suite, proving through the pinned agc_prover
@@ -678,7 +692,7 @@ jobs:
   assurance:
     if: github.event_name == 'workflow_dispatch'
     name: mutation suites (manual)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 360   # 70 min of the first three suites plus a wallet module's cap of 3 h
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -765,9 +779,9 @@ jobs:
   # generated seed, every committed corpus input and every committed crash input through the decoders' checks) on the pinned stable. It selects by DEFAULT (the maintainers' local CI runner (not published): `fuzz/`, plus an additive
   # rule for `node/`, `wallet/`, `plonk-verifier/`, `reference/phase1-math/`, `constants/`, `poseidon2/`).
   fuzz-replay:
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci'))
     name: fuzz corpus replay
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -796,9 +810,9 @@ jobs:
   # Story 17.9: the difficulty laboratory (D-827 R6): the node's REAL LinearWeightedMovingAverage replayed through DR-2, DR-9 and DR-10 (bench/difficulty_lab/). It selects by
   # `bench/difficulty_lab/`, `node/base_layer/core/src/proof_of_work/`, the consensus constants, phase1-math and `core/src/validation/helpers.rs`, whose median it compiles (the maintainers' local CI runner (not published) ADDITIVE_TRIGGERS). The DR-9 threshold test runs, un-ignored, since Story 17.15 (D-833: the future-time limit is 240 s).
   difficulty-lab:
-    if: github.event_name != 'schedule'
+    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci'))
     name: difficulty rule
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -828,7 +842,7 @@ jobs:
   rulings:
     if: github.event_name != 'schedule'
     name: consensus commits name a ruling
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -842,12 +856,32 @@ jobs:
           BASE: ${{ github.event.before || github.event.pull_request.base.sha }}
         run: python3 toolchain/commit_ruling.py --ci --base "$BASE"
 
+  # A skipped job counts as passed for branch protection, so this job, not the heavy ones, is what a merge should require: it is red unless
+  # every job below ran and passed.
+  full-suite:
+    name: full suite passed
+    if: always() && github.event_name != 'schedule'
+    needs: [phase1-math, constants, roster, genesis, node, audit, audit-trees, wallet, prover, fuzz-replay, difficulty-lab, rulings]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Every job ran and passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          if ! echo "$NEEDS" | jq -e 'length > 0 and all(.[]; .result == "success")' > /dev/null; then
+            echo "Not green. If the heavy jobs were skipped, a maintainer adds the full-ci label once the change has been read." >&2
+            exit 1
+          fi
+
   # Story 16.13: the fuzzers themselves. MANUAL (workflow_dispatch only; `the fuzz job of .github/workflows/ci.yml`; never in the default selection, `--all` or `--scheduled`): libFuzzer needs the pinned NIGHTLY
   # (`FUZZ_NIGHTLY` in toolchain/pins.env), and cargo-fuzz at its pinned version. FUZZ_SECONDS (default 300) is the time EACH target runs; the rows go to testnet/results/story-16-13/fuzz-runs.md.
   fuzz:
     if: github.event_name == 'workflow_dispatch'
     name: fuzzing (manual)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 720
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -892,7 +926,7 @@ jobs:
   freeze:
     if: github.event_name == 'workflow_dispatch'
     name: freeze gate (manual)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
