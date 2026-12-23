@@ -14,7 +14,7 @@ DIRS = {"/".join(p.split("/")[:n]) for p in TRACKED for n in range(1, p.count("/
 CI = (ROOT / ".github/workflows/ci.yml").read_text()
 # the code each long job builds or runs
 OWNERS = {
-    "node/": ("node", "prover"), "wallet/": ("wallet", "prover"), "plonk-verifier/": ("verifier",), "circuits/plonk/": ("prover", "verifier"),
+    "node/": ("node", "node-crates", "node-features", "prover"), "wallet/": ("wallet", "prover"), "plonk-verifier/": ("verifier",), "circuits/plonk/": ("prover", "verifier"),
     "fuzz/": ("fuzz-replay",), "genesis/": ("genesis",), "bench/difficulty_lab/": ("difficulty-lab",),
 }
 NAMED = re.compile(r"(?<![A-Za-z0-9_-])((?:docs|bench|testnet|toolchain|genesis|Resources|Public_keys|fuzz|circuits|reference|constants|poseidon2|plonk-verifier|wallet|node|proposals|archive)/[A-Za-z0-9_./-]*[A-Za-z0-9_-])")

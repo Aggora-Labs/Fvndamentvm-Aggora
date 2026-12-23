@@ -50,7 +50,7 @@ jobs:
       - name: Pick the jobs
         id: pick
         env:
-          LONG: '["genesis", "node", "wallet", "prover", "verifier", "fuzz-replay", "difficulty-lab"]'
+          LONG: '["genesis", "node", "node-crates", "node-features", "wallet", "prover", "verifier", "fuzz-replay", "difficulty-lab"]'
           EVENT: ${{ github.event_name }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -219,12 +219,72 @@ jobs:
           AGC_SKIP_PLONK: "1"
         run: genesis/build.sh --no-vk
 
+  # The node's tests are three jobs that run at the same time: `node` (tari_core), `node-crates` (every other crate and the release binaries) and
+  # `node-features` (the LocalNet-only features). A change that can affect one runs all three.
   node:
     needs: select
     if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'node')
     name: node
     runs-on: ubuntu-24.04
-    timeout-minutes: 350
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Read the pinned Rust and Python versions
+        id: pins
+        run: |
+          RUST_VERSION="$(grep -E '^RUST_VERSION=' toolchain/pins.env | cut -d= -f2 || true)"
+          PYTHON_VERSION="$(grep -E '^PYTHON_VERSION=' toolchain/pins.env | cut -d= -f2 || true)"
+          if [ -z "$RUST_VERSION" ] || [ -z "$PYTHON_VERSION" ]; then
+            echo "RUST_VERSION or PYTHON_VERSION not found in toolchain/pins.env" >&2
+            exit 1
+          fi
+          echo "rust_version=$RUST_VERSION" >> "$GITHUB_OUTPUT"
+          echo "python_version=$PYTHON_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable on 2026-10-16 (the Rust version is the `toolchain:` input)
+        with:
+          toolchain: ${{ steps.pins.outputs.rust_version }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: ${{ steps.pins.outputs.python_version }}
+      - name: "Install libsqlite3-dev (spike-tari.md S-1, agc_node links against it)"
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev protobuf-compiler libudev-dev pkg-config
+      - name: Cache cargo registry and node/target
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            node/target
+          key: node-cargo-${{ steps.pins.outputs.rust_version }}-${{ hashFiles('node/Cargo.lock') }}
+      - name: cargo test tari_core's lib tests
+        working-directory: node
+        # Single-threaded because Network is a process-wide OnceLock.
+        # D-838 (founder, 2026-11-27): tari_core's library tests run as parallel parts (toolchain/test_shards.py): each part is ONE process at
+        # --test-threads=1, so the process-wide OnceLock and every shared fixture stay as before inside a part, and every test is in exactly
+        # one part (checked); it exits non-zero on any failure. AGC_SHARDS: 4 on the laptop, 6 on the server.
+        # The other crates' tests are in `node-crates`.
+        run: |
+          python3 ../toolchain/test_shards.py "$RUNNER_TEMP/tari-core-shards" --shards "${AGC_SHARDS:-4}" --weights ../testnet/results/test-speed/tari_core-timings-20261127.json
+      - name: Known-attack suite (Story 2.9, required check)
+        timeout-minutes: 30
+        # Story 14.8: it runs the committed corpus of real payments through the real in-process PLONK verifier. Removing any attack test is an
+        # Ask First (the suite's own manifest test fails on a silent deletion).
+        working-directory: node
+        run: |
+          cargo test --locked --release -p tari_core --test known_attacks -- --test-threads=1
+      - name: Native note hash known answers and mutants (Story 14.3)
+        # poseidon2/ is a standalone crate (its own [workspace]), so the node steps above never build it. Its known answers and mutant tests are
+        # the direct pin on the hash the node and the wallet compute; the PLONK verifier crate's differential runs in the next step.
+        working-directory: poseidon2
+        run: cargo test --locked --release
+
+  node-crates:
+    needs: select
+    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'node-crates')
+    name: node - other crates and binaries
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -265,17 +325,119 @@ jobs:
         # fails if they are there (a mainnet binary must never be able to sign for the Foundation with a published key).
         # `testnet/scripts/check_no_localnet_seed.sh` (no argument) also builds the feature binary and checks the grep FINDS the seed there.
         run: bash testnet/scripts/check_no_localnet_seed.sh node/target/release/agc_node node/target/release/agc_checkpoint node/target/release/agc_sign
-      - name: Release binaries carry no LocalNet Foundation signer seed, the 2-of-3 positive control (Story 16.7, DW-707)
-        # The Foundation-seed grep above had NO positive control in CI (the checkpoint one below has): given binaries, `check_no_localnet_seed.sh` skips its own
-        # self-test. This step proves the gate is not blind: it builds the 2-of-3 feature (`localnet-foundation-multisig`, which implies the 1-of-1 one) into a
-        # separate target directory and requires the grep to FIND seeds 1, 2 and 3 and the SLH-DSA label (Story 23.4) in `agc_node` and in the `agc_sign` tool.
+      - name: The default release agc_node carries no LocalNet test-feature marker (the positive control is in `node-features`)
+        run: |
+          test -f node/target/release/agc_node || { echo "FAIL: node/target/release/agc_node does not exist, so the grep proves nothing" >&2; exit 1; }
+          for marker in WIDTH-PRESET TEST-LIST7 FREE-DIFFICULTY SMALL-SYNC-MESSAGE; do
+            if grep -qa "AGC-LOCALNET-$marker-v1-NOT-FOR-RELEASE" node/target/release/agc_node; then echo "FAIL: the default release agc_node carries the $marker marker" >&2; exit 1; fi
+          done
+      - name: Release binary carries no failpoint symbol (Story 12.28, V12.17-4)
+        # The kill points (`AGC_FAILPOINT`, `failpoints` feature) are for test builds. The default-features release binary just built must
+        # contain the parser's refusal message (the one failpoint string findable as bytes). (The `agc_node` test `release_binary_contains_no_failpoint_symbol` runs
+        # the same scan on the test build, and proves it can find the tokens when the feature is on.)
+        run: |
+          test -f node/target/release/agc_node || { echo "FAIL: node/target/release/agc_node was not built" >&2; exit 1; }
+          if grep -qa 'AGC_FAILPOINT names no kill point' node/target/release/agc_node; then
+            echo "FAIL: the release agc_node carries a failpoint symbol" >&2
+            exit 1
+          fi
+      - name: cargo check --tests on every workspace crate the fork touched (Story 2.1)
+        working-directory: node
+        # Story 2.6x (D-117): minotari_merge_mining_proxy, minotari_mcp_common and minotari_mcp_node left the workspace
+        # (node/Cargo.toml `exclude`), so `-p` can no longer name them; Story 2.6t (D-121): nor `minotari_utils`.
+        run: >
+          cargo check --locked --release --tests -p agc_node
+          -p minotari_peer_sync
+          -p minotari_ledger_wallet_common -p minotari_ledger_wallet_comms
+      - name: cargo test every other workspace crate's lib tests, and all of agc_node's (network identity, genesis, supply, addresses, storage)
+        working-directory: node
+        # Every crate, not a hand-picked list: the fork touched code reached from all of them, and filtered runs
+        # hid failing supply and pre-mine tests. Single-threaded because Network is a process-wide OnceLock.
+        # Story 2.6d: Tari's wallet crates, the offline signer and the integration-test suite are no longer workspace members
+        # (`node/Cargo.toml`'s `exclude`, with its comment: Epic 3 replaces the wallet), so nothing needs excluding here.
+        # tari_core's own lib tests are in the `node` job.
+        # agc_node runs ONCE: before D-838 its library tests ran twice (inside --workspace --lib and again under -p agc_node).
+        run: |
+          cargo test --locked --release --workspace --exclude tari_core --exclude agc_node --lib --no-fail-fast -- --test-threads=1
+          # Single-threaded here too (DW-1078): the Story 16.30 drop-counter tests read process-wide counters, which parallel tests move.
+          cargo test --locked --release -p agc_node --no-fail-fast -- --test-threads=1
+      - name: The comms and DHT integration tests (Story 20.6, the AGC-09 report's package T-5)
+        timeout-minutes: 60
+        working-directory: node
+        # The step above runs library tests only (`--lib`), so the integration tests of the two crates the peer layer lives in ran in no job.
+        # `comms_integration_tests` is `node/comms/core/tests/comms_integration_tests.rs` (its `tests/` modules rpc, greeting_service and rpc_stress
+        # need the `rpc` feature; `-p tari_comms` alone does not turn it on, so it is named). `dht` and `attacks` are `node/comms/dht/tests/`
+        # (`harness.rs` is their shared module and holds no test of its own). Single-threaded like the steps above. First run OWED (the
+        # no-test window of 2026-12-09, an internal planning record (not published)).
+        run: |
+          cargo test --locked --release -p tari_comms --features rpc --test comms_integration_tests -- --test-threads=1
+          cargo test --locked --release -p tari_comms_dht --test dht -- --test-threads=1
+          cargo test --locked --release -p tari_comms_dht --test attacks -- --test-threads=1
+      - name: Install the pinned Go at ~/toolchains/go for the proofs of the next step (sha256 from toolchain/pins.env)
+        run: |
+          source toolchain/pins.env
+          tmp="$(mktemp -d)"
+          curl -sSfL -o "$tmp/go.tgz" "$GO_URL"
+          echo "$GO_TARBALL_SHA256  $tmp/go.tgz" | sha256sum -c --quiet
+          mkdir -p "$HOME/toolchains"
+          tar -xzf "$tmp/go.tgz" -C "$tmp"
+          mv "$tmp/go" "$HOME/toolchains/go"
+          echo "$HOME/toolchains/go/bin" >> "$GITHUB_PATH"
+      - name: toolchain/check.sh
+        # AGC_SKIP_PLONK=1: the Go/gnark/G2 lines of Story 14.4 need Go at ~/toolchains/go (installed above since Story 24.7c) and the BN254 G2
+        # setup file, which this runner does not have. check.sh prints that they were skipped; the PLONK side is checked where those exist (circuits/plonk/check.sh).
+        env:
+          AGC_SKIP_PLONK: "1"
+        run: bash toolchain/check.sh
+
+  node-features:
+    needs: select
+    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'node-features')
+    name: node - LocalNet-only features
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Read the pinned Rust and Python versions
+        id: pins
+        run: |
+          RUST_VERSION="$(grep -E '^RUST_VERSION=' toolchain/pins.env | cut -d= -f2 || true)"
+          PYTHON_VERSION="$(grep -E '^PYTHON_VERSION=' toolchain/pins.env | cut -d= -f2 || true)"
+          if [ -z "$RUST_VERSION" ] || [ -z "$PYTHON_VERSION" ]; then
+            echo "RUST_VERSION or PYTHON_VERSION not found in toolchain/pins.env" >&2
+            exit 1
+          fi
+          echo "rust_version=$RUST_VERSION" >> "$GITHUB_OUTPUT"
+          echo "python_version=$PYTHON_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable on 2026-10-16 (the Rust version is the `toolchain:` input)
+        with:
+          toolchain: ${{ steps.pins.outputs.rust_version }}
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: ${{ steps.pins.outputs.python_version }}
+      - name: "Install libsqlite3-dev (spike-tari.md S-1, agc_node links against it)"
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev protobuf-compiler libudev-dev pkg-config
+      - name: Cache cargo registry and node/target
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            node/target
+          key: node-cargo-${{ steps.pins.outputs.rust_version }}-${{ hashFiles('node/Cargo.lock') }}
+      - name: The greps for LocalNet seeds and markers can find them (the positive control of `check_no_localnet_seed.sh`)
+        # `node-crates` greps the default release binaries for every published LocalNet seed, label and test-feature marker and fails on a hit. This step proves
+        # those greps are not blind: one build with every such feature on (nothing ever ships it), in which each string must be FOUND in the binaries it belongs to.
+        # Stories 8.7d, 16.7 (DW-707), 12.30, 4.8 T7, 17.21, 19.13b and 16.25 T8; the SLH-DSA labels are Stories 23.4 and 23.5.
         run: |
           cd node
-          CARGO_TARGET_DIR="$RUNNER_TEMP/feature-target" cargo build --locked --release -p agc_node --bin agc_node --bin agc_sign --features localnet-foundation-multisig
-          for seed in AGC-LOCALNET-WORTHLESS-FDN-KEY-1 AGC-LOCALNET-WORTHLESS-FDN-KEY-2 AGC-LOCALNET-WORTHLESS-FDN-KEY-3 AGC/v1/localnet-foundation-slh; do
-            grep -qa "$seed" "$RUNNER_TEMP/feature-target/release/agc_node" || { echo "FAIL: the grep cannot find $seed in the feature agc_node build" >&2; exit 1; }
-            grep -qa "$seed" "$RUNNER_TEMP/feature-target/release/agc_sign" || { echo "FAIL: the grep cannot find $seed in the feature agc_sign build" >&2; exit 1; }
-          done
+          cargo build --locked --release -p agc_node --bin agc_node --bin agc_checkpoint --bin agc_sign \
+            --features localnet-foundation-multisig,localnet-checkpoint-signer,localnet-width-preset,test-list7,localnet-free-difficulty,localnet-small-sync-message
+          find_in() { for b in $2; do grep -qa "$1" "target/release/$b" || { echo "FAIL: the grep cannot find $1 in the feature build of $b" >&2; exit 1; }; done; }
+          for seed in AGC-LOCALNET-WORTHLESS-FDN-KEY-1 AGC-LOCALNET-WORTHLESS-FDN-KEY-2 AGC-LOCALNET-WORTHLESS-FDN-KEY-3 AGC/v1/localnet-foundation-slh; do find_in "$seed" "agc_node agc_sign"; done
+          for seed in AGC-LOCALNET-WORTHLESS-CKP-KEY-1 AGC/v1/localnet-founder-slh; do find_in "$seed" "agc_node agc_checkpoint"; done
+          for marker in WIDTH-PRESET TEST-LIST7 FREE-DIFFICULTY SMALL-SYNC-MESSAGE; do find_in "AGC-LOCALNET-$marker-v1-NOT-FOR-RELEASE" agc_node; done
       - name: The 2-of-3 test set meets the account's own check (Story 16.7)
         working-directory: node
         # A filter that matches nothing "passes": the step fails unless at least one test ran.
@@ -293,26 +455,6 @@ jobs:
           grep -Eq '[1-9][0-9]* passed' "$RUNNER_TEMP/fdn-signer-agc-sign.log" || { echo "FAIL: no story_16_7_signer_ test ran" >&2; exit 1; }
           cargo test --locked --release -p agc_node --features localnet-foundation-multisig --lib -- --test-threads=1 story_16_7_multisig_ 2>&1 | tee "$RUNNER_TEMP/fdn-multisig-agc-sign.log"
           grep -Eq '[1-9][0-9]* passed' "$RUNNER_TEMP/fdn-multisig-agc-sign.log" || { echo "FAIL: no agc_node story_16_7_multisig_ test ran" >&2; exit 1; }
-      - name: Release binaries carry no LocalNet founder checkpoint key seed (Story 12.30, D-231 §2 (5))
-        # The same gate for the LocalNet founder CHECKPOINT key (`localnet-checkpoint-signer`): `check_no_localnet_seed.sh` above greps the release
-        # `agc_node` and the `agc_checkpoint` signing tool for BOTH published seeds. This step proves the gate is not blind: it builds the
-        # feature binary into a separate target directory and requires the grep to FIND the checkpoint seed there.
-        run: |
-          cd node
-          CARGO_TARGET_DIR="$RUNNER_TEMP/feature-target" cargo build --locked --release -p agc_node --bin agc_node --bin agc_checkpoint --features localnet-checkpoint-signer
-          grep -qa 'AGC-LOCALNET-WORTHLESS-CKP-KEY-1' "$RUNNER_TEMP/feature-target/release/agc_node" || { echo "FAIL: the grep cannot find the checkpoint seed in the feature build" >&2; exit 1; }
-          grep -qa 'AGC-LOCALNET-WORTHLESS-CKP-KEY-1' "$RUNNER_TEMP/feature-target/release/agc_checkpoint" || { echo "FAIL: the grep cannot find the checkpoint seed in the feature agc_checkpoint" >&2; exit 1; }
-          grep -qa 'AGC/v1/localnet-founder-slh' "$RUNNER_TEMP/feature-target/release/agc_node" || { echo "FAIL: the grep cannot find the checkpoint SLH-DSA label in the feature build" >&2; exit 1; }
-          grep -qa 'AGC/v1/localnet-founder-slh' "$RUNNER_TEMP/feature-target/release/agc_checkpoint" || { echo "FAIL: the grep cannot find the checkpoint SLH-DSA label in the feature agc_checkpoint" >&2; exit 1; }
-      - name: Release binaries carry no LocalNet width-preset marker, the positive control (Story 4.8 T7, D-822 Q-1)
-        # `check_no_localnet_seed.sh` above greps the default-features release binaries for the marker of the `localnet-width-preset` feature (a width preset has
-        # no seed, so a marker string stands in for it). This step proves that grep is not blind: it builds the feature binary into a separate target directory and
-        # requires the grep to FIND the marker there, and not in the default binary built just above.
-        run: |
-          cd node
-          CARGO_TARGET_DIR="$RUNNER_TEMP/feature-target" cargo build --locked --release -p agc_node --bin agc_node --features localnet-width-preset
-          grep -qa 'AGC-LOCALNET-WIDTH-PRESET-v1-NOT-FOR-RELEASE' "$RUNNER_TEMP/feature-target/release/agc_node" || { echo "FAIL: the grep cannot find the width-preset marker in the feature build" >&2; exit 1; }
-          if grep -qa 'AGC-LOCALNET-WIDTH-PRESET-v1-NOT-FOR-RELEASE' target/release/agc_node; then echo "FAIL: the default release agc_node carries the width-preset marker" >&2; exit 1; fi
       - name: LocalNet width preset feature tests (Story 4.8 T7)
         working-directory: node
         # With the feature ON: the start gate refuses TestNet and MainNet, the marker is the one the scripts grep for, and the preset tests hold. The step fails
@@ -321,16 +463,6 @@ jobs:
           set -o pipefail
           cargo test --locked --release -p tari_core --features localnet-width-preset --lib -- --test-threads=1 story_4_8_t7 2>&1 | tee "$RUNNER_TEMP/wpr-core.log"
           grep -Eq '[1-9][0-9]* passed' "$RUNNER_TEMP/wpr-core.log" || { echo "FAIL: no story_4_8_t7 test ran" >&2; exit 1; }
-      - name: Release binaries carry no test-list7 marker, the positive control (Story 17.21, D-828, EA-11)
-        # `check_no_localnet_seed.sh` above greps the default-features release binaries for the marker of the `test-list7` feature (a LocalNet-only test seventh list that
-        # activates at a height; no seed, so a marker stands in). This step proves that grep is not blind: it builds the feature binary into a separate target directory and
-        # requires the grep to FIND the marker there, and not in the default binary built just above.
-        run: |
-          cd node
-          CARGO_TARGET_DIR="$RUNNER_TEMP/feature-target" cargo build --locked --release -p agc_node --bin agc_node --features test-list7
-          grep -qa 'AGC-LOCALNET-TEST-LIST7-v1-NOT-FOR-RELEASE' "$RUNNER_TEMP/feature-target/release/agc_node" || { echo "FAIL: the grep cannot find the test-list7 marker in the feature build" >&2; exit 1; }
-          test -f target/release/agc_node || { echo "FAIL: target/release/agc_node does not exist, so the default-binary grep proves nothing" >&2; exit 1; }
-          if grep -qa 'AGC-LOCALNET-TEST-LIST7-v1-NOT-FOR-RELEASE' target/release/agc_node; then echo "FAIL: the default release agc_node carries the test-list7 marker" >&2; exit 1; fi
       - name: test-list7 feature tests (Story 17.21)
         working-directory: node
         # With the feature ON: the table, the codec, the schedule, the start gate, the template reserve and the reorg across H hold. The step fails unless at least one test ran
@@ -343,16 +475,6 @@ jobs:
           done
           cargo test --locked --release -p agc_node --features test-list7 --lib -- --test-threads=1 story_17_21 2>&1 | tee "$RUNNER_TEMP/tl7-node.log"
           grep -Eq '[1-9][0-9]* passed' "$RUNNER_TEMP/tl7-node.log" || { echo "FAIL: no test-list7 test ran in agc_node" >&2; exit 1; }
-      - name: Release binaries carry no localnet-free-difficulty marker, the positive control (Story 19.13b, D-834)
-        # `check_no_localnet_seed.sh` above greps the default-features release binaries for the marker of the `localnet-free-difficulty` feature (a LocalNet-only profile whose
-        # difficulty is free to move, armed by AGC_LOCALNET_FREE_DIFFICULTY=1, with its own genesis; no seed, so a marker stands in). This step proves that grep is not blind: it builds the
-        # feature binary into a separate target directory and requires the grep to FIND the marker there, and not in the default binary built above.
-        run: |
-          cd node
-          CARGO_TARGET_DIR="$RUNNER_TEMP/feature-target" cargo build --locked --release -p agc_node --bin agc_node --features localnet-free-difficulty
-          grep -qa 'AGC-LOCALNET-FREE-DIFFICULTY-v1-NOT-FOR-RELEASE' "$RUNNER_TEMP/feature-target/release/agc_node" || { echo "FAIL: the grep cannot find the free-difficulty marker in the feature build" >&2; exit 1; }
-          test -f target/release/agc_node || { echo "FAIL: target/release/agc_node does not exist, so the default-binary grep proves nothing" >&2; exit 1; }
-          if grep -qa 'AGC-LOCALNET-FREE-DIFFICULTY-v1-NOT-FOR-RELEASE' target/release/agc_node; then echo "FAIL: the default release agc_node carries the free-difficulty marker" >&2; exit 1; fi
       - name: localnet-free-difficulty feature tests (Story 19.13b)
         working-directory: node
         # With the feature ON (and test-list7, so the composition test is built): the constants, the switch, the start gate, the genesis, the LWMA on the profile and the database refusal hold.
@@ -363,15 +485,6 @@ jobs:
           grep -Eq '[1-9][0-9]* passed' "$RUNNER_TEMP/fd-tc.log" || { echo "FAIL: no story_19_13b test ran in tari_transaction_components" >&2; exit 1; }
           cargo test --locked --release -p tari_core --features localnet-free-difficulty,test-list7 --lib -- --test-threads=1 story_19_13b_ 2>&1 | tee "$RUNNER_TEMP/fd-core.log"
           grep -Eq '[1-9][0-9]* passed' "$RUNNER_TEMP/fd-core.log" || { echo "FAIL: no story_19_13b test ran in tari_core" >&2; exit 1; }
-      - name: Release binaries carry no LocalNet small-sync-message marker, the positive control (Story 4.8, D-826 §1 (i); Story 16.25 T8)
-        # `check_no_localnet_seed.sh` above greps the default-features release binaries for the marker of the `localnet-small-sync-message` feature (a LocalNet-only
-        # lowering of the sync's "one message" limit, armed by AGC_LOCALNET_ONE_MESSAGE_LIMIT; no seed, so a marker stands in). This step proves that grep is not
-        # blind: it builds the feature binary into a separate target directory and requires the grep to FIND the marker there, and not in the default binary.
-        run: |
-          cd node
-          CARGO_TARGET_DIR="$RUNNER_TEMP/feature-target" cargo build --locked --release -p agc_node --bin agc_node --features localnet-small-sync-message
-          grep -qa 'AGC-LOCALNET-SMALL-SYNC-MESSAGE-v1-NOT-FOR-RELEASE' "$RUNNER_TEMP/feature-target/release/agc_node" || { echo "FAIL: the grep cannot find the small-sync-message marker in the feature build" >&2; exit 1; }
-          if grep -qa 'AGC-LOCALNET-SMALL-SYNC-MESSAGE-v1-NOT-FOR-RELEASE' target/release/agc_node; then echo "FAIL: the default release agc_node carries the small-sync-message marker" >&2; exit 1; fi
       - name: LocalNet small-sync-message feature tests (Story 4.8, D-826 §1 (i))
         working-directory: node
         # With the feature ON: the start gate refuses TestNet and MainNet, the feature alone changes nothing without AGC_LOCALNET_ONE_MESSAGE_LIMIT, the marker is the
@@ -380,16 +493,6 @@ jobs:
           set -o pipefail
           cargo test --locked --release -p tari_core --features localnet-small-sync-message --lib -- --test-threads=1 story_4_8_small_sync 2>&1 | tee "$RUNNER_TEMP/ssm-core.log"
           grep -Eq '[1-9][0-9]* passed' "$RUNNER_TEMP/ssm-core.log" || { echo "FAIL: no story_4_8_small_sync test ran" >&2; exit 1; }
-      - name: Release binary carries no failpoint symbol (Story 12.28, V12.17-4)
-        # The kill points (`AGC_FAILPOINT`, `failpoints` feature) are for test builds. The default-features release binary just built must
-        # contain the parser's refusal message (the one failpoint string findable as bytes). (The `agc_node` test `release_binary_contains_no_failpoint_symbol` runs
-        # the same scan on the test build, and proves it can find the tokens when the feature is on.)
-        run: |
-          test -f node/target/release/agc_node || { echo "FAIL: node/target/release/agc_node was not built" >&2; exit 1; }
-          if grep -qa 'AGC_FAILPOINT names no kill point' node/target/release/agc_node; then
-            echo "FAIL: the release agc_node carries a failpoint symbol" >&2
-            exit 1
-          fi
       - name: LocalNet Foundation signer feature tests (Story 8.7d)
         working-directory: node
         # With the feature ON: the published key is the LocalNet genesis signer, signs a payment the account accepts, and every other
@@ -401,69 +504,6 @@ jobs:
         # method, it verifies under no other network's policy, and every other network is refused before a database opens. (The default-features
         # run below covers the test that the seed is unreachable.)
         run: cargo test --locked --release -p tari_core --features localnet-checkpoint-signer --lib -- --test-threads=1 the_localnet_checkpoint_key
-      - name: cargo check --tests on every workspace crate the fork touched (Story 2.1)
-        working-directory: node
-        # Story 2.6x (D-117): minotari_merge_mining_proxy, minotari_mcp_common and minotari_mcp_node left the workspace
-        # (node/Cargo.toml `exclude`), so `-p` can no longer name them; Story 2.6t (D-121): nor `minotari_utils`.
-        run: >
-          cargo check --locked --release --tests -p agc_node
-          -p minotari_peer_sync
-          -p minotari_ledger_wallet_common -p minotari_ledger_wallet_comms
-      - name: cargo test every workspace crate's lib tests (network identity, genesis, supply, addresses, storage)
-        working-directory: node
-        # Every crate, not a hand-picked list: the fork touched code reached from all of them, and filtered runs
-        # hid failing supply and pre-mine tests. Single-threaded because Network is a process-wide OnceLock.
-        # Story 2.6d: Tari's wallet crates, the offline signer and the integration-test suite are no longer workspace members
-        # (`node/Cargo.toml`'s `exclude`, with its comment: Epic 3 replaces the wallet), so nothing needs excluding here.
-        # D-838 (founder, 2026-11-27): tari_core's library tests run as parallel parts (toolchain/test_shards.py): each part is ONE process at
-        # --test-threads=1, so the process-wide OnceLock and every shared fixture stay as before inside a part, and every test is in exactly
-        # one part (checked); it exits non-zero on any failure. AGC_SHARDS: 4 on the laptop, 6 on the server. The other crates as before.
-        # agc_node runs ONCE: before D-838 its library tests ran twice (inside --workspace --lib and again under -p agc_node).
-        run: |
-          python3 ../toolchain/test_shards.py "$RUNNER_TEMP/tari-core-shards" --shards "${AGC_SHARDS:-4}" --weights ../testnet/results/test-speed/tari_core-timings-20261127.json
-          cargo test --locked --release --workspace --exclude tari_core --exclude agc_node --lib --no-fail-fast -- --test-threads=1
-          # Single-threaded here too (DW-1078): the Story 16.30 drop-counter tests read process-wide counters, which parallel tests move.
-          cargo test --locked --release -p agc_node --no-fail-fast -- --test-threads=1
-      - name: The comms and DHT integration tests (Story 20.6, the AGC-09 report's package T-5)
-        timeout-minutes: 60
-        working-directory: node
-        # The step above runs library tests only (`--lib`), so the integration tests of the two crates the peer layer lives in ran in no job.
-        # `comms_integration_tests` is `node/comms/core/tests/comms_integration_tests.rs` (its `tests/` modules rpc, greeting_service and rpc_stress
-        # need the `rpc` feature; `-p tari_comms` alone does not turn it on, so it is named). `dht` and `attacks` are `node/comms/dht/tests/`
-        # (`harness.rs` is their shared module and holds no test of its own). Single-threaded like the steps above. First run OWED (the
-        # no-test window of 2026-12-09, an internal planning record (not published)).
-        run: |
-          cargo test --locked --release -p tari_comms --features rpc --test comms_integration_tests -- --test-threads=1
-          cargo test --locked --release -p tari_comms_dht --test dht -- --test-threads=1
-          cargo test --locked --release -p tari_comms_dht --test attacks -- --test-threads=1
-      - name: Known-attack suite (Story 2.9, required check)
-        timeout-minutes: 30
-        # Story 14.8: it runs the committed corpus of real payments through the real in-process PLONK verifier. Removing any attack test is an
-        # Ask First (the suite's own manifest test fails on a silent deletion).
-        working-directory: node
-        run: |
-          cargo test --locked --release -p tari_core --test known_attacks -- --test-threads=1
-      - name: Native note hash known answers and mutants (Story 14.3)
-        # poseidon2/ is a standalone crate (its own [workspace]), so the node steps above never build it. Its known answers and mutant tests are
-        # the direct pin on the hash the node and the wallet compute; the PLONK verifier crate's differential runs in the next step.
-        working-directory: poseidon2
-        run: cargo test --locked --release
-      - name: Install the pinned Go at ~/toolchains/go for the proofs of the next step (sha256 from toolchain/pins.env)
-        run: |
-          source toolchain/pins.env
-          tmp="$(mktemp -d)"
-          curl -sSfL -o "$tmp/go.tgz" "$GO_URL"
-          echo "$GO_TARBALL_SHA256  $tmp/go.tgz" | sha256sum -c --quiet
-          mkdir -p "$HOME/toolchains"
-          tar -xzf "$tmp/go.tgz" -C "$tmp"
-          mv "$tmp/go" "$HOME/toolchains/go"
-          echo "$HOME/toolchains/go/bin" >> "$GITHUB_PATH"
-      - name: toolchain/check.sh
-        # AGC_SKIP_PLONK=1: the Go/gnark/G2 lines of Story 14.4 need Go at ~/toolchains/go (installed above since Story 24.7c) and the BN254 G2
-        # setup file, which this runner does not have. check.sh prints that they were skipped; the PLONK side is checked where those exist (circuits/plonk/check.sh).
-        env:
-          AGC_SKIP_PLONK: "1"
-        run: bash toolchain/check.sh
 
   audit:
     name: advisories - node
@@ -978,7 +1018,7 @@ jobs:
   full-suite:
     name: full suite passed
     if: always() && github.event_name != 'schedule'
-    needs: [select, phase1-math, constants, roster, genesis, node, audit, audit-trees, wallet, prover, verifier, fuzz-replay, difficulty-lab, rulings]
+    needs: [select, phase1-math, constants, roster, genesis, node, node-crates, node-features, audit, audit-trees, wallet, prover, verifier, fuzz-replay, difficulty-lab, rulings]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
@@ -986,7 +1026,7 @@ jobs:
       - name: Every job this change needs ran and passed
         env:
           NEEDS: ${{ toJSON(needs) }}
-          LONG: '["genesis", "node", "wallet", "prover", "verifier", "fuzz-replay", "difficulty-lab"]'
+          LONG: '["genesis", "node", "node-crates", "node-features", "wallet", "prover", "verifier", "fuzz-replay", "difficulty-lab"]'
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           if ! echo "$NEEDS" | jq -e --argjson long "$LONG" '

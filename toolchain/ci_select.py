@@ -11,12 +11,13 @@ The quick jobs always run and are not listed here. The rules err towards running
 """
 import argparse, json, subprocess, sys
 
-LONG = ("genesis", "node", "wallet", "prover", "verifier", "fuzz-replay", "difficulty-lab")
+NODE = ("node", "node-crates", "node-features")   # one set of tests, run as three jobs at once
+LONG = ("genesis", *NODE, "wallet", "prover", "verifier", "fuzz-replay", "difficulty-lab")
 ALL, NONE = LONG, ()
 NO_VERIFIER = tuple(j for j in LONG if j != "verifier")
 # The verifier's own tests read the dependency trees of the node and the wallet, so a manifest or a lock there selects it too.
 MANIFESTS = ("Cargo.toml", "Cargo.lock")
-TEXTS = ("node", "wallet", "prover")
+TEXTS = (*NODE, "wallet", "prover")
 # Anywhere in the tree: a proving key, a setup file or a built prover must never be committed, and tests in several jobs look for one.
 KEY_LIKE = (".pk", ".vk", ".ccs", ".srs", ".dat")
 
@@ -25,11 +26,11 @@ RULES = [
     # what a job is made of
     ("node/base_layer/core/src/agc_service/junk_defence.rs", ALL),   # the verifier's speed tests read its budgets
     ("node/", NO_VERIFIER),
-    ("wallet/", ("genesis", "node", "wallet", "prover", "fuzz-replay")),
+    ("wallet/", ("genesis", *NODE, "wallet", "prover", "fuzz-replay")),
     ("reference/phase1-math/", ALL), ("constants/", ALL), ("poseidon2/", ALL), ("plonk-verifier/", ALL), ("circuits/", ALL),
     ("Resources/", ALL), ("Public_keys/", NO_VERIFIER), ("genesis/", NO_VERIFIER),
-    ("fuzz/targets.tsv", ("node", "prover", "fuzz-replay")), ("fuzz/Cargo.toml", ("node", "prover", "fuzz-replay")), ("fuzz/seeds/", ("wallet", "prover", "fuzz-replay")), ("fuzz/", ("fuzz-replay",)),
-    ("bench/difficulty_lab/", ("difficulty-lab", "fuzz-replay")), ("bench/randomx_verify/", ("node", "prover")), ("bench/", NONE),
+    ("fuzz/targets.tsv", (*NODE, "prover", "fuzz-replay")), ("fuzz/Cargo.toml", (*NODE, "prover", "fuzz-replay")), ("fuzz/seeds/", ("wallet", "prover", "fuzz-replay")), ("fuzz/", ("fuzz-replay",)),
+    ("bench/difficulty_lab/", ("difficulty-lab", "fuzz-replay")), ("bench/randomx_verify/", (*NODE, "prover")), ("bench/", NONE),
     ("toolchain/", ALL), (".github/workflows/ci.yml", ALL), (".gitattributes", ALL),
     # documents and records that tests read
     ("docs/mechanisms.md", NO_VERIFIER), ("docs/economy.md", NO_VERIFIER), ("docs/fees.md", ALL),
@@ -37,8 +38,8 @@ RULES = [
     ("docs/authority-keys.md", TEXTS), ("docs/note-encryption.md", TEXTS),
     ("docs/decisions/ledger.md", TEXTS), ("docs/operations/", TEXTS), ("docs/research/", TEXTS), ("docs/security/", TEXTS), ("docs/wallet/", TEXTS),
     ("testnet/results/", ALL),
-    ("testnet/scripts/lib.sh", NO_VERIFIER), ("testnet/scripts/check_no_localnet_seed.sh", NO_VERIFIER), ("testnet/scripts/rekey_drill.sh", ("node", "prover")),
-    ("testnet/scripts/make_floor_fixture.sh", ("node", "prover")),
+    ("testnet/scripts/lib.sh", NO_VERIFIER), ("testnet/scripts/check_no_localnet_seed.sh", NO_VERIFIER), ("testnet/scripts/rekey_drill.sh", (*NODE, "prover")),
+    ("testnet/scripts/make_floor_fixture.sh", (*NODE, "prover")),
     # read by no long job
     ("docs/", NONE), ("testnet/", NONE), ("archive/", NONE), ("proposals/", NONE), (".github/", NONE), (".claude/", NONE),
     *((f, NONE) for f in ("README.md", "CONTRIBUTING.md", "CHANGELOG.md", "CODE_OF_CONDUCT.md", "GOVERNANCE.md", "MAINTAINERS.md", "ROADMAP.md", "SECURITY.md",
