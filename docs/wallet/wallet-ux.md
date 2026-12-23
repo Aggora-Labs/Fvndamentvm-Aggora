@@ -831,10 +831,10 @@ unanswered payment still stops both, as before.
 
 **The one release rule**, for a refused payment and for one no node answered (the unanswered guard of section 6.4). When the wallet builds a payment it records, inside its encrypted file, the block it had scanned to
 and the number of leaves its note tree held then. The scan records the first later block that adds a leaf (`moved_at`). The wallet lets the payment go only when the last block whose note root its scan checked is at
-least `moved_at` plus the root window (200 blocks, `ROOT_WINDOW_LEN`, compiled in). No node's word about a window or a tip is read, so none shortens the wait; **but the wait rests on the chain the user's own node
+least 260 blocks past `moved_at`: the root window (200 blocks, `ROOT_WINDOW_LEN`) and a margin of 60 (`RELEASE_MARGIN`, about an hour, D-919), both compiled in. No node's word about a window or a tip is read, so none shortens the wait; **but the wait rests on the chain the user's own node
 served and the wallet scanned, and the wallet checks no proof of work (D-803): a node that serves an invented chain, consistent with itself, can make the wallet let go early.** The node counts its window from the
-last height at which the payment's root was current, which is the block before `moved_at`, so on one chain the wallet lets go two blocks after the node's last acceptance at the earliest. While no block has added a
-leaf, the root is still current and the coin is held, however many blocks pass. At 60 s blocks, where every block adds a leaf, the wait is about 3 h 20 min; a node that is behind only makes it longer.
+last height at which the payment's root was current, which is the block before `moved_at`, so on one chain the wallet lets go 62 blocks after the node's last acceptance at the earliest. While no block has added a
+leaf, the root is still current and the coin is held, however many blocks pass. At 60 s blocks, where every block adds a leaf, the wait is about 4 h 20 min; a node that is behind only makes it longer.
 
 **Never by this rule:** a payment the wallet's scan records in a block, checked or not; a payment with no record of where it was built (built by an older version or another wallet file, or before a restore: this
 includes every payment an older version moved to `outbox/refused/`, which now holds its coin again and stops `send`); and a payment whose scan was rolled back below the block it was built at (a reorganisation as
@@ -872,9 +872,9 @@ payment spent a coin of it, it says so, and does not say that coin can be used a
 
 **A file in `outbox/` or `outbox/refused/` that is not a payment** stops every command that must know which coins are held; the error names the directory and says to move the file away.
 
-**What this does not do.** (1) The release rests on the chain the wallet's own node served: the wallet checks no proof of work (D-803), so a node that invents 200 blocks consistent with themselves can make the wallet
+**What this does not do.** (1) The release rests on the chain the wallet's own node served: the wallet checks no proof of work (D-803), so a node that invents 260 blocks consistent with themselves can make the wallet
 let go early. `rescan` rebuilds the spent marks from whatever chain is scanned; it brings back no anchor. (2) The window release is about blocks ADDED to the chain as scanned, not about a reorganisation. The last block that can take the bytes on that chain is
-`moved_at + 199`, and the earliest release is at a checked tip of `moved_at + 200`, so **a reorganisation two blocks deep is enough at the earliest release** (one block more for each block later), far inside the 1,440 the chain
+`moved_at + 199`, and the earliest release is at a checked tip of `moved_at + 260`, so **a reorganisation 62 blocks deep is enough at the earliest release** (one block more for each block later), far inside the 1,440 the chain
 allows. Whoever holds the bytes and can make that reorganisation can put a let-go payment into a block of the new branch; the watch records it and says so, but a payment made again meanwhile has then paid twice.
 Only the release at once (a passed epoch) allows for the whole 1,440. (3) `abandon` is the user's own
 word: a payment sent again after it can be paid twice. Nothing here is audited (I-9).
