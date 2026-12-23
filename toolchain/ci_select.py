@@ -9,7 +9,7 @@ these tools. A quick run follows the code itself (`affected`): the crates a chan
 changed file. It leaves out the jobs of QUICK_LEAVES_OUT and the tests recorded as slow (test_shards.py --skip-over). The full run of every night runs
 all of them on main, and the `full-ci` label asks for a full run at once.
 
-The quick jobs always run and are not listed here. The RULES, for the full runs, err towards running too much:
+The checks that take seconds always run and are not listed here. The RULES, for the full runs, err towards running too much:
 - a path no rule names runs EVERY long job;
 - with --main (a push to main) the answer is all or nothing: a change that needs one long job runs them all;
 - if anything goes wrong, the caller runs every job.
@@ -57,10 +57,13 @@ RULES = [
 # Left to the full run of the night: the LocalNet-only builds, the difficulty rule, the 2,500 proofs, the genesis build (what can move the genesis is a
 # consensus path, and gets a full run), and `wallet`, whose tests are all in the whole suite `prover` runs.
 QUICK_LEAVES_OUT = ("genesis", "node-features", "difficulty-lab", "verifier", "wallet")
-NODE_PARTS, PROVER_PARTS = ("other crates and binaries", "agc_node"), ("circuits and wallet", "payments through a node")   # the machines of node-crates and prover
+# Minutes, not hours. A full run always has them; a quick run has them when the change can matter to them.
+SMALL = ("phase1-math", "roster", "audit", "audit-trees")
+LOCKS = ("Cargo.toml", "Cargo.lock", "go.mod", "go.sum", "package.json", "package-lock.json", "audit.toml", "deny.toml", "osv-scanner.toml")
+NODE_PARTS, PROVER_PARTS = ("other crates and binaries", "agc_node"), ("circuits and wallet", "wallet, the slowest files", "payments through a node")   # the machines of node-crates and prover
 # Runs the wallet tests that read a document, when nothing else of the wallet is affected. test_ci_select.py fails when one of them is not named in the job.
 TEXTS_ONLY = "wallet-texts"
-CORE, APP, WALLET, FUZZ = "node/base_layer/core", "node/applications/agc_node", "wallet", "fuzz"
+CORE, APP, WALLET, FUZZ, MODEL = "node/base_layer/core", "node/applications/agc_node", "wallet", "fuzz", "reference/phase1-math"
 # A change to these cannot change what a payment is. The night runs the payment tests against them.
 NETWORK = {"node/comms/core", "node/comms/dht", "node/comms/rpc_macros", "node/base_layer/p2p", "node/infrastructure/libtor", "node/applications/minotari_peer_sync"}
 # Besides the consensus paths, a change here gets the full run.
@@ -161,13 +164,15 @@ def affected(paths):
     others = sorted(code.crates[c] for c in run & code.node - {CORE, APP})
     pays = any(APP in code.with_users(c) for c in changed - NETWORK) or any("payment_e2e" in s for s in sources)
     out = {"depth": "quick", "node_parts": [part for part, yes in zip(NODE_PARTS, (others, APP in run)) if yes],
-           "prover_parts": [part for part, yes in zip(PROVER_PARTS, (WALLET in run, pays)) if yes], "crates": " ".join(f"-p {c}" for c in others)}
+           "prover_parts": [part for part, yes in zip(PROVER_PARTS, (WALLET in run, WALLET in run, pays)) if yes], "crates": " ".join(f"-p {c}" for c in others)}
     workflow = Path(".github/workflows/ci.yml").read_text() + "\n  end:\n"
-    named = {j for j in LONG if any(p in re.search(rf"\n  {j}:\n(.*?)\n  [a-z0-9-]+:\n", workflow, re.S).group(1) for p in paths)}
+    named = {j for j in (*LONG, *SMALL) if any(p in re.search(rf"\n  {j}:\n(.*?)\n  [a-z0-9-]+:\n", workflow, re.S).group(1) for p in paths)}
     if "node-crates" in named: out["node_parts"], out["crates"] = list(NODE_PARTS), ""
     if "prover" in named: out["prover_parts"] = list(PROVER_PARTS)
-    jobs = {"node": CORE in run, "node-crates": out["node_parts"], "prover": out["prover_parts"], "fuzz-replay": FUZZ in run}
-    out["jobs"] = [j for j in LONG if (jobs.get(j) or j in named) and j not in QUICK_LEAVES_OUT] + [TEXTS_ONLY] * texts
+    jobs = {"node": CORE in run, "node-crates": out["node_parts"], "prover": out["prover_parts"], "fuzz-replay": FUZZ in run,
+            "phase1-math": MODEL in run, "roster": any(p.startswith("Resources/") for p in paths)}
+    jobs["audit"] = jobs["audit-trees"] = any(p.rsplit("/", 1)[-1] in LOCKS or p.startswith("testnet/scripts/audit_gate") for p in paths)
+    out["jobs"] = [j for j in (*LONG, *SMALL) if (jobs.get(j) or j in named) and j not in QUICK_LEAVES_OUT] + [TEXTS_ONLY] * texts
     return out
 
 
