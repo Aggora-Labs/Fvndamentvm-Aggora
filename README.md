@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/aggoracoin-logo.png" alt="The AggoraCoin logo: a gold A whose crossbar closes a white ring into a G, on dark blue" width="220">
+  <img src="docs/assets/aggoracoin-logo.png" alt="The AggoraCoin logo: a gold A whose crossbar closes a white ring into a G, with two strokes above and below, on dark blue" width="220">
 </p>
 
 # AggoraCoin (AGC)
