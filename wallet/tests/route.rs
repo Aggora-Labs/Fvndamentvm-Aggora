@@ -294,6 +294,10 @@ struct Live {
     claimed_status_tip: Option<u64>,
     claimed_scan_tip: Option<u64>,
     submits: Vec<Vec<u8>>,
+    /// How often the chain was reorganised: it goes into every later block's hash.
+    branch: u64,
+    /// The node answers no request for encrypted outputs.
+    fail_encrypted: bool,
 }
 
 impl Live {
@@ -304,7 +308,7 @@ impl Live {
         self.tree.apply_block(&mut self.h, height, first_index, &leaves, &[]).unwrap();
         self.leaves += leaves.len() as u64;
         let root = self.tree.root(&mut self.h).unwrap();
-        let hash = self.h.sponge(&[from_u64(0xB10C), from_u64(height)]).unwrap();
+        let hash = self.h.sponge(&[from_u64(0xB10C + self.branch), from_u64(height)]).unwrap();
         self.blocks.push(Blk { notes, outputs, nullifiers, first_index, hash, root });
     }
 
@@ -321,6 +325,19 @@ impl Live {
             let pk = self.stranger;
             self.push_note(pk);
         }
+    }
+
+    /// A reorganisation: the blocks above `keep` are gone, and those that come after are other blocks.
+    fn fork_above(&mut self, keep: u64) {
+        self.blocks.truncate(keep as usize);
+        self.tree = NoteTree::seeded(&mut self.h, &agc_constants::agc_network_leaf(Network::LocalNet)).unwrap();
+        self.leaves = 1;
+        for (i, b) in self.blocks.iter().enumerate() {
+            let leaves: Vec<Field> = b.notes.iter().map(|n| n.commitment).chain(b.outputs.iter().map(|o| o.2)).collect();
+            self.tree.apply_block(&mut self.h, i as u64 + 1, b.first_index, &leaves, &[]).unwrap();
+            self.leaves += leaves.len() as u64;
+        }
+        self.branch += 1;
     }
 
     /// One block that holds `wire`'s payment: its two outputs in slot order (the trailer on slot 0 when the payment is a first one) and the nullifiers it publishes.
@@ -383,6 +400,7 @@ impl Live {
                 let root = self.blocks.last().map_or([0; 32], |b| b.root);
                 Ok(stub::PubResp { tip_height: self.claimed_scan_tip.unwrap_or(tip), tip_hash: self.hash_at(tip), max_range: 128, blocks, tip_note_root: root.to_vec() }.encode_to_vec())
             },
+            "GetAgcEncryptedOutputs" if self.fail_encrypted => Err(tonic::Status::unavailable("the node is shutting down")),
             "GetAgcEncryptedOutputs" => {
                 let r = stub::PubReq::decode(bytes).unwrap();
                 let blocks: Vec<stub::EncBlock> = (r.start..r.end.min(tip + 1))
@@ -467,6 +485,8 @@ fn rig(tag: &str, mine: u64, height: u64) -> Rig {
         claimed_status_tip: None,
         claimed_scan_tip: None,
         submits: Vec::new(),
+        branch: 0,
+        fail_encrypted: false,
     };
     for _ in 0..mine {
         live.push_note(keys.address().pk);
@@ -897,6 +917,35 @@ fn story_21_10_a_send_that_stops_says_what_it_let_go() {
     assert!(!anchored.exists());
     let said = stop.to_string();
     assert!(said.contains("This wallet let go of a refused payment") && said.contains(&anchored.display().to_string()), "{said}");
+}
+
+/// Kills `delete match arm RouteError::Scan(f) in scan_stopped`. A payment was recorded as mined; the node's chain is reorganised below it, and the next
+/// send's scan breaks after it has undone that record. The stop says so, before why it stopped: the next scan finds nothing left to undo and stays silent,
+/// so this is the only time the user can hear of it.
+#[test]
+fn a_scan_that_breaks_says_what_it_had_already_undone() {
+    let mut r = rig("broken-scan", 3, BASE);
+    r.send().expect("the node takes the payment");
+    let wire = r.live.lock().unwrap().submits[0].clone();
+    r.live.lock().unwrap().mine(&wire);
+    r.scan_to(BASE + 3);
+    // The chain is reorganised below the payment's block, and the node stops answering in the middle of the scan.
+    {
+        let mut live = r.live.lock().unwrap();
+        live.fork_above(BASE);
+        live.grow_to(BASE + 5);
+        live.fail_encrypted = true;
+    }
+    let stop = r.send().unwrap_err();
+    assert!(matches!(&stop, route::SendStop::Before(_)), "{stop:?}");
+    let said = stop.to_string();
+    let undone = said.find(&format!("was recorded as included in block {}. That record is undone", BASE + 1)).unwrap_or_else(|| panic!("{said}"));
+    assert!(said.find("the node could not be scanned").is_some_and(|why| undone < why), "{said}");
+    assert_eq!(r.live.lock().unwrap().submits.len(), 1, "nothing more was offered");
+    // The scan that works again has nothing to undo, so it does not say it.
+    r.live.lock().unwrap().fail_encrypted = false;
+    let report = route::scan_node(&r.node, Network::LocalNet, &mut r.store, &r.keys, &mut r.h).unwrap();
+    assert!(report.undone.is_empty(), "{:?}", report.undone);
 }
 
 /// The release at once whose move fails: the payment's epoch has passed, but `abandoned/` cannot take the file. It stays in `refused/`, its coin held, the

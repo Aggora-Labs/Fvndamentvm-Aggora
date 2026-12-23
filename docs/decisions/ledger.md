@@ -1635,7 +1635,7 @@
 | DW-1956 | high | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1957 | high | Resolved | D-919 | The new tests use `wallet::plonk_pay`, gone since Story 24.7a (merged on origin/main); port to `wallet::pair_pay` when main is merged. |
 | DW-1958 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
-| DW-1959 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
+| DW-1959 | medium | Resolved | `a_scan_that_breaks_says_what_it_had_already_undone` | No test failed when a send whose scan broke after a reorganisation no longer said which payment record it had undone. |
 | DW-1960 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1961 | low | Partly open |  | tests/story_16_14_no_updater.rs spawns a real agc_node with the home preset concatenated in and overrides no grpc_address, so it now binds the fixed loopback port 18142, which a second spawn or |
 | DW-2140 | low | Open |  | A doc comment in the node's agc_state still names the leaves by position (out_recipient, out_change). |

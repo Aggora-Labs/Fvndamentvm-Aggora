@@ -13,7 +13,8 @@
 # Story 22.23 (D-836, M-5): the modules `send`, `pair_select` and `scan_request` were added in the no-test window and have NEVER RUN. This list holds no entry for them: the first run is OWED
 # (an internal planning record (not published), line 22.23); its survivors are PROPOSED here, unsigned, after a killing test `story_22_23_` was tried first. Never sign one.
 
-# Room sitting 2026-12-09 (Heiko, a separate read-only agent; recorded by the server session): entries 1 to 4 SIGNED; entry 5 REJECTED (a test is owed, DW-1959).
+# Room sitting 2026-12-09 (Heiko, a separate read-only agent; recorded by the server session): entries 1 to 4 SIGNED; entry 5 REJECTED (a test was owed, DW-1959).
+# 2026-12-23: that test exists, `a_scan_that_breaks_says_what_it_had_already_undone` in tests/route.rs; it fails with the match arm deleted, so entry 5 is gone.
 
 [[survivor]]
 module = "evidence"
@@ -50,11 +51,3 @@ count = 1
 reason = "equivalent (Heiko, proven): `Fact` has two variants and `hold_of` returns Mined or MinedUnchecked for every Included record before a hold can be Due; release_due acts only on a Due hold, so the guard never meets an Included record"
 signed_by = "Heiko"
 date = "2026-12-09"
-
-[[survivor]]
-module = "route"
-file = "src/route.rs"
-mutant = "delete match arm RouteError::Scan(f) in scan_stopped"
-count = 1
-reason = "REJECTED by Heiko 2026-12-09: not harmless (a scan that fails mid-way would never tell the user what it already undid, set aside as mined or released, and the next scan does not say it again, Story 21.9). Owed: a test in tests/route.rs: a recorded payment, the node reorgs its block away, then GetAgcEncryptedOutputs (or GetAgcCiphertexts) fails after block k; assert SendStop::Before holds the undone-record sentence (words::record_undone). DW-1959. Unsigned on purpose: the run is red here until the test exists"
-
