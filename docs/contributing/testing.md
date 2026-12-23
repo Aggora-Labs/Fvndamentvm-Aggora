@@ -12,7 +12,7 @@ Each component is its own cargo workspace, so run cargo inside its directory.
 | `reference/phase1-math/` | `make test-math` |
 | `constants/`, `poseidon2/`, `plonk-verifier/` | `make test-crypto` |
 | `wallet/` | `make test-wallet`, or one file: `cd wallet && cargo test --release --locked --test scan` |
-| `node/` | One test: `cd node && cargo test --release --locked -p tari_core --lib <name> -- --test-threads=1` |
+| `node/` | One test: `cd node && cargo test --release --locked -p tari_core --lib <name> -- --test-threads=1`. For `tari_comms` add `--features rpc`: without it, the tests of the request server are left out and nothing says so |
 | `circuits/plonk/` | `GOTOOLCHAIN=local GOFLAGS=-mod=vendor bash circuits/plonk/check.sh` |
 | `fuzz/`, or any decoder | `make test-fuzz` |
 | `genesis/`, `Resources/` | `bash genesis/build.sh --no-vk --no-toolchain-check` |
