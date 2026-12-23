@@ -1254,8 +1254,21 @@ mod test {
             assert_eq!(num_hits, 1);
         }
 
-        // Trim the database of excess entries
+        // Trim the database of excess entries. The actor's own first trim may still be running, and then this one is only
+        // requested and removes nothing itself, so wait until the entries are gone.
         dedup_cache_db.trim_entries().unwrap();
+        tokio::time::timeout(Duration::from_secs(30), async {
+            while signatures
+                .iter()
+                .skip(capacity)
+                .any(|key| dedup_cache_db.get_hit_count(key).unwrap() > 0)
+            {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+                dedup_cache_db.trim_entries().unwrap();
+            }
+        })
+        .await
+        .expect("the excess entries were not removed");
 
         // Verify that the last half of the signatures have been removed and can be re-inserted into cache
         for key in signatures.iter().take(capacity * 2).skip(capacity) {
