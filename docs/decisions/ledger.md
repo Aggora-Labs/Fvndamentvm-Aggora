@@ -3,7 +3,7 @@
 `DW-nnn` ("deferred work") ids are cited throughout the code. Each names a gap, a finding or a piece of owed work recorded during development. This is the index at source commit `b112ac868ad5`: 1926 entries, 1417 of them not closed.
 
 - New issues are **not** added here. Use the issue tracker, or [`SECURITY.md`](../../SECURITY.md) for anything exploitable.
-- The summaries of 542 open entries rated medium or above, or unrated, are withheld until the maintainers have decided how each is disclosed. If your work touches one, ask a maintainer.
+- The summaries of 535 open entries rated medium or above, or unrated, are withheld until the maintainers have decided how each is disclosed. If your work touches one, ask a maintainer.
 - "Resolved by" lists the story or decision the record names, where it names one.
 
 | Id | Severity | Status | Resolved by / see | Summary |
@@ -1632,7 +1632,7 @@
 | DW-1953 | low | Open |  | Invariant 4 passes the constants MAX_COINS and PAYMENTS as Held, so the store bound is a fixed ceiling, loose by design. |
 | DW-1954 | low | Open |  | said_this is not tied to one payment, so the attribution invariant is weaker than its doc comment; fresh_dir leaks /dev/shm dirs on a crash; the .open sidecar has no expiry. |
 | DW-1955 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
-| DW-1956 | high | Open |  | *Summary withheld pending a disclosure decision.* |
+| DW-1956 | high | Resolved | `wallet_mutants.py`, 2026-12-23: every breakage of `rests_on` and of `scan_stopped` is caught | Two deliberate faults in the wallet's trust code had no test seen to catch them, and the list of accepted survivors was not signed. |
 | DW-1957 | high | Resolved | D-919 | The new tests use `wallet::plonk_pay`, gone since Story 24.7a (merged on origin/main); port to `wallet::pair_pay` when main is merged. |
 | DW-1958 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1959 | medium | Resolved | `a_scan_that_breaks_says_what_it_had_already_undone` | No test failed when a send whose scan broke after a reorganisation no longer said which payment record it had undone. |
@@ -1825,7 +1825,7 @@
 | DW-2042 | medium | Resolved | Story 20.17, D-834, D-839 | An honest relay could be banned for forwarding (AGC-09 report E12) |
 | DW-2043 | medium | Resolved | Story 20.18, D-834, D-839 | Above 400 inbound, the reaper removed honest idle peers first (AGC-09 report E13) |
 | DW-2044 | low | Open |  | V12.5e-1: `is_signed` is free, so a signed flood that crosses the dedup ceiling evicts every unexpired unsigned entry, which can then be replayed as new |
-| DW-2045 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
+| DW-2045 | medium | Resolved |  | Unfinished handshakes of strangers could take every handshake slot of the peer request server. A quarter is now kept for peers the node chose, and one network holds at most a quarter of the rest. |
 | DW-2268 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-2269 | low | Open |  | V20.6-3: a length header that arrives with the end of the previous frame holds a messaging session for ever and makes the codec reserve the declared size |
 | DW-2031 | medium | Open |  | *Summary withheld pending a disclosure decision.* |

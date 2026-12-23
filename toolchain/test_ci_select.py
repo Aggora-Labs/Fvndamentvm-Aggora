@@ -171,7 +171,7 @@ class Select(unittest.TestCase):
         self.assertEqual(go("wallet/src/send.rs"), (["node-crates", "prover", "fuzz-replay"], [app], [*suite, pays], []))
         # a file only a test reads, a page of the node, a script no job runs, a file of the workspace itself
         self.assertEqual(go("node/applications/minotari_app_grpc/proto/base_node.proto")[2], [*suite, pays])
-        for p in ("node/README.md", "toolchain/check_docs.py", "testnet/scripts/up.sh", "testnet/results/x.json", "CHANGELOG.md"): self.assertEqual(go(p)[0], [], p)
+        for p in ("node/README.md", "toolchain/check_docs.py", "testnet/scripts/up.sh", "testnet/results/x.json", "CHANGELOG.md", "node/scripts/node_mutants.py", "wallet/scripts/wallet_mutants_expected.toml"): self.assertEqual(go(p)[0], [], p)
         self.assertEqual(go("node/deny.toml")[1], [others, app])
         # the small checks: the advisories read the dependency files, the reference model reads the fee model's table
         self.assertEqual(go("node/deny.toml")[0][-2:], ["audit", "audit-trees"])
