@@ -40,6 +40,7 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import addr_net as AN  # noqa: E402
 import agc_attack as AT  # noqa: E402
+import hold_network as HN  # noqa: E402
 import hostile_serve as HS  # noqa: E402
 import liveness as LV  # noqa: E402
 import push_squat as PS  # noqa: E402
@@ -414,6 +415,7 @@ def stranger_probe(victim: dict) -> dict:
 
 def teardown() -> None:
     """The whole network, the hostile and probe containers included. A container still removing itself makes one pass fail: one more pass, then it raises."""
+    HN.hold_network()
     try:
         AN.cmd_down(argparse.Namespace())
     except AN.Fail as e:

@@ -1,10 +1,14 @@
 """Story 20.23 (D-834): the planner and the pure judges of `restart_poison_legs.py`. OWED in the no-test window (written, never run). Starts nothing."""
+import os
 import sys
+import tempfile
+import threading
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import agc_attack as AT  # noqa: E402
+import hold_network as HN  # noqa: E402
 import restart_poison_legs as RP  # noqa: E402
 
 GOOD_POST = ("2 anchor peer(s) read from /d/agc_anchors.dat: they are dialled first\n"
@@ -82,6 +86,38 @@ class Story2023Judges(unittest.TestCase):
         self.assertEqual(RP.eclipse_verdict({"a1": None}, ref)[0], "fail")
         self.assertEqual(RP.eclipse_verdict({"a3": 20.0}, ref)[0], "fail")
         self.assertEqual(RP.eclipse_verdict({}, ref)[0], "fail")
+
+
+class RestartReading(unittest.TestCase):
+    """The two faults that left all fifteen restart legs `not_run`: the logs were compared as one text, and the network was gone before the node was read."""
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.d = Path(d.name)
+
+    def test_only_the_lines_after_the_mark_are_new_in_each_of_several_files(self):
+        (self.d / "a.log").write_text("a1\n"); (self.d / "b.log").write_text("b1\n")
+        text, marks = RP.snapshot_logs(self.d)
+        self.assertEqual(RP.logs_since(self.d, marks), "")
+        for f, t in (("a.log", "a2\n"), ("b.log", "b2\n")):
+            with (self.d / f).open("a") as fh: fh.write(t)
+        (self.d / "c.log").write_text("c1\n")
+        self.assertEqual((text, RP.logs_since(self.d, marks)), ("a1\n\nb1\n", "a2\n\nb2\n\nc1\n"))
+
+    def test_a_log_rolled_over_or_rewritten_gives_no_old_line_as_new(self):
+        (self.d / "a.log").write_text("old\n"); (self.d / "b.log").write_text("a long old line\n")
+        _, marks = RP.snapshot_logs(self.d)
+        with (self.d / "a.log").open("a") as fh: fh.write("last\n")
+        (self.d / "a.log").rename(self.d / "a.0.log"); (self.d / "a.log").write_text("fresh\n"); (self.d / "b.log").write_text("new\n")
+        got = RP.logs_since(self.d, marks).split()
+        self.assertEqual(sorted(got), ["fresh", "last", "new"])
+
+    def test_a_teardown_waits_for_the_reader_and_never_for_ever(self):
+        hold = self.d / "hold"; self.addCleanup(os.environ.pop, HN.HOLD_ENV, None)
+        self.assertLess(HN.hold_network(0.01), 0.1)      # nobody asked
+        os.environ[HN.HOLD_ENV] = str(hold); self.assertLess(HN.hold_network(0.01), 0.1)      # no attack came up
+        hold.write_text("30"); threading.Timer(0.3, hold.unlink).start()
+        self.assertTrue(0.2 <= HN.hold_network(0.01) < 5)
+        hold.write_text("0.2"); self.assertTrue(0.2 <= HN.hold_network(0.01) < 5)
 
 
 if __name__ == "__main__":

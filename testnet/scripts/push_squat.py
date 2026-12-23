@@ -38,6 +38,7 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
 import agcnet as A  # noqa: E402
+import hold_network as HN  # noqa: E402
 import hostile_remaining as HR  # noqa: E402
 import hostile_serve as HS  # noqa: E402
 
@@ -198,6 +199,7 @@ def main() -> int:
         A.say(f"{out_name}: the leg broke: {result['leg_error']}")
     finally:
         import subprocess
+        HN.hold_network()
         subprocess.run(down, check=False)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2, default=str) + "\n")
