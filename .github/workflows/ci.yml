@@ -1202,11 +1202,27 @@ jobs:
           toolchain: ${{ steps.pins.outputs.rust_version }}
       - name: "Install build packages (tari_core needs sqlite and protoc)"
         run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev protobuf-compiler libudev-dev pkg-config
+      - name: Take this job's compiled dependencies from main's cache (only main writes it, at the end)
+        id: cargo
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            fuzz/target
+          key: fuzz-${{ steps.pins.outputs.rust_version }}-${{ hashFiles('fuzz/Cargo.lock') }}
       - name: The seeds are what the generators make, byte for byte
         run: python3 fuzz/seed_corpus.py --check --rust
       - name: cargo test --release --locked (guard allocator, lying lengths, bit flips, corpus and regression replay)
         working-directory: fuzz
         run: cargo test --locked --release
+      - name: Keep the compiled dependencies for the next runs
+        if: github.ref == 'refs/heads/main' && steps.cargo.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            fuzz/target
+          key: ${{ steps.cargo.outputs.cache-primary-key }}
 
   # Story 17.9: the difficulty laboratory (D-827 R6): the node's REAL LinearWeightedMovingAverage replayed through DR-2, DR-9 and DR-10 (bench/difficulty_lab/). It selects by
   # `bench/difficulty_lab/`, `node/base_layer/core/src/proof_of_work/`, the consensus constants, phase1-math and `core/src/validation/helpers.rs`, whose median it compiles (the maintainers' local CI runner (not published) ADDITIVE_TRIGGERS). The DR-9 threshold test runs, un-ignored, since Story 17.15 (D-833: the future-time limit is 240 s).

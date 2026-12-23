@@ -737,8 +737,7 @@ fn report(seed: u64, script: &Script, d: &Diff, budget: u64) -> String {
     )
 }
 
-fn run_seeds(default_cases: u64) {
-    let range = seed_range(default_cases);
+fn run_seeds(range: std::ops::Range<u64>) {
     let (seed0, cases) = (range.start, range.end - range.start);
     let started_at = std::time::Instant::now();
     let mut total = Tally::default();
@@ -773,16 +772,68 @@ fn run_seeds(default_cases: u64) {
 
 /// ⭐ **The replay.** 17.7's scripts, the same seeds (`AGC_PROP_SEED` / `AGC_PROP_CASES`, default `SEED0 .. SEED0 + 40`), through the node's chain state and the model: every table, city row, award row and the total
 /// agree after every block, every refused item and every rollback, and the audit accepts the chain.
+/// The seeds are independent, so the default run is `PARTS` tests of equal length, which the shards of `toolchain/test_shards.py` spread: as one test it was 35 of the longest machine's 45 minutes.
+const PARTS: u64 = 8;
+const _: () = assert!(DEFAULT_CASES % PARTS == 0, "every seed of the default run belongs to a part");
+
+fn replay_part(part: u64) {
+    if std::env::var_os("AGC_PROP_SEED").is_some() || std::env::var_os("AGC_PROP_CASES").is_some() {
+        // The caller names the seeds: the first part plays them all, once.
+        if part == 1 {
+            run_seeds(seed_range(DEFAULT_CASES));
+        }
+        return;
+    }
+    let each = DEFAULT_CASES / PARTS;
+    let first = script::SEED0 + (part - 1) * each;
+    run_seeds(first..first + each);
+}
+
 #[test]
-fn story_17_8_treasury_script_replay() {
-    run_seeds(DEFAULT_CASES);
+fn story_17_8_treasury_script_replay_1_of_8() {
+    replay_part(1);
+}
+
+#[test]
+fn story_17_8_treasury_script_replay_2_of_8() {
+    replay_part(2);
+}
+
+#[test]
+fn story_17_8_treasury_script_replay_3_of_8() {
+    replay_part(3);
+}
+
+#[test]
+fn story_17_8_treasury_script_replay_4_of_8() {
+    replay_part(4);
+}
+
+#[test]
+fn story_17_8_treasury_script_replay_5_of_8() {
+    replay_part(5);
+}
+
+#[test]
+fn story_17_8_treasury_script_replay_6_of_8() {
+    replay_part(6);
+}
+
+#[test]
+fn story_17_8_treasury_script_replay_7_of_8() {
+    replay_part(7);
+}
+
+#[test]
+fn story_17_8_treasury_script_replay_8_of_8() {
+    replay_part(8);
 }
 
 /// The night tier's run (Story 16.34): `AGC_PROP_CASES` seeds from `AGC_PROP_SEED`.
 #[test]
 #[ignore = "long run for the night tier: AGC_PROP_CASES / AGC_PROP_SEED"]
 fn story_17_8_treasury_script_replay_long() {
-    run_seeds(2_000);
+    run_seeds(seed_range(2_000));
 }
 
 /// The generator's scripts are the node replay's: the same seed gives the same script as the model's fuzzer (the include is one file), and the prefix lines the node's epoch up with the script's.
