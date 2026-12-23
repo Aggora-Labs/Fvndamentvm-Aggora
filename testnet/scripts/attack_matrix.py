@@ -363,6 +363,27 @@ def outbound_to(victim: dict, honest: dict) -> bool:
     return any(ph == honest["v4"] and pp == AN.PORTS["p2p"] for _lh, _lp, ph, pp in AN.ss_of(victim["name"]))
 
 
+def recreate_until_it_dials(victim: dict, honest: dict, extra: list[str]) -> int:
+    """Recreate the victim until the connection to its one honest peer is one it DIALLED. The honest node calls back first when it still redials the
+    victim it just lost, and then the victim never dials: the two are connected already. So the victim stays away longer each time, until the honest
+    node's redials are far enough apart. Returns the number of tries."""
+    end = time.monotonic() + CFG["setup_wait_s"] * 2
+    for n in range(100):
+        AN.rm_container(victim["name"])
+        time.sleep(20 * n)
+        AN.run_node_container(victim, AN.node_args(victim, honest) + extra)
+        while time.monotonic() < end:
+            conns = AN.ss_of(victim["name"])
+            if outbound_to(victim, honest) and AN.http_tip(victim["v4"]):
+                return n + 1
+            if any(lp == AN.PORTS["p2p"] and ph == honest["v4"] for _lh, lp, ph, _pp in conns):
+                break      # the honest node was first
+            time.sleep(1)
+        else:
+            break
+    raise AN.Fail(f"the recreated victim did not dial its honest peer in {n + 1} tries: the honest node dialled first, or neither did")
+
+
 def setup_one_honest_peer(setting: str | None) -> tuple[dict, dict, dict]:
     """The ten-container network, then: eight nodes stopped, a chain long enough that an unread header stream cannot be buffered away, and the victim
     recreated (with `setting` naming the honest peer) so that it DIALS its one honest peer. Returns (victim, honest, record)."""
@@ -382,13 +403,7 @@ def setup_one_honest_peer(setting: str | None) -> tuple[dict, dict, dict]:
     extra = []
     if setting:
         extra = ["-p", f'base_node.{setting}=["{honest["pk"]}::/ip4/{honest["v4"]}/tcp/{AN.PORTS["p2p"]}"]']
-    AN.rm_container(victim["name"])
-    AN.run_node_container(victim, AN.node_args(victim, honest) + extra)
-    end = time.monotonic() + CFG["setup_wait_s"]
-    while not (AN.http_tip(victim["v4"]) and outbound_to(victim, honest)):
-        if time.monotonic() > end:
-            raise AN.Fail("the recreated victim did not dial its honest peer")
-        time.sleep(1)
+    tries = recreate_until_it_dials(victim, honest, extra)
     took = None
     if setting:
         needle = {"force_sync_peers": "force_sync_peers names", "pinned_peers": "Pinned peers: 1 named"}[setting]
@@ -400,7 +415,7 @@ def setup_one_honest_peer(setting: str | None) -> tuple[dict, dict, dict]:
                     raise AN.Fail(f"the victim's log never says {needle!r}: the setting {setting} did not take effect")
                 time.sleep(1)
     return victim, honest, {"nodes_up": CFG["nodes"], "stopped_for_one_honest_peer": [n["name"] for n in rec["node"][1:-1]], "chain_height": CFG["chain"],
-                            "setting": setting, "setting_took_effect": took, "victim_dialled_the_honest_peer": True}
+                            "setting": setting, "setting_took_effect": took, "victim_dialled_the_honest_peer": True, "tries_until_it_dialled": tries}
 
 
 def mine_and_time(honest: dict, victim: dict, bound_s: float) -> float | None:

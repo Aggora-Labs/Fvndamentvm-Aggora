@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests of toolchain/ci_select.py. The important one reads the sources: a file that a job's tests read must select that job."""
-import re, subprocess, unittest
+import json, os, re, subprocess, unittest
 from pathlib import Path
 
 import sys
@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ci_select as S
 
 ROOT = Path(__file__).resolve().parents[1]
+os.chdir(ROOT)
 TRACKED = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True, text=True).stdout.split("\0")[:-1]
 FILES = set(TRACKED)
 DIRS = {"/".join(p.split("/")[:n]) for p in TRACKED for n in range(1, p.count("/") + 1)}
@@ -88,8 +89,8 @@ class Select(unittest.TestCase):
         self.assertEqual(S.select(["docs/glossary.md"], main=True), [])
 
     def test_the_workflow_and_this_tool_name_the_same_jobs(self):
-        self.assertEqual(sorted(set(re.findall(r"contains\(fromJSON\(needs\.select\.outputs\.jobs\), '([a-z0-9-]+)'\)", CI))), sorted(S.LONG))
-        for job in S.LONG:
+        self.assertEqual(sorted(set(re.findall(r"contains\(fromJSON\(needs\.select\.outputs\.jobs\), '([a-z0-9-]+)'\)", CI))), sorted((*S.LONG, S.TEXTS_ONLY)))
+        for job in (*S.LONG, S.TEXTS_ONLY):
             head = CI.split(f"\n  {job}:\n", 1)[1][:900]
             self.assertIn(f"fromJSON(needs.select.outputs.jobs), '{job}')", head, job)
             self.assertRegex(head, r"needs: (select\n|\[select, )", job)
@@ -101,6 +102,9 @@ class Select(unittest.TestCase):
         for b in blocks:
             job, line, used = b.split(":", 1)[0].strip(), re.search(r"\n        part: (.*)", b), re.findall(r"if: .*matrix\.part == ('[^']*'|\d+)", b)
             lists = [[x.strip() for x in l.split(",")] for l in re.findall(r"\[([^\]]*)\]", line.group(1))] if line else [[]]
+            if line and (named := re.search(r"outputs\.(node|prover)_parts", line.group(1))):   # the machines a quick run picks from
+                lists = [[f"'{x}'" for x in getattr(S, named.group(1).upper() + "_PARTS")]]
+                self.assertIn(json.dumps(list(getattr(S, named.group(1).upper() + "_PARTS"))), CI)   # what a full run gets
             parts = max(lists, key=len)
             for l in lists:   # a job may have one list for a quick run and one for a full run
                 self.assertLessEqual(set(used), set(l), job)
@@ -118,7 +122,70 @@ class Select(unittest.TestCase):
         for p in ("node/comms/core/src/x.rs", "node/applications/agc_node/src/x.rs", "wallet/src/send.rs", "docs/design.md", "testnet/scripts/up.sh"):
             self.assertEqual(depth(p), "quick", p)
         self.assertEqual(S.plan(["README.md"], "")["depth"], "full")   # no list of consensus paths
-        self.assertEqual(S.plan(["node/comms/core/src/x.rs"], consensus)["jobs"], ["genesis", "node", "node-crates", "prover", "fuzz-replay"])
+
+    def test_a_change_to_documents_only_runs_the_tests_that_read_them(self):
+        consensus = (ROOT / "toolchain/consensus_paths.txt").read_text()
+        jobs = lambda *p: S.plan(list(p), consensus)["jobs"]
+        self.assertEqual(jobs("docs/README.md", "CHANGELOG.md"), ["wallet-texts"])
+        self.assertEqual(jobs("docs/glossary.md"), [])
+        self.assertEqual(jobs("docs/design.md"), ["wallet-texts"])   # the node's sources name it in messages, and read it nowhere
+        self.assertEqual(jobs("docs/research/tor-research-note.md"), ["node-crates"])
+        self.assertEqual(jobs("docs/README.md", "wallet/src/send.rs"), ["node-crates", "prover", "fuzz-replay"])   # the whole suite has the readers too
+        # every wallet test that reads a document is named in the job, by its file and by its own name
+        block = CI.split("\n  wallet-texts:\n", 1)[1].split("\n  wallet:\n", 1)[0]
+        readers = 0
+        for src in (f for f in TRACKED if re.fullmatch(r"wallet/(tests|src)/.*\.rs", f)):
+            fn, code = None, (ROOT / src).read_text()
+            for line in code.splitlines():
+                if m := re.match(r"\s*(?:pub )?(?:async )?fn (\w+)", line): fn = m.group(1)
+                if line.lstrip().startswith("//") or not re.search(r"(include_str|include_bytes|read_to_string|fs::read|join)[^;]*docs/", line): continue
+                self.assertTrue(src.startswith("wallet/tests/"), f"{src} reads a document: name it in the job")
+                self.assertIn(f"--test {Path(src).stem} ", block, src)
+                # a constant at the top of the file has no test of its own: every test of that file is named
+                for name in [fn] if fn else re.findall(r"#\[test\]\s*fn (\w+)", code):
+                    self.assertRegex(block, rf"\s{name}\s", src)
+                readers += 1
+        self.assertGreater(readers, 10)
+        # `prover` runs the circuits' tests as well, and this run leaves it out
+        self.assertEqual([(src, named) for src, owner, named in reads() if owner == "circuits/plonk/" and named.startswith("docs/")], [])
+
+    def test_a_quick_run_follows_the_code(self):
+        consensus = (ROOT / "toolchain/consensus_paths.txt").read_text()
+        def go(*p):
+            r = S.plan(list(p), consensus); self.assertEqual(r["depth"], "quick", p)
+            return r["jobs"], r["node_parts"], r["prover_parts"], [c for c in r["crates"].split() if c != "-p"]
+        others, app = S.NODE_PARTS; suite, pays = S.PROVER_PARTS
+        # a test alone: its own crate and nothing else
+        self.assertEqual(go("node/comms/dht/src/connectivity/test.rs"), (["node-crates"], [others], [], ["tari_comms_dht"]))
+        self.assertEqual(go("wallet/tests/route.rs"), (["prover"], [], [suite], []))
+        # the wallet uses no crate of the node, so a change to the network runs none of its tests; what uses the network runs
+        jobs, node, prover, crates = go("node/comms/core/src/connection_manager/listener.rs")
+        self.assertEqual((jobs, node, prover), (["node", "node-crates", "fuzz-replay"], [others, app], []))
+        self.assertLessEqual({"tari_comms", "tari_comms_dht", "tari_p2p"}, set(crates))
+        self.assertFalse({"tari_core", "agc_node", "tari_mmr", "tari_hashing"} & set(crates))
+        # the node's own application, and the wallet, which builds the payments of its tests
+        self.assertEqual(go("node/applications/agc_node/src/alerts.rs"), (["node-crates", "prover", "fuzz-replay"], [app], [pays], []))
+        self.assertEqual(go("wallet/src/send.rs"), (["node-crates", "prover", "fuzz-replay"], [app], [suite, pays], []))
+        # a file only a test reads, a page of the node, a script no job runs, a file of the workspace itself
+        self.assertEqual(go("node/applications/minotari_app_grpc/proto/base_node.proto")[2], [suite, pays])
+        for p in ("node/README.md", "toolchain/check_docs.py", "testnet/scripts/up.sh", "testnet/results/x.json", "CHANGELOG.md"): self.assertEqual(go(p)[0], [], p)
+        self.assertEqual(go("node/deny.toml")[1], [others, app])
+
+    def test_no_reader_is_missed(self):
+        """Every file a crate's source reads selects that crate's tests in a quick run, unless it gets a full one."""
+        consensus, code, seen = (ROOT / "toolchain/consensus_paths.txt").read_text(), S.code_of_the_tree(), 0
+        job = {S.CORE: "node", S.APP: "node-crates", S.WALLET: "prover", S.FUZZ: "fuzz-replay"}
+        for src, named in sorted(code.reads):
+            crate = code.crate_of(src)
+            if named not in FILES or crate not in job: continue
+            r = S.plan([named], consensus); seen += 1
+            self.assertTrue(r["depth"] == "full" or job[crate] in r["jobs"] or (crate == S.WALLET and S.TEXTS_ONLY in r["jobs"]), f"{src} reads {named}: {r}")
+        self.assertGreater(seen, 100)
+
+    def test_the_crates_are_cargo_s(self):
+        names = {S.code_of_the_tree().crates[c] for c in S.code_of_the_tree().node}
+        locked = set(re.findall(r'\[\[package\]\]\nname = "([^"]+)"\nversion = "[^"]+"\n(?!source)', (ROOT / "node/Cargo.lock").read_text()))
+        self.assertLessEqual(names, locked); self.assertGreater(len(names), 25)
 
     def test_what_a_quick_run_leaves_out_the_full_run_has(self):
         self.assertLessEqual(set(S.QUICK_LEAVES_OUT), set(S.LONG))

@@ -1629,6 +1629,7 @@ The record of what is built is the matrix an internal security record (not publi
      - 32 connections per IPv4 address or IPv6 /64, and 4 handshakes in flight from one source (`manager.rs:263-265`).
      - Story 20.18 added a range cap of `INBOUND_RANGE_CAP_ADDRESSES` x 32 = 64 per /24 or /48 (`listener.rs:137`), and a handshake bucket per source that holds `HANDSHAKE_RATE_BURST` = 32 and refills one every 2 s (`listener.rs:142-151`) [by test: `story_20_18_`].
      - Two runs read red against the listener (item 8). In one (DW-1769), 16 addresses, two in each of eight /24s of one /16, held all 500 places: two addresses of 32 each make exactly the /24 cap of 64, so neither cap refused them, and 8 ranges were enough.
+     - Since then one /16 (IPv6: one /32) holds at most a quarter of the inbound places and of the handshake slots: 125 of 500 and 25 of 100 (`INBOUND_NETWORK_SHARE`, `listener.rs`) [by test: `dw_1768_`, `dw_1769_`]. An attacker now needs four such networks. It raises the price of the attack and does not end it.
    - **RPC sessions** (Story 18.7): 100 in all, of which 30 are reserved for peers the node dialled or proven peers, and 8 per address (`node/base_layer/p2p/src/config.rs:304-308`) [by reading].
    - **Sync streams** (Stories 18.8, 15.3 and 20.12b) (`node/base_layer/core/src/base_node/sync/agc_sync/push_slots.rs:246, :635-648`):
      - `MAX_CONCURRENT_STREAMS` = 16 for the whole node, and at most `MAX_STREAMS_PER_ADDRESS` = 4 from one source [by reading].
@@ -1668,7 +1669,7 @@ The record of what is built is the matrix an internal security record (not publi
    - **Boxes.** A peer that loses the gate with no verified work is boxed (`NotHeavierBox`, `agc_sync_gate.rs:179`): its claims read "not heavier" until the box ends. A box is not a ban. A holder with no verified progress after `ZERO_WORK_LIMIT`, or one under the pace floor, is boxed for the long ban period (2 h by default); a sync that ends with no verified work and its claim unmet, or with an unnamed fault, is boxed for the short one (240 s by default) (`node/applications/agc_node/src/agc_peer_sync.rs:622-624, :774-786`) [by reading].
      - An honest slow peer is released when it proves work (Story 20.13) [by test: `story_20_13_an_honest_header_download_over_15s_is_boxed_before_the_fix_and_is_not_after`; measured: the loopback leg `serve-thin`, `testnet/results/story-20-13/`, read red with the fix reverted].
      - A liar that hangs up is boxed for the short period (Story 20.4) [by test: `story_20_4_a_liar_that_hangs_up_is_boxed_for_the_short_period_and_never_banned`].
-     - So is an honest server that answers "retry later" because its serving budget is spent, even a pinned one (DW-1770, which read red in a run: item 8).
+     - An honest server that answers "retry later" because its serving budget is spent was boxed for the same 240 s, even a pinned one (DW-1770, which read red in a run: item 8). When the answer comes within 5 s, the box is now 30 s [by test: `dw_1770_`].
    - **Range penalties** (`node/applications/agc_node/src/agc_range_penalty.rs:65-82`, Story 20.19). Each ban also adds units to the range of the banned peer's connection:
      - a long ban adds 4 units and a short ban adds 1;
      - one unit decays every `UNIT_DECAY` (6 h);
@@ -1720,9 +1721,9 @@ The record of what is built is the matrix an internal security record (not publi
      - The five gate legs ran on loopback only, where every address limit is exempt (DW-1753).
      - Gate chaining was not run with churn (DW-1752).
    - **[measured: Story 20.22b]** (`testnet/results/story-20-22/connection-legs.md`, 2026-12-07, at `6ca3eb03` plus uncommitted scripts and one test module; not a ten-node run). Three legs pass and three read red against the node:
-     - Slow handshakes held from 30 addresses kept an honest newcomer from syncing within 200 s (DW-1768).
-     - 16 addresses held all 500 inbound places and kept every other inbound peer out (DW-1769).
-     - An honest server that answered "retry later" was boxed for 240 s, even as the only pinned peer (DW-1770).
+     - Slow handshakes held from 30 addresses kept an honest newcomer from syncing within 200 s (DW-1768). Since then one address network holds at most a quarter of the handshake slots, so this takes four networks [by test: `dw_1768_`]; the run is not repeated yet.
+     - 16 addresses held all 500 inbound places and kept every other inbound peer out (DW-1769). One address network now holds at most a quarter of the places, so this takes four networks as well [by test: `dw_1769_`]; the run is not repeated yet.
+     - An honest server that answered "retry later" was boxed for 240 s, even as the only pinned peer (DW-1770). The box is now 30 s (item 5).
 
      In the first two legs, the node that had dialled its honest peer still got the honest block, in 0.31 s and 1.35 s. Those attacks cut off a node that depends on being dialled, not a node that dials.
    - **[measured: Story 16.17]** (`testnet/results/story-16-17/eclipse_16_17-20261116T170519.json` and the files beside it, 2026-11-16, at `77690d05` with 13 uncommitted node files, eleven nodes on loopback). Against nine passive hostile peers, one honest reachable peer brought the victim to the honest tip in 8.1 to 8.2 s, and in 3.5 s with `force_sync_peers` naming it.
@@ -1731,7 +1732,7 @@ The record of what is built is the matrix an internal security record (not publi
    - **The alerts** of Story 20.25 (`no_outbound`, `range_concentrated`, `work_not_arriving`, `gate_held`) and of Story 16.20 (`stale`, `cannot_follow`) give a reason to look, not proof. None of them sees a total eclipse whose peers claim no more work than the node has ([`eclipse-runbook.md`](operations/eclipse-runbook.md) §4) [by test: `story_20_25_`].
    - **What the operator can do:**
      - compare tips with a node they trust;
-     - pin peers, or set `connect_only` (Story 20.16); a pinned peer whose serving budget is spent is still boxed for 240 s, which weighs most under `connect_only`, where the pinned peers are the only ones (DW-1770, item 5);
+     - pin peers, or set `connect_only` (Story 20.16); a pinned peer whose serving budget is spent is left alone for 30 s (240 s before DW-1770 was fixed; item 5);
      - resync from scratch. That took 70.1 s with `force_sync_peers` naming the honest peer [measured: Story 16.17's leg b, `testnet/results/story-16-17/eclipse_16_17-20261116T170010.json`].
    - **A hostile chain from genesis.** A node fed a hostile chain from genesis, longer than the rewind cap, cannot rewind to the honest chain without a human (item 9). In Story 16.17's leg b the victim stayed on such a chain for 180.9 s, reporting `healthy`, with no warning [measured, the same file; Story 20.25's alerts did not exist yet].
    - **How soon the alerts could speak [by reading].** `stale` needs 600 s (`ALERT_STALE_SECS`) and `work_not_arriving` needs a whole 1,200 s window (`ALERT_RATE_WINDOW_SECS`, `node/applications/agc_node/src/alerts.rs:42, :61`), so neither can speak within a minute. `range_concentrated` has no wait: it speaks at once when one range holds more than half of at least `ALERT_RANGE_MIN_OUTBOUND` outbound peers (`alerts.rs:217-221`), but it is never judged on loopback, where every peer has no range, and hostile peers spread over several ranges do not trip it. The pool admits at most 3 peers a range (item 2), so one range can hold more than half only while fewer than 6 outbound peers are connected, unless pinned peers or other connections this node dialled outside the pool share that range (`eclipse_view.rs`: `outbound` counts every dialled connection). `cannot_follow` could also speak at once, and in leg b the node never reported itself stuck.
@@ -1746,7 +1747,7 @@ The record of what is built is the matrix an internal security record (not publi
    **What changed since the AGC-09 report's sentence of 2026-11-27.** Its §5 said a node needs "at least one honest peer that it dialled itself, that it has already recorded as proven, and that is not displaced at a restart".
    - "Already recorded as proven" is no longer needed. A dialled peer is served after `DIALLED_PERIOD` whatever its class (Story 20.10), and proven now means a block applied (Story 20.5) [by test].
    - "Not displaced at a restart" is answered in code by the standing file and the anchors (Stories 20.14 and 20.15a) [by test], with two limits by reading: hostile proven peers can take the anchors (item 3), and a SIGKILL can lose renewed standing (item 6). The live restart run is owed (Story 20.23).
-   - "That it dialled itself" still holds. A node that only accepts connections is cut off by DW-1768 and DW-1769.
+   - "That it dialled itself" still holds. A node that only accepts connections is still cut off by DW-1768 and DW-1769 when the attacker has addresses in four networks.
 
 9. **A node that starts from genesis among enemies (DW-632).** The question goes to the room again: should a node starting from genesis require a minimum chain work, or read a checkpoint, before it follows a chain?
 
