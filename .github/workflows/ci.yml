@@ -40,6 +40,9 @@ jobs:
     outputs:
       jobs: ${{ steps.pick.outputs.jobs }}
       depth: ${{ steps.pick.outputs.depth }}   # quick or full; everything that is not `quick` is full
+      crates: ${{ steps.pick.outputs.crates }}   # the node's crates a quick run tests in `other crates and binaries`; empty means all
+      node_parts: ${{ steps.pick.outputs.node_parts }}       # the machines `node-crates` and `prover` need
+      prover_parts: ${{ steps.pick.outputs.prover_parts }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -80,6 +83,10 @@ jobs:
           echo "A $(echo "$plan" | jq -r .depth) run. Long jobs: $jobs" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "depth=$(echo "$plan" | jq -r .depth)" >> "$GITHUB_OUTPUT"
           echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
+          echo "$plan" | jq -r '"crates=\(.crates // "")"' >> "$GITHUB_OUTPUT"
+          # no list (a full run, an older ci_select.py on the target branch, or a job that is not needed) means every machine: a matrix may not be empty
+          echo "$plan" | jq -r 'def all_if_none(a): if (. // []) == [] then a else . end;
+            "node_parts=\(.node_parts | all_if_none(["other crates and binaries", "agc_node"]))", "prover_parts=\(.prover_parts | all_if_none(["circuits and wallet", "payments through a node"]))"' >> "$GITHUB_OUTPUT"
 
   phase1-math:
     name: reference arithmetic
@@ -319,7 +326,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ['other crates and binaries', 'agc_node']   # two machines at the same time; every test step names the one that runs it
+        part: ${{ fromJSON(needs.select.outputs.node_parts) }}   # two machines at the same time; every test step names the one that runs it
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
@@ -401,7 +408,12 @@ jobs:
         # (`node/Cargo.toml`'s `exclude`, with its comment: Epic 3 replaces the wallet), so nothing needs excluding here.
         # tari_core's own lib tests are in the `node` job.
         # agc_node's tests are the next step, on the other machine.
-        run: cargo test --locked --release --workspace --exclude tari_core --exclude agc_node --lib --no-fail-fast -- --test-threads=1
+        # A quick run tests the crates the change can affect (toolchain/ci_select.py, `affected`).
+        env:
+          CRATES: ${{ needs.select.outputs.crates }}
+        run: |
+          read -ra crates <<< "${CRATES:---workspace --exclude tari_core --exclude agc_node}"
+          cargo test --locked --release "${crates[@]}" --lib --no-fail-fast -- --test-threads=1
       - name: cargo test agc_node, all of it (once - before D-838 its library tests ran twice)
         if: matrix.part == 'agc_node'
         working-directory: node
@@ -415,7 +427,7 @@ jobs:
             --weights ../testnet/results/test-speed/agc_node-timings.json
           cargo test --locked --release -p agc_node --bins --test '*' --no-fail-fast -- --test-threads=1
       - name: The comms and DHT integration tests (Story 20.6, the AGC-09 report's package T-5)
-        if: matrix.part == 'other crates and binaries'
+        if: matrix.part == 'other crates and binaries' && (needs.select.outputs.depth != 'quick' || needs.select.outputs.crates == '' || contains(needs.select.outputs.crates, '-p tari_comms'))
         timeout-minutes: 60
         working-directory: node
         # The step above runs library tests only (`--lib`), so the integration tests of the two crates the peer layer lives in ran in no job.
@@ -804,7 +816,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ['circuits and wallet', 'payments through a node']   # two machines at the same time; every test step names the one that runs it
+        part: ${{ fromJSON(needs.select.outputs.prover_parts) }}   # two machines at the same time; every test step names the one that runs it
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:

@@ -5,16 +5,18 @@
     python3 toolchain/ci_select.py --base <commit> --plan                         # prints {"depth": "quick" or "full", "jobs": [...]}
 
 A pull request is QUICK unless it touches a consensus path (toolchain/consensus_paths.txt), the circuits or the crates they share, a dependency, or
-these tools. A quick run leaves out the jobs of QUICK_LEAVES_OUT and the tests recorded as slow (test_shards.py --skip-over). The full run of every
-night runs all of them on main, and the `full-ci` label asks for a full run at once.
+these tools. A quick run follows the code itself (`affected`): the crates a change touches, the crates that use them, and the crates whose tests read a
+changed file. It leaves out the jobs of QUICK_LEAVES_OUT and the tests recorded as slow (test_shards.py --skip-over). The full run of every night runs
+all of them on main, and the `full-ci` label asks for a full run at once.
 
-The quick jobs always run and are not listed here. The rules err towards running too much:
+The quick jobs always run and are not listed here. The RULES, for the full runs, err towards running too much:
 - a path no rule names runs EVERY long job;
 - with --main (a push to main) the answer is all or nothing: a change that needs one long job runs them all;
 - if anything goes wrong, the caller runs every job.
 `toolchain/test_ci_select.py` reads the sources and fails when a test reads a file whose rule leaves that test's job out.
 """
-import argparse, json, subprocess, sys
+import argparse, functools, json, posixpath, re, subprocess, sys, tomllib
+from pathlib import Path
 
 NODE = ("node", "node-crates", "node-features")   # one set of tests, run as three jobs at once
 LONG = ("genesis", *NODE, "wallet", "prover", "verifier", "fuzz-replay", "difficulty-lab")
@@ -52,15 +54,19 @@ RULES = [
                           "SUPPORT.md", "AGENTS.md", "CLAUDE.md", "LICENSE", "NOTICE", "Makefile", ".editorconfig", ".gitignore", ".gitleaks.toml", ".pre-commit-config.yaml")),
 ]
 
-# Left to the full run: the LocalNet-only builds, the difficulty rule, the 2,500 proofs, and `wallet`, whose tests are all in the whole suite `prover` runs.
-QUICK_LEAVES_OUT = ("node-features", "difficulty-lab", "verifier", "wallet")
-# In a quick run of a change to documents only, this job stands in for `prover` and `wallet`: it runs the wallet tests that read a document.
-# test_ci_select.py fails when one of them is not named in the job.
+# Left to the full run of the night: the LocalNet-only builds, the difficulty rule, the 2,500 proofs, the genesis build (what can move the genesis is a
+# consensus path, and gets a full run), and `wallet`, whose tests are all in the whole suite `prover` runs.
+QUICK_LEAVES_OUT = ("genesis", "node-features", "difficulty-lab", "verifier", "wallet")
+NODE_PARTS, PROVER_PARTS = ("other crates and binaries", "agc_node"), ("circuits and wallet", "payments through a node")   # the machines of node-crates and prover
+# Runs the wallet tests that read a document, when nothing else of the wallet is affected. test_ci_select.py fails when one of them is not named in the job.
 TEXTS_ONLY = "wallet-texts"
+CORE, APP, WALLET, FUZZ = "node/base_layer/core", "node/applications/agc_node", "wallet", "fuzz"
+# A change to these cannot change what a payment is. The night runs the payment tests against them.
+NETWORK = {"node/comms/core", "node/comms/dht", "node/comms/rpc_macros", "node/base_layer/p2p", "node/infrastructure/libtor", "node/applications/minotari_peer_sync"}
 # Besides the consensus paths, a change here gets the full run.
 FULL = ("circuits/", "plonk-verifier/", "poseidon2/", "constants/", "reference/phase1-math/", "genesis/", "Resources/", "Public_keys/",
         "node/base_layer/core/src/agc_service/junk_defence.rs", ".github/workflows/ci.yml", ".gitattributes",
-        "toolchain/ci_select.py", "toolchain/test_ci_select.py", "toolchain/test_shards.py", "toolchain/test_test_shards.py", "toolchain/consensus_paths.txt")
+        "toolchain/pins.env", "toolchain/check.sh", "toolchain/ci_select.py", "toolchain/test_ci_select.py", "toolchain/test_shards.py", "toolchain/test_test_shards.py", "toolchain/consensus_paths.txt")
 
 
 def rule_for(path):
@@ -76,13 +82,99 @@ def needs_full(path, consensus):
             or name in MANIFESTS or "/.cargo/" in path or name.endswith(KEY_LIKE) or name.startswith("agc_prover"))
 
 
+class Code:
+    """The crates of the tree, which crate uses which, and which source file reads which file."""
+    NAMED = re.compile(r"(?<![A-Za-z0-9_-])((?:docs|bench|testnet|toolchain|genesis|Resources|Public_keys|fuzz|circuits|reference|constants|poseidon2|plonk-verifier|wallet|node|proposals|archive)/[A-Za-z0-9_./-]*[A-Za-z0-9_-])")
+    INCLUDED = re.compile(r'include_(?:str|bytes)!\(\s*"([^"]+)"')
+    A_READ = re.compile(r"include_(str|bytes)|read|open|join")
+
+    def __init__(self):
+        self.files = [f for f in subprocess.run(["git", "ls-files", "-z"], check=True, capture_output=True, text=True).stdout.split("\0") if f]
+        self.crates, uses = {}, {}   # folder: package name; folder: the folders it depends on, for its tests and its build too
+        workspace = tomllib.loads(Path("node/Cargo.toml").read_text())["workspace"]; shared = workspace["dependencies"]
+        for f in self.files:
+            if not f.endswith("Cargo.toml") or not f.startswith(("node/", "wallet/", "fuzz/", "constants/", "poseidon2/", "plonk-verifier/", "reference/")): continue
+            toml, here = tomllib.loads(Path(f).read_text()), posixpath.dirname(f)
+            if "package" not in toml: continue
+            self.crates[here], uses[here] = toml["package"]["name"], set()
+            for t in (toml, *toml.get("target", {}).values()):
+                for kind in ("dependencies", "dev-dependencies", "build-dependencies"):
+                    for name, d in t.get(kind, {}).items():
+                        if isinstance(d, dict) and d.get("workspace"): d, base = shared[name], "node"
+                        else: base = here
+                        if isinstance(d, dict) and "path" in d: uses[here].add(posixpath.normpath(posixpath.join(base, d["path"])))
+        self.users = {c: {u for u, on in uses.items() if c in on} for c in self.crates}
+        self.node, todo = set(), ["node/" + m for m in workspace["members"]]   # as cargo has it: the members, and the crates of node/ they use
+        while todo:
+            c = todo.pop()
+            if c in self.crates and c.startswith("node/") and c not in self.node: self.node.add(c); todo += uses[c]
+
+    def crate_of(self, path):
+        return max((c for c in self.crates if path.startswith(c + "/")), key=len, default=None)
+
+    def with_users(self, crate):
+        seen, todo = set(), [crate]
+        while todo:
+            c = todo.pop()
+            if c not in seen: seen.add(c); todo += self.users[c]
+        return seen
+
+    @functools.cached_property
+    def reads(self):
+        """(source file, a file or folder it reads). A document counts only on a line that reads: many messages name one."""
+        out = set()
+        for src in self.files:
+            if not src.endswith((".rs", ".py", ".sh")) or self.crate_of(src) is None or "/benches/" in src or src.endswith(("/old_stack_guard.rs", "/no_node_dependency.rs")): continue
+            for line in Path(src).read_text(errors="replace").splitlines():
+                if "/" not in line or line.lstrip().startswith(("//", "#!", "# ", "*")): continue
+                named = {posixpath.normpath(posixpath.join(posixpath.dirname(src), n)) for n in self.INCLUDED.findall(line)}
+                named |= {n for n in self.NAMED.findall(line.split(" // ")[0]) if not n.startswith("docs/") or self.A_READ.search(line)}
+                out |= {(src, n) for n in named}
+        return out
+
+    def readers(self, path):
+        return {src for src, n in self.reads if path == n or path.startswith(n + "/")}
+
+
+code_of_the_tree = functools.cache(Code)
+
+
+def only_its_own_tests(path):
+    """A file no other crate can see: a test, an example, a page."""
+    return "/tests/" in path or "/examples/" in path or path.endswith((".md", "/tests.rs", "/test.rs", "_tests.rs", "_test.rs"))
+
+
+def affected(paths):
+    """The quick run of a change: the tests of the crates it touches, of the crates that use them, and of the crates with a source file that reads a
+    changed file. The jobs of the workflow that name a changed file run too."""
+    code = code_of_the_tree()
+    run, changed, reads_a_page, sources = set(), set(), set(), set(paths)
+    for p in paths:
+        crate = code.crate_of(p)
+        if crate and only_its_own_tests(p): run.add(crate)
+        elif crate: changed.add(crate); run |= code.with_users(crate)
+        elif p.startswith("node/") and not p.endswith(".md"): changed |= code.node; run |= set().union(*map(code.with_users, code.node))   # the workspace's own files
+        (reads_a_page if p.startswith("docs/") else run).update(code.crate_of(s) for s in code.readers(p))
+        sources |= code.readers(p)
+    texts = WALLET in reads_a_page and WALLET not in run
+    run |= reads_a_page - {WALLET}
+    others = sorted(code.crates[c] for c in run & code.node - {CORE, APP})
+    pays = any(APP in code.with_users(c) for c in changed - NETWORK) or any("payment_e2e" in s for s in sources)
+    out = {"depth": "quick", "node_parts": [part for part, yes in zip(NODE_PARTS, (others, APP in run)) if yes],
+           "prover_parts": [part for part, yes in zip(PROVER_PARTS, (WALLET in run, pays)) if yes], "crates": " ".join(f"-p {c}" for c in others)}
+    workflow = Path(".github/workflows/ci.yml").read_text() + "\n  end:\n"
+    named = {j for j in LONG if any(p in re.search(rf"\n  {j}:\n(.*?)\n  [a-z0-9-]+:\n", workflow, re.S).group(1) for p in paths)}
+    if "node-crates" in named: out["node_parts"], out["crates"] = list(NODE_PARTS), ""
+    if "prover" in named: out["prover_parts"] = list(PROVER_PARTS)
+    jobs = {"node": CORE in run, "node-crates": out["node_parts"], "prover": out["prover_parts"], "fuzz-replay": FUZZ in run}
+    out["jobs"] = [j for j in LONG if (jobs.get(j) or j in named) and j not in QUICK_LEAVES_OUT] + [TEXTS_ONLY] * texts
+    return out
+
+
 def plan(paths, consensus):
     if not consensus.strip() or any(needs_full(p, consensus) for p in paths):
         return {"depth": "full", "jobs": select(paths)}
-    jobs = select(paths)
-    if all(p.startswith("docs/") or not jobs_for(p) for p in paths):
-        return {"depth": "quick", "jobs": [j for j in jobs if j not in (*QUICK_LEAVES_OUT, "prover")] + [TEXTS_ONLY] * ("wallet" in jobs)}
-    return {"depth": "quick", "jobs": [j for j in jobs if j not in QUICK_LEAVES_OUT]}
+    return affected(paths)
 
 
 def jobs_for(path):
