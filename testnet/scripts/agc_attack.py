@@ -837,15 +837,23 @@ def from_genesis_case(a, net, lv, v, h, hostile, consts, frozen) -> dict:
     t0 = time.monotonic()
     dial(net, v, [h])
     stuck = None
+    said = {"log_warning_after_s": r"parts from ours deeper|THIS NODE CANNOT FOLLOW THE HEAVIEST CHAIN", "alert_after_s": r"AGC_ALERT raise (other_history|cannot_follow)"}
+    rec.update({k: None for k in said})
     deadline = time.monotonic() + a.stuck_timeout
     while time.monotonic() < deadline:
         t = lv.agc_tip(net, v)
+        if any(rec[k] is None for k in said):
+            so_far = log_since(net, v, log0)
+            for k, pattern in said.items():
+                if rec[k] is None and log_lines(so_far, pattern, 1):
+                    rec[k] = round(time.monotonic() - t0, 1)
         if t and t["health"].startswith(STUCK_PREFIX):
             stuck = {"seconds": round(time.monotonic() - t0, 1), "health": t["health"], "tip": t["hash"], "height": t["height"]}
             break
         time.sleep(1)
     at_end = lv.agc_tip(net, v)
     text = log_since(net, v, log0)
+    rec["alert_text"] = log_lines(text, r"AGC_ALERT", 10)
     rec["observed_s"] = round(time.monotonic() - t0, 1)
     rec["stuck"] = stuck
     rec["health_at_end"] = (at_end or {}).get("health")

@@ -14,6 +14,7 @@ Pinned versions, repository checks and git hooks. Measurements, verification key
 | `audit_trees.txt` | Which dependency trees the advisory check covers |
 | `check_assurance_inputs.sh` | Fails early when the mutation suites lack an input |
 | `test_shards.py` | Runs one crate's tests in several processes, and with `--machine 2/3` on several machines. Every test runs exactly once |
+| `update_timings.py` | Brings `testnet/results/test-speed/*-timings.json` up to date from the log of a full run. Those times decide what a quick run leaves out and how tests are spread over machines |
 | `trace_ignition.sh` | Compares the pinned setup file with its published source |
 
 ## Changing a pin

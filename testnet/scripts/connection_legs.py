@@ -345,13 +345,7 @@ def setup(chain: int, pin_newcomer: bool = False) -> tuple[dict, dict, list[dict
     fresh = [fresh_identity(n) for n in rec["node"][1:4]]
     M.log_the_status_line(victim)
     extra = ["-p", f'base_node.pinned_peers=["{named(fresh[0])}"]'] if pin_newcomer else []
-    AN.rm_container(victim["name"])
-    AN.run_node_container(victim, AN.node_args(victim, honest) + extra)
-    end = time.monotonic() + M.CFG["setup_wait_s"]
-    while not (AN.http_tip(victim["v4"]) and M.outbound_to(victim, honest)):
-        if time.monotonic() > end:
-            raise AN.Fail("the recreated victim did not dial its honest peer")
-        time.sleep(1)
+    tries = M.recreate_until_it_dials(victim, honest, extra)
     took = None
     if pin_newcomer:
         end = time.monotonic() + 30
@@ -363,7 +357,7 @@ def setup(chain: int, pin_newcomer: bool = False) -> tuple[dict, dict, list[dict
                 time.sleep(1)
     return victim, honest, fresh, {"containers_brought_up": M.CFG["nodes"], "nodes_running_in_the_leg": "the victim and one honest peer, plus a newcomer when one is measured",
                                    "chain_height": chain, "victim_pins": fresh[0]["name"] if pin_newcomer else None,
-                                   "pin_took_effect": took, "victim_dialled_the_honest_peer": True}
+                                   "pin_took_effect": took, "victim_dialled_the_honest_peer": True, "tries_until_it_dialled": tries}
 
 
 class InboundPeak:

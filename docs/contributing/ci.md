@@ -13,7 +13,9 @@ Anyone can open a pull request here, so CI treats every one as untrusted code.
 | Every night, on `main` | A full run of every long job that the changes since the last passing night can affect, and the dependency advisories |
 | Started by hand by a maintainer | Everything, plus the mutation suites, the fuzzers and the freeze gate |
 
-**Quick and full.** Both run only the long jobs the change can affect. A quick run also leaves out the tests recorded as slow, the LocalNet-only builds, the difficulty rule and the 2,500 proofs. In the node's core, 91 of 1,816 tests take 93% of the time, so a quick run still runs 95% of them. A change gets a full run when it touches a path in `toolchain/consensus_paths.txt`, the circuits or the crates they share, a dependency, or the CI rules themselves. Nothing is dropped: the night runs it all on `main`. **A red night comes first:** fix it before other work is merged, and never tag a release or a freeze on a commit without a full green run (start one by hand).
+**Quick and full.** Both run only the long jobs the change can affect. A quick run also leaves out the tests recorded as slow, the LocalNet-only builds, the difficulty rule and the 2,500 proofs. In the node's core, 126 of 2,083 tests take 92% of the time, so a quick run still runs 94% of them. A change gets a full run when it touches a path in `toolchain/consensus_paths.txt`, the circuits or the crates they share, a dependency, or the CI rules themselves. Nothing is dropped: the night runs it all on `main`. **A red night comes first:** fix it before other work is merged, and never tag a release or a freeze on a commit without a full green run (start one by hand).
+
+A change to documents only (`docs/` and the pages at the top of the repository) runs the tests that read the changed documents, and nothing else.
 
 To get a full run on any pull request, add the `full-ci` label. Do that when you change one of the slow tests, or the code it is about.
 
@@ -53,3 +55,13 @@ The machines are free for a public repository, on [GitHub's terms](https://docs.
 - Give every job a `timeout-minutes`.
 - Name the runner image (`ubuntu-24.04`), never `ubuntu-latest`, which changes without notice.
 - Pass text that a contributor controls, such as a title or a branch name, through `env:`. Never put it directly in a `run:` script.
+
+## Keep the test times up to date
+
+A quick run leaves out the tests that `testnet/results/test-speed/` records as slow, and a full run uses the same times to share the tests between machines. When a run prints `SLOWER THAN RECORDED`, download the logs of the last nightly run's `node` jobs and run:
+
+```sh
+python3 toolchain/update_timings.py testnet/results/test-speed/tari_core-timings.json <log> <log> <log>
+```
+
+Commit the changed file. It never changes what a full run runs.
