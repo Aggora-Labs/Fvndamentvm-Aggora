@@ -809,16 +809,26 @@ async fn story_20_1_a_day_of_fresh_identities_from_one_source_stays_at_the_range
     // The source was a real candidate all day, and the honest peers kept the rest of the pool
     assert_eq!(max_attacker_slots, cap);
     answer_pool_dials(&mut dht, &HashSet::new(), &mut connections).await;
-    dht.refresh_random_pool().await.unwrap();
-    answer_pool_dials(&mut dht, &HashSet::new(), &mut connections).await;
-    let honest_connected = dht
-        .connection_handles
-        .iter()
-        .filter(|c| !attacker.contains(c.peer_node_id()))
-        .count();
+    // One fill samples a table of 1,440 attacker rows and 24 honest ones at random, so now and then it finds no honest peer; the pool then stays one
+    // short and the next tick tries again (`MAX_GROUP_FETCH_ROUNDS`). One look read 8 of 9 in about 1 run of 40.
+    const REFILL_TICKS: usize = 5;
+    let mut honest_connected = 0;
+    for _ in 0..REFILL_TICKS {
+        dht.refresh_random_pool().await.unwrap();
+        answer_pool_dials(&mut dht, &HashSet::new(), &mut connections).await;
+        honest_connected = dht
+            .connection_handles
+            .iter()
+            .filter(|c| !attacker.contains(c.peer_node_id()))
+            .count();
+        if honest_connected >= pool_size - cap {
+            break;
+        }
+        let_time_pass(&mut dht, tick);
+    }
     assert!(
         honest_connected >= pool_size - cap,
-        "only {honest_connected} honest peers are connected"
+        "only {honest_connected} honest peers are connected after {REFILL_TICKS} ticks"
     );
 }
 
