@@ -18,7 +18,7 @@ AGC runs on its own proof-of-work chain, merge-mined with Monero. A coin that is
 | **Private payments** | Sender, receiver and amount are hidden by a zero-knowledge proof (PLONK on gnark). A repeat payment is 751 bytes; every node verifies every proof. The city, the decay owed and the fee are public. |
 | **City funding** | Each roster city also receives a yearly deposit, fixed at genesis. A city holds no coins: it has public counters, and coins are minted when it pays for work. |
 | **No operator** | No bridge, no oracle, no third party that sees or re-proves a payment. Every cost is paid in AGC. |
-| **Stated plainly** | There is no premine. There *is* a Foundation, which works between the cities as the United Nations works between countries: propagation of AGC, financial help and crisis management. It receives 3,000,000 newly minted AGC a year. It is meant to be directed by many people; at launch the founder holds its one key. See [section 5.4 of the white paper](docs/whitepaper.md#54-mechanism-4-the-foundation) and the rules in [`docs/mechanisms.md`](docs/mechanisms.md) §6. |
+| **Stated plainly** | There is no premine. There *is* a Foundation, which works between the cities as the United Nations works between countries: propagation of AGC, financial help and crisis management. It receives 3,000,000 newly minted AGC a year. It is meant to be directed by many people; at launch the founder holds its one key. See section 4.4 of the [white paper](docs/AggoraCoin-whitepaper.pdf) and the rules in [`docs/mechanisms.md`](docs/mechanisms.md) §6. |
 
 Constants are quoted here for orientation. They are defined only in [`docs/mechanisms.md`](docs/mechanisms.md) §2.
 
@@ -30,7 +30,7 @@ Constants are quoted here for orientation. They are defined only in [`docs/mecha
 | Build it and run a local network | [`docs/getting-started.md`](docs/getting-started.md) |
 | Contribute | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 | Read the specification | [`docs/mechanisms.md`](docs/mechanisms.md) (normative), [`docs/design.md`](docs/design.md) (authority for everything else) |
-| Read the white paper | [`docs/whitepaper.md`](docs/whitepaper.md) |
+| Read the white paper | [`docs/AggoraCoin-whitepaper.pdf`](docs/AggoraCoin-whitepaper.pdf) (23 pages) |
 | Suggest a protocol change | [`proposals/`](proposals/README.md) |
 | See what was tried and rejected | [`archive/`](archive/README.md) |
 | Report a vulnerability | [`SECURITY.md`](SECURITY.md) (privately, please) |
