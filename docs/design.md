@@ -1721,9 +1721,9 @@ The record of what is built is the matrix an internal security record (not publi
      - The five gate legs ran on loopback only, where every address limit is exempt (DW-1753).
      - Gate chaining was not run with churn (DW-1752).
    - **[measured: Story 20.22b]** (`testnet/results/story-20-22/connection-legs.md`, 2026-12-07, at `6ca3eb03` plus uncommitted scripts and one test module; not a ten-node run). Three legs pass and three read red against the node:
-     - Slow handshakes held from 30 addresses kept an honest newcomer from syncing within 200 s (DW-1768).
-     - 16 addresses held all 500 inbound places and kept every other inbound peer out (DW-1769).
-     - An honest server that answered "retry later" was boxed for 240 s, even as the only pinned peer (DW-1770).
+     - Slow handshakes held from 30 addresses kept an honest newcomer from syncing within 200 s (DW-1768). Since then one address network holds at most a quarter of the handshake slots, so this takes four networks [by test: `dw_1768_`]; the run is not repeated yet.
+     - 16 addresses held all 500 inbound places and kept every other inbound peer out (DW-1769). One address network now holds at most a quarter of the places, so this takes four networks as well [by test: `dw_1769_`]; the run is not repeated yet.
+     - An honest server that answered "retry later" was boxed for 240 s, even as the only pinned peer (DW-1770). The box is now 30 s (item 5).
 
      In the first two legs, the node that had dialled its honest peer still got the honest block, in 0.31 s and 1.35 s. Those attacks cut off a node that depends on being dialled, not a node that dials.
    - **[measured: Story 16.17]** (`testnet/results/story-16-17/eclipse_16_17-20261116T170519.json` and the files beside it, 2026-11-16, at `77690d05` with 13 uncommitted node files, eleven nodes on loopback). Against nine passive hostile peers, one honest reachable peer brought the victim to the honest tip in 8.1 to 8.2 s, and in 3.5 s with `force_sync_peers` naming it.
@@ -1747,7 +1747,7 @@ The record of what is built is the matrix an internal security record (not publi
    **What changed since the AGC-09 report's sentence of 2026-11-27.** Its §5 said a node needs "at least one honest peer that it dialled itself, that it has already recorded as proven, and that is not displaced at a restart".
    - "Already recorded as proven" is no longer needed. A dialled peer is served after `DIALLED_PERIOD` whatever its class (Story 20.10), and proven now means a block applied (Story 20.5) [by test].
    - "Not displaced at a restart" is answered in code by the standing file and the anchors (Stories 20.14 and 20.15a) [by test], with two limits by reading: hostile proven peers can take the anchors (item 3), and a SIGKILL can lose renewed standing (item 6). The live restart run is owed (Story 20.23).
-   - "That it dialled itself" still holds. A node that only accepts connections is cut off by DW-1768 and DW-1769.
+   - "That it dialled itself" still holds. A node that only accepts connections is still cut off by DW-1768 and DW-1769 when the attacker has addresses in four networks.
 
 9. **A node that starts from genesis among enemies (DW-632).** The question goes to the room again: should a node starting from genesis require a minimum chain work, or read a checkpoint, before it follows a chain?
 
