@@ -13,7 +13,7 @@ Pinned versions, repository checks and git hooks. Measurements, verification key
 | `check_ci_pins.py` | Checks that every GitHub Action is pinned by commit hash |
 | `audit_trees.txt` | Which dependency trees the advisory check covers |
 | `check_assurance_inputs.sh` | Fails early when the mutation suites lack an input |
-| `test_shards.py` | Runs one crate's tests in several processes |
+| `test_shards.py` | Runs one crate's tests in several processes, and with `--machine 2/3` on several machines. Every test runs exactly once |
 | `trace_ignition.sh` | Compares the pinned setup file with its published source |
 
 ## Changing a pin
