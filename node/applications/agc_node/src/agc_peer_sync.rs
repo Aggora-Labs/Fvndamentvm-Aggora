@@ -577,6 +577,20 @@ enum End {
     Ceiling,
 }
 
+/// DW-1770: how long a peer that answered "retry later" is left alone. Its serving budget comes back within seconds to a minute; the short ban period (240 s) kept a node
+/// from its only pinned peer long after that peer could serve it again.
+const BUSY_BOX: Duration = Duration::from_secs(30);
+
+/// DW-1770: the most a sync may have taken for its "retry later" to count as an answer. A peer that held the gate first and then said it was boxed as before.
+const BUSY_ANSWER_LIMIT: Duration = Duration::from_secs(5);
+
+/// DW-1770: how long a peer whose sync ended with no verified work is boxed: [`BUSY_BOX`] when it said so quickly, else `short`. The words are the peer's own, so all a
+/// liar gains is to be asked again, one short round trip every 30 s.
+fn no_work_period(end: &End, took: Duration, short: Duration) -> Duration {
+    let busy = matches!(end, End::Done(Err(AgcSyncError::Transport(words))) if words.contains("retry later"));
+    if busy && took <= BUSY_ANSWER_LIMIT { short.min(BUSY_BOX) } else { short }
+}
+
 /// How an exit that is no verdict of its own is held to the claim.
 #[derive(Clone, Copy)]
 enum Unjudged {
@@ -597,6 +611,7 @@ async fn judge_exit(
     peer: &NodeId,
     end: &End,
     verified: u64,
+    took: Duration,
     synchronizer: &AgcSynchronizer,
     owed: &OwedClaim,
     bans: Option<&BanPolicy>,
@@ -619,7 +634,7 @@ async fn judge_exit(
         debug!(target: LOG_TARGET, "peer {peer}: its sync ended with no verified work, and its claim is met or could not be checked: the peer is not penalised");
         return;
     }
-    let period = bans.map_or(DEFAULT_SHORT_BAN_PERIOD, |b| b.period(BanTerm::Short));
+    let period = no_work_period(end, took, bans.map_or(DEFAULT_SHORT_BAN_PERIOD, |b| b.period(BanTerm::Short)));
     let now = time::Instant::now();
     lease.shared.boxed.insert(peer.as_bytes(), now + period, now);
     crate::drop_counters::note(
@@ -761,6 +776,9 @@ pub(crate) async fn sync_and_report(
             if outcome.blocks_applied > 0 {
                 crate::alerts::global().note_served();
             }
+            if outcome.cannot_follow {
+                crate::alerts::global().note_other_history();
+            }
             report(peer, outcome)
         },
         End::Done(Err(e)) => {
@@ -797,7 +815,7 @@ pub(crate) async fn sync_and_report(
             );
         },
     }
-    judge_exit(peer, &end, verified, synchronizer, &owed, bans, lease).await;
+    judge_exit(peer, &end, verified, sync_started.elapsed(), synchronizer, &owed, bans, lease).await;
     // Story 20.13 (E10): a boxed peer is released on proof: verified work (headers that passed the header gate, or a block) in a sync that this sync did not cut and that
     // was not judged a fault. `verified` is the progress counter only (arrived, unverified headers are in the lanes and never in it), so there is nothing to settle.
     // `judge_exit` never boxes a peer with verified work, and the cuts that box it before (`NoWork`, `Dripping`) are excluded here: this sync's own box is never undone.
@@ -881,6 +899,20 @@ fn report_error(peer: &NodeId, e: &AgcSyncError, bans: Option<&BanPolicy>) {
 
 #[cfg(test)]
 mod tests {
+    /// DW-1770: a quick "retry later" costs a peer 30 s, not the short ban period. A stall before it, any other lost link and the ceiling cost what they did.
+    #[test]
+    fn dw_1770_a_busy_peer_is_asked_again_after_thirty_seconds() {
+        let short = Duration::from_secs(240);
+        let busy = || End::Done(Err(AgcSyncError::Transport("Request failed: this node's serving budget is spent; retry later".into())));
+        assert_eq!(no_work_period(&busy(), Duration::from_secs(1), short), BUSY_BOX);
+        assert_eq!(no_work_period(&busy(), BUSY_ANSWER_LIMIT + Duration::from_millis(1), short), short);
+        assert_eq!(no_work_period(&End::Done(Err(AgcSyncError::Transport("the stream closed".into()))), Duration::ZERO, short), short);
+        assert_eq!(no_work_period(&End::Done(Err(AgcSyncError::PeerFault("retry later".into()))), Duration::ZERO, short), short);
+        assert_eq!(no_work_period(&End::Ceiling, Duration::ZERO, short), short);
+        let set_shorter = Duration::from_secs(5);
+        assert_eq!(no_work_period(&busy(), Duration::ZERO, set_shorter), set_shorter, "never longer than the period the node is set to");
+    }
+
     #[test]
     fn story_20_13_a_box_is_released_only_by_verified_work_this_sync_did_not_cut_or_fault() {
         let ok = AgcSyncError::PrunedBelow(5);
