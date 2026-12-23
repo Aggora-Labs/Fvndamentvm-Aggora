@@ -541,6 +541,29 @@ fn a_wallet_that_counts_the_networks_first_leaf_scans_to_the_nodes_root_and_prov
     assert!(sync(&mut bare.store, &bare.key, &mut src, &mut bare.h).is_err(), "a tree that does not start with the network's leaf is refused, not accepted");
 }
 
+/// A scan before the first block is mined succeeds on the wallet's own network, finds nothing and leaves the wallet ready for block 1; a chain that starts with
+/// another network's leaf is still refused.
+#[test]
+fn a_scan_before_the_first_block_agrees_with_the_genesis_root_and_another_networks_is_refused() {
+    use agc_constants::{agc_network_leaf, Network};
+    let mut w = wallet("before-block-1");
+    let pk = w.keys.address().pk;
+    let own = Some(agc_network_leaf(Network::LocalNet));
+    let mut node = Node::new(&mut w.h, Chain { genesis: own, ..Default::default() });
+    for _ in 0..2 {
+        let r = sync(&mut w.store, &w.key, &mut node, &mut w.h).expect("an empty chain is not a mismatch");
+        assert_eq!((r.blocks_scanned, w.store.last_scanned_height()), (0, 0));
+    }
+    node.root = Chain { genesis: Some(agc_network_leaf(Network::TestNet)), ..Default::default() }.root(&mut w.h);
+    let e = sync(&mut w.store, &w.key, &mut node, &mut w.h).expect_err("another network's first leaf");
+    assert!(matches!(e.error, ScanError::TreeMismatch { height: 0, .. }), "{:?}", e.error);
+    let mut chain = Chain { genesis: own, ..Default::default() };
+    chain.push(&mut w.h, &pk, 2, &[0], 0);
+    let mut node = Node::new(&mut w.h, chain);
+    sync(&mut w.store, &w.key, &mut node, &mut w.h).expect("block 1 after an empty scan");
+    assert_eq!((w.store.notes().unwrap().len(), w.store.tree_root(&mut w.h).unwrap()), (1, Some(node.root)));
+}
+
 /// Story 16.38: `rollback_to(0)` drops the tree (nothing above the genesis is kept), and the next scan from a source that HAS a first leaf re-seeds it: block 1's `first_index`
 /// check (1, not 0) passes, the root agrees with the node's and every note is found again. A rollback to a height above the genesis keeps the leaf.
 #[test]

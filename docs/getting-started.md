@@ -50,6 +50,7 @@ You need `tmux`, `jq`, `curl` and about 5 GB of free RAM for ten nodes; three no
 testnet/scripts/fetch_monerod.sh               # download monerod and check it against its pin
 testnet/scripts/up.sh --nodes 3 --build        # build and start three nodes
 testnet/scripts/status.sh                      # tips and peers
+node/target/release/agc_miner --grpc http://127.0.0.1:28111 --blocks 5   # mine five blocks on node 0
 testnet/scripts/down.sh                        # stop everything
 ```
 
