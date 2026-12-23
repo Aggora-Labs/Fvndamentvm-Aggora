@@ -238,7 +238,7 @@ mod tests {
         let r = confirm_payment(&pay, &says(Inclusion::NotYet, EvidenceState::NotOffered), &mut store, 1);
         assert_eq!((r.outcome, r.verdict), (Outcome::NotIncluded, "not_yet"));
         assert_ne!(r.outcome.code(), 0, "a payment the chain does not hold is never a success");
-        assert!(r.why.contains("depth 1"), "the reason names the depth: {}", r.why);
+        assert!(r.why.contains("1 blocks deep"), "the reason names the depth: {}", r.why);
         assert!(store.spent_nullifiers().is_empty(), "nothing recorded: the note is still spendable");
         assert!(pay.exists(), "the payment file stays");
     }

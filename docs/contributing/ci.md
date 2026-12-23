@@ -7,7 +7,7 @@ Anyone can open a pull request here, so CI treats every one as untrusted code.
 | Event | What runs |
 |---|---|
 | Pull request from a fork | The quick checks: documents, action pins, reference arithmetic, constants, roster, dependency advisories and commit rulings |
-| The same, with the `full-ci` label | Everything: also genesis, node, wallet, prover, fuzz corpus replay and the difficulty rule |
+| The same, with the `full-ci` label | Everything: also genesis, node, wallet, prover, payment verifier, fuzz corpus replay and the difficulty rule |
 | Pull request from a branch of this repository | Everything |
 | Push to `main` | Everything |
 | Every day | Dependency advisories |

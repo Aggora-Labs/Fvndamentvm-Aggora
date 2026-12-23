@@ -403,16 +403,6 @@ jobs:
           tar -xzf "$tmp/go.tgz" -C "$tmp"
           mv "$tmp/go" "$HOME/toolchains/go"
           echo "$HOME/toolchains/go/bin" >> "$GITHUB_PATH"
-      - name: Fetch the crates of the node and the wallet
-        # The next step reads both dependency trees with `cargo tree --offline` (plonk-verifier/tests/story_18_21_doors.rs).
-        run: cargo fetch --locked --manifest-path node/Cargo.toml && cargo fetch --locked --manifest-path wallet/Cargo.toml
-      - name: PLONK verifier differential from the committed corpus (Story 14.5, 14.8, DW-808)
-        # plonk-verifier/ is a standalone crate (its own [workspace]). Its corpus (gnark's verdicts, the real payments, the committed public keys) is checked in, so that
-        # half needs neither Go nor the SRS: every honest proof verifies, every flip is refused, and the two forgery tests (DW-812) kill their mutants.
-        # Story 24.7a (the cutover): the two shapes (10 and 13 public inputs) are tried on real proofs under the real keys, which are in the committed corpora
-        # (corpus/, corpus2/: made by the oracle with the pinned Ignition keys); no Go, no SRS and no environment variable is needed.
-        working-directory: plonk-verifier
-        run: cargo test --locked --release --offline
       - name: toolchain/check.sh
         # AGC_SKIP_PLONK=1: the Go/gnark/G2 lines of Story 14.4 need Go at ~/toolchains/go (installed above since Story 24.7c) and the BN254 G2
         # setup file, which this runner does not have. check.sh prints that they were skipped; the PLONK side is checked where those exist (circuits/plonk/check.sh).
@@ -688,6 +678,70 @@ jobs:
             --skip story_21_15_e_a_damaged_block_never_tells_the_winner_it_lost \
             --skip story_21_15_the_conflict_table_follows_a_larger_configured_pool
 
+  verifier:
+    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci'))
+    name: payment verifier, on 2,500 generated payments
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350   # the 2,500 proofs took 90 minutes on the server's 12 threads, and about as long held to 4
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Read the pinned Rust toolchain version
+        id: pins
+        run: |
+          RUST_VERSION="$(grep -E '^RUST_VERSION=' toolchain/pins.env | cut -d= -f2)"
+          [ -n "$RUST_VERSION" ] || { echo "RUST_VERSION not found in toolchain/pins.env" >&2; exit 1; }
+          echo "rust_version=$RUST_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable on 2026-10-16 (the Rust version is the `toolchain:` input)
+        with:
+          toolchain: ${{ steps.pins.outputs.rust_version }}
+      - name: Install the pinned Go at ~/toolchains/go (sha256 from toolchain/pins.env)
+        run: |
+          source toolchain/pins.env
+          tmp="$(mktemp -d)"
+          curl -sSfL -o "$tmp/go.tgz" "$GO_URL"
+          echo "$GO_TARBALL_SHA256  $tmp/go.tgz" | sha256sum -c --quiet
+          mkdir -p "$HOME/toolchains"
+          tar -xzf "$tmp/go.tgz" -C "$tmp"
+          mv "$tmp/go" "$HOME/toolchains/go"
+          echo "$HOME/toolchains/go/bin" >> "$GITHUB_PATH"
+      - name: Cache the Ignition setup files
+        id: crs
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.bb-crs
+          key: ignition-${{ hashFiles('toolchain/pins.env') }}
+      - name: Fetch the Ignition setup (the first 2^22 points of g1.dat, and g2.dat), each checked against its pin
+        if: steps.crs.outputs.cache-hit != 'true'
+        run: |
+          source toolchain/pins.env
+          mkdir -p "$HOME/.bb-crs"
+          curl -sSfL -r 0-268435455 -o "$HOME/.bb-crs/bn254_g1.dat" https://crs.aztec.network/g1.dat
+          curl -sSfL -o "$HOME/.bb-crs/bn254_g2.dat" https://crs.aztec.network/g2.dat
+      - name: The setup files are the pinned ones (a mismatch fails here, before anything proves)
+        run: |
+          source toolchain/pins.env
+          echo "$BN254_CRS_SHA256  $HOME/.bb-crs/bn254_g1.dat" | sha256sum -c --quiet
+          echo "$BN254_G2_SHA256  $HOME/.bb-crs/bn254_g2.dat" | sha256sum -c --quiet
+      - name: Make the proving keys in ~/.agc-plonk (never committed)
+        run: GOTOOLCHAIN=local GOFLAGS=-mod=vendor bash circuits/plonk/cmd/agc_prover/install.sh
+      - name: Fetch the crates of the node, the wallet, the vector generator and the verifier
+        # The verifier's suite below runs offline and reads the node's and the wallet's dependency trees with `cargo tree --offline` (tests/story_18_21_doors.rs).
+        run: for d in node wallet circuits/plonk/vectors plonk-verifier; do cargo fetch --locked --manifest-path "$d/Cargo.toml"; done
+      - name: The honest corpus - 2,500 generated payments proved by the pinned agc_prover, each accepted by the Rust verifier and by gnark (Story 18.20)
+        # Never committed. The verifier's suite reads it (tests/story_18_21_honest.rs FAILS without it, by design), so it is made here, where the pinned Go,
+        # the setup files and the proving keys are.
+        run: |
+          export GOTOOLCHAIN=local GOFLAGS=-mod=vendor AGC_HONEST_DIR="$RUNNER_TEMP/honest" AGC_RECORD_DIR="$RUNNER_TEMP/honest-records"
+          (cd circuits/plonk/vectors && cargo build --release --locked --offline)
+          (cd plonk-verifier && cargo test --locked --release --offline --test story_18_20_honest -- --include-ignored --nocapture)
+      - name: PLONK verifier - the whole suite, on the committed corpora and the honest corpus (Stories 14.5, 14.8, 18.21, DW-808)
+        # plonk-verifier/ is a standalone crate (its own [workspace]). Its committed corpora (corpus/, corpus2/) hold gnark's verdicts, real payments of the two
+        # shapes and the public keys: every honest proof verifies, every flip is refused, and the two forgery tests (DW-812) kill their mutants.
+        working-directory: plonk-verifier
+        run: GOTOOLCHAIN=local GOFLAGS=-mod=vendor AGC_HONEST_DIR="$RUNNER_TEMP/honest" cargo test --locked --release --offline --no-fail-fast
+
   # Story 16.23 (N-4, category 19; DW-847's CI half): the mutation suites, in a job that exists. Run by hand on GitHub (workflow_dispatch only) and locally by
   # `the assurance job of .github/workflows/ci.yml` (a MANUAL job there: no default selection and no `--all` starts it; `--scheduled` does). It took about 70 minutes on the server (timeout-minutes is 360: the wallet suite adds one module a run).
   # A missing input (the pinned Go, the Ignition files, a corpus, scratch space) is a FAILURE at the first step, never a skip; a surviving mutant that is not on a
@@ -864,7 +918,7 @@ jobs:
   full-suite:
     name: full suite passed
     if: always() && github.event_name != 'schedule'
-    needs: [phase1-math, constants, roster, genesis, node, audit, audit-trees, wallet, prover, fuzz-replay, difficulty-lab, rulings]
+    needs: [phase1-math, constants, roster, genesis, node, audit, audit-trees, wallet, prover, verifier, fuzz-replay, difficulty-lab, rulings]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
