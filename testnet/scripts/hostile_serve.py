@@ -94,7 +94,7 @@ LEGS = {
 POW_LEGS = {
     "h4-fresh-key": {"tool": "fresh-key", "donor_extra": 80, "headers": 80, "target_extra": 3, "extra": ["--reorg-depth", "3"], "bystanders": 7,
                      "result_dir": "story-19-19", "patch": "testnet/patches/story-19-19-h4-red.diff"},
-    "h5-oversized-extra": {"tool": "oversized-extra", "donor_extra": 3, "headers": 1, "target_extra": 1, "extra": ["--claim", "reserve-32-mib"],
+    "h5-oversized-extra": {"tool": "oversized-extra", "donor_extra": 3, "headers": 1, "target_extra": 1, "extra": ["--claim", "reserve-32-mib", "--reorg-depth", "1"],
                            "bystanders": 7, "result_dir": "story-19-19", "patch": "testnet/patches/story-19-19-h5-red.diff"},
 }
 BYSTANDER_FIRST = 3     # node numbers 3.. are the bystanders

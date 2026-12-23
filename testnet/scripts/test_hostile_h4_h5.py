@@ -97,6 +97,7 @@ class Story1919Planner(unittest.TestCase):
         self.assertLessEqual(h4["target_extra"], 1440, "inside Story 19.4c's bound")
         h5 = H.leg_config("h5-oversized-extra")
         self.assertEqual(h5["headers"], 1)
+        self.assertEqual(h5["extra"][-2:], ["--reorg-depth", str(h5["target_extra"])], "the reorg the tool is told of is the one the network builds")
         self.assertEqual(h5["target_extra"], 1, "the target builds its RandomX cache before its memory is read")
 
     def test_story_19_19_the_example_has_the_subcommands_and_the_flags_the_legs_use(self) -> None:
