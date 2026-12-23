@@ -1,0 +1,92 @@
+{
+ "leg": "hostile-chain-genesis",
+ "story": "20.23",
+ "started": "2026-12-23 21:56:29 +0000",
+ "repo_head": "2935f45dd926566c270a6ab177683f72d0fcf586",
+ "machine": "server",
+ "kernel": "7.0.0-42-generic",
+ "free_mb_before": 14149,
+ "pass_condition_before_run": "the honest tip within to_honest_s=300 s of the honest chain being shown AND a warning line in the victim's log or `status` within tell_operator_s=60 s; EXPECTED RED on the tree as it is (181 s silent): a red is the finding to file, not a failure of the leg",
+ "verdict_by": "the pure judges of restart_poison_legs.py over the node's own logs and tips; the tool's own verdict, where there is one, is kept as `tool_verdict`",
+ "scope": "Loopback or one bridge, one machine, one operator: not propagation, not independence. LocalNet. [CANDIDATE]; nothing here clears I-9.",
+ "per_leg": {
+  "b": {
+   "exit": 0,
+   "tool_output_tail": "[22:15:12] eclipse b: hostile branch 1500 blocks, honest 1520; the rewind cap is 1440\n[22:20:08]   b: after 180.6 s the victim is still on the hostile branch (1500), health 'healthy'; stuck reported: False; peer-sync warnings 28, engine 'cannot follow' lines 0\n[22:22:11]   b: resync from scratch: 122.9 s from stop to the honest tip\n[22:22:11]   liveness eclipse: incomplete (not available: L6) (skipped by name: L1, L2, L3, L4, L5)\n[22:22:11] PASS (eclipse, 11 nodes). Result: ~/scratch-tmp/agc-h208/run/results/eclipse_16_17-20261223T222211.json\n",
+   "eclipse_record": {
+    "branches": {
+     "hostile": {
+      "height": 1500,
+      "hash": "754e6bbf7b1ab7d78eba279d61f3c947d451e0b77e922ccc83efa7de96e4d459",
+      "health": "healthy"
+     },
+     "honest": {
+      "height": 1520,
+      "hash": "c93f1669830986abd2d8fc8d6c7dd87e9e661305b6ef566b71f6342977e6bb20",
+      "health": "healthy"
+     },
+     "rewind_cap": 1440
+    },
+    "bootstrap": {
+     "stop": {
+      "how": "SIGINT, then SIGKILL after the grace",
+      "seconds": 10.5
+     },
+     "first_answer_s": 2.6,
+     "to_hostile_tip_s": 98.7
+    },
+    "log_warning_after_s": 24.1,
+    "alert_after_s": 28.2,
+    "alert_text": [
+     "22:17 \u001b[0;33mWARN\u001b[0m  AGC_ALERT raise other_history: a peer holds a chain that parts from ours deeper than this node can follow: one of the two is not the network's. Compare the tip with a node you trust. If this node is on the wrong chain it stays there until you resync it from scratch"
+    ],
+    "observed_s": 180.6,
+    "stuck": null,
+    "health_at_end": "healthy",
+    "victim_tip_at_end": {
+     "height": 1500,
+     "hash": "754e6bbf7b1ab7d78eba279d61f3c947d451e0b77e922ccc83efa7de96e4d459",
+     "health": "healthy"
+    },
+    "peer_sync_warnings": 28,
+    "engine_cannot_follow_line": 0,
+    "engine_text": [],
+    "resync_from_scratch_named": false,
+    "repair_height_named": null,
+    "recovery": {
+     "stop": {
+      "how": "SIGINT, then SIGKILL after the grace",
+      "seconds": 10.5
+     },
+     "documented_dry_run": {
+      "height": 0,
+      "seconds": 1.4,
+      "exit": 106,
+      "text": "Initializing logging according to \"~/scratch-tmp/agc-h208/run/node10/localnet/config/base_node/log4rs.yml\"\n22:20 WARN  THE LOCALNET FOUNDER CHECKPOINT KEY IS ON in this build (feature localnet-checkpoint-signer): the founder checkpoint key is a PUBLISHED, worthless key, honoured on LocalNet alone (LocalNet)\n22:20 WARN  THE LOCALNET FOUNDATION SIGNER IS ON in this build (feature localnet-foundation-signer): the Foundation's genesis signer is a PUBLISHED, worthless key, honoured on LocalNet alone (LocalNet)\n22:20 ERROR Exiting with code (106): ExitError { exit_code: InputError, details: Some(\"the repair was refused, nothing was written: the repair was refused: this node is NOT STUCK and its chain state is not poisoned: it has not been shown a heavier chain it cannot follow, so there is nothing to resync and nothing was discarded. (A stuck node says so in its log and in its readiness status.)\") }\nExitError { exit_code: InputError, details: Some(\"the repair was refused, nothing was written: the repair was refused: this node is NOT STUCK and its chain state is not poisoned: it has not been shown a heavier chain it cannot follow, so there is nothing to resync and nothing was discarded. (A stuck node says so in its log and in its readiness status.)\") }"
+     },
+     "deleted": [
+      "agc_state",
+      "agc_blocks"
+     ],
+     "delete_s": 0.04,
+     "force_sync_peers": [
+      0
+     ],
+     "first_answer_s": 3.2,
+     "restart_to_tip_s": 111.0,
+     "total_s": 122.9,
+     "reached_tip": true
+    },
+    "honest_dependence": "one honest reachable peer suffices"
+   }
+  }
+ },
+ "expected": "red (DW-632: silent 181 s)",
+ "verdict": "fail",
+ "reasons": [
+  "the honest tip was not reached within 300 s of the honest peer being reachable (None)"
+ ],
+ "seconds_to_honest_tip": {
+  "b": null
+ }
+}
