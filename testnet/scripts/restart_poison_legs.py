@@ -72,7 +72,7 @@ sys.path.insert(0, str(HERE))
 RESULTS = REPO / "testnet" / "results" / "story-20-23"
 # This driver's own numbers (a dict, as in the other tools: a module-level integer would read as a node constant to test_liveness.Guard).
 CFG = {"restart_after_s": 75, "reconnect_s": 240, "settle_s": 240, "honest_up_after_s": 120, "prime_s": 150, "to_honest_s": 300, "tell_operator_s": 60,
-       "far_behind_blocks": 1500, "archives": 8, "poll_s": 3, "min_free_mb": 6000, "save_interval_s": 60, "attack_wait_s": 1800}
+       "far_behind_blocks": 1500, "archives": 8, "poll_s": 3, "min_free_mb": 6000, "save_interval_s": 60, "attack_wait_s": 1800, "hold_margin_s": 60}
 
 # Ports and memory by family. Legs of one family share the network and run one after the other; two families may run at once only if their ports are disjoint.
 FAMILIES = {
@@ -298,13 +298,39 @@ def read_logs(log_dir: Path) -> str:
     return "\n".join(f.read_text(errors="replace") for f in sorted(log_dir.rglob("*.log")))
 
 
+def snapshot_logs(log_dir: Path) -> tuple[str, dict[int, int]]:
+    """The text of every log file now, and how many bytes of each it is, by inode: a file that is rolled over keeps its inode under its new name."""
+    text, marks = [], {}
+    for f in sorted(log_dir.rglob("*.log")):
+        data = f.read_bytes()
+        marks[f.stat().st_ino] = len(data)
+        text.append(data.decode(errors="replace"))
+    return "\n".join(text), marks
+
+
+def logs_since(log_dir: Path, marks: dict[int, int]) -> str:
+    """What was written after `marks` was taken: the rest of each file it names, and every file that is new."""
+    out = []
+    for f in sorted(log_dir.rglob("*.log")):
+        data = f.read_bytes()
+        at = marks.get(f.stat().st_ino, 0)
+        out.append(data[at if len(data) >= at else 0:].decode(errors="replace"))      # shorter than it was: rewritten in place, so all of it is new
+    return "\n".join(t for t in out if t)
+
+
 def ban_box_lines(text: str) -> int:
     return sum(1 for ln in text.splitlines() if re.search(r"\b(banned|ban_peer|boxed)\b", ln, re.I))
+
+
+def judge_restart(box: dict) -> tuple[str, list[str]]:
+    """PURE. The verdict on one reading of the restarted node."""
+    return restart_verdict(ban_box_lines(box["pre_text"]), box["post_text"], "PeerConnected(" in box["post_text"], box["final_tip"], box["honest_tip"])
 
 
 def run_restart_leg(leg: dict) -> dict:
     import addr_net as AN
     import attack_matrix as AM
+    import hold_network as HN
     import hostile_serve as HS
     out = {**header(leg), "underlying": leg["underlying"]}
     (RESULTS / "underlying").mkdir(parents=True, exist_ok=True)
@@ -312,6 +338,14 @@ def run_restart_leg(leg: dict) -> dict:
     AM.RESULTS = RESULTS / "underlying"          # the 20.22 results are never overwritten (restored after the leg)
     box: dict = {}
     is_addr = leg["family"] == "addr"
+    # The tool stops its network the moment it ends, and most attacks end before the restarted node has been read. While this file exists, no teardown starts
+    # (`hold_network.py`): the watcher makes it when the attack is up, and removes it when it has read the node.
+    hold = RESULTS / "hold-network"
+    hold_s = CFG["restart_after_s"] + CFG["reconnect_s"] + CFG["hold_margin_s"]
+    hold.unlink(missing_ok=True)
+    os.environ[HN.HOLD_ENV] = str(hold)
+    timeout_before = AM.CFG["loopback_timeout_s"]
+    AM.CFG["loopback_timeout_s"] = timeout_before + hold_s
 
     def attack_up() -> bool:
         if is_addr:
@@ -327,14 +361,14 @@ def run_restart_leg(leg: dict) -> dict:
         try:
             end = time.monotonic() + CFG["attack_wait_s"]
             while not attack_up():
-                if time.monotonic() > end:
+                if stop.is_set() or time.monotonic() > end:
                     box["error"] = "no hostile process appeared: nothing to restart under"
                     return
                 time.sleep(CFG["poll_s"])
+            hold.write_text(str(hold_s))
             time.sleep(CFG["restart_after_s"])
-            logs = victim_log_dir()
-            box["pre_text"] = read_logs(logs)
-            marks = {f: f.stat().st_size for f in logs.rglob("*.log")}
+            box["attack_running_at_the_kill"] = attack_up()
+            box["pre_text"], marks = snapshot_logs(victim_log_dir())
             if is_addr:
                 victim = AN.read_record()["node"][-1]
                 box["victim"] = victim["name"]
@@ -347,29 +381,37 @@ def run_restart_leg(leg: dict) -> dict:
                 HS.start_node(HS.TARGET)
             box["killed_at"] = time.monotonic()
             # judge inputs are read HERE, inside the attack window: the tool tears the network down when it returns
-            time.sleep(CFG["reconnect_s"])
-            box["post_text"] = read_logs(victim_log_dir())
-            if is_addr:
-                box["honest_tip"] = (AN.http_tip(AN.read_record()["node"][0]["v4"]) or {}).get("hash")
-                box["final_tip"] = (AN.http_tip(AN.read_record()["node"][-1]["v4"]) or {}).get("hash")
-            else:
-                box["honest_tip"] = (HS.tip(HS.HONEST) or {}).get("hash")
-                box["final_tip"] = (HS.tip(HS.TARGET) or {}).get("hash")
-            box["marks"] = {str(k): v for k, v in marks.items()}
+            end = box["killed_at"] + CFG["reconnect_s"]
+            while True:      # until every clause holds, or the time is up: what is judged is the last reading
+                time.sleep(CFG["poll_s"])
+                box["post_text"] = logs_since(victim_log_dir(), marks)
+                if is_addr:
+                    box["honest_tip"] = (AN.http_tip(AN.read_record()["node"][0]["v4"]) or {}).get("hash")
+                    box["final_tip"] = (AN.http_tip(AN.read_record()["node"][-1]["v4"]) or {}).get("hash")
+                else:
+                    box["honest_tip"] = (HS.tip(HS.HONEST) or {}).get("hash")
+                    box["final_tip"] = (HS.tip(HS.TARGET) or {}).get("hash")
+                box["read_after_s"] = round(time.monotonic() - box["killed_at"], 1)
+                if judge_restart(box)[0] == "pass" or time.monotonic() > end:
+                    break
             box["restarted"] = True
         except Exception as e:      # noqa: BLE001. A broken watcher is not a verdict
             box["error"] = f"{type(e).__name__}: {e}"
+        finally:
+            hold.unlink(missing_ok=True)
 
+    stop = threading.Event()
     watcher = threading.Thread(target=kill_and_restart, daemon=True)
     watcher.start()
     try:
         code = AM.run_leg(leg["underlying"])
-    except Exception:
-        AM.RESULTS = _ORIG_AM_RESULTS
-        raise
+    finally:
+        stop.set()                         # no attack came up by now: there is nothing to wait for
+        watcher.join(timeout=hold_s)       # never left running: it would kill the next leg's victim
+        hold.unlink(missing_ok=True)
+        os.environ.pop(HN.HOLD_ENV, None)
+        AM.RESULTS, AM.CFG["loopback_timeout_s"] = _ORIG_AM_RESULTS, timeout_before
     tool_results_dir = RESULTS / "underlying"
-    watcher.join(timeout=5)
-    AM.RESULTS = _ORIG_AM_RESULTS
     if watcher.is_alive():
         box.setdefault("error", "the kill-and-restart watcher was still running when the tool ended")
     out["tool_exit_code"] = code
@@ -381,14 +423,9 @@ def run_restart_leg(leg: dict) -> dict:
     if "post_text" not in box:
         out.update({"verdict": "not_run", "reasons": ["the watcher did not reach its observation before the tool ended"]})
         return out
-    post, pre = box["post_text"], box["pre_text"]
-    if not post.startswith(pre):      # logs rotated or rewritten: the pre-kill lines cannot be told from the new ones, so the leg judges nothing
-        out.update({"verdict": "not_run", "reasons": ["the node logs are not append-only across the restart: pre-kill lines cannot be separated"]})
-        return out
-    post_new = post[len(pre):]          # the lines written after the kill
-    honest_tip, final = box["honest_tip"], box["final_tip"]
-    reconnected = bool(post_new) and ("PeerConnected(" in post_new)
-    verdict, why = restart_verdict(ban_box_lines(pre), post_new, reconnected, final, honest_tip)
+    post_new, pre = box["post_text"], box["pre_text"]          # `post_new`: the lines written after the kill
+    verdict, why = judge_restart(box)
+    out.update({"attack_running_at_the_kill": box["attack_running_at_the_kill"], "read_after_the_restart_s": box["read_after_s"]})
     out.update({"verdict": verdict, "reasons": why, "anchors": parse_anchors(post_new), "standing": parse_standing(post_new), "pre_kill_ban_box_lines": ban_box_lines(pre),
                 "words_the_node_said_after_restart": [ln[:300] for ln in post_new.splitlines() if re.search(r"anchor|standing|REFUSED|warn|stuck", ln, re.I)][:40]})
     return out
@@ -484,6 +521,13 @@ def run_eclipse_family(leg: dict) -> dict:
             pass
 
 
+def written_record(stdout: str, started: float) -> dict | None:
+    """The record `agc_live.py` names in its last line (`Result: <file>`), if this run wrote it: a network's records are in its own run folder, not in the repository."""
+    named = re.findall(r"[Rr]esult: (\S+\.json)", stdout)
+    path = Path(named[-1]) if named else None
+    return json.loads(path.read_text()) if path and path.exists() and path.stat().st_mtime >= started - 1 else None
+
+
 def _eclipse_legs(leg: dict, out: dict, legs: list[str], seconds: dict, started: float) -> dict:
     warned: dict = {}
     for name in legs:
@@ -494,14 +538,14 @@ def _eclipse_legs(leg: dict, out: dict, legs: list[str], seconds: dict, started:
             return {**out, "verdict": "not_run", "reasons": [f"up.sh failed: {env_up.stderr[-300:]}"]}
         r = run_live(leg, [sys.executable, str(HERE / "agc_live.py"), "eclipse", "--legs-eclipse", name])
         run_live(leg, [str(HERE / "down.sh"), "--quiet"])
-        # only a record written by THIS run counts: a stale 16.17 file is never read as this leg's result
-        found = sorted((p for p in (REPO / "testnet" / "results").glob("**/eclipse_16_17-*.json") if p.stat().st_mtime >= started), key=lambda p: p.stat().st_mtime)
-        doc = json.loads(found[-1].read_text()).get("eclipse", {}).get(name, {}) if found else {}
+        record = written_record(r.stdout, started)
+        if record is None:      # nothing read is not "the node said nothing"
+            return {**out, "verdict": "not_run", "reasons": [f"{name}: the run (exit {r.returncode}) left no record to judge: {(r.stdout + r.stderr)[-400:]}"]}
+        doc = record.get("eclipse", {}).get(name, {})
         # a1-a4 write `seconds_to_honest_tip`; b (agc_attack.from_genesis_case) never does: the victim stays on the hostile branch by construction
         seconds[name] = doc.get("seconds_to_honest_tip")
         if name == "b":
-            said = bool(doc.get("stuck")) or (doc.get("engine_cannot_follow_line") or 0) > 0 or (doc.get("peer_sync_warnings") or 0) > 0
-            warned["b"] = 0.0 if said else None       # the record is kept at the end of the observation: it says whether the node spoke, not when
+            warned["b"] = min((doc[k] for k in ("log_warning_after_s", "alert_after_s") if doc.get(k) is not None), default=None)
         out.setdefault("per_leg", {})[name] = {"exit": r.returncode, "tool_output_tail": r.stdout[-600:], "eclipse_record": doc}
     if leg["name"] == "eclipse-passive":
         verdict, why = eclipse_verdict(seconds, {"a1": 8.1, "a2": 8.2, "a3": 3.5})

@@ -61,6 +61,7 @@ os.environ["AGC_TESTNET_RUN"], os.environ["AGC_TESTNET_SESSION"] = str(RUN), SES
 
 sys.path.insert(0, str(SCRIPTS))
 import agcnet as A  # noqa: E402
+import hold_network as HN  # noqa: E402
 
 TARGET, HONEST, DONOR = 0, 1, 2
 BASE = 28400
@@ -724,6 +725,7 @@ def main() -> int:
             withdraw(result["report"])      # the evidence could not be checked
         A.say(f"{a.leg}: the leg broke: {result['leg_error']}")
     finally:
+        HN.hold_network()
         subprocess.run(down, check=False)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2) + "\n")
