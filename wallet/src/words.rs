@@ -10,10 +10,9 @@ use crate::inclusion::{Fact, PaymentRecord, Undone};
 use crate::keys::network_name;
 use crate::node_sync::{NodeSync, SyncVerdict, STALE_TIP_SECS};
 use crate::pair_pay::{WIRE_LEN, WIRE_LEN_FIRST, WIRE_LEN_TWO, WIRE_LEN_TWO_FIRST};
-use crate::route::{Hold, NotMoved, Place, Released};
+use crate::route::{Hold, NotMoved, Place, Released, RELEASE_WAIT};
 use crate::store::{SentRecord, ROLLBACK_CAP};
 use crate::submit::{Confirmation, EvidenceState, Inclusion, NodeClaim, PendingIs, Scanned, Settled};
-use crate::view::ROOT_WINDOW_LEN;
 use std::path::Path;
 
 /// ⛔ Story 18.1 (EA-4, DR-18): text that came from a node, made INERT for a terminal. Every control byte (C0, DEL, C1, so the escape byte too) becomes a
@@ -710,7 +709,7 @@ const OFFER_LET_GO: &str = "It was let go, so offering these bytes again is not 
 fn let_go_by_scan(kept: &Path) -> String {
     let at = kept.display();
     format!(
-        "`agc-wallet scan --node HOST:PORT` lets it go by itself only where this wallet has a record of the block it was built at and its scan was not rolled back below that block, and then only once that scan has gone {ROOT_WINDOW_LEN} blocks past the first later block that adds to its note tree (the scan says how far it has to go); otherwise only `agc-wallet abandon {at}` lets it go, on your word. No node's word about a window or a tip shortens that wait, but the wait rests on the chain your own node served and this wallet scanned. {NO_WORK_CHECKED}"
+        "`agc-wallet scan --node HOST:PORT` lets it go by itself only where this wallet has a record of the block it was built at and its scan was not rolled back below that block, and then only once that scan has gone {RELEASE_WAIT} blocks past the first later block that adds to its note tree (the scan says how far it has to go); otherwise only `agc-wallet abandon {at}` lets it go, on your word. No node's word about a window or a tip shortens that wait, but the wait rests on the chain your own node served and this wallet scanned. {NO_WORK_CHECKED}"
     )
 }
 
@@ -836,7 +835,7 @@ pub fn held(file: &Path, hold: Hold) -> String {
             "{what}, {at}: its coin is held. These bytes may still be mined; {blocks} more block(s) must pass this wallet's checked tip before it is let go."
         ),
         Hold::RootCurrent => format!(
-            "{what}, {at}: its coin is held. No block this wallet scanned since it built the payment has added to its note tree, so the payment's root is still current, however many blocks pass. The {ROOT_WINDOW_LEN}-block wait has not started."
+            "{what}, {at}: its coin is held. No block this wallet scanned since it built the payment has added to its note tree, so the payment's root is still current, however many blocks pass. The {RELEASE_WAIT}-block wait has not started."
         ),
         Hold::Orphaned => format!(
             "{what}, {at}: its coin is held. This wallet's scan was rolled back below the block it built the payment at, so it cannot tell when the payment's root stops being accepted. {on_your_word}"
@@ -874,7 +873,7 @@ pub fn released(r: &Released) -> String {
         None => "Its coin can be used again. A new payment of it is proved afresh, against the note tree this wallet has now.".to_string(),
     };
     format!(
-        "This wallet let go of {what}, kept before at {}: its own scan has gone {ROOT_WINDOW_LEN} blocks past the first block that moved its note tree beyond the payment's root, so the chain it scanned, extended, no longer takes these bytes. A reorganisation could still put them in a block: two blocks deep is enough at the earliest release, deeper the later it was. {coin} The file is kept at {}. This rests on the chain your node served and this wallet scanned. {NO_WORK_CHECKED}",
+        "This wallet let go of {what}, kept before at {}: its own scan has gone {RELEASE_WAIT} blocks past the first block that moved its note tree beyond the payment's root, so the chain it scanned, extended, no longer takes these bytes. A reorganisation could still put them in a block: 62 blocks deep is enough at the earliest release, deeper the later it was. {coin} The file is kept at {}. This rests on the chain your node served and this wallet scanned. {NO_WORK_CHECKED}",
         r.was.display(),
         r.kept.display()
     )

@@ -26,10 +26,10 @@
 //!
 //! A refused payment moves to `outbox/refused/` and **still holds its note**: the node, or whoever received the bytes, may still put them in a block. It, and a
 //! payment no node answered, are let go by ONE rule ([`hold_of`], [`release_due`]), which reads the wallet's own scan and nothing a node says: its checked tip
-//! is at least `moved_at + view::ROOT_WINDOW_LEN`, where `moved_at` is the first block after the payment was built that added a leaf to the note tree
-//! (`store::Anchor`). ⚠️ That is when no block ADDED to the scanned chain can take the bytes; a reorganisation of as few as two blocks at the earliest release
+//! is at least `moved_at + RELEASE_WAIT` (the root window and a margin of about an hour), where `moved_at` is the first block after the payment was built that added a leaf to the note tree
+//! (`store::Anchor`). ⚠️ That is when no block ADDED to the scanned chain can take the bytes; a reorganisation of 62 blocks or more at the earliest release
 //! still can (`docs/wallet/wallet-ux.md` section 6.9). The node counts its window from the LAST height at which the payment's root was current, which is the block before `moved_at`, so the
-//! wallet lets go two blocks after the node's last acceptance at the earliest. Never where the anchor is missing or orphaned. The one other way is a payment
+//! wallet lets go 62 blocks after the node's last acceptance at the earliest. Never where the anchor is missing or orphaned. The one other way is a payment
 //! whose epoch the wallet can itself show has passed ([`epoch_has_passed`]), when a node refuses it on `send` or `sweep`. A released file moves to
 //! `outbox/abandoned/`, never deleted, and the scan's watch goes on reading it there.
 //!
@@ -161,6 +161,12 @@ fn payment_epoch(wire: &[u8]) -> Option<u32> {
     Some(u32::from_le_bytes(wire[at..at + 4].try_into().expect("4 bytes")))
 }
 
+/// **The margin past the root window (D-919 item 5, DW-1508), in blocks: about one hour.** Without it a payment is let go one block after the last one that could
+/// hold it, so a reorganisation two blocks deep could still mine it, after its coin had paid again. A wallet's rule, not consensus.
+pub const RELEASE_MARGIN: u64 = 60;
+/// How many blocks past `moved_at` the wallet's checked tip must be before a payment is let go.
+pub const RELEASE_WAIT: u64 = ROOT_WINDOW_LEN + RELEASE_MARGIN;
+
 /// **What the release rule says of a refused or unanswered payment** ([`hold_of`]). Every variant but [`Hold::Due`] holds its note.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hold {
@@ -183,7 +189,7 @@ pub enum Hold {
 
 /// **Story 21.10 (D-835): THE one release rule**, for a refused payment and an unanswered one alike. It reads `store` (the wallet's own scan: its checked tip,
 /// what it recorded of the payment, the payment's anchor) and the payment's bytes. ⛔ No node's word about a tip, a window or the payment is an input. The
-/// window is `view::ROOT_WINDOW_LEN`, compiled in. The tip is the last block whose note root a scan checked: never above the scanned tip, so never earlier.
+/// wait is [`RELEASE_WAIT`], compiled in. The tip is the last block whose note root a scan checked: never above the scanned tip, so never earlier.
 /// What the store holds is the chain the user's own node served: no proof of work is checked (D-803).
 pub fn hold_of(store: &Store, wire: &[u8]) -> Hold {
     if let Some(record) = record_of(store, wire) {
@@ -198,7 +204,7 @@ pub fn hold_of(store: &Store, wire: &[u8]) -> Hold {
     }
     let Some(moved_at) = anchor.moved_at else { return Hold::RootCurrent };
     let tip = store.tree_verified_height().unwrap_or(0);
-    match moved_at.saturating_add(ROOT_WINDOW_LEN).saturating_sub(tip) {
+    match moved_at.saturating_add(RELEASE_WAIT).saturating_sub(tip) {
         0 => Hold::Due,
         blocks => Hold::Waiting { blocks },
     }

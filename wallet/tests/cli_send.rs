@@ -1453,7 +1453,7 @@ fn story_21_10_abandon_warns_of_a_second_payment_and_a_counted_coin() {
 
 /// A chain long enough that a payment built at its block `HEIGHT` is due: block `HEIGHT + 1` is the first to add a leaf after it.
 fn due_height() -> u64 {
-    HEIGHT + 1 + wallet::view::ROOT_WINDOW_LEN
+    HEIGHT + 1 + wallet::route::RELEASE_WAIT
 }
 
 fn chain_to(height: u64, pk: Field) -> Chain {
