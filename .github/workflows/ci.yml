@@ -47,6 +47,8 @@ jobs:
           persist-credentials: false
       - name: The rules keep to the files the tests read
         run: python3 toolchain/test_ci_select.py
+      - name: Joining the parts of the honest corpus refuses anything but the whole
+        run: python3 toolchain/test_join_honest_parts.py
       - name: Pick the jobs
         id: pick
         env:
@@ -775,12 +777,84 @@ jobs:
             --skip story_21_15_e_a_damaged_block_never_tells_the_winner_it_lost \
             --skip story_21_15_the_conflict_table_follows_a_larger_configured_pool
 
-  verifier:
+  # The 2,500 proofs take two hours on one machine, so five machines make 500 each. `verifier` below joins them, fails unless every part is there, and tests on the whole.
+  verifier-proofs:
     needs: select
+    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'verifier')
+    name: payment proofs, part ${{ matrix.part }} of 5
+    strategy:
+      matrix:
+        part: [1, 2, 3, 4, 5]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90   # about 30 minutes
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Read the pinned Rust toolchain version
+        id: pins
+        run: |
+          RUST_VERSION="$(grep -E '^RUST_VERSION=' toolchain/pins.env | cut -d= -f2)"
+          [ -n "$RUST_VERSION" ] || { echo "RUST_VERSION not found in toolchain/pins.env" >&2; exit 1; }
+          echo "rust_version=$RUST_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable on 2026-10-16 (the Rust version is the `toolchain:` input)
+        with:
+          toolchain: ${{ steps.pins.outputs.rust_version }}
+      - name: Install the pinned Go at ~/toolchains/go (sha256 from toolchain/pins.env)
+        run: |
+          source toolchain/pins.env
+          tmp="$(mktemp -d)"
+          curl -sSfL -o "$tmp/go.tgz" "$GO_URL"
+          echo "$GO_TARBALL_SHA256  $tmp/go.tgz" | sha256sum -c --quiet
+          mkdir -p "$HOME/toolchains"
+          tar -xzf "$tmp/go.tgz" -C "$tmp"
+          mv "$tmp/go" "$HOME/toolchains/go"
+          echo "$HOME/toolchains/go/bin" >> "$GITHUB_PATH"
+      - name: Cache the Ignition setup files
+        id: crs
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.bb-crs
+          key: ignition-${{ hashFiles('toolchain/pins.env') }}
+      - name: Fetch the Ignition setup (the first 2^22 points of g1.dat, and g2.dat), each checked against its pin
+        if: steps.crs.outputs.cache-hit != 'true'
+        run: |
+          source toolchain/pins.env
+          mkdir -p "$HOME/.bb-crs"
+          curl -sSfL -r 0-268435455 -o "$HOME/.bb-crs/bn254_g1.dat" https://crs.aztec.network/g1.dat
+          curl -sSfL -o "$HOME/.bb-crs/bn254_g2.dat" https://crs.aztec.network/g2.dat
+      - name: The setup files are the pinned ones (a mismatch fails here, before anything proves)
+        run: |
+          source toolchain/pins.env
+          echo "$BN254_CRS_SHA256  $HOME/.bb-crs/bn254_g1.dat" | sha256sum -c --quiet
+          echo "$BN254_G2_SHA256  $HOME/.bb-crs/bn254_g2.dat" | sha256sum -c --quiet
+      - name: Make the proving keys in ~/.agc-plonk (never committed)
+        run: GOTOOLCHAIN=local GOFLAGS=-mod=vendor bash circuits/plonk/cmd/agc_prover/install.sh
+      - name: Fetch the crates of the vector generator and the verifier
+        run: for d in circuits/plonk/vectors plonk-verifier; do cargo fetch --locked --manifest-path "$d/Cargo.toml"; done
+      - name: A fifth of the honest corpus - generated payments proved by the pinned agc_prover, each accepted by the Rust verifier and by gnark (Story 18.20)
+        # Never committed. The verifier's suite reads it (tests/story_18_21_honest.rs FAILS without it, by design), so it is made here, where the pinned Go,
+        # the setup files and the proving keys are.
+        env:
+          AGC_HONEST_PART: ${{ matrix.part }}/5
+        run: |
+          export GOTOOLCHAIN=local GOFLAGS=-mod=vendor AGC_HONEST_DIR="$RUNNER_TEMP/honest" AGC_RECORD_DIR="$RUNNER_TEMP/honest"
+          (cd circuits/plonk/vectors && cargo build --release --locked --offline)
+          (cd plonk-verifier && cargo test --locked --release --offline --test story_18_20_honest -- --include-ignored --nocapture)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: honest-part-${{ matrix.part }}
+          path: ${{ runner.temp }}/honest
+          if-no-files-found: error
+          overwrite: true   # so that a failed part can be run again
+          retention-days: 1
+
+  verifier:
+    needs: [select, verifier-proofs]
     if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'verifier')
     name: payment verifier, on 2,500 generated payments
     runs-on: ubuntu-24.04
-    timeout-minutes: 350   # the 2,500 proofs took 90 minutes on the server's 12 threads, and about as long held to 4
+    timeout-minutes: 90   # about 20 minutes
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -827,13 +901,12 @@ jobs:
       - name: Fetch the crates of the node, the wallet, the vector generator and the verifier
         # The verifier's suite below runs offline and reads the node's and the wallet's dependency trees with `cargo tree --offline` (tests/story_18_21_doors.rs).
         run: for d in node wallet circuits/plonk/vectors plonk-verifier; do cargo fetch --locked --manifest-path "$d/Cargo.toml"; done
-      - name: The honest corpus - 2,500 generated payments proved by the pinned agc_prover, each accepted by the Rust verifier and by gnark (Story 18.20)
-        # Never committed. The verifier's suite reads it (tests/story_18_21_honest.rs FAILS without it, by design), so it is made here, where the pinned Go,
-        # the setup files and the proving keys are.
-        run: |
-          export GOTOOLCHAIN=local GOFLAGS=-mod=vendor AGC_HONEST_DIR="$RUNNER_TEMP/honest" AGC_RECORD_DIR="$RUNNER_TEMP/honest-records"
-          (cd circuits/plonk/vectors && cargo build --release --locked --offline)
-          (cd plonk-verifier && cargo test --locked --release --offline --test story_18_20_honest -- --include-ignored --nocapture)
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: honest-part-*
+          path: ${{ runner.temp }}/parts
+      - name: Join the five parts into the honest corpus (a missing, repeated or mixed part fails)
+        run: python3 toolchain/join_honest_parts.py "$RUNNER_TEMP/parts" "$RUNNER_TEMP/honest"
       - name: PLONK verifier - the whole suite, on the committed corpora and the honest corpus (Stories 14.5, 14.8, 18.21, DW-808)
         # plonk-verifier/ is a standalone crate (its own [workspace]). Its committed corpora (corpus/, corpus2/) hold gnark's verdicts, real payments of the two
         # shapes and the public keys: every honest proof verifies, every flip is refused, and the two forgery tests (DW-812) kill their mutants.
@@ -1018,7 +1091,7 @@ jobs:
   full-suite:
     name: full suite passed
     if: always() && github.event_name != 'schedule'
-    needs: [select, phase1-math, constants, roster, genesis, node, node-crates, node-features, audit, audit-trees, wallet, prover, verifier, fuzz-replay, difficulty-lab, rulings]
+    needs: [select, phase1-math, constants, roster, genesis, node, node-crates, node-features, audit, audit-trees, wallet, prover, verifier-proofs, verifier, fuzz-replay, difficulty-lab, rulings]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
@@ -1031,7 +1104,7 @@ jobs:
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           if ! echo "$NEEDS" | jq -e --argjson long "$LONG" '
               .select.result == "success" and (.select.outputs.jobs | fromjson) as $run
-              | length > 1 and (to_entries | all(.[]; .key as $k | .value.result == "success"
+              | length > 1 and (to_entries | all(.[]; (.key | sub("^verifier-proofs$"; "verifier")) as $k | .value.result == "success"
                   or (.value.result == "skipped" and ($long | index($k)) != null and ($run | index($k)) == null)))' > /dev/null; then
             echo "Not green. If the heavy jobs were skipped, a maintainer adds the full-ci label once the change has been read." >&2
             exit 1

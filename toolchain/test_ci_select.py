@@ -92,7 +92,7 @@ class Select(unittest.TestCase):
         for job in S.LONG:
             head = CI.split(f"\n  {job}:\n", 1)[1][:900]
             self.assertIn(f"fromJSON(needs.select.outputs.jobs), '{job}')", head, job)
-            self.assertIn("needs: select", head, job)
+            self.assertRegex(head, r"needs: (select\n|\[select, )", job)
         self.assertIn('LONG: \'' + str(list(S.LONG)).replace("'", '"') + "'", CI)
 
 

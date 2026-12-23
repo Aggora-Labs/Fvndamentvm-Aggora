@@ -504,6 +504,18 @@ fn machine() -> (String, String) {
     (host, cpu)
 }
 
+/// `AGC_HONEST_PART=k/n` (k from 1): prove only every n-th statement, starting at the k-th, so that n machines share the work. Unset: all of them.
+/// `toolchain/join_honest_parts.py` puts the parts together again and fails unless they are all there; the counts of criterion 5 are then held on the whole.
+fn part() -> (usize, usize) {
+    let Ok(s) = std::env::var("AGC_HONEST_PART") else { return (1, 1) };
+    let (k, n) = s
+        .split_once('/')
+        .and_then(|(k, n)| Some((k.parse::<usize>().ok()?, n.parse::<usize>().ok()?)))
+        .unwrap_or_else(|| panic!("AGC_HONEST_PART={s}: not k/n"));
+    assert!(1 <= k && k <= n && n <= 50, "AGC_HONEST_PART={s}: k is 1 to n, and n is at most 50");
+    (k, n)
+}
+
 #[test]
 #[ignore = "DW-2239: needs ~/.agc-plonk (AGC_PLONK_DIR) agc_prover and its pinned keys, the built generator circuits/plonk/vectors agc-plonk-vectors, and Go (~/toolchains/go); run with --include-ignored (the owed row; check.sh does not run it)"]
 fn story_18_20_honest_proofs_of_the_domain_verify_under_the_pinned_keys() {
@@ -526,6 +538,7 @@ fn story_18_20_honest_proofs_of_the_domain_verify_under_the_pinned_keys() {
         assert_eq!(sum_of(&assets.join(format!("{}.pk", c.stem))), pin(c.pk_pin), "{}/{}.pk is not {}: run {INSTALL}", assets.display(), c.stem, c.pk_pin);
         assert_eq!(sum_of(&assets.join(format!("{}.vk", c.stem))), pin(c.vk_pin), "{}/{}.vk is not {}: run {INSTALL}", assets.display(), c.stem, c.vk_pin);
     }
+    let (part, parts) = part();
     let honest = honest_dir();
     let records = record_dir();
     let (host, cpu) = machine();
@@ -540,7 +553,11 @@ fn story_18_20_honest_proofs_of_the_domain_verify_under_the_pinned_keys() {
         assert_eq!(hex_encode(&vk.fingerprint()), pin(c.vk_pin), "circuits/plonk/vk/{}.vk is not the pinned {}", c.stem, c.vk_pin);
         assert_eq!(vk.public_inputs(), c.public.len(), "{}: the key's public-input count", c.name);
 
-        let statements = generate(c, seed, c.min);
+        // The generator always gives the whole set and its count is judged whole; a part is then its share of that set.
+        let all = generate(c, seed, c.min);
+        let generated = all.len();
+        let statements: Vec<Statement> = all.into_iter().skip(part - 1).step_by(parts).collect();
+        let least = (part - 1..c.min).step_by(parts).count();
         let edges = statements.iter().filter(|s| s.name.starts_with("edge:")).count();
         let proved = prove_all(c, &assets, &statements, jobs);
 
@@ -637,7 +654,7 @@ fn story_18_20_honest_proofs_of_the_domain_verify_under_the_pinned_keys() {
 
         // The run's own record (R2): written whatever the verdict.
         let record = format!(
-            "{{\n  \"story\": \"18.20\",\n  \"test\": \"story_18_20_honest_proofs_of_the_domain_verify_under_the_pinned_keys\",\n  \"circuit\": {},\n  \"seed\": {seed},\n  \"requested\": {},\n  \"minimum\": {},\n  \"count\": {},\n  \"edges\": {edges},\n  \"proved\": {},\n  \"accepted_rust\": {},\n  \"accepted_gnark\": {},\n  \"accepted\": {accepted},\n  \"agc_prover_sha256\": {},\n  \"vk_sha256\": {},\n  \"zk\": \"statistical\",\n  \"jobs\": {jobs},\n  \"commit\": {},\n  \"machine\": {{\"hostname\": {}, \"cpu\": {}}},\n  \"seconds\": {seconds:.1},\n  \"honest_tsv\": {},\n  \"refused_tsv\": {}\n}}\n",
+            "{{\n  \"story\": \"18.20\",\n  \"test\": \"story_18_20_honest_proofs_of_the_domain_verify_under_the_pinned_keys\",\n  \"circuit\": {},\n  \"seed\": {seed},\n  \"requested\": {},\n  \"minimum\": {},\n  \"generated\": {generated},\n  \"part\": {part},\n  \"parts\": {parts},\n  \"count\": {},\n  \"edges\": {edges},\n  \"proved\": {},\n  \"accepted_rust\": {},\n  \"accepted_gnark\": {},\n  \"accepted\": {accepted},\n  \"agc_prover_sha256\": {},\n  \"vk_sha256\": {},\n  \"zk\": \"statistical\",\n  \"jobs\": {jobs},\n  \"commit\": {},\n  \"machine\": {{\"hostname\": {}, \"cpu\": {}}},\n  \"seconds\": {seconds:.1},\n  \"honest_tsv\": {},\n  \"refused_tsv\": {}\n}}\n",
             json_str(c.name),
             c.min,
             c.min,
@@ -657,11 +674,11 @@ fn story_18_20_honest_proofs_of_the_domain_verify_under_the_pinned_keys() {
         std::fs::write(&record_path, record).unwrap_or_else(|e| panic!("{}: {e}", record_path.display()));
         println!("{}: {} statements ({edges} edges), {accepted} accepted by the Rust verifier and by gnark, {seconds:.1} s; record {}", c.name, statements.len(), record_path.display());
 
-        if statements.len() < c.min {
-            failures.push(format!("{}: the generator gave {} statements, the criterion fixes at least {} (R2)", c.name, statements.len(), c.min));
+        if generated < c.min {
+            failures.push(format!("{}: the generator gave {generated} statements, the criterion fixes at least {} (R2)", c.name, c.min));
         }
-        if accepted < c.min {
-            failures.push(format!("{}: {accepted} accepted by both verifiers, the criterion fixes at least {} (R2)", c.name, c.min));
+        if accepted < least {
+            failures.push(format!("{}: {accepted} accepted by both verifiers, the criterion fixes at least {least} of part {part} of {parts} (R2)", c.name));
         }
     }
     assert!(failures.is_empty(), "{} failure(s):\n  {}", failures.len(), failures.join("\n  "));
