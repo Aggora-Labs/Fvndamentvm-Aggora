@@ -88,8 +88,8 @@ class Select(unittest.TestCase):
         self.assertEqual(S.select(["docs/glossary.md"], main=True), [])
 
     def test_the_workflow_and_this_tool_name_the_same_jobs(self):
-        self.assertEqual(sorted(set(re.findall(r"contains\(fromJSON\(needs\.select\.outputs\.jobs\), '([a-z0-9-]+)'\)", CI))), sorted(S.LONG))
-        for job in S.LONG:
+        self.assertEqual(sorted(set(re.findall(r"contains\(fromJSON\(needs\.select\.outputs\.jobs\), '([a-z0-9-]+)'\)", CI))), sorted((*S.LONG, S.TEXTS_ONLY)))
+        for job in (*S.LONG, S.TEXTS_ONLY):
             head = CI.split(f"\n  {job}:\n", 1)[1][:900]
             self.assertIn(f"fromJSON(needs.select.outputs.jobs), '{job}')", head, job)
             self.assertRegex(head, r"needs: (select\n|\[select, )", job)
@@ -119,6 +119,31 @@ class Select(unittest.TestCase):
             self.assertEqual(depth(p), "quick", p)
         self.assertEqual(S.plan(["README.md"], "")["depth"], "full")   # no list of consensus paths
         self.assertEqual(S.plan(["node/comms/core/src/x.rs"], consensus)["jobs"], ["genesis", "node", "node-crates", "prover", "fuzz-replay"])
+
+    def test_a_change_to_documents_only_runs_the_tests_that_read_them(self):
+        consensus = (ROOT / "toolchain/consensus_paths.txt").read_text()
+        jobs = lambda *p: S.plan(list(p), consensus)["jobs"]
+        self.assertEqual(jobs("docs/README.md", "CHANGELOG.md"), ["wallet-texts"])
+        self.assertEqual(jobs("docs/glossary.md"), [])
+        self.assertEqual(jobs("docs/design.md"), ["node", "node-crates", "wallet-texts"])
+        self.assertEqual(jobs("docs/README.md", "wallet/src/send.rs"), ["genesis", "node", "node-crates", "prover", "fuzz-replay"])
+        # every wallet test that reads a document is named in the job, by its file and by its own name
+        block = CI.split("\n  wallet-texts:\n", 1)[1].split("\n  wallet:\n", 1)[0]
+        readers = 0
+        for src in (f for f in TRACKED if re.fullmatch(r"wallet/(tests|src)/.*\.rs", f)):
+            fn, code = None, (ROOT / src).read_text()
+            for line in code.splitlines():
+                if m := re.match(r"\s*(?:pub )?(?:async )?fn (\w+)", line): fn = m.group(1)
+                if line.lstrip().startswith("//") or not re.search(r"(include_str|include_bytes|read_to_string|fs::read|join)[^;]*docs/", line): continue
+                self.assertTrue(src.startswith("wallet/tests/"), f"{src} reads a document: name it in the job")
+                self.assertIn(f"--test {Path(src).stem} ", block, src)
+                # a constant at the top of the file has no test of its own: every test of that file is named
+                for name in [fn] if fn else re.findall(r"#\[test\]\s*fn (\w+)", code):
+                    self.assertRegex(block, rf"\s{name}\s", src)
+                readers += 1
+        self.assertGreater(readers, 10)
+        # `prover` runs the circuits' tests as well, and this run leaves it out
+        self.assertEqual([(src, named) for src, owner, named in reads() if owner == "circuits/plonk/" and named.startswith("docs/")], [])
 
     def test_what_a_quick_run_leaves_out_the_full_run_has(self):
         self.assertLessEqual(set(S.QUICK_LEAVES_OUT), set(S.LONG))

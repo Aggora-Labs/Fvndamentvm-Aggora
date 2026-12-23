@@ -666,6 +666,49 @@ jobs:
       - name: The assurance job's input check fails when an input is missing (a bad Ignition directory, too little space, a missing pin)
         run: bash toolchain/check_assurance_inputs_test.sh
 
+  # A pull request that changes documents only: the wallet tests that read them, without the proving setup. `prover` runs them too, with the whole wallet
+  # suite, on every other change and every night. toolchain/test_ci_select.py fails when a test that reads a document is not named here.
+  wallet-texts:
+    needs: select
+    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'wallet-texts')
+    name: wallet - the tests that read the documents
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Read the pinned Rust toolchain version
+        id: pins
+        run: |
+          RUST_VERSION="$(grep -E '^RUST_VERSION=' toolchain/pins.env | cut -d= -f2 || true)"
+          if [ -z "$RUST_VERSION" ]; then
+            echo "RUST_VERSION not found in toolchain/pins.env" >&2
+            exit 1
+          fi
+          echo "rust_version=$RUST_VERSION" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable on 2026-10-16 (the Rust version is the `toolchain:` input)
+        with:
+          toolchain: ${{ steps.pins.outputs.rust_version }}
+      - name: cargo test -p wallet, the tests that read a file of docs/
+        working-directory: wallet
+        run: |
+          set -o pipefail
+          cargo test --locked --release -p wallet --features test-esk --no-fail-fast --test story_21_23 --test story_21_31 --test story_21_32 --test story_22_10 --test story_22_11 --test story_22_12 --test story_22_14 --test story_22_15 --test story_22_8 --test story_22_9 -- --exact \
+            story_21_23_what_this_cannot_show_is_written \
+            story_21_31_the_words_say_what_a_stolen_key_could_do \
+            story_21_32_the_page_says_what_independence_is_and_that_the_list_is_empty \
+            story_21_32_the_wallet_words_point_to_the_page \
+            story_22_10_the_docs_and_comments_say_what_is_true_of_timing \
+            story_22_11_the_docs_say_what_status_sends \
+            story_22_12_the_docs_say_what_this_buys_and_what_it_does_not \
+            story_22_14_the_threat_model_and_the_design_row_say_what_stays_in_clear \
+            story_22_15_the_docs_and_the_ledger_say_what_is_true \
+            story_22_8_the_docs_quote_the_wallets_city_warning_word_for_word \
+            story_22_9_the_comments_and_the_docs_say_what_is_true_of_the_first_request | tee "$RUNNER_TEMP/texts.log"
+          # a test that was renamed would otherwise be left out with nothing red
+          [ "$(grep -cE '^test story_.* \.\.\. ok$' "$RUNNER_TEMP/texts.log")" = 11 ]
+
   wallet:
     needs: select
     if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'wallet')
@@ -1189,7 +1232,7 @@ jobs:
   full-suite:
     name: full suite passed
     if: always()
-    needs: [select, phase1-math, constants, roster, genesis, node, node-crates, node-features, audit, audit-trees, wallet, prover, verifier-proofs, verifier, fuzz-replay, difficulty-lab, rulings]
+    needs: [select, phase1-math, constants, roster, genesis, node, node-crates, node-features, audit, audit-trees, wallet, wallet-texts, prover, verifier-proofs, verifier, fuzz-replay, difficulty-lab, rulings]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
@@ -1197,7 +1240,7 @@ jobs:
       - name: Every job this change needs ran and passed
         env:
           NEEDS: ${{ toJSON(needs) }}
-          LONG: '["genesis", "node", "node-crates", "node-features", "wallet", "prover", "verifier", "fuzz-replay", "difficulty-lab"]'
+          LONG: '["genesis", "node", "node-crates", "node-features", "wallet", "wallet-texts", "prover", "verifier", "fuzz-replay", "difficulty-lab"]'
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           if ! echo "$NEEDS" | jq -e --argjson long "$LONG" '
