@@ -46,7 +46,7 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - name: The rules keep to the files the tests read
-        run: python3 toolchain/test_ci_select.py
+        run: python3 toolchain/test_ci_select.py && python3 toolchain/test_test_shards.py
       - name: Joining the parts of the honest corpus refuses anything but the whole
         run: python3 toolchain/test_join_honest_parts.py
       - name: Pick the jobs
@@ -226,7 +226,11 @@ jobs:
   node:
     needs: select
     if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'node')
-    name: node
+    name: node, part ${{ matrix.part }} of 3
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]   # three machines, each with a third of the tests (toolchain/test_shards.py --machine)
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
@@ -267,8 +271,9 @@ jobs:
         # one part (checked); it exits non-zero on any failure. AGC_SHARDS: 4 on the laptop, 6 on the server.
         # The other crates' tests are in `node-crates`.
         run: |
-          python3 ../toolchain/test_shards.py "$RUNNER_TEMP/tari-core-shards" --shards "${AGC_SHARDS:-4}" --weights ../testnet/results/test-speed/tari_core-timings-20261127.json
+          python3 ../toolchain/test_shards.py "$RUNNER_TEMP/tari-core-shards" --shards "${AGC_SHARDS:-4}" --machine ${{ matrix.part }}/3 --weights ../testnet/results/test-speed/tari_core-timings-20261127.json
       - name: Known-attack suite (Story 2.9, required check)
+        if: matrix.part == 1
         timeout-minutes: 30
         # Story 14.8: it runs the committed corpus of real payments through the real in-process PLONK verifier. Removing any attack test is an
         # Ask First (the suite's own manifest test fails on a silent deletion).
@@ -276,6 +281,7 @@ jobs:
         run: |
           cargo test --locked --release -p tari_core --test known_attacks -- --test-threads=1
       - name: Native note hash known answers and mutants (Story 14.3)
+        if: matrix.part == 1
         # poseidon2/ is a standalone crate (its own [workspace]), so the node steps above never build it. Its known answers and mutant tests are
         # the direct pin on the hash the node and the wallet compute; the PLONK verifier crate's differential runs in the next step.
         working-directory: poseidon2
@@ -284,7 +290,11 @@ jobs:
   node-crates:
     needs: select
     if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'node-crates')
-    name: node - other crates and binaries
+    name: node - ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ['other crates and binaries', 'agc_node']   # two machines at the same time; every test step names the one that runs it
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
@@ -318,22 +328,26 @@ jobs:
             node/target
           key: node-cargo-${{ steps.pins.outputs.rust_version }}-${{ hashFiles('node/Cargo.lock') }}
       - name: cargo build --locked --release -p agc_node
+        if: matrix.part == 'other crates and binaries'
         working-directory: node
         # --locked: Cargo.lock pins every dependency by version and checksum (H-4); never let CI re-resolve it.
         run: cargo build --locked --release -p agc_node
       - name: Release binary carries no LocalNet Foundation signer seed (Story 8.7d, D-206, Jean's gate)
+        if: matrix.part == 'other crates and binaries'
         # The seed of the LocalNet Foundation signer is PUBLISHED and worthless, and compiled only under the `localnet-foundation-signer`
         # feature, which no release profile enables. This greps the default-features release binary just built for its 32 ASCII bytes and
         # fails if they are there (a mainnet binary must never be able to sign for the Foundation with a published key).
         # `testnet/scripts/check_no_localnet_seed.sh` (no argument) also builds the feature binary and checks the grep FINDS the seed there.
         run: bash testnet/scripts/check_no_localnet_seed.sh node/target/release/agc_node node/target/release/agc_checkpoint node/target/release/agc_sign
       - name: The default release agc_node carries no LocalNet test-feature marker (the positive control is in `node-features`)
+        if: matrix.part == 'other crates and binaries'
         run: |
           test -f node/target/release/agc_node || { echo "FAIL: node/target/release/agc_node does not exist, so the grep proves nothing" >&2; exit 1; }
           for marker in WIDTH-PRESET TEST-LIST7 FREE-DIFFICULTY SMALL-SYNC-MESSAGE; do
             if grep -qa "AGC-LOCALNET-$marker-v1-NOT-FOR-RELEASE" node/target/release/agc_node; then echo "FAIL: the default release agc_node carries the $marker marker" >&2; exit 1; fi
           done
       - name: Release binary carries no failpoint symbol (Story 12.28, V12.17-4)
+        if: matrix.part == 'other crates and binaries'
         # The kill points (`AGC_FAILPOINT`, `failpoints` feature) are for test builds. The default-features release binary just built must
         # contain the parser's refusal message (the one failpoint string findable as bytes). (The `agc_node` test `release_binary_contains_no_failpoint_symbol` runs
         # the same scan on the test build, and proves it can find the tokens when the feature is on.)
@@ -344,6 +358,7 @@ jobs:
             exit 1
           fi
       - name: cargo check --tests on every workspace crate the fork touched (Story 2.1)
+        if: matrix.part == 'other crates and binaries'
         working-directory: node
         # Story 2.6x (D-117): minotari_merge_mining_proxy, minotari_mcp_common and minotari_mcp_node left the workspace
         # (node/Cargo.toml `exclude`), so `-p` can no longer name them; Story 2.6t (D-121): nor `minotari_utils`.
@@ -351,19 +366,23 @@ jobs:
           cargo check --locked --release --tests -p agc_node
           -p minotari_peer_sync
           -p minotari_ledger_wallet_common -p minotari_ledger_wallet_comms
-      - name: cargo test every other workspace crate's lib tests, and all of agc_node's (network identity, genesis, supply, addresses, storage)
+      - name: cargo test every other workspace crate's lib tests
+        if: matrix.part == 'other crates and binaries'
         working-directory: node
         # Every crate, not a hand-picked list: the fork touched code reached from all of them, and filtered runs
         # hid failing supply and pre-mine tests. Single-threaded because Network is a process-wide OnceLock.
         # Story 2.6d: Tari's wallet crates, the offline signer and the integration-test suite are no longer workspace members
         # (`node/Cargo.toml`'s `exclude`, with its comment: Epic 3 replaces the wallet), so nothing needs excluding here.
         # tari_core's own lib tests are in the `node` job.
-        # agc_node runs ONCE: before D-838 its library tests ran twice (inside --workspace --lib and again under -p agc_node).
-        run: |
-          cargo test --locked --release --workspace --exclude tari_core --exclude agc_node --lib --no-fail-fast -- --test-threads=1
-          # Single-threaded here too (DW-1078): the Story 16.30 drop-counter tests read process-wide counters, which parallel tests move.
-          cargo test --locked --release -p agc_node --no-fail-fast -- --test-threads=1
+        # agc_node's tests are the next step, on the other machine.
+        run: cargo test --locked --release --workspace --exclude tari_core --exclude agc_node --lib --no-fail-fast -- --test-threads=1
+      - name: cargo test agc_node, all of it (once - before D-838 its library tests ran twice)
+        if: matrix.part == 'agc_node'
+        working-directory: node
+        # Single-threaded here too (DW-1078): the Story 16.30 drop-counter tests read process-wide counters, which parallel tests move.
+        run: cargo test --locked --release -p agc_node --no-fail-fast -- --test-threads=1
       - name: The comms and DHT integration tests (Story 20.6, the AGC-09 report's package T-5)
+        if: matrix.part == 'other crates and binaries'
         timeout-minutes: 60
         working-directory: node
         # The step above runs library tests only (`--lib`), so the integration tests of the two crates the peer layer lives in ran in no job.
@@ -376,6 +395,7 @@ jobs:
           cargo test --locked --release -p tari_comms_dht --test dht -- --test-threads=1
           cargo test --locked --release -p tari_comms_dht --test attacks -- --test-threads=1
       - name: Install the pinned Go at ~/toolchains/go for the proofs of the next step (sha256 from toolchain/pins.env)
+        if: matrix.part == 'other crates and binaries'
         run: |
           source toolchain/pins.env
           tmp="$(mktemp -d)"
@@ -386,6 +406,7 @@ jobs:
           mv "$tmp/go" "$HOME/toolchains/go"
           echo "$HOME/toolchains/go/bin" >> "$GITHUB_PATH"
       - name: toolchain/check.sh
+        if: matrix.part == 'other crates and binaries'
         # AGC_SKIP_PLONK=1: the Go/gnark/G2 lines of Story 14.4 need Go at ~/toolchains/go (installed above since Story 24.7c) and the BN254 G2
         # setup file, which this runner does not have. check.sh prints that they were skipped; the PLONK side is checked where those exist (circuits/plonk/check.sh).
         env:
@@ -686,7 +707,11 @@ jobs:
   prover:
     needs: select
     if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'prover')
-    name: circuits, prover and proving tests
+    name: proving - ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ['circuits and wallet', 'payments through a node']   # two machines at the same time; every test step names the one that runs it
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -737,7 +762,7 @@ jobs:
           bad="$(printf '%s\n' "$out" | grep '❌' | grep -v 'python3' || true)"
           [ -z "$bad" ] || { echo "toolchain/check.sh: $bad" >&2; exit 1; }
       - name: Diagnostics for the agc_prover hash (cross-machine reproducibility is the question; the pin is from the server)
-        if: always()
+        if: always() && matrix.part == 'circuits and wallet'
         run: |
           export PATH="$HOME/toolchains/go/bin:$PATH"
           go version; go env GOAMD64 GOEXPERIMENT GOFLAGS GOOS GOARCH CGO_ENABLED
@@ -750,7 +775,7 @@ jobs:
           echo "GOROOT=$(go env GOROOT) GOGCCFLAGS-free env: $(env | grep -E '^(GO|CGO)' | tr '\n' ' ')"
           sha256sum "$RUNNER_TEMP/ap1/agc_prover"; ls -l "$RUNNER_TEMP/ap1/agc_prover"
       - name: Keep the runner-built agc_prover to diff against a local build
-        if: always()
+        if: always() && matrix.part == 'circuits and wallet'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: agc_prover-runner-build
@@ -759,17 +784,20 @@ jobs:
       - name: Make the proving keys in ~/.agc-plonk (the cheating prover inside check.sh proves with them; never committed)
         run: GOTOOLCHAIN=local GOFLAGS=-mod=vendor bash circuits/plonk/cmd/agc_prover/install.sh
       - name: circuits/plonk/check.sh (constants, Rust vectors, go vet, go test)
+        if: matrix.part == 'circuits and wallet'
         run: GOTOOLCHAIN=local GOFLAGS=-mod=vendor bash circuits/plonk/check.sh
       - name: wallet - the whole suite, proving through the pinned agc_prover
+        if: matrix.part == 'circuits and wallet'
         working-directory: wallet
         run: |
           export GOTOOLCHAIN=local GOFLAGS=-mod=vendor AGC_PLONK_DIR="$PWD/target/plonk-assets"
           cargo test --locked --release --features test-esk --no-fail-fast
       - name: agc_node - the end-to-end tests that build a real payment
+        if: matrix.part == 'payments through a node'
         working-directory: node
         run: |
           sudo apt-get update && sudo apt-get install -y libsqlite3-dev protobuf-compiler libudev-dev pkg-config
-          export GOTOOLCHAIN=local GOFLAGS=-mod=vendor AGC_PLONK_DIR="$GITHUB_WORKSPACE/wallet/target/plonk-assets"
+          export GOTOOLCHAIN=local GOFLAGS=-mod=vendor AGC_PLONK_DIR="$HOME/.agc-plonk"   # made and checked against the pins by the step above
           # Story 21.15: three rows of this file are KNOWN RED (`#[ignore = "red: DW-n ..."]`: DW-1536, DW-281, DW-1949) and `--include-ignored` would run them.
           # Each is skipped BY ITS EXACT NAME; the fix that turns one green removes its `--skip` with its `#[ignore]`. Nothing else is skipped.
           cargo test --locked --release -p agc_node --no-default-features payment_e2e -- --include-ignored --test-threads=1 \

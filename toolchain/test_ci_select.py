@@ -95,6 +95,20 @@ class Select(unittest.TestCase):
             self.assertRegex(head, r"needs: (select\n|\[select, )", job)
         self.assertIn('LONG: \'' + str(list(S.LONG)).replace("'", '"') + "'", CI)
 
+    def test_every_part_of_a_split_job_exists_and_does_something(self):
+        """`if: matrix.part == ...` with a value the job does not have would leave its step out for ever, and nothing would be red."""
+        blocks, split = re.split(r"\n  (?=[a-z0-9-]+:\n)", CI.split("\njobs:\n", 1)[1]), 0
+        for b in blocks:
+            job, listed, used = b.split(":", 1)[0].strip(), re.search(r"\n        part: \[([^\]]*)\]", b), re.findall(r"if: .*matrix\.part == ('[^']*'|\d+)", b)
+            parts = [x.strip() for x in listed.group(1).split(",")] if listed else []
+            self.assertLessEqual(set(used), set(parts), job)
+            if len(parts) > 1 and any(p.startswith("'") for p in parts):   # numbered parts share one step; named parts each need their own
+                self.assertEqual(set(used), set(parts), job); split += 1
+        self.assertEqual(split, 2)
+        for n in ("1", "2", "3"):
+            self.assertIn(n, re.search(r"\n  node:\n.*?part: \[([^\]]*)\]", CI, re.S).group(1))
+        self.assertIn("--machine ${{ matrix.part }}/3 ", CI)
+
 
 if __name__ == "__main__":
     unittest.main()

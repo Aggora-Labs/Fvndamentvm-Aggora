@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Tests of toolchain/test_shards.py with a stand-in `cargo` and a stand-in test binary: over all machines every test runs exactly once."""
+import json, os, stat, subprocess, sys, tempfile, unittest
+from pathlib import Path
+
+TOOL = Path(__file__).resolve().parent / "test_shards.py"
+NAMES = [f"a::long::t{i}" for i in range(12)] + ["b::one::t"] + [f"c{i}::m::t" for i in range(40)]
+WEIGHTS = {**{n: 100.0 for n in NAMES if n.startswith("a::")}, "b::one::t": 900.0}
+BINARY = """#!/usr/bin/env python3
+import json, os, sys
+names, a = json.loads(os.environ["FAKE_NAMES"]), sys.argv[1:]
+if a == ["--list"]: print("\\n".join(n + ": test" for n in names)); sys.exit()
+run = a[a.index("--exact") + 1:]; bad = os.environ.get("FAKE_FAIL")
+if os.environ.get("FAKE_LOSE") in run: run.remove(os.environ["FAKE_LOSE"])
+for n in run: print(json.dumps({"type": "test", "event": "failed" if n == bad else "ok", "name": n, "exec_time": 0.1}))
+f = int(bad in run)
+print(json.dumps({"type": "suite", "event": "failed" if f else "ok", "passed": len(run) - f, "failed": f, "ignored": 0})); sys.exit(101 if f else 0)
+"""
+
+
+class Shards(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.TemporaryDirectory(); self.addCleanup(self.d.cleanup); d = Path(self.d.name)
+        (d / "bin").mkdir(); (d / "t").write_text(BINARY); (d / "w.json").write_text(json.dumps(WEIGHTS))
+        art = json.dumps({"reason": "compiler-artifact", "executable": str(d / "t"), "target": {"name": "tari_core"}, "profile": {"test": True}})
+        (d / "bin/cargo").write_text(f"#!/bin/sh\necho '{art}'\n")
+        for f in ("t", "bin/cargo"): os.chmod(d / f, 0o700)
+
+    def run_machine(self, m, **env):
+        d = Path(self.d.name); out = d / m.replace("/", "-")
+        e = {**os.environ, "PATH": f"{d}/bin:{os.environ['PATH']}", "FAKE_NAMES": json.dumps(NAMES), **env}
+        r = subprocess.run([sys.executable, str(TOOL), str(out), "--machine", m, "--weights", str(d / "w.json")], env=e, capture_output=True, text=True)
+        return r, json.loads((out / "passed.json").read_text()) if (out / "passed.json").exists() else None
+
+    def test_every_test_runs_once_over_all_machines(self):
+        for n in (1, 2, 3):
+            ran = []
+            for m in range(1, n + 1):
+                r, passed = self.run_machine(f"{m}/{n}"); self.assertEqual(r.returncode, 0, r.stderr); self.assertTrue(passed); ran += passed
+            self.assertEqual(sorted(ran), sorted(NAMES), n)
+
+    def test_a_long_group_is_cut_and_a_single_test_is_not(self):
+        with_a = 0
+        for m in (1, 2, 3):
+            _, passed = self.run_machine(f"{m}/3"); with_a += any(x.startswith("a::") for x in passed)
+        self.assertGreater(with_a, 1)
+
+    def test_a_failure_a_lost_test_and_a_wrong_machine_are_red(self):
+        rc = [self.run_machine(f"{m}/3", FAKE_FAIL="b::one::t")[0].returncode for m in (1, 2, 3)]
+        self.assertEqual(sorted(map(bool, rc)), [False, False, True])
+        self.assertNotEqual(self.run_machine("1/1", FAKE_LOSE="b::one::t")[0].returncode, 0)
+        for m in ("0/3", "4/3"): self.assertNotEqual(self.run_machine(m)[0].returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
