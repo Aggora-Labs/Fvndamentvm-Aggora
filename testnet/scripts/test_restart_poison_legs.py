@@ -1,5 +1,6 @@
 """Story 20.23 (D-834): the planner and the pure judges of `restart_poison_legs.py`. OWED in the no-test window (written, never run). Starts nothing."""
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -58,6 +59,12 @@ class Story2023Judges(unittest.TestCase):
         self.assertEqual(RP.restart_verdict(0, GOOD_POST + "the standing file was REFUSED whole", True, "aa", "aa")[0], "fail")
         self.assertEqual(RP.restart_verdict(0, GOOD_POST, True, "bb", "aa")[0], "fail")
         self.assertEqual(RP.restart_verdict(0, GOOD_POST, True, "aa", None)[0], "fail")
+
+    def test_anchors_are_not_asked_of_a_link_that_never_lived_long_enough_and_everything_else_is(self):
+        no_anchor = GOOD_POST.split("\n", 1)[1]
+        self.assertEqual(RP.restart_verdict(0, no_anchor, True, "aa", "aa", anchors_due=False), ("pass", []))
+        for bad in (("", True, "aa"), (no_anchor, False, "aa"), (no_anchor, True, "bb")):
+            self.assertEqual(RP.restart_verdict(0, *bad, "aa", anchors_due=False)[0], "fail", bad)
 
     def test_story_20_23_bans_logged_before_the_kill_must_be_restored(self):
         none_banned = GOOD_POST.replace("2 banned, 1 boxed", "0 banned, 0 boxed")
@@ -118,6 +125,43 @@ class RestartReading(unittest.TestCase):
         hold.write_text("30"); threading.Timer(0.3, hold.unlink).start()
         self.assertTrue(0.2 <= HN.hold_network(0.01) < 5)
         hold.write_text("0.2"); self.assertTrue(0.2 <= HN.hold_network(0.01) < 5)
+
+
+class History(unittest.TestCase):
+    """The first real run failed all it could: the victim was killed seven minutes after it started, and a node saves no anchor before ten."""
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup); self.d = Path(d.name)
+
+    def write(self, anchors, proven, banned=0):
+        # as `encode` of agc_anchors.rs and of agc_standing.rs write them, with no rows
+        (self.d / "agc_anchors.dat").write_bytes(b"AGC-ANCH" + bytes([1, 0x10, 32, anchors]) + bytes(8))
+        (self.d / "agc_standing.dat").write_bytes(b"AGC-STND" + bytes([2, 0x10, 32]) + (1_798_000_000).to_bytes(8, "little")
+                                                  + b"".join(n.to_bytes(4, "little") for n in (proven, banned, 0, 0)) + bytes(8))
+
+    def test_both_files_are_read_and_a_missing_or_foreign_one_counts_as_none(self):
+        self.assertEqual(HN.saved_history(self.d), (0, 0))
+        self.write(2, 300, banned=7); self.assertEqual(HN.saved_history(self.d), (2, 300))
+        (self.d / "agc_anchors.dat").write_bytes(b"something else, long enough"); (self.d / "agc_standing.dat").write_bytes(b"AGC-STND")
+        self.assertEqual(HN.saved_history(self.d), (0, 0))
+
+    def test_the_layout_is_the_node_s(self):
+        src = RP.REPO / "node/applications/agc_node/src"
+        for f, magic, head in (("agc_anchors.rs", "AGC-ANCH", "8 + 1 + 1 + 1 + 1;"), ("agc_standing.rs", "AGC-STND", "8 + 1 + 1 + 1 + 8 + 16;")):
+            text = (src / f).read_text()
+            self.assertIn(f'const MAGIC: &[u8; 8] = b"{magic}";', text); self.assertIn(f"const HEADER_BYTES: usize = {head}", text)
+        minutes = int(re.search(r"MIN_UPTIME: Duration = Duration::from_secs\((\d+) \* 60\)", (src / "agc_anchors.rs").read_text()).group(1))
+        self.assertGreater(RP.CFG["history_s"], minutes * 60 + 3 * RP.CFG["save_interval_s"])
+
+    def test_the_wait_ends_when_both_are_saved_and_never_with_one(self):
+        self.write(1, 0); self.assertIsNone(HN.wait_for_a_history(self.d, 0.05, 0.01))
+        self.write(0, 1); self.assertIsNone(HN.wait_for_a_history(self.d, 0.05, 0.01))
+        threading.Timer(0.2, self.write, (1, 1)).start()
+        got = HN.wait_for_a_history(self.d, 10, 0.01); self.assertEqual((got["anchors"], got["proven"]), (1, 1))
+
+    def test_no_history_is_waited_for_unless_a_leg_asks(self):
+        self.addCleanup(os.environ.pop, HN.HISTORY_ENV, None)
+        self.assertEqual(HN.history_wanted_s(), 0); os.environ[HN.HISTORY_ENV] = "1200"; self.assertEqual(HN.history_wanted_s(), 1200)
 
 
 class EclipseRecord(unittest.TestCase):
