@@ -1632,7 +1632,7 @@
 | DW-1953 | low | Open |  | Invariant 4 passes the constants MAX_COINS and PAYMENTS as Held, so the store bound is a fixed ceiling, loose by design. |
 | DW-1954 | low | Open |  | said_this is not tied to one payment, so the attribution invariant is weaker than its doc comment; fresh_dir leaks /dev/shm dirs on a crash; the .open sidecar has no expiry. |
 | DW-1955 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
-| DW-1956 | high | Open |  | *Summary withheld pending a disclosure decision.* |
+| DW-1956 | high | Resolved | `wallet_mutants.py`, 2026-12-23: every breakage of `rests_on` and of `scan_stopped` is caught | Two deliberate faults in the wallet's trust code had no test seen to catch them, and the list of accepted survivors was not signed. |
 | DW-1957 | high | Resolved | D-919 | The new tests use `wallet::plonk_pay`, gone since Story 24.7a (merged on origin/main); port to `wallet::pair_pay` when main is merged. |
 | DW-1958 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1959 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
