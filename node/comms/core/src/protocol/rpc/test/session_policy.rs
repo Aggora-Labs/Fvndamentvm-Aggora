@@ -120,10 +120,12 @@ async fn harness_full(
     dialled_check: bool,
     tor_loopback: bool,
 ) -> Harness {
-    harness_of(service, proven_per_range, reserved, address_cap, dialled_check, tor_loopback, false).await
+    harness_of(service, proven_per_range, reserved, address_cap, dialled_check, tor_loopback, false, (32, 4)).await
 }
 
-/// `network_share`: one address network holds at most its share of the general sessions (DW-1769)
+/// `network_share`: one address network holds at most its share of the general sessions (DW-1769). `pending`: the limit of
+/// handshakes in progress, in all and for one peer.
+#[allow(clippy::too_many_arguments)]
 async fn harness_of(
     service: GreetingService,
     proven_per_range: usize,
@@ -132,6 +134,7 @@ async fn harness_of(
     dialled_check: bool,
     tor_loopback: bool,
     network_share: bool,
+    pending: (usize, usize),
 ) -> Harness {
     let (notif_tx, notif_rx) = mpsc::channel(32);
     let shutdown = Shutdown::new();
@@ -145,6 +148,8 @@ async fn harness_of(
         .with_reserved_sessions(reserved)
         .with_maximum_sessions_per_address(address_cap)
         .with_network_share_of_sessions(network_share)
+        .with_maximum_pending_handshakes(pending.0)
+        .with_maximum_pending_handshakes_per_client(pending.1)
         .with_address_exempt_cidrs(vec!["192.0.2.0/24".parse().unwrap()])
         .with_priority_peer(Arc::new(move |id: &NodeId| check_set.lock().unwrap().contains(id)))
         .with_maximum_proven_peers_per_address_range(proven_per_range)
@@ -512,7 +517,7 @@ async fn story_20_5_few_proven_peers_of_one_address_range_hold_the_session_exemp
 #[tokio::test]
 async fn dw_1769_one_network_cannot_take_every_general_session() {
     for (share, served) in [(false, GLOBAL - RESERVED), (true, ADDR_CAP)] {
-        let mut h = harness_of(GreetingService::default(), 0, RESERVED, ADDR_CAP, false, false, share).await;
+        let mut h = harness_of(GreetingService::default(), 0, RESERVED, ADDR_CAP, false, false, share, (32, 4)).await;
         let (mut held, mut hostile) = (Vec::new(), Vec::new());
         for i in 0..GLOBAL {
             hostile.push(h.peer(&format!("203.0.{i}.1"), ConnectionDirection::Inbound).await);
@@ -539,12 +544,52 @@ async fn dw_1769_one_network_cannot_take_every_general_session() {
     }
 
     // An IPv6 /32 is one network
-    let mut h = harness_of(GreetingService::default(), 0, RESERVED, ADDR_CAP, false, false, true).await;
+    let mut h = harness_of(GreetingService::default(), 0, RESERVED, ADDR_CAP, false, false, true, (32, 4)).await;
     let (mut held, mut hostile) = (Vec::new(), Vec::new());
     for i in 0..GLOBAL {
         hostile.push(h.peer(&format!("2001:db8:{i:x}::1"), ConnectionDirection::Inbound).await);
     }
     assert_eq!(grab(&hostile, 1, &mut held).await, ADDR_CAP, "one IPv6 /32");
+}
+
+/// A substream whose peer never sends its handshake: one byte of it, so that the server decides on it
+async fn unfinished(peer: &Peer) -> Substream {
+    use tokio::io::AsyncWriteExt;
+    let mut socket = peer.muxer.get_yamux_control().open_stream().await.unwrap();
+    socket.write_all(&[0u8]).await.unwrap();
+    socket.flush().await.unwrap();
+    socket
+}
+
+/// DW-2045. Free node ids that open substreams and never send their handshakes held every pending slot, and a peer this
+/// node chose could not open a session. A quarter of the slots is kept for such peers.
+#[tokio::test]
+async fn dw_2045_strangers_unfinished_handshakes_leave_room_for_a_chosen_peer() {
+    let mut h = harness_of(GreetingService::default(), 0, RESERVED, ADDR_CAP, false, false, true, (4, 4)).await;
+    let mut held = Vec::new();
+    for i in 0..5 {
+        let hostile = h.peer(&format!("203.{i}.113.7"), ConnectionDirection::Inbound).await;
+        held.push((unfinished(&hostile).await, hostile));
+    }
+    time::sleep(Duration::from_millis(500)).await;
+    let stranger = h.peer("198.51.100.1", ConnectionDirection::Inbound).await;
+    assert_refused(open(&stranger).await);
+    let dialled = h.peer("198.51.100.2", ConnectionDirection::Outbound).await;
+    let _session = open(&dialled).await.expect("a dialled peer has a slot kept for it");
+}
+
+/// DW-2045. One address network holds its share of the pending handshakes, so it does not shut out other strangers.
+#[tokio::test]
+async fn dw_2045_one_networks_unfinished_handshakes_leave_room_for_other_networks() {
+    let mut h = harness_of(GreetingService::default(), 0, RESERVED, ADDR_CAP, false, false, true, (4, 1)).await;
+    let mut held = Vec::new();
+    for i in 0..3 {
+        let hostile = h.peer(&format!("203.0.{i}.7"), ConnectionDirection::Inbound).await;
+        held.push((unfinished(&hostile).await, hostile));
+    }
+    time::sleep(Duration::from_millis(500)).await;
+    let stranger = h.peer("198.51.100.1", ConnectionDirection::Inbound).await;
+    let _session = open(&stranger).await.expect("a stranger of another network is served");
 }
 
 /// Strangers take the whole general share, so any session served afterwards is a reserved one. The caller keeps the
