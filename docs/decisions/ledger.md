@@ -1192,7 +1192,7 @@
 | DW-1505 | low | Open |  | The header comment of the node's roots.rs still tells the window's history in Story 2.5's words ("100 is the number this story ships with") above the re-export, and cites design.md section 2.5 for the |
 | DW-1506 | low | Open |  | toolchain/test_plan.py maps a change under constants/ to ci:genesis and tari_core only, so its plan leaves out the agc_node and wallet suites, which both read that crate. |
 | DW-1507 | low | Open |  | The constants job in the GitHub workflow is still named "mainnet 21,600", while its test asserts 43,200 blocks an epoch. |
-| DW-1508 | high | Open |  | *Summary withheld pending a disclosure decision.* |
+| DW-1508 | high | Resolved | D-919 | The wallet let a payment go as soon as the root window had passed, so a short reorganisation could still mine it after its coin had paid again. It now waits 60 blocks more. |
 | DW-1509 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1510 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1511 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
@@ -1467,7 +1467,7 @@
 | DW-1755 | low | Open |  | One configured-peer run showed `Banned: 1` on the victim's status line; who was banned is not known. |
 | DW-1756 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1757 | low | Open |  | The Python tests under testnet/scripts/ run in no CI job, so they run only when a story names them. |
-| DW-1690 | high | Open | Story 24.7, D-902 | *Summary withheld pending a disclosure decision.* |
+| DW-1690 | high | Partly open | Story 24.7, D-902 | *Summary withheld pending a disclosure decision.* |
 | DW-1691 | high | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1692 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1693 | medium | Open |  | *Summary withheld pending a disclosure decision.* |

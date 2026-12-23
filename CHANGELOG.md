@@ -11,3 +11,6 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Node: the alert `other_history`. A peer holds a chain that parts from ours deeper than this node can follow, while the node still reads `healthy` (DW-632). It changes no rule of the chain.
 - Node: one address network (an IPv4 /16, an IPv6 /32) holds at most a quarter of the inbound places and of the handshake slots. Before, 16 to 30 addresses of one network could keep every newcomer out (DW-1768, DW-1769).
 - Node: a peer that quickly answers "retry later" is asked again after 30 s, not 240 s (DW-1770).
+
+### Fixed
+- Wallet: a payment that was refused or never answered is let go about an hour later than before (260 blocks after its root is replaced, not 200), so a short reorganisation can no longer mine it after its coin has paid again (DW-1508, D-919).

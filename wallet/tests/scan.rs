@@ -1648,11 +1648,11 @@ fn pad_with(chain: &mut Treed, label: &str, to: u64) {
 }
 
 /// ⭐ **Row R4, DW-1503.** Blocks that add no leaf leave the payment's root current at the node's tip, however many pass: the window has not started. It
-/// starts at the first block that adds one, and the payment is let go `ROOT_WINDOW_LEN` blocks after THAT block, not after the one it was built at.
+/// starts at the first block that adds one, and the payment is let go `RELEASE_WAIT` blocks after THAT block, not after the one it was built at.
 #[test]
 fn story_21_10_blocks_with_no_new_leaf_after_the_anchor_do_not_start_the_window() {
     use wallet::route::{hold_of, release_due, Hold};
-    let window = wallet::view::ROOT_WINDOW_LEN;
+    let window = wallet::route::RELEASE_WAIT;
     let mut f = fixture("2110-no-leaf");
     let sk = *f.me.spend_key();
     let coin = pay(&mut f.h, &f.me, 5, 0);
@@ -1707,7 +1707,7 @@ fn story_21_10_blocks_with_no_new_leaf_after_the_anchor_do_not_start_the_window(
 #[test]
 fn story_21_10_a_rollback_below_the_anchor_holds_the_note() {
     use wallet::route::{hold_of, release_due, Hold};
-    let window = wallet::view::ROOT_WINDOW_LEN;
+    let window = wallet::route::RELEASE_WAIT;
     let mut f = fixture("2110-orphan");
     let sk = *f.me.spend_key();
     let coin = pay(&mut f.h, &f.me, 5, 0);
@@ -1761,7 +1761,7 @@ fn story_21_10_a_rollback_below_the_anchor_holds_the_note() {
 #[test]
 fn story_21_10_a_payment_mined_after_a_reorganisation_is_recorded_and_said() {
     use wallet::route::{hold_of, release_due, Hold};
-    let window = wallet::view::ROOT_WINDOW_LEN;
+    let window = wallet::route::RELEASE_WAIT;
     let mut f = fixture("2110-late");
     let sk = *f.me.spend_key();
     let (coin_a, coin_b) = (pay(&mut f.h, &f.me, 5, 0), pay(&mut f.h, &f.me, 6, 0));
@@ -1867,7 +1867,7 @@ fn story_21_10_rescan_rebuilds_the_spent_marks_of_every_kept_payment() {
 #[test]
 fn story_21_10_a_released_payment_whose_coin_another_spent_is_not_said_to_free_it() {
     use wallet::route::release_due;
-    let window = wallet::view::ROOT_WINDOW_LEN;
+    let window = wallet::route::RELEASE_WAIT;
     let mut f = fixture("2110-superseded");
     let sk = *f.me.spend_key();
     let coin = pay(&mut f.h, &f.me, 5, 0);
