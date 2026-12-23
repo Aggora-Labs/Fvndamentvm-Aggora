@@ -1764,7 +1764,7 @@ mod test {
                 // the connection ends at once: a source churning sessions
                 counts.in_flight -= 1;
                 if let Some(source) = source {
-                    decrement_source(&mut counts.in_flight_per_source, source);
+                    counts.end_flight(source);
                     counts.release_range(source);
                 }
             }
