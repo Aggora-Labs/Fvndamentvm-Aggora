@@ -7,13 +7,15 @@ Anyone can open a pull request here, so CI treats every one as untrusted code.
 | Event | What runs |
 |---|---|
 | Pull request from a fork | The quick checks: documents, action pins, reference arithmetic, constants, roster, dependency advisories and commit rulings |
-| The same, with the `full-ci` label | Everything: also genesis, node, wallet, prover, payment verifier, fuzz corpus replay and the difficulty rule |
-| Pull request from a branch of this repository | Everything |
-| Push to `main` | Everything |
+| The same, with the `full-ci` label | The quick checks and the long jobs the change can affect |
+| Pull request from a branch of this repository | The quick checks and the long jobs the change can affect |
+| Push to `main` | Everything, unless the changes since the last passing run on `main` can affect no long job |
 | Every day | Dependency advisories |
 | Started by hand by a maintainer | Everything, plus the mutation suites, the fuzzers and the freeze gate |
 
-The job **full suite passed** is red until every job has run and passed. A pull request from a fork therefore stays red until a maintainer adds `full-ci`. That is expected, and not a fault in your change.
+The long jobs are genesis, node, wallet, prover, payment verifier, fuzz corpus replay and the difficulty rule. `toolchain/ci_select.py` lists which files can affect which job. A file it does not know runs everything, and the rules used are those of the branch you merge into, so a change cannot excuse itself from a job. `toolchain/test_ci_select.py` fails when a test reads a file whose rule leaves out that test's job: when you see that, add the rule.
+
+The job **full suite passed** is red until every job the change needs has run and passed. A pull request from a fork that needs a long job therefore stays red until a maintainer adds `full-ci`. That is expected, and not a fault in your change.
 
 The ten-node network tests do not run on GitHub. See [`testing.md`](testing.md).
 
@@ -29,10 +31,19 @@ A later push to a labelled pull request runs the heavy jobs again once its run i
 
 A pull request can edit the workflow files it runs with. Passing checks are therefore never enough by themselves: a change under `.github/` needs a review from the core team.
 
+## Fair use of GitHub's machines
+
+The machines are free for a public repository, on [GitHub's terms](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features#actions). Breaking them can cost the project its account.
+
+- **Never mine in a workflow**, for any coin, on any network, not even for a minute or as a demonstration. Workflows build this project and run its tests, and nothing else. A test may hash or solve at a trivial difficulty to check the rules; it never connects to a pool or to a public network.
+- No workflow starts a miner, `monerod` or the private ten-node network. Those run on a maintainer's own machine.
+- Do not add a job, a matrix or a more frequent schedule without a reason a reader would accept. Prefer making a test faster, or running it only when it can fail.
+- Never use a workflow as a server, for storage, for load tests against anyone, or for work that is not this project's.
+
 ## Rules for workflow files
 
 - Never use `pull_request_target`, and never give a pull request a secret or a self-hosted runner.
-- Workflows get read-only permission. A job that needs more asks for it alone and does not run on pull requests.
+- Workflows get read-only permission. A job that needs to write asks for that alone and does not run on pull requests.
 - Pin every action by its full commit hash. `python3 toolchain/check_ci_pins.py` checks this.
 - Only GitHub's own actions, `dtolnay/rust-toolchain` and `ossf/scorecard-action` may run. Adding another needs an owner to allow it in the repository's settings first; until then the whole workflow refuses to start.
 - Give every job a `timeout-minutes`.

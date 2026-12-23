@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   # Never `pull_request_target`: it would run a stranger's code with this repository's own token and caches.
-  # A pull request from a fork runs the quick jobs. The heavy ones (genesis, node, wallet, prover, fuzz-replay, difficulty-lab) wait until a
+  # A pull request from a fork runs the quick jobs. The long ones it needs (`select` below says which) wait until a
   # maintainer has read the change and added the `full-ci` label, which only someone with triage access can do. docs/contributing/ci.md.
   pull_request:
     types: [opened, synchronize, reopened, labeled]
@@ -29,6 +29,50 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Which of the long jobs this change can affect (toolchain/ci_select.py). Whatever goes wrong here, the answer is "all of them".
+  select:
+    if: github.event_name != 'schedule'
+    name: which long jobs this change needs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read   # to find the last commit whose run on main passed
+    outputs:
+      jobs: ${{ steps.pick.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: The rules keep to the files the tests read
+        run: python3 toolchain/test_ci_select.py
+      - name: Pick the jobs
+        id: pick
+        env:
+          LONG: '["genesis", "node", "wallet", "prover", "verifier", "fuzz-replay", "difficulty-lab"]'
+          EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pick() {
+            local base main=""
+            case "$EVENT" in
+              # the merge commit GitHub tests: its first parent is the target branch
+              pull_request) base="$(git rev-parse HEAD^1)" ;;
+              # since the last run on main that PASSED, not since the last push: a run that was cancelled or red leaves its changes untested
+              push) main=--main
+                base="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha')"
+                [ -n "$base" ] && git fetch -q --depth=1 origin "$base" ;;
+              *) return 1 ;;   # started by hand: everything
+            esac || return 1
+            # the rules of the TARGET branch decide, so a change cannot excuse itself from a job
+            git show "$base:toolchain/ci_select.py" > "$RUNNER_TEMP/ci_select.py" || return 1
+            python3 "$RUNNER_TEMP/ci_select.py" --base "$base" $main
+          }
+          jobs="$(pick)" && echo "$jobs" | jq -e 'type == "array"' > /dev/null || { echo "No selection: every long job runs." >&2; jobs="$LONG"; }
+          echo "Long jobs to run: $jobs"
+          echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
+
   phase1-math:
     if: github.event_name != 'schedule'
     name: reference arithmetic
@@ -79,6 +123,15 @@ jobs:
         # Its own [workspace], so neither the node nor the wallet job runs these tests.
         working-directory: constants
         run: cargo test --locked --release
+      - name: The tests that scan the whole tree, on every change
+        # They live in the `verifier` job's suite, which a change elsewhere does not start (toolchain/ci_select.py), so they run here as well.
+        working-directory: plonk-verifier
+        run: |
+          set -o pipefail
+          run() { cargo test --locked --release "$@" | tee "$RUNNER_TEMP/scan.log"; grep -qE 'test result: ok\. [1-9]' "$RUNNER_TEMP/scan.log"; }
+          run --test old_stack_guard
+          run --test story_18_21_reference -- --exact story_18_21_the_reference_is_not_part_of_any_build
+          run --test story_24_7a_real_keys -- --exact story_24_7a_no_node_or_wallet_manifest_turns_on_the_internals_feature
 
   roster:
     if: github.event_name != 'schedule'
@@ -118,7 +171,8 @@ jobs:
         run: bash Resources/verify.sh
 
   genesis:
-    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci'))
+    needs: select
+    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'genesis')
     name: genesis manifest
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -166,7 +220,8 @@ jobs:
         run: genesis/build.sh --no-vk
 
   node:
-    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci'))
+    needs: select
+    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'node')
     name: node
     runs-on: ubuntu-24.04
     timeout-minutes: 350
@@ -499,7 +554,8 @@ jobs:
         run: bash toolchain/check_assurance_inputs_test.sh
 
   wallet:
-    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci'))
+    needs: select
+    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'wallet')
     name: wallet
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -586,7 +642,8 @@ jobs:
           cargo test --locked --release -p wallet --features test-esk --no-fail-fast --test hostile_node --test trust_words --test cli_send --test route --test tree --test dust
 
   prover:
-    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci'))
+    needs: select
+    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'prover')
     name: circuits, prover and proving tests
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -679,7 +736,8 @@ jobs:
             --skip story_21_15_the_conflict_table_follows_a_larger_configured_pool
 
   verifier:
-    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci'))
+    needs: select
+    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'verifier')
     name: payment verifier, on 2,500 generated payments
     runs-on: ubuntu-24.04
     timeout-minutes: 350   # the 2,500 proofs took 90 minutes on the server's 12 threads, and about as long held to 4
@@ -836,7 +894,8 @@ jobs:
   # generated seed, every committed corpus input and every committed crash input through the decoders' checks) on the pinned stable. It selects by DEFAULT (the maintainers' local CI runner (not published): `fuzz/`, plus an additive
   # rule for `node/`, `wallet/`, `plonk-verifier/`, `reference/phase1-math/`, `constants/`, `poseidon2/`).
   fuzz-replay:
-    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci'))
+    needs: select
+    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'fuzz-replay')
     name: fuzz corpus replay
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -867,7 +926,8 @@ jobs:
   # Story 17.9: the difficulty laboratory (D-827 R6): the node's REAL LinearWeightedMovingAverage replayed through DR-2, DR-9 and DR-10 (bench/difficulty_lab/). It selects by
   # `bench/difficulty_lab/`, `node/base_layer/core/src/proof_of_work/`, the consensus constants, phase1-math and `core/src/validation/helpers.rs`, whose median it compiles (the maintainers' local CI runner (not published) ADDITIVE_TRIGGERS). The DR-9 threshold test runs, un-ignored, since Story 17.15 (D-833: the future-time limit is 240 s).
   difficulty-lab:
-    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci'))
+    needs: select
+    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'difficulty-lab')
     name: difficulty rule
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -914,21 +974,25 @@ jobs:
         run: python3 toolchain/commit_ruling.py --ci --base "$BASE"
 
   # A skipped job counts as passed for branch protection, so this job, not the heavy ones, is what a merge should require: it is red unless
-  # every job below ran and passed.
+  # every job below ran and passed, or is a long job that `select` said this change cannot affect.
   full-suite:
     name: full suite passed
     if: always() && github.event_name != 'schedule'
-    needs: [phase1-math, constants, roster, genesis, node, audit, audit-trees, wallet, prover, verifier, fuzz-replay, difficulty-lab, rulings]
+    needs: [select, phase1-math, constants, roster, genesis, node, audit, audit-trees, wallet, prover, verifier, fuzz-replay, difficulty-lab, rulings]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
     steps:
-      - name: Every job ran and passed
+      - name: Every job this change needs ran and passed
         env:
           NEEDS: ${{ toJSON(needs) }}
+          LONG: '["genesis", "node", "wallet", "prover", "verifier", "fuzz-replay", "difficulty-lab"]'
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          if ! echo "$NEEDS" | jq -e 'length > 0 and all(.[]; .result == "success")' > /dev/null; then
+          if ! echo "$NEEDS" | jq -e --argjson long "$LONG" '
+              .select.result == "success" and (.select.outputs.jobs | fromjson) as $run
+              | length > 1 and (to_entries | all(.[]; .key as $k | .value.result == "success"
+                  or (.value.result == "skipped" and ($long | index($k)) != null and ($run | index($k)) == null)))' > /dev/null; then
             echo "Not green. If the heavy jobs were skipped, a maintainer adds the full-ci label once the change has been read." >&2
             exit 1
           fi
