@@ -236,6 +236,8 @@ impl fmt::Display for MessagingEvent {
 /// that variant's doc comment for why pruning must be keyed to it rather than to the peer alone.
 struct ActiveInboundSession {
     id: u64,
+    /// The place of its substream in the order they arrived (see `MessagingProtocol::next_substream_arrival`)
+    arrival: u64,
     handle: JoinHandle<()>,
     stop_tx: oneshot::Sender<()>,
 }
@@ -352,8 +354,12 @@ pub struct MessagingProtocol {
     retry_queue_rx: mpsc::Receiver<QueuedOutboundMessage>,
     /// Substreams that resolved to a connection off the actor's `select!` loop (see
     /// `handle_protocol_notification`). The actor drains this and calls `spawn_inbound_handler` synchronously.
-    resolved_substream_tx: mpsc::Sender<(PeerConnection, Substream)>,
-    resolved_substream_rx: mpsc::Receiver<(PeerConnection, Substream)>,
+    resolved_substream_tx: mpsc::Sender<(u64, PeerConnection, Substream)>,
+    resolved_substream_rx: mpsc::Receiver<(u64, PeerConnection, Substream)>,
+    /// Numbers the inbound substreams in the order they arrive. Each one waits for its connection in its own task, so
+    /// two that arrive close together (a tie break) can resolve in the other order, and `spawn_inbound_handler` needs
+    /// to know which of them is the newer.
+    next_substream_arrival: u64,
     /// Bounds the number of connection-resolution waits spawned concurrently. See
     /// [`MAX_PENDING_SUBSTREAM_RESOLUTIONS`].
     pending_resolution_permits: Arc<Semaphore>,
@@ -396,6 +402,7 @@ impl MessagingProtocol {
             dialing_queued_bytes: Arc::new(AtomicUsize::new(0)),
             replacement_budgets: Default::default(),
             next_inbound_session_id: 0,
+            next_substream_arrival: 0,
             messaging_events_tx,
             enable_message_received_event: false,
             internal_messaging_event_rx,
@@ -471,8 +478,8 @@ impl MessagingProtocol {
                 // `handle_protocol_notification`). Handing it off here keeps `spawn_inbound_handler` - and the
                 // `active_inbound`/`replacement_budgets` bookkeeping it touches - single-threaded through the
                 // actor, without making the actor itself wait for the resolution.
-                Some((conn, substream)) = self.resolved_substream_rx.recv() => {
-                    self.spawn_inbound_handler(conn, substream);
+                Some((arrival, conn, substream)) = self.resolved_substream_rx.recv() => {
+                    self.spawn_inbound_handler(arrival, conn, substream);
                 },
 
                 _ = &mut shutdown_signal => {
@@ -892,8 +899,11 @@ impl MessagingProtocol {
         msg_tx
     }
 
-    fn spawn_inbound_handler(&mut self, conn: PeerConnection, substream: Substream) {
+    /// `arrival` is the substream's place in the order they arrived. One that arrived before the current session's
+    /// does not take its place: it is told to stop at once, so it delivers what it has buffered and ends.
+    pub(super) fn spawn_inbound_handler(&mut self, arrival: u64, conn: PeerConnection, substream: Substream) {
         let peer = conn.peer_node_id().clone();
+        let mut is_late = false;
 
         // Reap any earlier sessions that have actually finished stopping before deciding anything below -
         // this is what lets `MAX_STOPPING_SESSIONS_PER_PEER` reflect reality rather than only ever growing.
@@ -954,12 +964,22 @@ impl MessagingProtocol {
                         }
                         return;
                     }
-                    debug!(
-                        target: LOG_TARGET,
-                        "Replacing InboundMessaging session for peer '{}' with a session for its newest \
-                         substream",
-                        peer.short_str()
-                    );
+                    is_late = arrival < current.arrival;
+                    if is_late {
+                        debug!(
+                            target: LOG_TARGET,
+                            "An older inbound substream of peer '{}' resolved after its newest one; keeping the \
+                             session of the newest",
+                            peer.short_str()
+                        );
+                    } else {
+                        debug!(
+                            target: LOG_TARGET,
+                            "Replacing InboundMessaging session for peer '{}' with a session for its newest \
+                             substream",
+                            peer.short_str()
+                        );
+                    }
                 },
                 _ => {},
             }
@@ -985,6 +1005,7 @@ impl MessagingProtocol {
         let handle = tokio::spawn(inbound_messaging.run(substream));
         let new_session = ActiveInboundSession {
             id: session_id,
+            arrival,
             handle,
             stop_tx,
         };
@@ -995,7 +1016,12 @@ impl MessagingProtocol {
         // decoded off the wire and is being handed to `inbound_message_tx` - the abort-based version of this
         // could and did lose fully-received messages. Track its handle until it actually finishes (see the
         // `reap_finished` call above) so it counts against `MAX_STOPPING_SESSIONS_PER_PEER`.
-        if let Some(outgoing) = sessions.current.replace(new_session) {
+        let outgoing = if is_late {
+            Some(new_session)
+        } else {
+            sessions.current.replace(new_session)
+        };
+        if let Some(outgoing) = outgoing {
             let _ignore = outgoing.stop_tx.send(());
             sessions.stopping.push((outgoing.id, outgoing.handle));
         }
@@ -1051,6 +1077,8 @@ impl MessagingProtocol {
                 // `resolved_substream_tx` so `spawn_inbound_handler` still only ever runs on the actor itself.
                 match Arc::clone(&self.pending_resolution_permits).try_acquire_owned() {
                     Ok(permit) => {
+                        let arrival = self.next_substream_arrival;
+                        self.next_substream_arrival = self.next_substream_arrival.wrapping_add(1);
                         let mut connectivity = self.connectivity.clone();
                         let resolved_tx = self.resolved_substream_tx.clone();
                         let mut shutdown_signal = self.shutdown_signal.clone();
@@ -1063,7 +1091,7 @@ impl MessagingProtocol {
                                 _ = &mut shutdown_signal => {},
                                 result = &mut wait => match result {
                                     Ok(Some(conn)) => {
-                                        if resolved_tx.send((conn, substream)).await.is_err() {
+                                        if resolved_tx.send((arrival, conn, substream)).await.is_err() {
                                             debug!(
                                                 target: LOG_TARGET,
                                                 "MessagingProtocol shut down before a resolved substream for \

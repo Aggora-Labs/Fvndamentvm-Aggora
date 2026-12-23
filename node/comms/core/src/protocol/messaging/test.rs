@@ -975,6 +975,70 @@ async fn superseded_session_exiting_does_not_disturb_the_current_session() {
     }
 }
 
+/// When two nodes dial each other at once, the receiver gets a substream on each connection, and each waits for its
+/// connection in a task of its own. The older one could resolve last, and its session, on a connection already closed,
+/// then replaced the session of the newer one: the message retried there was lost. About one run in 160 of the DHT's
+/// `large_join_messages_with_many_addresses` on a slow machine.
+#[tokio::test]
+async fn an_older_substream_that_resolves_last_does_not_replace_the_newer_one() {
+    let shutdown = Shutdown::new();
+    let (requester, mock) = create_connectivity_mock();
+    mock.spawn();
+    let us = build_node_identity(PeerFeatures::COMMUNICATION_NODE);
+    let them = build_node_identity(PeerFeatures::COMMUNICATION_NODE);
+    let (conn, our_side, _, their_side) = create_peer_connection_mock_pair(us.to_peer(), them.to_peer()).await;
+
+    let (_proto_tx, proto_rx) = mpsc::channel(10);
+    let (_request_tx, request_rx) = mpsc::unbounded_channel();
+    let (inbound_msg_tx, mut inbound_msg_rx) = mpsc::channel(10);
+    let (events_tx, _events_rx) = broadcast::channel(10);
+    // Not spawned: the test hands the substreams over in the order they resolved
+    let mut msg_proto = MessagingProtocol::new(
+        MESSAGING_PROTOCOL_ID.clone(),
+        requester,
+        proto_rx,
+        request_rx,
+        events_tx,
+        inbound_msg_tx,
+        shutdown.to_signal(),
+    );
+
+    let mut older = MessagingProtocol::framed(their_side.open_substream().await.unwrap());
+    older.send(TEST_MSG1.clone()).await.unwrap();
+    let older_ours = our_side.next_incoming_substream().await.unwrap();
+    let mut newer = MessagingProtocol::framed(their_side.open_substream().await.unwrap());
+    newer.send(TEST_MSG2.clone()).await.unwrap();
+    let newer_ours = our_side.next_incoming_substream().await.unwrap();
+
+    msg_proto.spawn_inbound_handler(1, conn.clone(), newer_ours);
+    let msg = time::timeout(Duration::from_secs(5), inbound_msg_rx.recv()).await.unwrap().unwrap();
+    assert_eq!(msg.body, TEST_MSG2);
+    msg_proto.spawn_inbound_handler(0, conn, older_ours);
+
+    // What the older one had already carried is delivered, and its session ends
+    let msg = time::timeout(Duration::from_secs(5), inbound_msg_rx.recv()).await.unwrap().unwrap();
+    assert_eq!(msg.body, TEST_MSG1);
+    time::timeout(Duration::from_secs(5), async { while older.send(TEST_MSG1.clone()).await.is_ok() {} })
+        .await
+        .expect("the older substream's session did not end");
+
+    // The newer one is still the live session
+    for _ in 0..3 {
+        newer.send(TEST_MSG2.clone()).await.unwrap();
+        let msg = time::timeout(Duration::from_secs(5), async {
+            loop {
+                let msg = inbound_msg_rx.recv().await.expect("the live session was stopped");
+                if msg.body == TEST_MSG2 {
+                    break msg;
+                }
+            }
+        })
+        .await
+        .expect("the newer substream lost its session to the older one");
+        assert_eq!(msg.body, TEST_MSG2);
+    }
+}
+
 /// A message body larger than the 256 KiB starting window of a yamux stream. Sending it to a peer that never reads
 /// leaves the write waiting for window.
 fn stalling_body() -> Bytes {
