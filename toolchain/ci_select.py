@@ -54,6 +54,9 @@ RULES = [
 
 # Left to the full run: the LocalNet-only builds, the difficulty rule, the 2,500 proofs, and `wallet`, whose tests are all in the whole suite `prover` runs.
 QUICK_LEAVES_OUT = ("node-features", "difficulty-lab", "verifier", "wallet")
+# In a quick run of a change to documents only, this job stands in for `prover` and `wallet`: it runs the wallet tests that read a document.
+# test_ci_select.py fails when one of them is not named in the job.
+TEXTS_ONLY = "wallet-texts"
 # Besides the consensus paths, a change here gets the full run.
 FULL = ("circuits/", "plonk-verifier/", "poseidon2/", "constants/", "reference/phase1-math/", "genesis/", "Resources/", "Public_keys/",
         "node/base_layer/core/src/agc_service/junk_defence.rs", ".github/workflows/ci.yml", ".gitattributes",
@@ -76,7 +79,10 @@ def needs_full(path, consensus):
 def plan(paths, consensus):
     if not consensus.strip() or any(needs_full(p, consensus) for p in paths):
         return {"depth": "full", "jobs": select(paths)}
-    return {"depth": "quick", "jobs": [j for j in select(paths) if j not in QUICK_LEAVES_OUT]}
+    jobs = select(paths)
+    if all(p.startswith("docs/") or not jobs_for(p) for p in paths):
+        return {"depth": "quick", "jobs": [j for j in jobs if j not in (*QUICK_LEAVES_OUT, "prover")] + [TEXTS_ONLY] * ("wallet" in jobs)}
+    return {"depth": "quick", "jobs": [j for j in jobs if j not in QUICK_LEAVES_OUT]}
 
 
 def jobs_for(path):
