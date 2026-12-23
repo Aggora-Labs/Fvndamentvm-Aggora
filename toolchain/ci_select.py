@@ -64,6 +64,7 @@ NODE_PARTS, PROVER_PARTS = ("other crates and binaries", "agc_node"), ("circuits
 # Runs the wallet tests that read a document, when nothing else of the wallet is affected. test_ci_select.py fails when one of them is not named in the job.
 TEXTS_ONLY = "wallet-texts"
 CORE, APP, WALLET, FUZZ, MODEL = "node/base_layer/core", "node/applications/agc_node", "wallet", "fuzz", "reference/phase1-math"
+BY_HAND = ("node/scripts/", "wallet/scripts/")   # the mutation runners and other tools no job of a quick run starts
 # A change to these cannot change what a payment is. The night runs the payment tests against them.
 NETWORK = {"node/comms/core", "node/comms/dht", "node/comms/rpc_macros", "node/base_layer/p2p", "node/infrastructure/libtor", "node/applications/minotari_peer_sync"}
 # Besides the consensus paths, a change here gets the full run.
@@ -127,7 +128,7 @@ class Code:
         """(source file, a file or folder it reads). A document counts only on a line that reads: many messages name one."""
         out = set()
         for src in self.files:
-            if not src.endswith((".rs", ".py", ".sh")) or self.crate_of(src) is None or "/benches/" in src or src.endswith(("/old_stack_guard.rs", "/no_node_dependency.rs")): continue
+            if not src.endswith((".rs", ".py", ".sh")) or self.crate_of(src) is None or "/benches/" in src or src.startswith(BY_HAND) or src.endswith(("/old_stack_guard.rs", "/no_node_dependency.rs")): continue
             for line in Path(src).read_text(errors="replace").splitlines():
                 if "/" not in line or line.lstrip().startswith(("//", "#!", "# ", "*")): continue
                 named = {posixpath.normpath(posixpath.join(posixpath.dirname(src), n)) for n in self.INCLUDED.findall(line)}
@@ -154,7 +155,8 @@ def affected(paths):
     run, changed, reads_a_page, sources = set(), set(), set(), set(paths)
     for p in paths:
         crate = code.crate_of(p)
-        if crate and only_its_own_tests(p): run.add(crate)
+        if p.startswith(BY_HAND): pass   # no crate is built from them: whatever reads one is found below
+        elif crate and only_its_own_tests(p): run.add(crate)
         elif crate: changed.add(crate); run |= code.with_users(crate)
         elif p.startswith("node/") and not p.endswith(".md"): changed |= code.node; run |= set().union(*map(code.with_users, code.node))   # the workspace's own files
         (reads_a_page if p.startswith("docs/") else run).update(code.crate_of(s) for s in code.readers(p))
