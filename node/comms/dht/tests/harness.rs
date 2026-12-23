@@ -47,7 +47,7 @@ use tari_comms::{
 };
 use tari_comms_dht::{Dht, DhtConfig, inbound::DecryptedDhtMessage};
 use tari_shutdown::{Shutdown, ShutdownSignal};
-use tari_test_utils::random;
+use tempfile::TempDir;
 use tokio::{
     sync::{broadcast, mpsc},
     time,
@@ -62,6 +62,8 @@ pub struct TestNode {
     #[allow(dead_code)]
     pub messaging_events: broadcast::Sender<MessagingEvent>,
     pub shutdown: Shutdown,
+    /// Holds the DHT database file; removed with the node.
+    _dht_dir: TempDir,
 }
 
 impl TestNode {
@@ -145,7 +147,7 @@ pub async fn make_node_with_node_identity<I: IntoIterator<Item = Peer>>(
 ) -> TestNode {
     let (tx, inbound_messages) = mpsc::channel(10);
     let shutdown = Shutdown::new();
-    let (comms, dht, messaging_events) = setup_comms_dht(
+    let (comms, dht, messaging_events, dht_dir) = setup_comms_dht(
         node_identity,
         create_peer_storage(),
         tx,
@@ -162,6 +164,7 @@ pub async fn make_node_with_node_identity<I: IntoIterator<Item = Peer>>(
         inbound_messages,
         messaging_events,
         shutdown,
+        _dht_dir: dht_dir,
     }
 }
 
@@ -172,7 +175,7 @@ pub async fn setup_comms_dht(
     peers: Vec<Peer>,
     dht_config: DhtConfig,
     shutdown_signal: ShutdownSignal,
-) -> (CommsNode, Dht, MessagingEventSender) {
+) -> (CommsNode, Dht, MessagingEventSender, TempDir) {
     // Create inbound and outbound channels
     let (outbound_tx, outbound_rx) = mpsc::unbounded_channel();
 
@@ -188,9 +191,12 @@ pub async fn setup_comms_dht(
         .build()
         .unwrap();
 
+    // A file, as on a real node. A shared in-memory database refuses a read at once ("database table is locked") while
+    // another connection writes, whatever the busy timeout, and `test_dht_repropagate` failed on that now and then.
+    let dht_dir = tempfile::tempdir().unwrap();
     let dht = Dht::builder()
         .with_config(dht_config)
-        .with_database_url(DbConnectionUrl::MemoryShared(random::string(8)))
+        .with_database_url(DbConnectionUrl::file(dht_dir.path().join("dht.db")))
         .with_outbound_sender(outbound_tx)
         .build(
             comms.node_identity(),
@@ -228,7 +234,7 @@ pub async fn setup_comms_dht(
         .await
         .unwrap();
 
-    (comms, dht, event_tx)
+    (comms, dht, event_tx, dht_dir)
 }
 
 pub fn dht_config() -> DhtConfig {
