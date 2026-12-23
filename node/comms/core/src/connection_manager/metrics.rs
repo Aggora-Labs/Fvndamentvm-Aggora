@@ -82,6 +82,8 @@ pub fn inbound_substream_counter(protocol: &ProtocolId) -> IntCounter {
 /// - `inbound_cap_per_ip`: the source's `max_inbound_connections_per_ip` (established + in flight) is reached
 /// - `per_ip`: the source's `max_inbound_handshakes_per_ip` (in flight) is reached
 /// - `inbound_cap_per_range`: the source's IPv4 /24 or IPv6 /48 holds `INBOUND_RANGE_CAP_ADDRESSES` times the per-address cap
+/// - `inbound_cap_per_network`: the source's IPv4 /16 or IPv6 /32 holds its share of the inbound places (one in `INBOUND_NETWORK_SHARE`)
+/// - `handshakes_per_network`: the same share of the handshake slots, in flight
 /// - `handshake_rate_per_source`: the source's handshake bucket is empty (`HANDSHAKE_RATE_BURST`, one per
 ///   `HANDSHAKE_RATE_REFILL_INTERVAL`)
 /// - `slots_full`: all `max_simultaneous_inbound_connects` handshake slots are in use
