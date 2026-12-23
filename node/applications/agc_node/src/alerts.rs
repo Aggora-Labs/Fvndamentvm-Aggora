@@ -4,6 +4,7 @@
 // written responses are in `docs/operations/incident-runbook.md` section 1; this file is what that table is built to.
 // ⭐ **Story 20.25 (D-834, AGC-09): four more, so that an eclipse is loud** - `no_outbound`, `range_concentrated`, `work_not_arriving` (DW-1058) and `gate_held`. Their lines
 // are in `docs/operations/eclipse-runbook.md` section 4. Each is a view of node-local state through the SAME tracker, channel, de-duplication and clearing; none bans, drops or decides.
+// ⭐ **DW-632: one more** - `other_history`: a peer holds a proven chain that parts from ours deeper than this node can follow, and the node itself reads `healthy`.
 //
 // - [`classify`] is PURE: signals in, the set of raised alerts out, with the suppression rules (`no_peers` and `cannot_follow` each suppress
 //   `stale`: a more specific cause is named instead; `pruned_history` does not, D-825, because a peer can cause it for free). It reads no clock and no global.
@@ -75,6 +76,9 @@ pub const ALERT_GATE_HELD_SECS: u64 = 5 * AGC_TARGET_BLOCK_TIME;
 /// `gate_held`: the longest pause in the turned-away polls that still counts as one unbroken run (seconds).
 pub const ALERT_GATE_RUN_GAP_SECS: u64 = 30;
 
+/// `other_history`: a peer whose proven chain parts from ours deeper than this node will follow counts for this long after it was last met (seconds).
+pub const ALERT_OTHER_HISTORY_SECS: u64 = 5 * AGC_TARGET_BLOCK_TIME;
+
 /// The alerts. Declaration order is the order the route lists them in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Alert {
@@ -91,10 +95,12 @@ pub enum Alert {
     WorkNotArriving,
     /// Story 20.25.
     GateHeld,
+    /// DW-632: a peer holds a chain with another history, deeper than this node can rewind, while the node itself reads healthy.
+    OtherHistory,
 }
 
 impl Alert {
-    pub const ALL: [Alert; 9] = [
+    pub const ALL: [Alert; 10] = [
         Alert::NoPeers,
         Alert::Stale,
         Alert::CannotFollow,
@@ -104,6 +110,7 @@ impl Alert {
         Alert::RangeConcentrated,
         Alert::WorkNotArriving,
         Alert::GateHeld,
+        Alert::OtherHistory,
     ];
 
     /// The stable name a scraper matches on (the log token and the route's `name`).
@@ -118,6 +125,7 @@ impl Alert {
             Alert::RangeConcentrated => "range_concentrated",
             Alert::WorkNotArriving => "work_not_arriving",
             Alert::GateHeld => "gate_held",
+            Alert::OtherHistory => "other_history",
         }
     }
 }
@@ -183,6 +191,8 @@ pub struct Signals {
     pub gate_run_since: Option<u64>,
     /// Blocks the tip gained during that run (at most the last [`ALERT_RATE_WINDOW_SECS`] of it).
     pub gained_in_run: u64,
+    /// When a peer was last met whose chain, its proof of work checked, parts from ours deeper than this node will follow.
+    pub last_other_history: Option<u64>,
 }
 
 fn within(now: u64, at: Option<u64>, window: u64) -> bool {
@@ -235,6 +245,10 @@ pub fn classify(s: &Signals) -> Vec<Alert> {
         let span = s.now.saturating_sub(since).min(ALERT_RATE_WINDOW_SECS);
         span >= ALERT_GATE_HELD_SECS && s.gained_in_run * ALERT_RATE_DIVISOR * AGC_TARGET_BLOCK_TIME < span
     });
+    // `other_history` (DW-632): two proven chains exist and this node cannot move between them. It cannot tell which one the network is on, so it says so and suppresses
+    // nothing: a peer with enough work behind its headers can raise it on a healthy node. A tip that moves does not clear it: a node on a false chain is fed blocks too.
+    // `cannot_follow` is the more specific word for the same split.
+    let other_history = within(s.now, s.last_other_history, ALERT_OTHER_HISTORY_SECS) && !cannot_follow;
     let mut out = Vec::new();
     for (alert, raised) in [
         (Alert::NoPeers, no_peers),
@@ -246,6 +260,7 @@ pub fn classify(s: &Signals) -> Vec<Alert> {
         (Alert::RangeConcentrated, range_concentrated),
         (Alert::WorkNotArriving, work_not_arriving),
         (Alert::GateHeld, gate_held),
+        (Alert::OtherHistory, other_history),
     ] {
         if raised {
             out.push(alert);
@@ -300,6 +315,7 @@ pub struct Tracker {
     gate_busy_seen: Option<u64>,
     gate_last_busy: Option<u64>,
     gate_run_since: Option<u64>,
+    last_other_history: Option<u64>,
     raised: BTreeMap<Alert, (u64, String)>,
 }
 
@@ -335,6 +351,7 @@ impl Tracker {
             gate_busy_seen: None,
             gate_last_busy: None,
             gate_run_since: None,
+            last_other_history: None,
             raised: BTreeMap::new(),
         }
     }
@@ -431,6 +448,11 @@ impl Tracker {
         }
     }
 
+    /// DW-632: a peer's chain, its proof of work checked, parts from ours deeper than this node will follow.
+    pub fn note_other_history(&mut self, now: u64) {
+        self.last_other_history = Some(now);
+    }
+
     /// A peer answered a block request with a pruned refusal.
     pub fn note_pruned_refusal(&mut self, now: u64) {
         self.last_pruned_refusal = Some(now);
@@ -472,6 +494,7 @@ impl Tracker {
             watched_for: self.first_tip_read.map_or(0, |first| now.saturating_sub(first)),
             last_claim_more_work: self.last_claim_more_work,
             gate_run_since: self.gate_run_since,
+            last_other_history: self.last_other_history,
             gained_in_run: self.gate_run_since.map_or(0, |since| {
                 let from = since.max(now.saturating_sub(ALERT_RATE_WINDOW_SECS));
                 self.gains.iter().filter(|(at, _)| *at >= from).map(|(_, n)| *n).sum()
@@ -507,6 +530,7 @@ impl Tracker {
                 "the sync gate has turned polls away for {} s (at least {ALERT_GATE_HELD_SECS} s) while the tip gained far fewer blocks than the target rate: whoever holds the gate, or has its turn, delivers little",
                 now.saturating_sub(self.gate_run_since.unwrap_or(now))
             ),
+            Alert::OtherHistory => "a peer holds a chain that parts from ours deeper than this node can follow: one of the two is not the network's. Compare the tip with a node you trust. If this node is on the wrong chain it stays there until you resync it from scratch".to_string(),
         }
     }
 
@@ -579,6 +603,11 @@ impl Alerts {
 
     pub fn note_served(&self) {
         self.with(|t, now| t.note_served(now));
+    }
+
+    /// DW-632: a sync met a proven chain this node cannot follow. A write only: nothing reads it back into a decision.
+    pub fn note_other_history(&self) {
+        self.with(|t, now| t.note_other_history(now));
     }
 
     /// Story 20.25: the poll saw a peer claim more work than ours. A write only: nothing reads it back into a decision.
@@ -929,8 +958,32 @@ mod tests {
         let names: Vec<_> = Alert::ALL.iter().map(|a| a.name()).collect();
         assert_eq!(
             names,
-            ["no_peers", "stale", "cannot_follow", "pruned_history", "verifier_fault", "no_outbound", "range_concentrated", "work_not_arriving", "gate_held"]
+            ["no_peers", "stale", "cannot_follow", "pruned_history", "verifier_fault", "no_outbound", "range_concentrated", "work_not_arriving", "gate_held", "other_history"]
         );
+    }
+
+    /// DW-632: a node on a false chain that is still fed blocks reads `healthy` and is not `stale`. Meeting the other chain raises the alert at once and it stays while
+    /// the meetings go on, whatever the tip does; it clears when they stop. It hides no other alert, and `cannot_follow` is named instead when the engine reports stuck.
+    #[test]
+    fn dw_632_another_history_is_reported_at_once_and_a_moving_tip_does_not_clear_it() {
+        let mut t = base(3);
+        t.note_other_history(T0 + 5);
+        assert_eq!(raised_at(&mut t, T0 + 5), [Alert::OtherHistory]);
+        for i in 1..=100u64 {
+            let at = T0 + 5 + i * 7;
+            t.note_other_history(at);
+            t.observe_tip(at, Some((5 + i, format!("h{i}"))), "healthy");
+            assert_eq!(raised_at(&mut t, at), [Alert::OtherHistory], "at {at}");
+        }
+        let last = T0 + 5 + 700;
+        assert_eq!(raised_at(&mut t, last + ALERT_OTHER_HISTORY_SECS), [Alert::OtherHistory]);
+        assert!(raised_at(&mut t, last + ALERT_OTHER_HISTORY_SECS + 1).is_empty(), "no meeting for the window: it clears");
+
+        let mut quiet = base(3);
+        quiet.note_other_history(T0 + ALERT_STALE_SECS);
+        assert_eq!(raised_at(&mut quiet, T0 + ALERT_STALE_SECS + 1), [Alert::Stale, Alert::OtherHistory], "a peer can cause it, so it hides nothing");
+        quiet.observe_tip(T0 + ALERT_STALE_SECS + 2, Some((5, "aa".into())), "stuck: a heavier branch parts deeper than the rewind cap");
+        assert_eq!(raised_at(&mut quiet, T0 + ALERT_STALE_SECS + 2), [Alert::CannotFollow]);
     }
 
     // ---- Story 20.25 (D-834, AGC-09): an eclipse is loud ---------------------------------------------------------------------------------------

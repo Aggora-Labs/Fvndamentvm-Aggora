@@ -761,6 +761,9 @@ pub(crate) async fn sync_and_report(
             if outcome.blocks_applied > 0 {
                 crate::alerts::global().note_served();
             }
+            if outcome.cannot_follow {
+                crate::alerts::global().note_other_history();
+            }
             report(peer, outcome)
         },
         End::Done(Err(e)) => {
