@@ -529,7 +529,7 @@ def drive(build: bool) -> int:
         doc = json.loads(found[-1].read_text()) if found else {}
     except (OSError, ValueError):                       # an unreadable result is a failed leg, never a crash after down.sh
         doc = {}
-    green = code == 0 and doc.get("verdict") == "PASS" and doc.get("liveness_verdict") == "pass" and doc.get("list_activation_verdict", {}).get("verdict") == "pass"
+    green = code == 0 and doc.get("verdict") == "PASS" and doc.get("liveness_verdict") == "pass" and doc.get("list_activation", {}).get("list_activation_verdict", {}).get("verdict") == "pass"
     out = {"leg": LEG, "story": "18.18", "started": t0, "repo_head": git("rev-parse", "HEAD"), "tree_dirty": bool(git("status", "--porcelain", "--", "node", "testnet/scripts")),
            "machine": platform.node(), "kernel": platform.release(), "pass_condition_before_run": plan()["pass_condition"], "exit_code": code,
            "verdict": "pass" if green else ("not_run" if not doc else "fail"), "verdict_by": "agc_live.py list-activation: its pure judges and the six liveness checks; this file copies",
