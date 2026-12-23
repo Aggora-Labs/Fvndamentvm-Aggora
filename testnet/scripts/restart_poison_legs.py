@@ -323,8 +323,28 @@ def logs_since(log_dir: Path, marks: dict[int, int]) -> str:
     return "\n".join(t for t in out if t)
 
 
+# The node's own words when it bans a peer (`connectivity/manager.rs`, `agc_peer_sync.rs`) and when it boxes one (`its claims read NotHeavier for`). A line that
+# only holds the word is not one: the status line says `Banned: 0` every few seconds, and a pinned peer "was NOT banned".
+BAN_BOX_RE = re.compile(r"Banning peer |new connection to banned peer|\(banned for (?:short_)?ban_period|its claims read NotHeavier for|\bBanned: [1-9]")
+LOG_TIME_RE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)")
+
+
+def log_time(line: str) -> float | None:
+    m = LOG_TIME_RE.match(line)
+    return time.mktime(time.strptime(m[1], "%Y-%m-%d %H:%M:%S")) if m else None
+
+
 def ban_box_lines(text: str) -> int:
-    return sum(1 for ln in text.splitlines() if re.search(r"\b(banned|ban_peer|boxed)\b", ln, re.I))
+    """PURE. The lines that say a peer was banned or boxed, older than the save interval at the last line of the log: the node may not have saved a later one."""
+    lines = text.splitlines()
+    times = [t for t in map(log_time, lines) if t is not None]
+    saved_until = max(times) - CFG["save_interval_s"] if times else None
+    found = 0
+    for ln in lines:
+        if BAN_BOX_RE.search(ln):
+            t = log_time(ln)
+            found += t is None or saved_until is None or t <= saved_until
+    return found
 
 
 def judge_restart(box: dict) -> tuple[str, list[str]]:

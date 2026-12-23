@@ -71,6 +71,29 @@ class Story2023Judges(unittest.TestCase):
         self.assertEqual(RP.restart_verdict(0, none_banned, True, "aa", "aa")[0], "pass")
         self.assertEqual(RP.restart_verdict(3, none_banned, True, "aa", "aa")[0], "fail")
 
+    def test_only_a_line_that_bans_or_boxes_a_peer_is_counted(self):
+        end = "2026-12-23 22:41:30.000000000 [x] INFO  the last line\n"
+        at = "2026-12-23 22:30:00.000000000 [x] "
+        for real in ("INFO  Banning peer 345bd309 for 2h because: junk", "DEBUG Disconnecting new connection to banned peer '345bd309'",
+                     "WARN  peer 345b: bad (banned for ban_period: ClaimNotMet)", "WARN  peer 345b: bad (banned for short_ban_period: BadPieces)",
+                     "WARN  peer 345b: no verified progress in 60s; it loses the sync gate and its claims read NotHeavier for 7200s (not a ban)",
+                     "INFO  22:30 v6.0.0 localnet State: Listening Banned: 2 Messages (last 60s): 0"):
+            self.assertEqual(RP.ban_box_lines(at + real + "\n" + end), 1, real)
+            self.assertEqual(RP.ban_box_lines("2026-12-23 22:41:00.000000000 [x] " + real + "\n" + end), 0, "not saved yet: " + real)
+        for other in ("INFO  22:30 v6.0.0 localnet State: Listening Banned: 0 Messages (last 60s): 0", "INFO  Peer DB analysis - Total: 1, Seeds: 1, Banned: 0, Deleted: 0",
+                      "WARN  PINNED PEER 345b deserved a ban and was NOT banned (the operator pinned it): junk",
+                      "INFO  standing restored from /d/agc_standing.dat: 1 proven, 0 banned, 0 boxed, 0 penalised address ranges (0 had run out)"):
+            self.assertEqual(RP.ban_box_lines(at + other + "\n" + end), 0, other)
+
+    def test_the_words_of_a_ban_and_of_a_box_are_in_the_nodes_source(self):
+        node = Path(__file__).resolve().parents[2] / "node"
+        for path, words in (("comms/core/src/connectivity/manager.rs", ("Banning peer ", "Disconnecting new connection to banned peer ")),
+                            ("applications/agc_node/src/agc_peer_sync.rs", ("banned for ban_period: ", "banned for short_ban_period: ", "its claims read NotHeavier for ")),
+                            ("applications/agc_node/src/commands/command/status.rs", ('add_field("Banned", ',))):
+            source = (node / path).read_text(encoding="utf-8")
+            for w in words:
+                self.assertIn(w, source, path)
+
     def test_story_20_23_the_parsers_read_the_nodes_own_lines(self):
         self.assertEqual(RP.parse_anchors(GOOD_POST), 2)
         self.assertEqual(RP.parse_standing(GOOD_POST), {"proven": 3, "banned": 2, "boxed": 1, "ranges": 0})
