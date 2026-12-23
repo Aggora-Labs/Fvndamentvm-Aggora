@@ -216,11 +216,13 @@ def create(directory: Path) -> str:
 
 
 def pk_of(address: str) -> str:
+    """The 32-byte note key inside a pair address: version byte, note key, Grumpkin key, ML-KEM key, checksum (869 bytes, `PAIR_ADDRESS_LEN` in
+    wallet/src/pair.rs). It is the key a miner's coinbase pays."""
     alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
     n = 0
     for c in address:
         n = n * 58 + alphabet.index(c)
-    return n.to_bytes(69, "big")[1:33].hex()
+    return n.to_bytes(869, "big")[1:33].hex()
 
 
 def copy(source: Path, name: str) -> Path:
