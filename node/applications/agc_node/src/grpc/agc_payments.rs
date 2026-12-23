@@ -1290,7 +1290,7 @@ mod tests {
         assert_eq!(spent_by(serving(|| Ok(()), Some(block.clone()), None), &theirs), tari_rpc::AgcSpentBy::Unknown as i32, "a kept copy that is no block");
         // A real block, through the handler's own body check: the genesis block. It holds the asked nullifier's 32 bytes (all zero) and not `theirs`.
         // (`Other` for a real double spend with real proofs is `agc_payment_e2e`'s.)
-        let real = tari_core::blocks::genesis_block::get_agc_genesis_block(Network::LocalNet).to_bytes().expect("the genesis encodes");
+        let real = super::super::agc_blocks::sample_kept_bytes();
         assert!(real.windows(32).any(|w| w == [0u8; 32]), "the fixture must carry the nullifier's bytes");
         assert!(body_checks_out(Network::LocalNet, &real), "the fixture must be a block whose body is its header's");
         assert_eq!(spent_by(serving(|| Ok(()), Some(real.clone()), None), &theirs), tari_rpc::AgcSpentBy::Other as i32, "a real block");

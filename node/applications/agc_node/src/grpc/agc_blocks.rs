@@ -323,8 +323,8 @@ pub fn header_of_kept_bytes(block: &[u8]) -> Option<Vec<u8>> {
     block.get(..block.len() - rest.len()).map(<[u8]>::to_vec)
 }
 
-/// Story 21.14: a real block's bytes (the LocalNet genesis) for the rewriter's tests.
-#[cfg(all(test, feature = "localnet-lying-node"))]
+/// Story 21.14: a real block's bytes (the LocalNet genesis) for the rewriter's tests and the payment status's.
+#[cfg(test)]
 pub fn sample_kept_bytes() -> Vec<u8> {
     tari_core::blocks::genesis_block::get_agc_genesis_block(Network::LocalNet).to_bytes().expect("the genesis encodes")
 }
