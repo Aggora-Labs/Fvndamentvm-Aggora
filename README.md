@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/aggoracoin-logo.png" alt="The AggoraCoin coin: a gold rim around a compass with the letters AGC" width="220">
+  <img src="docs/assets/aggoracoin-logo.png" alt="The AggoraCoin logo: a gold A whose crossbar closes a white ring into a G, on dark blue" width="220">
 </p>
 
 # AggoraCoin (AGC)
