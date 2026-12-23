@@ -545,8 +545,7 @@ def _eclipse_legs(leg: dict, out: dict, legs: list[str], seconds: dict, started:
         # a1-a4 write `seconds_to_honest_tip`; b (agc_attack.from_genesis_case) never does: the victim stays on the hostile branch by construction
         seconds[name] = doc.get("seconds_to_honest_tip")
         if name == "b":
-            said = bool(doc.get("stuck")) or (doc.get("engine_cannot_follow_line") or 0) > 0 or (doc.get("peer_sync_warnings") or 0) > 0
-            warned["b"] = 0.0 if said else None       # the record is kept at the end of the observation: it says whether the node spoke, not when
+            warned["b"] = min((doc[k] for k in ("log_warning_after_s", "alert_after_s") if doc.get(k) is not None), default=None)
         out.setdefault("per_leg", {})[name] = {"exit": r.returncode, "tool_output_tail": r.stdout[-600:], "eclipse_record": doc}
     if leg["name"] == "eclipse-passive":
         verdict, why = eclipse_verdict(seconds, {"a1": 8.1, "a2": 8.2, "a3": 3.5})
