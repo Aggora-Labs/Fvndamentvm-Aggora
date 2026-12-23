@@ -26,10 +26,10 @@ class Shards(unittest.TestCase):
         (d / "bin/cargo").write_text(f"#!/bin/sh\necho '{art}'\n")
         for f in ("t", "bin/cargo"): os.chmod(d / f, 0o700)
 
-    def run_machine(self, m, **env):
+    def run_machine(self, m, *more, **env):
         d = Path(self.d.name); out = d / m.replace("/", "-")
         e = {**os.environ, "PATH": f"{d}/bin:{os.environ['PATH']}", "FAKE_NAMES": json.dumps(NAMES), **env}
-        r = subprocess.run([sys.executable, str(TOOL), str(out), "--machine", m, "--weights", str(d / "w.json")], env=e, capture_output=True, text=True)
+        r = subprocess.run([sys.executable, str(TOOL), str(out), "--machine", m, "--weights", str(d / "w.json"), *more], env=e, capture_output=True, text=True)
         return r, json.loads((out / "passed.json").read_text()) if (out / "passed.json").exists() else None
 
     def test_every_test_runs_once_over_all_machines(self):
@@ -44,6 +44,10 @@ class Shards(unittest.TestCase):
         for m in (1, 2, 3):
             _, passed = self.run_machine(f"{m}/3"); with_a += any(x.startswith("a::") for x in passed)
         self.assertGreater(with_a, 1)
+
+    def test_a_quick_run_leaves_out_only_the_tests_recorded_as_slow_and_says_so(self):
+        r, passed = self.run_machine("1/1", "--skip-over", "10")
+        self.assertEqual(sorted(passed), sorted(n for n in NAMES if n not in WEIGHTS)); self.assertIn("QUICK RUN: 13 tests", r.stdout)
 
     def test_a_failure_a_lost_test_and_a_wrong_machine_are_red(self):
         rc = [self.run_machine(f"{m}/3", FAKE_FAIL="b::one::t")[0].returncode for m in (1, 2, 3)]
