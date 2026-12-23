@@ -91,10 +91,13 @@ LEGS = {
 # fresh key for each, 80 of them: a node that built a cache for each pays about 28 s, which the leg's own `invalid` guard requires to be over twice the
 # budget's); `target_extra` the target's OWN blocks above the fork (H4: the honest branch of 5 is then a reorg of 3, inside Story 19.4c's bound;
 # H5: one, so that the target has built its 256 MiB RandomX cache before its memory is read, and the honest blocks do not add it to the growth).
+# `target_env` is set for the target alone. H5: glibc reserves 64 MiB of address space for each new malloc arena, so four to six threads that allocate for the
+# first time during the run moved VmPeak by 268 to 401 MiB, with the claim reserved or not. With one arena, what is left is the claim and the thread stacks.
 POW_LEGS = {
     "h4-fresh-key": {"tool": "fresh-key", "donor_extra": 80, "headers": 80, "target_extra": 3, "extra": ["--reorg-depth", "3"], "bystanders": 7,
                      "result_dir": "story-19-19", "patch": "testnet/patches/story-19-19-h4-red.diff"},
     "h5-oversized-extra": {"tool": "oversized-extra", "donor_extra": 3, "headers": 1, "target_extra": 1, "extra": ["--claim", "reserve-32-mib", "--reorg-depth", "1"],
+                           "target_env": {"MALLOC_ARENA_MAX": "1"},
                            "bystanders": 7, "result_dir": "story-19-19", "patch": "testnet/patches/story-19-19-h5-red.diff"},
 }
 BYSTANDER_FIRST = 3     # node numbers 3.. are the bystanders
@@ -189,9 +192,15 @@ def wait_until(what: str, ready, timeout: float):
     raise A.Fail(f"{what}: not within {timeout:.0f} s")
 
 
-def start_node(i: int) -> None:
+def start_command(i: int, env: dict[str, str] | None = None) -> str:
+    """The command of a node's tmux window. Every step execs the next, so that the pane's pid is the node's (`target_pid`)."""
+    settings = "".join(f"{k}={v} " for k, v in (env or {}).items())
+    return f"exec {'env ' + settings if settings else ''}bash {node_dir(i) / 'start.sh'}"
+
+
+def start_node(i: int, env: dict[str, str] | None = None) -> None:
     has = subprocess.run(["tmux", "has-session", "-t", f"={SESSION}"], capture_output=True).returncode == 0
-    cmd = f"exec bash {node_dir(i) / 'start.sh'}"
+    cmd = start_command(i, env)
     if has:
         subprocess.run(["tmux", "new-window", "-d", "-t", f"={SESSION}:", "-n", f"node{i}", cmd], check=True)
     else:
@@ -234,7 +243,7 @@ def height_is(i: int, height: int):
     return ready
 
 
-def build_network(node_bin: Path, donor_extra: int, target_extra: int = 0, bystanders: int = 0) -> dict:
+def build_network(node_bin: Path, donor_extra: int, target_extra: int = 0, bystanders: int = 0, target_env: dict[str, str] | None = None) -> dict:
     init_nodes(node_bin, bystanders)
     start_node(DONOR)
     mine(DONOR, PREFIX_BLOCKS)
@@ -252,7 +261,7 @@ def build_network(node_bin: Path, donor_extra: int, target_extra: int = 0, bysta
         cfg = node_dir(TARGET) / "localnet" / "config" / "base_node" / "log4rs.yml"
         cfg.write_text(cfg.read_text().replace("  agc:\n    level: info", "  agc:\n    level: debug"))
     for i in (DONOR, HONEST, TARGET, *range(BYSTANDER_FIRST, BYSTANDER_FIRST + bystanders)):
-        start_node(i)
+        start_node(i, target_env if i == TARGET else None)
         wait_until(f"node {i} on the shared prefix", height_is(i, PREFIX_BLOCKS), 90)
         if tip(i)["hash"] != prefix["hash"]:
             raise A.Fail(f"node {i} is not on the shared prefix")
@@ -472,7 +481,7 @@ PASS_CONDITIONS = {
     "h5-oversized-extra": [
         "Stated before the run (`agc_hostile_peer oversized-extra`, `hostile_peer/verdict.rs`):",
         "1. the hostile identity served the target one header whose Monero coinbase extra field is `02 80 80 80 10` and 20 bytes (a length of 2^25 = 32 MiB, claimed in a field of 25 bytes), "
-        "hand-built, with the coinbase merkle root recomputed over it; the target has one block of its own, so its RandomX cache (256 MiB) is built before the first reading;",
+        "hand-built, with the coinbase merkle root recomputed over it; the target has one block of its own, so its RandomX cache (256 MiB) is built before the first reading, and it runs with one malloc arena (`MALLOC_ARENA_MAX=1`), so that the allocator does not reserve 64 MiB for each new thread;",
         "2. the target's VmHWM (peak resident) and VmPeak (peak virtual) grow by less than 16 MiB, half the claim, between before the hostile identity dialled and the end of the run "
         "(a reserved claim moves VmPeak by 32 MiB; a reservation that is never written does not move VmHWM, which is why both are read);",
         "3. the target's log, from the same moment, names the refusal (a line with `merge mining tag` or `extra field`);",
@@ -500,10 +509,11 @@ def leg_config(leg: str) -> dict:
     if leg in POW_LEGS:
         c = POW_LEGS[leg]
         return {"tool": c["tool"], "donor_extra": c["donor_extra"], "headers": c["headers"], "target_extra": c["target_extra"], "extra": list(c["extra"]),
-                "bystanders": c["bystanders"], "result_dir": c["result_dir"], "patch": c["patch"]}
+                "bystanders": c["bystanders"], "result_dir": c["result_dir"], "patch": c["patch"],
+                "target_env": dict(c.get("target_env", {}))}
     donor_extra, headers, extra = LEGS.get(leg, (1, 1, []))
     return {"tool": "serve-honest" if leg == "serve-thin" else leg, "donor_extra": donor_extra, "headers": headers, "target_extra": 0, "extra": list(extra),
-            "bystanders": 0, "result_dir": "story-20-13" if leg == "serve-thin" else "story-20-8", "patch": None}
+            "bystanders": 0, "result_dir": "story-20-13" if leg == "serve-thin" else "story-20-8", "patch": None, "target_env": {}}
 
 
 def node_numbers(bystanders: int) -> list[int]:
@@ -654,7 +664,8 @@ def main() -> int:
         subprocess.run(down, check=False)
         shutil.rmtree(RUN, ignore_errors=True)
         RUN.mkdir(parents=True)
-        result["chains"] = chains = build_network(a.node_bin, donor_extra, cfg["target_extra"], bystanders)
+        result["chains"] = chains = build_network(a.node_bin, donor_extra, cfg["target_extra"], bystanders, cfg["target_env"])
+        result["target_env"] = cfg["target_env"]
         result["bystanders"] = bystanders
         net = Net(bystanders)
         if a.leg == "honest-alone":

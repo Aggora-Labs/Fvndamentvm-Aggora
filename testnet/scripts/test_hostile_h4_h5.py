@@ -99,6 +99,13 @@ class Story1919Planner(unittest.TestCase):
         self.assertEqual(h5["headers"], 1)
         self.assertEqual(h5["extra"][-2:], ["--reorg-depth", str(h5["target_extra"])], "the reorg the tool is told of is the one the network builds")
         self.assertEqual(h5["target_extra"], 1, "the target builds its RandomX cache before its memory is read")
+        self.assertEqual(h5["target_env"], {"MALLOC_ARENA_MAX": "1"}, "one malloc arena, or the allocator's own 64 MiB reservations hide the claim")
+
+    def test_story_19_19_only_the_h5_target_gets_a_setting_and_every_step_execs(self) -> None:
+        self.assertEqual(H.start_command(0), f"exec bash {H.node_dir(0) / 'start.sh'}")
+        self.assertEqual(H.start_command(0, {"MALLOC_ARENA_MAX": "1"}), f"exec env MALLOC_ARENA_MAX=1 bash {H.node_dir(0) / 'start.sh'}")
+        self.assertEqual(H.leg_config("h4-fresh-key")["target_env"], {})
+        self.assertEqual(H.leg_config("serve-honest")["target_env"], {})
 
     def test_story_19_19_the_example_has_the_subcommands_and_the_flags_the_legs_use(self) -> None:
         for needle in ("FreshKey {", "OversizedExtra {", "target_pid: u32", "target_log: Vec<PathBuf>", "reorg_depth: u64", "pub enum Claim"):
