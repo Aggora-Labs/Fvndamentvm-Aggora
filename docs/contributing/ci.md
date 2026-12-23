@@ -6,7 +6,7 @@ Anyone can open a pull request here, so CI treats every one as untrusted code.
 
 | Event | What runs |
 |---|---|
-| Pull request from a fork | The quick checks: documents, action pins, reference arithmetic, constants, roster, dependency advisories and commit rulings |
+| Pull request from a fork | The checks that need no long job: documents, action pins, constants and commit rulings, and the reference arithmetic, the roster and the dependency advisories when the change can matter to them |
 | The same, with the `full-ci` label | A full run |
 | Pull request from a branch of this repository | A quick run, or a full run if it touches the rules of the chain (below) |
 | Push to `main` | The quick checks. The pull request ran the rest |
@@ -14,6 +14,8 @@ Anyone can open a pull request here, so CI treats every one as untrusted code.
 | Started by hand by a maintainer | Everything, plus the mutation suites, the fuzzers and the freeze gate |
 
 **Quick and full.** A quick run follows the code. It tests the crates your change touches, the crates that use them, and the crates whose tests read a file you changed. So a change to one test runs that crate alone, a change to the network code runs nothing of the wallet, and a change to a page runs only the tests that read it. A quick run leaves out the tests recorded as slow, the LocalNet-only builds, the genesis build, the difficulty rule and the 2,500 proofs. In the node's core, 126 of 2,083 tests take 92% of the time, so a quick run still runs 94% of them. A change gets a full run when it touches a path in `toolchain/consensus_paths.txt`, the circuits or the crates they share, a dependency, or the CI rules themselves. Nothing is dropped: the night runs it all on `main`. **A red night comes first:** fix it before other work is merged, and never tag a release or a freeze on a commit without a full green run (start one by hand).
+
+The reference arithmetic, the roster and the dependency advisories follow the same rule. A new advisory about a dependency we already have is found by the night.
 
 To see what a change will run: `python3 toolchain/ci_select.py --base origin/main --plan`.
 

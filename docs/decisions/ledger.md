@@ -1192,7 +1192,7 @@
 | DW-1505 | low | Open |  | The header comment of the node's roots.rs still tells the window's history in Story 2.5's words ("100 is the number this story ships with") above the re-export, and cites design.md section 2.5 for the |
 | DW-1506 | low | Open |  | toolchain/test_plan.py maps a change under constants/ to ci:genesis and tari_core only, so its plan leaves out the agc_node and wallet suites, which both read that crate. |
 | DW-1507 | low | Open |  | The constants job in the GitHub workflow is still named "mainnet 21,600", while its test asserts 43,200 blocks an epoch. |
-| DW-1508 | high | Open |  | *Summary withheld pending a disclosure decision.* |
+| DW-1508 | high | Resolved | D-919 | The wallet let a payment go as soon as the root window had passed, so a short reorganisation could still mine it after its coin had paid again. It now waits 60 blocks more. |
 | DW-1509 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1510 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1511 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
@@ -1467,7 +1467,7 @@
 | DW-1755 | low | Open |  | One configured-peer run showed `Banned: 1` on the victim's status line; who was banned is not known. |
 | DW-1756 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1757 | low | Open |  | The Python tests under testnet/scripts/ run in no CI job, so they run only when a story names them. |
-| DW-1690 | high | Open | Story 24.7, D-902 | *Summary withheld pending a disclosure decision.* |
+| DW-1690 | high | Partly open | Story 24.7, D-902 | *Summary withheld pending a disclosure decision.* |
 | DW-1691 | high | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1692 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1693 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
@@ -1496,7 +1496,7 @@
 | DW-1833 | medium | Resolved | Story 24.7a | Under the pair-key format a sweep's output to the wallet's own address could carry a handshake to itself, marking the sweep and costing 800 B. |
 | DW-1840 | low | Open |  | The tests of Story 19.20 are selected by no CI command: the difficulty-lab job filters on `difficulty_lab`, which none of their names holds. |
 | DW-1768 | medium | Partly open |  | Slow handshakes from 30 addresses of one network could take all 100 handshake slots. One network now holds at most a quarter, so it takes four networks. |
-| DW-1769 | medium | Partly open |  | 16 addresses of one network could take all 500 inbound places. One network now holds at most a quarter, so it takes four networks. |
+| DW-1769 | medium | Partly open |  | 16 addresses of one network could take all 500 inbound places, and then all 70 request sessions. One network now holds at most a quarter of either, so it takes four networks or more. |
 | DW-1770 | medium | Resolved |  | A peer that answered "retry later" was left alone for 240 s, even when it was the only pinned peer. It is asked again after 30 s when the answer comes within 5 s. |
 | DW-1771 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1772 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
@@ -1635,7 +1635,7 @@
 | DW-1956 | high | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1957 | high | Resolved | D-919 | The new tests use `wallet::plonk_pay`, gone since Story 24.7a (merged on origin/main); port to `wallet::pair_pay` when main is merged. |
 | DW-1958 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
-| DW-1959 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
+| DW-1959 | medium | Resolved | `a_scan_that_breaks_says_what_it_had_already_undone` | No test failed when a send whose scan broke after a reorganisation no longer said which payment record it had undone. |
 | DW-1960 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1961 | low | Partly open |  | tests/story_16_14_no_updater.rs spawns a real agc_node with the home preset concatenated in and overrides no grpc_address, so it now binds the fixed loopback port 18142, which a second spawn or |
 | DW-2140 | low | Open |  | A doc comment in the node's agc_state still names the leaves by position (out_recipient, out_change). |

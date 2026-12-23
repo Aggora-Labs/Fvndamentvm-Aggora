@@ -218,7 +218,8 @@ pub struct P2pConfig {
     /// node of the private ten-node network is on 127.0.0.1) and `listener_per_ip_exempt_cidrs` are not counted,
     /// the rule of the listener's own per-address limits. Priority peers are not counted. 0 disables the cap.
     /// Default: 8 (one honest node uses one session per poll target plus one for pieces, so a household or a
-    /// carrier-grade NAT of a few honest nodes fits; 70 general slots need nine addresses to fill).
+    /// carrier-grade NAT of a few honest nodes fits). One IPv4 /16 or IPv6 /32 also holds at most a quarter of the general
+    /// slots (17 of 70), so filling them takes five networks; nine addresses of one network did it before (DW-1769).
     pub rpc_max_sessions_per_address: usize,
     /// How long an RPC session may sit without receiving a request before the server closes it and reclaims its slot
     /// in `rpc_max_simultaneous_sessions`. Time spent servicing a request does not count towards this. A peer that

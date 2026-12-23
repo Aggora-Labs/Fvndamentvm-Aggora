@@ -305,6 +305,8 @@ impl BaseNodeBootstrapper<'_> {
             // and the listener's exemptions (loopback, `listener_per_ip_exempt_cidrs`) apply, so the ten-node tier on 127.0.0.1 is unaffected.
             .with_reserved_sessions(p2p_config.rpc_reserved_sessions)
             .with_maximum_sessions_per_address(p2p_config.rpc_max_sessions_per_address)
+            // DW-1769: and one address network holds at most a quarter of the sessions that are not reserved.
+            .with_network_share_of_sessions(true)
             .with_maximum_proven_peers_per_address_range(crate::agc_peer_sync::PROVEN_PEERS_PER_ADDRESS_RANGE)
             // Story 20.15b (DW-1127): a peer this node dialled is priority only once it has answered, that is, once it is in the tried table.
             .with_dialled_priority_check({

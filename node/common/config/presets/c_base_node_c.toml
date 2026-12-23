@@ -233,6 +233,7 @@ blockchain_sync_config.rpc_deadline = 240
 #rpc_reserved_sessions = 30
 # Story 18.7: the most sessions inbound strangers may hold from one IPv4 address or IPv6 /64, whatever node ids they
 # use; loopback and `listener_per_ip_exempt_cidrs` are not counted; 0 removes the cap (default value = 8).
+# One IPv4 /16 or IPv6 /32 also holds at most a quarter of the sessions that are not reserved; the same 0 removes it.
 #rpc_max_sessions_per_address = 8
 # How long, in seconds, an RPC session may sit without receiving a request before the server closes it and reclaims its
 # slot in `rpc_max_simultaneous_sessions`. Time spent servicing a request does not count towards this. A peer that
