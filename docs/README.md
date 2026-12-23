@@ -27,7 +27,7 @@ These documents grew with the project and contain dated notes. The text marked a
 | [`authority-keys.md`](authority-keys.md) | The Foundation, founder checkpoint and city keys: powers, custody, compromise |
 | [`social-layer-contract.md`](social-layer-contract.md) | What the chain assumes of the social layer |
 | [`consensus-register.md`](consensus-register.md) | The register of consensus rules and their tests |
-| [`whitepaper.md`](whitepaper.md) | A narrative introduction with sources |
+| [`AggoraCoin-whitepaper.pdf`](AggoraCoin-whitepaper.pdf) | The white paper: the design, its reasons, measurements, limits and sources |
 
 ## Security
 
