@@ -1023,7 +1023,14 @@ fn check_tip_root<S: ChainSource>(
         return Ok(TipCheck::Agreed);
     }
     let node_root = source.tip_note_root()?;
-    if node_root.is_some() && store.tree_root(hasher)? == node_root {
+    // Before the first block the store keeps no tree, but the chain's own already holds the network's first leaf (the wallet's compiled-in one, never the node's).
+    let own_root = match source.genesis_leaf() {
+        Some(leaf) if tip.height == 0 && !store.has_tree() => {
+            Some(crate::tree::NoteTree::seeded(hasher, &leaf).and_then(|t| Ok(t.root(hasher)?)).map_err(|e| StoreError::Tree { height: 0, why: e.to_string() })?)
+        },
+        _ => store.tree_root(hasher)?,
+    };
+    if node_root.is_some() && own_root == node_root {
         if store.mark_tree_verified()? > 0 {
             report.held_without_path = store.without_path_count();
         }
