@@ -599,13 +599,13 @@ impl Rig {
     }
 }
 
-/// **Rows R2 and R3.** A refused payment holds its coin while the wallet's checked tip is below `moved_at + ROOT_WINDOW_LEN`, and is let go at exactly that
+/// **Rows R2 and R3.** A refused payment holds its coin while the wallet's checked tip is below `moved_at + RELEASE_WAIT`, and is let go at exactly that
 /// block: the file moves to `abandoned/`, the coin is spendable, and it is said. The anchor is the block the payment was built at, with that tree's leaf
 /// count. The node would still take the root while its tip is at most `moved_at + ROOT_WINDOW_LEN - 2`.
 #[test]
 fn story_21_10_a_refused_payment_holds_its_note_until_the_window_has_passed_its_anchor() {
     use route::Hold;
-    let window = wallet::view::ROOT_WINDOW_LEN;
+    let window = wallet::route::RELEASE_WAIT;
     let mut r = rig("window", 2, BASE);
     r.refuse("RootNotInWindow");
     let stop = r.send().unwrap_err();
@@ -637,12 +637,29 @@ fn story_21_10_a_refused_payment_holds_its_note_until_the_window_has_passed_its_
     assert!(said.contains("let go of a refused payment") && said.contains(&released[0].kept.display().to_string()), "{said}");
 }
 
+/// **DW-1508 (D-919 item 5).** At the block where the root window alone has passed, and for an hour of blocks after it, the payment is still held: a short
+/// reorganisation could still mine it, and a payment made again would then pay twice.
+#[test]
+fn dw_1508_a_payment_is_held_for_a_margin_past_the_root_window() {
+    use route::Hold;
+    assert_eq!((route::RELEASE_MARGIN, route::RELEASE_WAIT), (60, wallet::view::ROOT_WINDOW_LEN + 60));
+    let mut r = rig("margin", 2, BASE);
+    r.refuse("RootNotInWindow");
+    r.send().unwrap_err();
+    let (file, wire) = refused_wire(&r);
+    let moved_at = BASE + 1;
+    assert!(r.scan_to(moved_at + wallet::view::ROOT_WINDOW_LEN).is_empty(), "the window alone lets nothing go");
+    assert_eq!(r.hold(&wire), Hold::Waiting { blocks: 60 });
+    assert!(file.is_file() && r.nullifier_held(&wire) && r.spendable().len() == 1);
+    assert_eq!(r.scan_to(moved_at + wallet::view::ROOT_WINDOW_LEN + 60).len(), 1);
+}
+
 /// **Rows R5 and R6.** What a node says of the window or of a tip changes nothing: not a refusal's text, not a status answer with a safe depth of 0 and a tip
 /// a billion blocks up, and not a scan answer that claims that tip (the scan stops, and the wallet's own tip does not move). A node that is behind only delays.
 #[test]
 fn story_21_10_a_node_that_names_a_window_or_a_tip_of_its_own_changes_nothing() {
     use route::Hold;
-    let window = wallet::view::ROOT_WINDOW_LEN;
+    let window = wallet::route::RELEASE_WAIT;
     let mut r = rig("claims", 2, BASE);
     r.refuse("RootNotInWindow: this node's root window is 0 blocks and its tip is block 1000000000");
     r.send().unwrap_err();
@@ -677,7 +694,7 @@ fn story_21_10_a_node_that_names_a_window_or_a_tip_of_its_own_changes_nothing() 
 #[test]
 fn story_21_10_an_unanswered_payment_is_released_by_the_same_window() {
     use route::Hold;
-    let window = wallet::view::ROOT_WINDOW_LEN;
+    let window = wallet::route::RELEASE_WAIT;
     let mut r = rig("unanswered", 1, BASE);
     r.refuse(""); // no answer at all
     let stop = r.send().unwrap_err();
@@ -776,7 +793,7 @@ fn assert_send_is_stopped_by(r: &mut Rig, file: &std::path::Path, want: route::H
 #[test]
 fn story_21_10_a_second_send_after_a_refusal_builds_nothing() {
     use route::Hold;
-    let window = wallet::view::ROOT_WINDOW_LEN;
+    let window = wallet::route::RELEASE_WAIT;
     let mut r = rig("second", 3, BASE);
     r.refuse("RootNotInWindow");
     assert!(matches!(r.send(), Err(route::SendStop::Refused { .. })));
@@ -890,7 +907,7 @@ fn story_21_10_a_refused_sweep_holds_its_note() {
     assert!(matches!(sweep(&mut r), Err(route::SendStop::Before(m)) if m.contains("award")), "and then there is none to take");
     assert!(file.is_file() && r.nullifier_held(&wire));
     // Row R21 for `sweep`: its own scan reaches the block that makes the refused sweep due, lets it go, says so, and takes that coin.
-    r.live.lock().unwrap().grow_to(BASE + 1 + wallet::view::ROOT_WINDOW_LEN);
+    r.live.lock().unwrap().grow_to(BASE + 1 + wallet::route::RELEASE_WAIT);
     let again = sweep(&mut r).expect("the sweep's own scan lets the refused one go");
     assert_eq!(again.scan.released.iter().map(|x| x.was.clone()).collect::<Vec<_>>(), vec![file.clone()]);
     assert!(!file.exists());
@@ -900,7 +917,7 @@ fn story_21_10_a_refused_sweep_holds_its_note() {
 /// A `send` that lets one payment go in its own scan and then stops for another says what it let go.
 #[test]
 fn story_21_10_a_send_that_stops_says_what_it_let_go() {
-    let window = wallet::view::ROOT_WINDOW_LEN;
+    let window = wallet::route::RELEASE_WAIT;
     let mut r = rig("stop-says", 2, BASE);
     r.refuse("RootNotInWindow");
     r.send().unwrap_err();
@@ -981,7 +998,7 @@ fn story_21_10_a_passed_epoch_whose_move_fails_keeps_the_hold() {
 /// scan's record only when the record is "superseded" (a block listed its coin spent and held neither output); a payment with no record names none.
 #[test]
 fn story_21_17_a_released_payment_names_the_block_that_spent_its_coin_without_it() {
-    let window = wallet::view::ROOT_WINDOW_LEN;
+    let window = wallet::route::RELEASE_WAIT;
     // The plain case: nobody spent the coin; nothing is named.
     let mut r = rig("s21-17-plain", 2, BASE);
     r.refuse("RootNotInWindow");
@@ -1149,7 +1166,7 @@ fn story_22_9_a_payment_the_node_was_offered_is_offered_again_as_the_same_bytes_
 #[test]
 fn story_22_9_a_payment_let_go_says_the_next_send_proves_afresh_against_a_current_root() {
     use route::Hold;
-    let window = wallet::view::ROOT_WINDOW_LEN;
+    let window = wallet::route::RELEASE_WAIT;
     let mut r = rig("22-9-let-go", 2, BASE);
     r.refuse("");
     let stop = r.send().unwrap_err();

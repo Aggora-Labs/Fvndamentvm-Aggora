@@ -35,8 +35,8 @@ const COIN: u64 = 1_000_000_000;
 const PASS: &str = "pw";
 /// Steps of one script; more bytes are ignored.
 const MAX_STEPS: usize = 24;
-/// The most blocks the node's chain may reach (above `ROOT_WINDOW_LEN` = 200 plus the template, so the release rule is reachable).
-const MAX_HEIGHT: usize = 232;
+/// The most blocks the node's chain may reach (above the wallet's `RELEASE_WAIT` plus the template, so the release rule is reachable).
+const MAX_HEIGHT: usize = route::RELEASE_WAIT as usize + 32;
 /// The most coins the wallet may be paid in one script, the template's three included.
 const MAX_COINS: usize = 8;
 const PAYMENTS: usize = 3;
@@ -974,7 +974,7 @@ impl World {
     }
 
     fn grow(&mut self, n: u8) {
-        let count = if self.long_growth_used || n < 128 { 1 + usize::from(n % 4) } else { 195 + usize::from(n % 12) };
+        let count = if self.long_growth_used || n < 128 { 1 + usize::from(n % 4) } else { route::RELEASE_WAIT as usize - 5 + usize::from(n % 12) };
         self.long_growth_used |= count > 4;
         for _ in 0..count {
             self.mine(0, 0);

@@ -13,3 +13,6 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Node: the same network also holds at most a quarter of the request sessions that are not reserved, 17 of 70. Before, nine addresses of one network could take them all (DW-1769).
 - Node: when two nodes dial each other at once, a message is no longer lost because the older of two streams was taken for the newer.
 - Node: a peer that quickly answers "retry later" is asked again after 30 s, not 240 s (DW-1770).
+
+### Fixed
+- Wallet: a payment that was refused or never answered is let go about an hour later than before (260 blocks after its root is replaced, not 200), so a short reorganisation can no longer mine it after its coin has paid again (DW-1508, D-919).
