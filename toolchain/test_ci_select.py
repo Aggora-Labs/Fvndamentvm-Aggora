@@ -89,11 +89,14 @@ class Select(unittest.TestCase):
         self.assertEqual(S.select(["docs/glossary.md"], main=True), [])
 
     def test_the_workflow_and_this_tool_name_the_same_jobs(self):
-        self.assertEqual(sorted(set(re.findall(r"contains\(fromJSON\(needs\.select\.outputs\.jobs\), '([a-z0-9-]+)'\)", CI))), sorted((*S.LONG, S.TEXTS_ONLY)))
+        self.assertEqual(sorted(set(re.findall(r"contains\(fromJSON\(needs\.select\.outputs\.jobs\), '([a-z0-9-]+)'\)", CI))), sorted((*S.LONG, *S.SMALL, S.TEXTS_ONLY)))
         for job in (*S.LONG, S.TEXTS_ONLY):
             head = CI.split(f"\n  {job}:\n", 1)[1][:900]
             self.assertIn(f"fromJSON(needs.select.outputs.jobs), '{job}')", head, job)
             self.assertRegex(head, r"needs: (select\n|\[select, )", job)
+        for job in S.SMALL:   # a full run always has them, and only a quick run may leave them out
+            self.assertIn(f"    needs: select\n    if: needs.select.outputs.depth != 'quick' || contains(fromJSON(needs.select.outputs.jobs), '{job}')\n", CI.split(f"\n  {job}:\n", 1)[1][:300])
+        self.assertIn("SMALL: '" + json.dumps(list(S.SMALL)) + "'", CI)
         self.assertIn('LONG: \'' + str(list(S.LONG)).replace("'", '"') + "'", CI)
 
     def test_every_part_of_a_split_job_exists_and_does_something(self):
@@ -154,10 +157,10 @@ class Select(unittest.TestCase):
         def go(*p):
             r = S.plan(list(p), consensus); self.assertEqual(r["depth"], "quick", p)
             return r["jobs"], r["node_parts"], r["prover_parts"], [c for c in r["crates"].split() if c != "-p"]
-        others, app = S.NODE_PARTS; suite, pays = S.PROVER_PARTS
+        others, app = S.NODE_PARTS; *suite, pays = S.PROVER_PARTS
         # a test alone: its own crate and nothing else
         self.assertEqual(go("node/comms/dht/src/connectivity/test.rs"), (["node-crates"], [others], [], ["tari_comms_dht"]))
-        self.assertEqual(go("wallet/tests/route.rs"), (["prover"], [], [suite], []))
+        self.assertEqual(go("wallet/tests/route.rs"), (["prover"], [], suite, []))
         # the wallet uses no crate of the node, so a change to the network runs none of its tests; what uses the network runs
         jobs, node, prover, crates = go("node/comms/core/src/connection_manager/listener.rs")
         self.assertEqual((jobs, node, prover), (["node", "node-crates", "fuzz-replay"], [others, app], []))
@@ -165,16 +168,21 @@ class Select(unittest.TestCase):
         self.assertFalse({"tari_core", "agc_node", "tari_mmr", "tari_hashing"} & set(crates))
         # the node's own application, and the wallet, which builds the payments of its tests
         self.assertEqual(go("node/applications/agc_node/src/alerts.rs"), (["node-crates", "prover", "fuzz-replay"], [app], [pays], []))
-        self.assertEqual(go("wallet/src/send.rs"), (["node-crates", "prover", "fuzz-replay"], [app], [suite, pays], []))
+        self.assertEqual(go("wallet/src/send.rs"), (["node-crates", "prover", "fuzz-replay"], [app], [*suite, pays], []))
         # a file only a test reads, a page of the node, a script no job runs, a file of the workspace itself
-        self.assertEqual(go("node/applications/minotari_app_grpc/proto/base_node.proto")[2], [suite, pays])
+        self.assertEqual(go("node/applications/minotari_app_grpc/proto/base_node.proto")[2], [*suite, pays])
         for p in ("node/README.md", "toolchain/check_docs.py", "testnet/scripts/up.sh", "testnet/results/x.json", "CHANGELOG.md"): self.assertEqual(go(p)[0], [], p)
         self.assertEqual(go("node/deny.toml")[1], [others, app])
+        # the small checks: the advisories read the dependency files, the reference model reads the fee model's table
+        self.assertEqual(go("node/deny.toml")[0][-2:], ["audit", "audit-trees"])
+        self.assertEqual(go("testnet/scripts/audit_gate_trees.sh")[0], ["audit", "audit-trees"])
+        self.assertIn("phase1-math", go("bench/fee_model/effective_median_surge3.tsv")[0])
+        for p in ("node/Cargo.lock", "wallet/Cargo.toml", "Resources/verify.sh", "reference/phase1-math/src/lib.rs"): self.assertEqual(S.plan([p], consensus)["depth"], "full", p)
 
     def test_no_reader_is_missed(self):
         """Every file a crate's source reads selects that crate's tests in a quick run, unless it gets a full one."""
         consensus, code, seen = (ROOT / "toolchain/consensus_paths.txt").read_text(), S.code_of_the_tree(), 0
-        job = {S.CORE: "node", S.APP: "node-crates", S.WALLET: "prover", S.FUZZ: "fuzz-replay"}
+        job = {S.CORE: "node", S.APP: "node-crates", S.WALLET: "prover", S.FUZZ: "fuzz-replay", S.MODEL: "phase1-math"}
         for src, named in sorted(code.reads):
             crate = code.crate_of(src)
             if named not in FILES or crate not in job: continue
@@ -189,7 +197,12 @@ class Select(unittest.TestCase):
 
     def test_what_a_quick_run_leaves_out_the_full_run_has(self):
         self.assertLessEqual(set(S.QUICK_LEAVES_OUT), set(S.LONG))
-        self.assertIn("cargo test --locked --release --features test-esk --no-fail-fast\n", CI)   # the whole wallet suite, which is why `wallet` may be left out
+        # the whole wallet suite, which is why `wallet` may be left out: one machine runs these files, the other everything cargo names but them
+        slow = re.search(r"--features test-esk --no-fail-fast((?: --test \w+)+)\n", CI.split("\n  prover:\n", 1)[1]).group(1).split()[1::2]
+        self.assertIn("grep -vxE '" + "|".join(slow) + "'", CI)
+        for f in slow: self.assertIn(f"wallet/tests/{f}.rs", FILES)
+        self.assertIn("--no-fail-fast --lib --bins $(sed 's/^/--test /' <<< \"$rest\")\n", CI)
+        self.assertIn("--features test-esk --doc\n", CI)
         for line in CI.splitlines():
             if line.strip().startswith("if:") and "depth" in line:
                 self.assertIn("depth != 'quick'", line)      # an empty depth means full

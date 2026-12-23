@@ -86,9 +86,11 @@ jobs:
           echo "$plan" | jq -r '"crates=\(.crates // "")"' >> "$GITHUB_OUTPUT"
           # no list (a full run, an older ci_select.py on the target branch, or a job that is not needed) means every machine: a matrix may not be empty
           echo "$plan" | jq -r 'def all_if_none(a): if (. // []) == [] then a else . end;
-            "node_parts=\(.node_parts | all_if_none(["other crates and binaries", "agc_node"]))", "prover_parts=\(.prover_parts | all_if_none(["circuits and wallet", "payments through a node"]))"' >> "$GITHUB_OUTPUT"
+            "node_parts=\(.node_parts | all_if_none(["other crates and binaries", "agc_node"]))", "prover_parts=\(.prover_parts | all_if_none(["circuits and wallet", "wallet, the slowest files", "payments through a node"]))"' >> "$GITHUB_OUTPUT"
 
   phase1-math:
+    needs: select
+    if: needs.select.outputs.depth != 'quick' || contains(fromJSON(needs.select.outputs.jobs), 'phase1-math')
     name: reference arithmetic
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -147,6 +149,8 @@ jobs:
           run --test story_24_7a_real_keys -- --exact story_24_7a_no_node_or_wallet_manifest_turns_on_the_internals_feature
 
   roster:
+    needs: select
+    if: needs.select.outputs.depth != 'quick' || contains(fromJSON(needs.select.outputs.jobs), 'roster')
     name: city roster and key tables
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -591,6 +595,8 @@ jobs:
           key: ${{ steps.cargo.outputs.cache-primary-key }}
 
   audit:
+    needs: select
+    if: needs.select.outputs.depth != 'quick' || contains(fromJSON(needs.select.outputs.jobs), 'audit')
     name: advisories - node
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -637,6 +643,8 @@ jobs:
   # Story 16.23 (N-9, category 19): the advisory gate over EVERY tree that ships, not only node/Cargo.lock. The list of trees is ONE file, toolchain/audit_trees.txt
   # (D-38); the script judges each, the test plants a vulnerable dependency in a COPY of each (a positive control per tree) and fails on a tree nobody listed.
   audit-trees:
+    needs: select
+    if: needs.select.outputs.depth != 'quick' || contains(fromJSON(needs.select.outputs.jobs), 'audit-trees')
     name: advisories - every dependency tree
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -816,7 +824,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(needs.select.outputs.prover_parts) }}   # two machines at the same time; every test step names the one that runs it
+        part: ${{ fromJSON(needs.select.outputs.prover_parts) }}   # three machines at the same time; every test step names the one that runs it
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -891,12 +899,22 @@ jobs:
       - name: circuits/plonk/check.sh (constants, Rust vectors, go vet, go test)
         if: matrix.part == 'circuits and wallet' && needs.select.outputs.depth != 'quick'   # a change to the circuits is never quick
         run: GOTOOLCHAIN=local GOFLAGS=-mod=vendor bash circuits/plonk/check.sh
-      - name: wallet - the whole suite, proving through the pinned agc_prover
+      # The whole wallet suite, proving through the pinned agc_prover, on two machines: the two slowest files on one, everything cargo knows of but them on the other.
+      - name: wallet - the two slowest files (they take 60 % of the time of all 47)
+        if: matrix.part == 'wallet, the slowest files'
+        working-directory: wallet
+        run: |
+          export GOTOOLCHAIN=local GOFLAGS=-mod=vendor AGC_PLONK_DIR="$PWD/target/plonk-assets"
+          cargo test --locked --release --features test-esk --no-fail-fast --test cli_send --test route
+      - name: wallet - the whole suite but those two files
         if: matrix.part == 'circuits and wallet'
         working-directory: wallet
         run: |
           export GOTOOLCHAIN=local GOFLAGS=-mod=vendor AGC_PLONK_DIR="$PWD/target/plonk-assets"
-          cargo test --locked --release --features test-esk --no-fail-fast
+          rest="$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[].targets[] | select(.kind == ["test"]).name' | grep -vxE 'cli_send|route')"
+          [ "$(wc -l <<< "$rest")" -ge 45 ] || { echo "cargo named too few test files: $rest" >&2; exit 1; }
+          cargo test --locked --release --features test-esk --no-fail-fast --lib --bins $(sed 's/^/--test /' <<< "$rest")
+          cargo test --locked --release --features test-esk --doc
       - name: Take this job's compiled dependencies from main's cache (only main writes it, at the end)
         id: cargo
         if: matrix.part == 'payments through a node'
@@ -1253,12 +1271,14 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           LONG: '["genesis", "node", "node-crates", "node-features", "wallet", "wallet-texts", "prover", "verifier", "fuzz-replay", "difficulty-lab"]'
+          SMALL: '["phase1-math", "roster", "audit", "audit-trees"]'   # a full run always has them
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          if ! echo "$NEEDS" | jq -e --argjson long "$LONG" '
+          if ! echo "$NEEDS" | jq -e --argjson long "$LONG" --argjson small "$SMALL" '
               .select.result == "success" and (.select.outputs.jobs | fromjson) as $run
+              | (if .select.outputs.depth == "quick" then $long + $small else $long end) as $may_skip
               | length > 1 and (to_entries | all(.[]; (.key | sub("^verifier-proofs$"; "verifier")) as $k | .value.result == "success"
-                  or (.value.result == "skipped" and ($long | index($k)) != null and ($run | index($k)) == null)))' > /dev/null; then
+                  or (.value.result == "skipped" and ($may_skip | index($k)) != null and ($run | index($k)) == null)))' > /dev/null; then
             echo "Not green. If the heavy jobs were skipped, a maintainer adds the full-ci label once the change has been read." >&2
             exit 1
           fi
