@@ -450,8 +450,8 @@ def run_listener_leg(r: dict, numbers: dict, consts: dict) -> dict:
         hosts, each = spread_addresses(CFG["total_addresses"], CFG["per_24"]), CFG["total_ids_per_address"]
     else:
         hosts, each = spread_addresses(1), CFG["sockets"] if raw else CFG["established_ids"]
-    guards = {"listener-slow-one-address": ["per_ip", "handshake_rate_per_source"], "listener-slow-fleet": ["slots_full", "inbound_cap"],
-              "listener-32": ["inbound_cap_per_ip"], "listener-500": ["inbound_cap", "inbound_cap_per_range"]}[name]
+    guards = {"listener-slow-one-address": ["per_ip", "handshake_rate_per_source"], "listener-slow-fleet": ["slots_full", "inbound_cap", "handshakes_per_network"],
+              "listener-32": ["inbound_cap_per_ip"], "listener-500": ["inbound_cap", "inbound_cap_per_range", "inbound_cap_per_network"]}[name]
     sources = {h["v4"] for h in hosts}
     bound = M.gate_bound(consts, numbers, M.CFG["stream_blocks"])
     victim, honest, fresh, setup_info = setup(CFG["small_chain"])

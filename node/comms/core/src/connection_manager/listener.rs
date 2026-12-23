@@ -136,6 +136,13 @@ const REFUSAL_WARN_INTERVAL: Duration = Duration::from_secs(60);
 /// ranges, where 16 addresses of one /24 did.
 pub const INBOUND_RANGE_CAP_ADDRESSES: usize = 2;
 
+/// DW-1768, DW-1769: one address NETWORK (an IPv4 /16 or an IPv6 /32, see [inbound_network_key]) holds at most one in this many of the
+/// inbound places, and of the handshake slots: a quarter, 125 of 500 and 25 of 100 by default. Before it, 30 addresses of one /16 took
+/// every handshake slot with silent sockets, and 16 took every inbound place, and no newcomer got in. Now either takes four networks or
+/// more. `[ESTIMATE]`: with a quarter, three networks at their limit still leave a quarter to everyone else. Cost to an honest operator:
+/// the 126th peer from one /16 is refused (`listener_per_ip_exempt_cidrs` lifts it for a range the operator controls).
+pub const INBOUND_NETWORK_SHARE: usize = 4;
+
 /// Story 20.18: how many handshakes one source (see [per_source_key]) may start at once from a full bucket. The default of
 /// `max_inbound_connections_per_ip` (32): every peer a shared address is allowed to hold can reconnect at once after a restart (still
 /// at most 4 in flight at a time, `max_inbound_handshakes_per_ip`).
@@ -218,6 +225,26 @@ fn inbound_range_key(source: IpAddr) -> Option<IpAddr> {
     })
 }
 
+/// The network a source belongs to: the IPv4 /16 or the IPv6 /32, as in the outbound pool ([pool_address_group]). None for the Tor group.
+fn inbound_network_key(source: IpAddr) -> Option<IpAddr> {
+    const IPV6_SLASH_32_MASK: u128 = 0xffff_ffff_0000_0000_0000_0000_0000_0000;
+    if source == TOR_GROUP_SOURCE {
+        return None;
+    }
+    Some(match source {
+        IpAddr::V4(v4) => {
+            let [a, b, _, _] = v4.octets();
+            IpAddr::V4(std::net::Ipv4Addr::new(a, b, 0, 0))
+        },
+        IpAddr::V6(v6) => IpAddr::V6(Ipv6Addr::from(u128::from(v6) & IPV6_SLASH_32_MASK)),
+    })
+}
+
+/// The most of `total` one network may hold: its share, but never less than one address alone may hold.
+fn network_share(total: usize, per_address: usize) -> usize {
+    total.checked_div(INBOUND_NETWORK_SHARE).unwrap_or(total).max(per_address)
+}
+
 /// Inbound connection counts, in total, per source bucket (see [per_source_key]) and per range (see [inbound_range_key]). "In flight"
 /// covers every running inbound future: handshakes and liveness sessions.
 #[derive(Debug, Default)]
@@ -228,6 +255,9 @@ struct InboundCounts {
     established_per_source: HashMap<IpAddr, usize>,
     /// Established and in flight together
     per_range: HashMap<IpAddr, usize>,
+    /// Per network (see [inbound_network_key]), established and in flight together
+    per_network: HashMap<IpAddr, usize>,
+    in_flight_per_network: HashMap<IpAddr, usize>,
     rates: HandshakeRates,
 }
 
@@ -284,10 +314,24 @@ impl InboundCounts {
                 if self.per_range.get(&range).copied().unwrap_or(0) >= max_per_range {
                     return Err("inbound_cap_per_range");
                 }
+                if let Some(network) = inbound_network_key(source) {
+                    let held = self.per_network.get(&network).copied().unwrap_or(0);
+                    if held >= network_share(config.max_inbound_connections, max_connections) {
+                        return Err("inbound_cap_per_network");
+                    }
+                    let in_flight = self.in_flight_per_network.get(&network).copied().unwrap_or(0);
+                    if in_flight >= network_share(config.max_simultaneous_inbound_connects, max_handshakes) {
+                        return Err("handshakes_per_network");
+                    }
+                }
                 if !self.rates.try_take(source, now) {
                     return Err("handshake_rate_per_source");
                 }
                 increment_source(&mut self.per_range, range);
+            }
+            if let Some(network) = inbound_network_key(source) {
+                increment_source(&mut self.per_network, network);
+                increment_source(&mut self.in_flight_per_network, network);
             }
             increment_source(&mut self.in_flight_per_source, source);
         }
@@ -296,10 +340,21 @@ impl InboundCounts {
         Ok(())
     }
 
-    /// Releases the range's count of one connection from `source`, in flight or established.
+    /// The connection from `source` is no longer in flight: it is established, or it ended.
+    fn end_flight(&mut self, source: IpAddr) {
+        decrement_source(&mut self.in_flight_per_source, source);
+        if let Some(network) = inbound_network_key(source) {
+            decrement_source(&mut self.in_flight_per_network, network);
+        }
+    }
+
+    /// Releases the range's and the network's count of one connection from `source`, in flight or established.
     fn release_range(&mut self, source: IpAddr) {
         if let Some(range) = inbound_range_key(source) {
             decrement_source(&mut self.per_range, range);
+        }
+        if let Some(network) = inbound_network_key(source) {
+            decrement_source(&mut self.per_network, network);
         }
     }
 }
@@ -600,7 +655,7 @@ impl InboundHandshakeGuard {
         counts.in_flight = counts.in_flight.saturating_sub(1);
         counts.established = counts.established.saturating_add(1);
         if let Some(source) = self.source {
-            decrement_source(&mut counts.in_flight_per_source, source);
+            counts.end_flight(source);
             increment_source(&mut counts.established_per_source, source);
         }
         drop(counts);
@@ -620,7 +675,7 @@ impl Drop for InboundHandshakeGuard {
         let mut counts = self.counts.lock().expect("inbound counts lock poisoned");
         counts.in_flight = counts.in_flight.saturating_sub(1);
         if let Some(source) = self.source {
-            decrement_source(&mut counts.in_flight_per_source, source);
+            counts.end_flight(source);
             counts.release_range(source);
         }
     }
@@ -1570,6 +1625,77 @@ mod test {
         assert!(counts.lock().unwrap().per_range.is_empty());
     }
 
+    /// DW-1768: 30 addresses of one /16, four silent sockets each, as in the leg `listener-slow-fleet`. They stop at 25 of the 100 handshake slots, and a newcomer from
+    /// another network is let in. A slot given back is used again, and every release path returns the network's count.
+    #[test]
+    fn dw_1768_one_network_cannot_take_every_handshake_slot() {
+        let config = ConnectionManagerConfig::default();
+        let counts = Arc::new(Mutex::new(InboundCounts::default()));
+        let mut held = Vec::new();
+        for i in 0..30 {
+            let source = ip(&format!("10.245.{i}.10"));
+            for _ in 0..config.max_inbound_handshakes_per_ip {
+                let admitted = counts.lock().unwrap().try_admit(source, &config);
+                match admitted {
+                    Ok(()) => held.push(InboundHandshakeGuard::new(counts.clone(), source)),
+                    Err(reason) => assert_eq!(reason, "handshakes_per_network"),
+                }
+            }
+        }
+        assert_eq!((held.len(), config.max_simultaneous_inbound_connects), (25, 100));
+        let newcomer = establish(&counts, "/ip4/10.241.0.11/tcp/1", &config).unwrap();
+        held.pop();
+        assert_eq!(counts.lock().unwrap().try_admit(ip("10.245.99.10"), &config), Ok(()));
+        held.push(InboundHandshakeGuard::new(counts.clone(), ip("10.245.99.10")));
+        drop((held, newcomer));
+        let counts = counts.lock().unwrap();
+        assert!(counts.per_network.is_empty() && counts.in_flight_per_network.is_empty() && counts.per_range.is_empty(), "{counts:?}");
+    }
+
+    /// DW-1769: 16 addresses, two in each of eight /24s of one /16, as in the leg `listener-500`. They stop at 125 of the 500 places, and other networks are let in.
+    #[test]
+    fn dw_1769_one_network_cannot_take_every_inbound_place() {
+        let config = ConnectionManagerConfig::default();
+        for v6 in [false, true] {
+            let addr = |i: usize, j: usize| {
+                if v6 { format!("/ip6/2001:db8:{i}:{j}::1/tcp/1") } else { format!("/ip4/10.245.{i}.{j}/tcp/1") }
+            };
+            let counts = Arc::new(Mutex::new(InboundCounts::default()));
+            let mut held = Vec::new();
+            for i in 0..8 {
+                for j in 1..=2 {
+                    for _ in 0..config.max_inbound_connections_per_ip {
+                        match establish(&counts, &addr(i, j), &config) {
+                            Ok(guard) => held.push(guard),
+                            Err(reason) => assert_eq!(reason, "inbound_cap_per_network"),
+                        }
+                    }
+                }
+            }
+            assert_eq!((held.len(), config.max_inbound_connections), (125, 500));
+            let outside = if v6 { "/ip6/2001:db9::1/tcp/1" } else { "/ip4/10.241.0.11/tcp/1" };
+            establish(&counts, outside, &config).unwrap();
+            held.pop();
+            held.push(establish(&counts, &addr(9, 1), &config).unwrap());
+            drop(held);
+            assert!(counts.lock().unwrap().per_network.is_empty());
+        }
+    }
+
+    /// The share is never below what one address may hold, so a node set up small still serves one peer; loopback, an exempt source and the Tor group have no network.
+    #[test]
+    fn dw_1769_a_small_node_and_an_exempt_source_are_not_cut_by_the_share() {
+        assert_eq!([network_share(500, 32), network_share(100, 4), network_share(4, 4), network_share(1, 1)], [125, 25, 4, 1]);
+        assert_eq!(inbound_network_key(TOR_GROUP_SOURCE), None);
+        assert_eq!(key("/ip4/127.0.0.1/tcp/1", &[]), None);
+        assert_eq!(ip("203.0.113.7").and_then(inbound_network_key), ip("203.0.0.0"));
+        let config = ConnectionManagerConfig::default();
+        let mut counts = InboundCounts::default();
+        for _ in 0..200 {
+            counts.try_admit(None, &config).unwrap();
+        }
+    }
+
     /// Handshakes still in flight hold their place in the range.
     #[test]
     fn story_20_18_the_range_cap_counts_handshakes_in_flight() {
@@ -1638,7 +1764,7 @@ mod test {
                 // the connection ends at once: a source churning sessions
                 counts.in_flight -= 1;
                 if let Some(source) = source {
-                    decrement_source(&mut counts.in_flight_per_source, source);
+                    counts.end_flight(source);
                     counts.release_range(source);
                 }
             }
