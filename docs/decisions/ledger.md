@@ -1825,7 +1825,7 @@
 | DW-2042 | medium | Resolved | Story 20.17, D-834, D-839 | An honest relay could be banned for forwarding (AGC-09 report E12) |
 | DW-2043 | medium | Resolved | Story 20.18, D-834, D-839 | Above 400 inbound, the reaper removed honest idle peers first (AGC-09 report E13) |
 | DW-2044 | low | Open |  | V12.5e-1: `is_signed` is free, so a signed flood that crosses the dedup ceiling evicts every unexpired unsigned entry, which can then be replayed as new |
-| DW-2045 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
+| DW-2045 | medium | Resolved |  | Unfinished handshakes of strangers could take every handshake slot of the peer request server. A quarter is now kept for peers the node chose, and one network holds at most a quarter of the rest. |
 | DW-2268 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-2269 | low | Open |  | V20.6-3: a length header that arrives with the end of the previous frame holds a messaging session for ever and makes the codec reserve the declared size |
 | DW-2031 | medium | Open |  | *Summary withheld pending a disclosure decision.* |

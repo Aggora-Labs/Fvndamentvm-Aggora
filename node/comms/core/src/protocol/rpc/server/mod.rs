@@ -548,6 +548,13 @@ impl RateLimitedWarning {
     }
 }
 
+/// What [`PeerRpcServer::classify_peer`] says of a peer: `(priority, address, proven_range, standing)`
+type PeerClass = (bool, Option<IpAddr>, Option<PoolAddressGroup>, Standing);
+
+/// DW-2045: one in this many pending-handshake slots is kept for priority peers, when sessions are reserved for them at all:
+/// 8 of 32 by default.
+const RESERVED_HANDSHAKE_SHARE: usize = 4;
+
 /// Story 20.12a and 20.12b: what a session's requests are told about it: its connection, and whether its peer is one the server chose.
 type Standing = (SessionOrigin, bool);
 
@@ -562,9 +569,9 @@ struct HandshakeOutcome<S> {
 
 /// What the accept loop decided before handing a substream to a handshake task
 enum SessionDecision<S> {
-    /// Perform the handshake, then start a session with this service. The second field is the per-address bucket the
-    /// session counts against (Story 18.7); the third is what its requests are told about the connection (Story 20.12a).
-    Accept(S, Option<IpAddr>, Standing),
+    /// Perform the handshake, then start a session with this service. The second field is what its requests are told about
+    /// the connection (Story 20.12a).
+    Accept(S, Standing),
     /// Reply with this rejection, and report this error
     Reject(HandshakeRejectReason, RpcServerError),
 }
@@ -730,12 +737,47 @@ where
                     return Ok(());
                 }
 
-                let decision = self.decide_session(notification.protocol.clone(), &node_id).await;
-                self.spawn_handshake(notification.protocol, node_id, framed, decision);
+                let class = self.classify_peer(&node_id).await;
+                let address = class.1;
+                if !class.0 && !self.stranger_may_start_handshake(address) {
+                    trace!(
+                        target: LOG_TARGET,
+                        "Rejecting RPC substream from peer `{node_id}`: inbound strangers, or its network, hold their share of the handshakes"
+                    );
+                    self.reject_at_capacity(&notification.protocol, framed);
+                    return Ok(());
+                }
+
+                let decision = self.decide_session(notification.protocol.clone(), &node_id, class).await;
+                self.spawn_handshake(notification.protocol, node_id, framed, address, decision);
             },
         }
 
         Ok(())
+    }
+
+    /// DW-2045: whether an inbound stranger from `address` may start a handshake. Without this, eight free node ids that never
+    /// send theirs hold every slot, and a peer this node chose cannot open a session. Part of the slots is kept for priority
+    /// peers ([`RESERVED_HANDSHAKE_SHARE`]), and one network holds at most its share of the others (as with the sessions).
+    fn stranger_may_start_handshake(&self, address: Option<IpAddr>) -> bool {
+        let max = self.config.maximum_pending_handshakes;
+        let general = if self.config.reserved_sessions == 0 {
+            max
+        } else {
+            max.saturating_sub(max.checked_div(RESERVED_HANDSHAKE_SHARE).unwrap_or(0))
+        };
+        if self.handshakes.len() >= general {
+            return false;
+        }
+        let Some(network) = address.filter(|_| self.config.network_share_of_sessions).and_then(inbound_network_key) else {
+            return true;
+        };
+        let held = self
+            .handshake_peers
+            .values()
+            .filter(|(_, _, address)| address.and_then(inbound_network_key) == Some(network))
+            .count();
+        held < network_share(general, self.config.maximum_pending_handshakes_per_client)
     }
 
     /// Refuses a substream over a pending-handshake limit with an explicit rejection, sent from a short-lived task so
@@ -771,7 +813,7 @@ where
     }
 
     /// Checks whether a session for `protocol` with `node_id` can be started, before any handshake I/O
-    async fn decide_session(&mut self, protocol: ProtocolId, node_id: &NodeId) -> SessionDecision<TSvc::Service> {
+    async fn decide_session(&mut self, protocol: ProtocolId, node_id: &NodeId, class: PeerClass) -> SessionDecision<TSvc::Service> {
         let service = match self.service.make_service(protocol).await {
             Ok(service) => service,
             Err(err) => {
@@ -787,7 +829,7 @@ where
 
         // Story 18.7 (EA-3): who is this peer, from the connection itself. Free node ids must not be able to take every
         // session, so the policy reads the direction and the real remote address, never anything the peer says.
-        let (priority, address, proven_range, origin) = self.classify_peer(node_id).await;
+        let (priority, address, proven_range, origin) = class;
         // Story 20.28: the Tor group (loopback on a node set behind a Tor forwarder) has its own cap
         let session_cap = match address {
             Some(key) if self.config.tor_forwarder_loopback && key == crate::connection_manager::TOR_GROUP_SOURCE => Some(TOR_GROUP_MAX_SESSIONS),
@@ -864,7 +906,7 @@ where
             self.proven_holders.insert(node_id.clone(), range);
         }
 
-        SessionDecision::Accept(service, address, origin)
+        SessionDecision::Accept(service, origin)
     }
 
     /// Story 18.7. `(priority, address, proven_range, origin)` for `node_id`: priority is a peer this node dialled (its connection
@@ -874,7 +916,7 @@ where
     /// exemption from if its session is accepted. Nobody is priority while neither a
     /// reservation nor an address cap is configured. `origin` (Story 20.12a) is what services are told about the connection: whether
     /// it was dialled and its range, for a proven or a dialled peer too.
-    async fn classify_peer(&mut self, node_id: &NodeId) -> (bool, Option<IpAddr>, Option<PoolAddressGroup>, Standing) {
+    async fn classify_peer(&mut self, node_id: &NodeId) -> PeerClass {
         // Story 20.12a: the connection is read before the session policies are looked at, so a service learns the origin with both switched off.
         let connection = time::timeout(CONNECTION_LOOKUP_TIMEOUT, self.comms_provider.connection_for(node_id))
             .await
@@ -972,15 +1014,12 @@ where
         protocol: ProtocolId,
         node_id: NodeId,
         mut framed: CanonicalFraming<Substream>,
+        address: Option<IpAddr>,
         decision: SessionDecision<TSvc::Service>,
     ) {
         let timeout = self.config.handshake_timeout;
         let task_node_id = node_id.clone();
         let accepted = matches!(decision, SessionDecision::Accept(..));
-        let address = match &decision {
-            SessionDecision::Accept(_, address, _) => *address,
-            SessionDecision::Reject(..) => None,
-        };
         let handle = self.handshakes.spawn(async move {
             let result = match decision {
                 SessionDecision::Reject(reason, err) => {
@@ -991,7 +1030,7 @@ where
                         .await;
                     Err(err)
                 },
-                SessionDecision::Accept(service, _, origin) => {
+                SessionDecision::Accept(service, origin) => {
                     // Only the client's half of the handshake happens here. The acceptance is sent by the session task
                     // once the session is registered (see `start_session`), so a client never learns it was accepted
                     // before the server counts its session, and an accepted session is never dropped afterwards.
