@@ -288,7 +288,7 @@ jobs:
           SKIP_OVER: ${{ needs.select.outputs.depth == 'quick' && '10' || '0' }}
         run: |
           python3 ../toolchain/test_shards.py "$RUNNER_TEMP/tari-core-shards" --shards "${AGC_SHARDS:-4}" --machine ${{ matrix.part }}/${{ strategy.job-total }} \
-            --skip-over "$SKIP_OVER" --weights ../testnet/results/test-speed/tari_core-timings-20261127.json
+            --skip-over "$SKIP_OVER" --weights ../testnet/results/test-speed/tari_core-timings.json
       - name: Known-attack suite (Story 2.9, required check)
         if: matrix.part == 1
         timeout-minutes: 30
@@ -412,7 +412,7 @@ jobs:
         run: |
           if [ "$DEPTH" != quick ]; then cargo test --locked --release -p agc_node --no-fail-fast -- --test-threads=1; exit; fi
           python3 ../toolchain/test_shards.py "$RUNNER_TEMP/agc-node-shards" --package agc_node --shards 1 --skip-over 5 \
-            --weights ../testnet/results/test-speed/agc_node-timings-20261223.json
+            --weights ../testnet/results/test-speed/agc_node-timings.json
           cargo test --locked --release -p agc_node --bins --test '*' --no-fail-fast -- --test-threads=1
       - name: The comms and DHT integration tests (Story 20.6, the AGC-09 report's package T-5)
         if: matrix.part == 'other crates and binaries'

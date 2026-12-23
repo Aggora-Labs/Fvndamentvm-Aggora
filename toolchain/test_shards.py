@@ -80,6 +80,10 @@ for i in range(a.shards):
 assert (tot["ok"], tot["FAILED"], tot["ignored"]) == (suite["passed"], suite["failed"], suite["ignored"]), f"per-test events {dict(tot)} disagree with the suite totals {dict(suite)}"
 json.dump(sorted(passed_names), open(out / "passed.json", "w"))
 json.dump(timings, open(out / "timings.json", "w"))
+# For toolchain/update_timings.py: every test that took, or is recorded as taking, half a second or more. And a loud line when the record is out of date.
+print("TIMINGS " + json.dumps({n: round(t, 2) for n, t in sorted(timings.items()) if max(t, w.get(n, 0)) >= 0.5}), flush=True)
+late = sorted((n for n in timings if w and timings[n] > w.get(n, 1.0) + 10), key=lambda n: -timings[n])
+if late: print(f"SLOWER THAN RECORDED by more than 10 s: {len(late)} tests, {', '.join(f'{n} {timings[n]:.0f} s' for n in late[:10])}. Update the times: toolchain/update_timings.py", flush=True)
 shard_sum = []
 for s in shards: shard_sum.append(round(sum(timings.get(n, 0) for n in s)))
 res = {"tests": len(names), "machine": a.machine, "tests_on_all_machines": all_names, "left_to_the_full_run": len(slow), "passed": tot["ok"], "failed": tot["FAILED"], "ignored": tot["ignored"], "wall_s": round(wall), "build_s": round(build_s),
