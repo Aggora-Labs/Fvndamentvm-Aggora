@@ -7,13 +7,17 @@ Anyone can open a pull request here, so CI treats every one as untrusted code.
 | Event | What runs |
 |---|---|
 | Pull request from a fork | The quick checks: documents, action pins, reference arithmetic, constants, roster, dependency advisories and commit rulings |
-| The same, with the `full-ci` label | The quick checks and the long jobs the change can affect |
-| Pull request from a branch of this repository | The quick checks and the long jobs the change can affect |
-| Push to `main` | Everything, unless the changes since the last passing run on `main` can affect no long job |
-| Every day | Dependency advisories |
+| The same, with the `full-ci` label | A full run |
+| Pull request from a branch of this repository | A quick run, or a full run if it touches the rules of the chain (below) |
+| Push to `main` | The quick checks. The pull request ran the rest |
+| Every night, on `main` | A full run of every long job that the changes since the last passing night can affect, and the dependency advisories |
 | Started by hand by a maintainer | Everything, plus the mutation suites, the fuzzers and the freeze gate |
 
-The long jobs are genesis, node (three jobs that run at the same time and always together), wallet, prover, payment verifier (its 2,500 proofs are made by five jobs at the same time, then joined and checked as one), fuzz corpus replay and the difficulty rule. `toolchain/ci_select.py` lists which files can affect which job. A file it does not know runs everything, and the rules used are those of the branch you merge into, so a change cannot excuse itself from a job. `toolchain/test_ci_select.py` fails when a test reads a file whose rule leaves out that test's job: when you see that, add the rule.
+**Quick and full.** Both run only the long jobs the change can affect. A quick run also leaves out the tests recorded as slow, the LocalNet-only builds, the difficulty rule and the 2,500 proofs. In the node's core, 91 of 1,816 tests take 93% of the time, so a quick run still runs 95% of them. A change gets a full run when it touches a path in `toolchain/consensus_paths.txt`, the circuits or the crates they share, a dependency, or the CI rules themselves. Nothing is dropped: the night runs it all on `main`. **A red night comes first:** fix it before other work is merged, and never tag a release or a freeze on a commit without a full green run (start one by hand).
+
+To get a full run on any pull request, add the `full-ci` label. Do that when you change one of the slow tests, or the code it is about.
+
+The long jobs are genesis, node (three jobs that run at the same time and always together; two of them are split over several machines), wallet, prover, payment verifier (its 2,500 proofs are made by five jobs at the same time, then joined and checked as one), fuzz corpus replay and the difficulty rule. `toolchain/ci_select.py` lists which files can affect which job. A file it does not know runs everything, and the rules used are those of the branch you merge into, so a change cannot excuse itself from a job. `toolchain/test_ci_select.py` fails when a test reads a file whose rule leaves out that test's job: when you see that, add the rule.
 
 The job **full suite passed** is red until every job the change needs has run and passed. A pull request from a fork that needs a long job therefore stays red until a maintainer adds `full-ci`. That is expected, and not a fault in your change.
 

@@ -276,6 +276,9 @@ enum Cmd {
         /// The length the field claims: `reserve-32-mib` (2^25, the case a reserving decoder pays for) or `five-byte` (the audit's form, over the ceiling).
         #[clap(long, value_enum, default_value_t = pow_attack::Claim::Reserve32Mib)]
         claim: pow_attack::Claim,
+        /// The target's own blocks above the fork, which the honest branch then reorganises away.
+        #[clap(long, default_value_t = 0)]
+        reorg_depth: u64,
     },
     /// Story 20.9 (E9, D-834): two (or more) free identities push the same real block, above the fork and not yet synced by the target,
     /// over and over (`needs_sync`, never a verdict on the block): a squat on the GENERAL push slots. The honest peer's own block must
@@ -1050,8 +1053,8 @@ async fn main() -> anyhow::Result<()> {
             let pow = PowArgs { watch, reorg_depth, claim: pow_attack::Claim::Reserve32Mib };
             gate_script(&shutdown, &target, &donor, &honest, &numbers, GateScript::FreshKey, 1, None, Some(&pow)).await?
         },
-        Cmd::OversizedExtra { donor, honest, watch, claim } => {
-            let pow = PowArgs { watch, reorg_depth: 0, claim };
+        Cmd::OversizedExtra { donor, honest, watch, claim, reorg_depth } => {
+            let pow = PowArgs { watch, reorg_depth, claim };
             gate_script(&shutdown, &target, &donor, &honest, &numbers, GateScript::OversizedExtra, 1, None, Some(&pow)).await?
         },
         Cmd::PushSquat { donor, honest, ids, interval_ms } => {

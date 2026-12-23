@@ -95,6 +95,39 @@ class Select(unittest.TestCase):
             self.assertRegex(head, r"needs: (select\n|\[select, )", job)
         self.assertIn('LONG: \'' + str(list(S.LONG)).replace("'", '"') + "'", CI)
 
+    def test_every_part_of_a_split_job_exists_and_does_something(self):
+        """`if: matrix.part == ...` with a value the job does not have would leave its step out for ever, and nothing would be red."""
+        blocks, split = re.split(r"\n  (?=[a-z0-9-]+:\n)", CI.split("\njobs:\n", 1)[1]), 0
+        for b in blocks:
+            job, line, used = b.split(":", 1)[0].strip(), re.search(r"\n        part: (.*)", b), re.findall(r"if: .*matrix\.part == ('[^']*'|\d+)", b)
+            lists = [[x.strip() for x in l.split(",")] for l in re.findall(r"\[([^\]]*)\]", line.group(1))] if line else [[]]
+            parts = max(lists, key=len)
+            for l in lists:   # a job may have one list for a quick run and one for a full run
+                self.assertLessEqual(set(used), set(l), job)
+            if len(parts) > 1 and any(p.startswith("'") for p in parts):   # numbered parts share one step; named parts each need their own
+                self.assertEqual(set(used), set(parts), job); split += 1
+        self.assertEqual(split, 2)
+        self.assertIn("--machine ${{ matrix.part }}/${{ strategy.job-total }} ", CI)
+
+    def test_what_gets_a_full_run(self):
+        consensus = (ROOT / "toolchain/consensus_paths.txt").read_text()
+        depth = lambda *p: S.plan(list(p), consensus)["depth"]
+        for p in ("node/base_layer/core/src/validation/x.rs", "node/base_layer/core/src/chain_storage/x.rs", "docs/mechanisms.md", "circuits/plonk/x.go", "genesis/build.sh",
+                  "node/Cargo.lock", "wallet/Cargo.toml", "node/.cargo/config.toml", ".github/workflows/ci.yml", "toolchain/ci_select.py", "a-new-folder/x", "docs/x.pk"):
+            self.assertEqual(depth("README.md", p), "full", p)
+        for p in ("node/comms/core/src/x.rs", "node/applications/agc_node/src/x.rs", "wallet/src/send.rs", "docs/design.md", "testnet/scripts/up.sh"):
+            self.assertEqual(depth(p), "quick", p)
+        self.assertEqual(S.plan(["README.md"], "")["depth"], "full")   # no list of consensus paths
+        self.assertEqual(S.plan(["node/comms/core/src/x.rs"], consensus)["jobs"], ["genesis", "node", "node-crates", "prover", "fuzz-replay"])
+
+    def test_what_a_quick_run_leaves_out_the_full_run_has(self):
+        self.assertLessEqual(set(S.QUICK_LEAVES_OUT), set(S.LONG))
+        self.assertIn("cargo test --locked --release --features test-esk --no-fail-fast\n", CI)   # the whole wallet suite, which is why `wallet` may be left out
+        for line in CI.splitlines():
+            if line.strip().startswith("if:") and "depth" in line:
+                self.assertIn("depth != 'quick'", line)      # an empty depth means full
+        self.assertNotIn("event_name != 'schedule'", CI)     # the night runs every job
+
 
 if __name__ == "__main__":
     unittest.main()
