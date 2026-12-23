@@ -120,5 +120,17 @@ class RestartReading(unittest.TestCase):
         hold.write_text("0.2"); self.assertTrue(0.2 <= HN.hold_network(0.01) < 5)
 
 
+class EclipseRecord(unittest.TestCase):
+    def test_the_record_is_the_one_the_run_names_and_an_old_or_missing_one_is_none(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "eclipse_16_17-x.json"
+            f.write_text('{"eclipse": {"b": {"peer_sync_warnings": 27}}}')
+            line, now = f"PASS (eclipse, 11 nodes). Result: {f}\n", f.stat().st_mtime
+            self.assertEqual(RP.written_record(line, now)["eclipse"]["b"]["peer_sync_warnings"], 27)
+            self.assertIsNone(RP.written_record(line, now + 60))
+            self.assertIsNone(RP.written_record("FAIL: no line names a file\n", now))
+            self.assertIsNone(RP.written_record("Result: /nowhere/x.json\n", now))
+
+
 if __name__ == "__main__":
     unittest.main()

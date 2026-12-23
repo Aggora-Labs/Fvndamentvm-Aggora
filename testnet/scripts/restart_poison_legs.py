@@ -521,6 +521,13 @@ def run_eclipse_family(leg: dict) -> dict:
             pass
 
 
+def written_record(stdout: str, started: float) -> dict | None:
+    """The record `agc_live.py` names in its last line (`Result: <file>`), if this run wrote it: a network's records are in its own run folder, not in the repository."""
+    named = re.findall(r"[Rr]esult: (\S+\.json)", stdout)
+    path = Path(named[-1]) if named else None
+    return json.loads(path.read_text()) if path and path.exists() and path.stat().st_mtime >= started - 1 else None
+
+
 def _eclipse_legs(leg: dict, out: dict, legs: list[str], seconds: dict, started: float) -> dict:
     warned: dict = {}
     for name in legs:
@@ -531,9 +538,10 @@ def _eclipse_legs(leg: dict, out: dict, legs: list[str], seconds: dict, started:
             return {**out, "verdict": "not_run", "reasons": [f"up.sh failed: {env_up.stderr[-300:]}"]}
         r = run_live(leg, [sys.executable, str(HERE / "agc_live.py"), "eclipse", "--legs-eclipse", name])
         run_live(leg, [str(HERE / "down.sh"), "--quiet"])
-        # only a record written by THIS run counts: a stale 16.17 file is never read as this leg's result
-        found = sorted((p for p in (REPO / "testnet" / "results").glob("**/eclipse_16_17-*.json") if p.stat().st_mtime >= started), key=lambda p: p.stat().st_mtime)
-        doc = json.loads(found[-1].read_text()).get("eclipse", {}).get(name, {}) if found else {}
+        record = written_record(r.stdout, started)
+        if record is None:      # nothing read is not "the node said nothing"
+            return {**out, "verdict": "not_run", "reasons": [f"{name}: the run (exit {r.returncode}) left no record to judge: {(r.stdout + r.stderr)[-400:]}"]}
+        doc = record.get("eclipse", {}).get(name, {})
         # a1-a4 write `seconds_to_honest_tip`; b (agc_attack.from_genesis_case) never does: the victim stays on the hostile branch by construction
         seconds[name] = doc.get("seconds_to_honest_tip")
         if name == "b":
