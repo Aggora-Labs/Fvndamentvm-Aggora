@@ -89,11 +89,12 @@ LEGS = {
 }
 # Story 19.19: the two proof-of-work legs. `tool` is the subcommand; `donor_extra` the blocks the donor mines above the fork (H4 serves one header on a
 # fresh key for each, 80 of them: a node that built a cache for each pays about 28 s, which the leg's own `invalid` guard requires to be over twice the
-# budget's); `target_extra` the target's OWN blocks above the fork (H4: the honest branch of 5 is then a reorg of 3, inside Story 19.4c's bound).
+# budget's); `target_extra` the target's OWN blocks above the fork (H4: the honest branch of 5 is then a reorg of 3, inside Story 19.4c's bound;
+# H5: one, so that the target has built its 256 MiB RandomX cache before its memory is read, and the honest blocks do not add it to the growth).
 POW_LEGS = {
     "h4-fresh-key": {"tool": "fresh-key", "donor_extra": 80, "headers": 80, "target_extra": 3, "extra": ["--reorg-depth", "3"], "bystanders": 7,
                      "result_dir": "story-19-19", "patch": "testnet/patches/story-19-19-h4-red.diff"},
-    "h5-oversized-extra": {"tool": "oversized-extra", "donor_extra": 3, "headers": 1, "target_extra": 0, "extra": ["--claim", "reserve-32-mib"],
+    "h5-oversized-extra": {"tool": "oversized-extra", "donor_extra": 3, "headers": 1, "target_extra": 1, "extra": ["--claim", "reserve-32-mib"],
                            "bystanders": 7, "result_dir": "story-19-19", "patch": "testnet/patches/story-19-19-h5-red.diff"},
 }
 BYSTANDER_FIRST = 3     # node numbers 3.. are the bystanders
@@ -471,7 +472,7 @@ PASS_CONDITIONS = {
     "h5-oversized-extra": [
         "Stated before the run (`agc_hostile_peer oversized-extra`, `hostile_peer/verdict.rs`):",
         "1. the hostile identity served the target one header whose Monero coinbase extra field is `02 80 80 80 10` and 20 bytes (a length of 2^25 = 32 MiB, claimed in a field of 25 bytes), "
-        "hand-built, with the coinbase merkle root recomputed over it;",
+        "hand-built, with the coinbase merkle root recomputed over it; the target has one block of its own, so its RandomX cache (256 MiB) is built before the first reading;",
         "2. the target's VmHWM (peak resident) and VmPeak (peak virtual) grow by less than 16 MiB, half the claim, between before the hostile identity dialled and the end of the run "
         "(a reserved claim moves VmPeak by 32 MiB; a reservation that is never written does not move VmHWM, which is why both are read);",
         "3. the target's log, from the same moment, names the refusal (a line with `merge mining tag` or `extra field`);",

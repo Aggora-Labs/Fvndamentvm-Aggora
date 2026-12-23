@@ -97,7 +97,7 @@ class Story1919Planner(unittest.TestCase):
         self.assertLessEqual(h4["target_extra"], 1440, "inside Story 19.4c's bound")
         h5 = H.leg_config("h5-oversized-extra")
         self.assertEqual(h5["headers"], 1)
-        self.assertEqual(h5["target_extra"], 0)
+        self.assertEqual(h5["target_extra"], 1, "the target builds its RandomX cache before its memory is read")
 
     def test_story_19_19_the_example_has_the_subcommands_and_the_flags_the_legs_use(self) -> None:
         for needle in ("FreshKey {", "OversizedExtra {", "target_pid: u32", "target_log: Vec<PathBuf>", "reorg_depth: u64", "pub enum Claim"):
