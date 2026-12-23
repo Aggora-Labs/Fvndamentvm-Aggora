@@ -274,7 +274,11 @@ fn cli(args: &[&str], stdin: &str, offline: bool) -> (bool, String, String) {
     // proxy variables pointed at a dead port: if anything ever tried to reach out, it would fail loudly
     c.env("HTTP_PROXY", "http://127.0.0.1:1").env("HTTPS_PROXY", "http://127.0.0.1:1").env("ALL_PROXY", "http://127.0.0.1:1");
     let mut child = c.spawn().unwrap();
-    child.stdin.take().unwrap().write_all(stdin.as_bytes()).unwrap();
+    // A command refused while its arguments are read exits before it reads stdin, so the pipe may already be closed. Only that is allowed here: the exit
+    // status and the words, which every caller asserts, say what happened.
+    if let Err(e) = child.stdin.take().unwrap().write_all(stdin.as_bytes()) {
+        assert_eq!(e.kind(), std::io::ErrorKind::BrokenPipe, "{e}");
+    }
     let o = child.wait_with_output().unwrap();
     (o.status.success(), String::from_utf8_lossy(&o.stdout).into(), String::from_utf8_lossy(&o.stderr).into())
 }
