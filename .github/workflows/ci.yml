@@ -15,23 +15,22 @@ on:
         required: false
         default: '300'
   schedule:
-    # Daily (Story 12.20, DW-400): an advisory published against an UNCHANGED lock is otherwise not seen until the next
-    # push. Only the `audit` and `audit-trees` jobs (Story 16.23) run on this trigger; every other job is guarded with `if: github.event_name != 'schedule'`
-    # (`assurance` runs only on a manual dispatch).
-    - cron: '17 5 * * *'
+    # Every night: the FULL run of main. It runs every long job that the changes since the last night that passed can affect, with the slow tests a
+    # quick pull request leaves out. It also reads the advisories (Story 12.20, DW-400: one published against an UNCHANGED lock is otherwise
+    # not seen until the next push). `assurance` runs only on a manual dispatch.
+    - cron: '17 1 * * *'
 
 # The runner image is pinned: `ubuntu-latest` moved to 26.04, which has no build of the pinned Python.
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # Which of the long jobs this change can affect (toolchain/ci_select.py). Whatever goes wrong here, the answer is "all of them".
   select:
-    if: github.event_name != 'schedule'
     name: which long jobs this change needs
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -40,13 +39,14 @@ jobs:
       actions: read   # to find the last commit whose run on main passed
     outputs:
       jobs: ${{ steps.pick.outputs.jobs }}
+      depth: ${{ steps.pick.outputs.depth }}   # quick or full; everything that is not `quick` is full
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 2
           persist-credentials: false
       - name: The rules keep to the files the tests read
-        run: python3 toolchain/test_ci_select.py
+        run: python3 toolchain/test_ci_select.py && python3 toolchain/test_test_shards.py
       - name: Joining the parts of the honest corpus refuses anything but the whole
         run: python3 toolchain/test_join_honest_parts.py
       - name: Pick the jobs
@@ -54,29 +54,34 @@ jobs:
         env:
           LONG: '["genesis", "node", "node-crates", "node-features", "wallet", "prover", "verifier", "fuzz-replay", "difficulty-lab"]'
           EVENT: ${{ github.event_name }}
+          FULL_CI: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
           GH_TOKEN: ${{ github.token }}
         run: |
           pick() {
-            local base main=""
+            local base mode=--plan
             case "$EVENT" in
               # the merge commit GitHub tests: its first parent is the target branch
-              pull_request) base="$(git rev-parse HEAD^1)" ;;
-              # since the last run on main that PASSED, not since the last push: a run that was cancelled or red leaves its changes untested
-              push) main=--main
-                base="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha')"
+              pull_request) base="$(git rev-parse HEAD^1)"; if [ "$FULL_CI" = true ]; then mode=; fi ;;
+              # since the last night that PASSED: a run that was cancelled or red leaves its changes untested
+              schedule) mode=--main
+                base="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=schedule&status=success&per_page=1" --jq '.workflow_runs[0].head_sha')"
                 [ -n "$base" ] && git fetch -q --depth=1 origin "$base" ;;
+              # the pull request ran them, and the night runs them all
+              push) echo '{"depth": "quick", "jobs": []}'; return 0 ;;
               *) return 1 ;;   # started by hand: everything
             esac || return 1
             # the rules of the TARGET branch decide, so a change cannot excuse itself from a job
             git show "$base:toolchain/ci_select.py" > "$RUNNER_TEMP/ci_select.py" || return 1
-            python3 "$RUNNER_TEMP/ci_select.py" --base "$base" $main
+            python3 "$RUNNER_TEMP/ci_select.py" --base "$base" $mode | jq -c 'if type == "array" then {depth: "full", jobs: .} else . end'
           }
-          jobs="$(pick)" && echo "$jobs" | jq -e 'type == "array"' > /dev/null || { echo "No selection: every long job runs." >&2; jobs="$LONG"; }
-          echo "Long jobs to run: $jobs"
+          plan="$(set -o pipefail; pick)" && echo "$plan" | jq -e '(.jobs | type) == "array" and (.depth == "quick" or .depth == "full")' > /dev/null \
+            || { echo "No selection: a full run of every long job." >&2; plan="{\"depth\": \"full\", \"jobs\": $LONG}"; }
+          jobs="$(echo "$plan" | jq -c .jobs)"
+          echo "A $(echo "$plan" | jq -r .depth) run. Long jobs: $jobs" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "depth=$(echo "$plan" | jq -r .depth)" >> "$GITHUB_OUTPUT"
           echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
 
   phase1-math:
-    if: github.event_name != 'schedule'
     name: reference arithmetic
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -101,7 +106,6 @@ jobs:
         run: cargo test --release -- --nocapture
 
   constants:
-    if: github.event_name != 'schedule'
     name: consensus constants
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -136,7 +140,6 @@ jobs:
           run --test story_24_7a_real_keys -- --exact story_24_7a_no_node_or_wallet_manifest_turns_on_the_internals_feature
 
   roster:
-    if: github.event_name != 'schedule'
     name: city roster and key tables
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -174,7 +177,7 @@ jobs:
 
   genesis:
     needs: select
-    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'genesis')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'genesis')
     name: genesis manifest
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -203,13 +206,14 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y libsqlite3-dev protobuf-compiler locales
           sudo locale-gen tr_TR.UTF-8
-      - name: Cache cargo registry and node/target
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - name: Take this job's compiled dependencies from main's cache (only main writes it, at the end)
+        id: cargo
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.cargo/registry
             node/target
-          key: node-cargo-${{ steps.pins.outputs.rust_version }}-${{ hashFiles('node/Cargo.lock') }}
+          key: node-genesis-${{ steps.pins.outputs.rust_version }}-${{ hashFiles('node/Cargo.lock') }}
       - name: Install the Python `cryptography` package (Resources/build_localnet_city_keys.py --verify imports Ed25519PrivateKey; DW-704)
         run: python3 -m pip install --disable-pip-version-check cryptography==46.0.5
       - name: genesis/build.sh --no-vk
@@ -220,13 +224,26 @@ jobs:
         env:
           AGC_SKIP_PLONK: "1"
         run: genesis/build.sh --no-vk
+      - name: Keep the compiled dependencies for the next runs
+        if: github.ref == 'refs/heads/main' && steps.cargo.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            node/target
+          key: ${{ steps.cargo.outputs.cache-primary-key }}
 
   # The node's tests are three jobs that run at the same time: `node` (tari_core), `node-crates` (every other crate and the release binaries) and
   # `node-features` (the LocalNet-only features). A change that can affect one runs all three.
   node:
     needs: select
-    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'node')
-    name: node
+    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'node')
+    name: node, part ${{ matrix.part }} of ${{ strategy.job-total }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # three machines, each with a third of the tests (toolchain/test_shards.py --machine); one is enough for a quick run
+        part: ${{ fromJSON(needs.select.outputs.depth == 'quick' && '[1]' || '[1, 2, 3]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
@@ -252,23 +269,28 @@ jobs:
           python-version: ${{ steps.pins.outputs.python_version }}
       - name: "Install libsqlite3-dev (spike-tari.md S-1, agc_node links against it)"
         run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev protobuf-compiler libudev-dev pkg-config
-      - name: Cache cargo registry and node/target
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - name: Take this job's compiled dependencies from main's cache (only main writes it, at the end)
+        id: cargo
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.cargo/registry
             node/target
-          key: node-cargo-${{ steps.pins.outputs.rust_version }}-${{ hashFiles('node/Cargo.lock') }}
+          key: node-core-${{ steps.pins.outputs.rust_version }}-${{ hashFiles('node/Cargo.lock') }}
       - name: cargo test tari_core's lib tests
         working-directory: node
         # Single-threaded because Network is a process-wide OnceLock.
         # D-838 (founder, 2026-11-27): tari_core's library tests run as parallel parts (toolchain/test_shards.py): each part is ONE process at
         # --test-threads=1, so the process-wide OnceLock and every shared fixture stay as before inside a part, and every test is in exactly
         # one part (checked); it exits non-zero on any failure. AGC_SHARDS: 4 on the laptop, 6 on the server.
-        # The other crates' tests are in `node-crates`.
+        # The other crates' tests are in `node-crates`. A quick run leaves out the tests recorded as longer than 10 s: 91 of 1,816, and 93 % of the time.
+        env:
+          SKIP_OVER: ${{ needs.select.outputs.depth == 'quick' && '10' || '0' }}
         run: |
-          python3 ../toolchain/test_shards.py "$RUNNER_TEMP/tari-core-shards" --shards "${AGC_SHARDS:-4}" --weights ../testnet/results/test-speed/tari_core-timings-20261127.json
+          python3 ../toolchain/test_shards.py "$RUNNER_TEMP/tari-core-shards" --shards "${AGC_SHARDS:-4}" --machine ${{ matrix.part }}/${{ strategy.job-total }} \
+            --skip-over "$SKIP_OVER" --weights ../testnet/results/test-speed/tari_core-timings-20261127.json
       - name: Known-attack suite (Story 2.9, required check)
+        if: matrix.part == 1
         timeout-minutes: 30
         # Story 14.8: it runs the committed corpus of real payments through the real in-process PLONK verifier. Removing any attack test is an
         # Ask First (the suite's own manifest test fails on a silent deletion).
@@ -276,15 +298,28 @@ jobs:
         run: |
           cargo test --locked --release -p tari_core --test known_attacks -- --test-threads=1
       - name: Native note hash known answers and mutants (Story 14.3)
+        if: matrix.part == 1
         # poseidon2/ is a standalone crate (its own [workspace]), so the node steps above never build it. Its known answers and mutant tests are
         # the direct pin on the hash the node and the wallet compute; the PLONK verifier crate's differential runs in the next step.
         working-directory: poseidon2
         run: cargo test --locked --release
+      - name: Keep the compiled dependencies for the next runs
+        if: github.ref == 'refs/heads/main' && steps.cargo.outputs.cache-hit != 'true' && matrix.part == 1
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            node/target
+          key: ${{ steps.cargo.outputs.cache-primary-key }}
 
   node-crates:
     needs: select
-    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'node-crates')
-    name: node - other crates and binaries
+    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'node-crates')
+    name: node - ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ['other crates and binaries', 'agc_node']   # two machines at the same time; every test step names the one that runs it
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
@@ -310,30 +345,35 @@ jobs:
           python-version: ${{ steps.pins.outputs.python_version }}
       - name: "Install libsqlite3-dev (spike-tari.md S-1, agc_node links against it)"
         run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev protobuf-compiler libudev-dev pkg-config
-      - name: Cache cargo registry and node/target
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - name: Take this job's compiled dependencies from main's cache (only main writes it, at the end)
+        id: cargo
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.cargo/registry
             node/target
-          key: node-cargo-${{ steps.pins.outputs.rust_version }}-${{ hashFiles('node/Cargo.lock') }}
+          key: node-${{ matrix.part == 'agc_node' && 'agc_node' || 'crates' }}-${{ steps.pins.outputs.rust_version }}-${{ hashFiles('node/Cargo.lock') }}
       - name: cargo build --locked --release -p agc_node
+        if: matrix.part == 'other crates and binaries' && needs.select.outputs.depth != 'quick'
         working-directory: node
         # --locked: Cargo.lock pins every dependency by version and checksum (H-4); never let CI re-resolve it.
         run: cargo build --locked --release -p agc_node
       - name: Release binary carries no LocalNet Foundation signer seed (Story 8.7d, D-206, Jean's gate)
+        if: matrix.part == 'other crates and binaries' && needs.select.outputs.depth != 'quick'
         # The seed of the LocalNet Foundation signer is PUBLISHED and worthless, and compiled only under the `localnet-foundation-signer`
         # feature, which no release profile enables. This greps the default-features release binary just built for its 32 ASCII bytes and
         # fails if they are there (a mainnet binary must never be able to sign for the Foundation with a published key).
         # `testnet/scripts/check_no_localnet_seed.sh` (no argument) also builds the feature binary and checks the grep FINDS the seed there.
         run: bash testnet/scripts/check_no_localnet_seed.sh node/target/release/agc_node node/target/release/agc_checkpoint node/target/release/agc_sign
       - name: The default release agc_node carries no LocalNet test-feature marker (the positive control is in `node-features`)
+        if: matrix.part == 'other crates and binaries' && needs.select.outputs.depth != 'quick'
         run: |
           test -f node/target/release/agc_node || { echo "FAIL: node/target/release/agc_node does not exist, so the grep proves nothing" >&2; exit 1; }
           for marker in WIDTH-PRESET TEST-LIST7 FREE-DIFFICULTY SMALL-SYNC-MESSAGE; do
             if grep -qa "AGC-LOCALNET-$marker-v1-NOT-FOR-RELEASE" node/target/release/agc_node; then echo "FAIL: the default release agc_node carries the $marker marker" >&2; exit 1; fi
           done
       - name: Release binary carries no failpoint symbol (Story 12.28, V12.17-4)
+        if: matrix.part == 'other crates and binaries' && needs.select.outputs.depth != 'quick'
         # The kill points (`AGC_FAILPOINT`, `failpoints` feature) are for test builds. The default-features release binary just built must
         # contain the parser's refusal message (the one failpoint string findable as bytes). (The `agc_node` test `release_binary_contains_no_failpoint_symbol` runs
         # the same scan on the test build, and proves it can find the tokens when the feature is on.)
@@ -344,6 +384,7 @@ jobs:
             exit 1
           fi
       - name: cargo check --tests on every workspace crate the fork touched (Story 2.1)
+        if: matrix.part == 'other crates and binaries' && needs.select.outputs.depth != 'quick'
         working-directory: node
         # Story 2.6x (D-117): minotari_merge_mining_proxy, minotari_mcp_common and minotari_mcp_node left the workspace
         # (node/Cargo.toml `exclude`), so `-p` can no longer name them; Story 2.6t (D-121): nor `minotari_utils`.
@@ -351,19 +392,30 @@ jobs:
           cargo check --locked --release --tests -p agc_node
           -p minotari_peer_sync
           -p minotari_ledger_wallet_common -p minotari_ledger_wallet_comms
-      - name: cargo test every other workspace crate's lib tests, and all of agc_node's (network identity, genesis, supply, addresses, storage)
+      - name: cargo test every other workspace crate's lib tests
+        if: matrix.part == 'other crates and binaries'
         working-directory: node
         # Every crate, not a hand-picked list: the fork touched code reached from all of them, and filtered runs
         # hid failing supply and pre-mine tests. Single-threaded because Network is a process-wide OnceLock.
         # Story 2.6d: Tari's wallet crates, the offline signer and the integration-test suite are no longer workspace members
         # (`node/Cargo.toml`'s `exclude`, with its comment: Epic 3 replaces the wallet), so nothing needs excluding here.
         # tari_core's own lib tests are in the `node` job.
-        # agc_node runs ONCE: before D-838 its library tests ran twice (inside --workspace --lib and again under -p agc_node).
+        # agc_node's tests are the next step, on the other machine.
+        run: cargo test --locked --release --workspace --exclude tari_core --exclude agc_node --lib --no-fail-fast -- --test-threads=1
+      - name: cargo test agc_node, all of it (once - before D-838 its library tests ran twice)
+        if: matrix.part == 'agc_node'
+        working-directory: node
+        # Single-threaded here too (DW-1078): the Story 16.30 drop-counter tests read process-wide counters, which parallel tests move.
+        # A quick run leaves out the library tests recorded as longer than 5 s: 34 of 665, and 91 % of the time.
+        env:
+          DEPTH: ${{ needs.select.outputs.depth }}
         run: |
-          cargo test --locked --release --workspace --exclude tari_core --exclude agc_node --lib --no-fail-fast -- --test-threads=1
-          # Single-threaded here too (DW-1078): the Story 16.30 drop-counter tests read process-wide counters, which parallel tests move.
-          cargo test --locked --release -p agc_node --no-fail-fast -- --test-threads=1
+          if [ "$DEPTH" != quick ]; then cargo test --locked --release -p agc_node --no-fail-fast -- --test-threads=1; exit; fi
+          python3 ../toolchain/test_shards.py "$RUNNER_TEMP/agc-node-shards" --package agc_node --shards 1 --skip-over 5 \
+            --weights ../testnet/results/test-speed/agc_node-timings-20261223.json
+          cargo test --locked --release -p agc_node --bins --test '*' --no-fail-fast -- --test-threads=1
       - name: The comms and DHT integration tests (Story 20.6, the AGC-09 report's package T-5)
+        if: matrix.part == 'other crates and binaries'
         timeout-minutes: 60
         working-directory: node
         # The step above runs library tests only (`--lib`), so the integration tests of the two crates the peer layer lives in ran in no job.
@@ -376,6 +428,7 @@ jobs:
           cargo test --locked --release -p tari_comms_dht --test dht -- --test-threads=1
           cargo test --locked --release -p tari_comms_dht --test attacks -- --test-threads=1
       - name: Install the pinned Go at ~/toolchains/go for the proofs of the next step (sha256 from toolchain/pins.env)
+        if: matrix.part == 'other crates and binaries'
         run: |
           source toolchain/pins.env
           tmp="$(mktemp -d)"
@@ -386,15 +439,24 @@ jobs:
           mv "$tmp/go" "$HOME/toolchains/go"
           echo "$HOME/toolchains/go/bin" >> "$GITHUB_PATH"
       - name: toolchain/check.sh
+        if: matrix.part == 'other crates and binaries'
         # AGC_SKIP_PLONK=1: the Go/gnark/G2 lines of Story 14.4 need Go at ~/toolchains/go (installed above since Story 24.7c) and the BN254 G2
         # setup file, which this runner does not have. check.sh prints that they were skipped; the PLONK side is checked where those exist (circuits/plonk/check.sh).
         env:
           AGC_SKIP_PLONK: "1"
         run: bash toolchain/check.sh
+      - name: Keep the compiled dependencies for the next runs
+        if: github.ref == 'refs/heads/main' && steps.cargo.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            node/target
+          key: ${{ steps.cargo.outputs.cache-primary-key }}
 
   node-features:
     needs: select
-    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'node-features')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'node-features')
     name: node - LocalNet-only features
     runs-on: ubuntu-24.04
     timeout-minutes: 180
@@ -421,13 +483,14 @@ jobs:
           python-version: ${{ steps.pins.outputs.python_version }}
       - name: "Install libsqlite3-dev (spike-tari.md S-1, agc_node links against it)"
         run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev protobuf-compiler libudev-dev pkg-config
-      - name: Cache cargo registry and node/target
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - name: Take this job's compiled dependencies from main's cache (only main writes it, at the end)
+        id: cargo
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: |
             ~/.cargo/registry
             node/target
-          key: node-cargo-${{ steps.pins.outputs.rust_version }}-${{ hashFiles('node/Cargo.lock') }}
+          key: node-features-${{ steps.pins.outputs.rust_version }}-${{ hashFiles('node/Cargo.lock') }}
       - name: The greps for LocalNet seeds and markers can find them (the positive control of `check_no_localnet_seed.sh`)
         # `node-crates` greps the default release binaries for every published LocalNet seed, label and test-feature marker and fails on a hit. This step proves
         # those greps are not blind: one build with every such feature on (nothing ever ships it), in which each string must be FOUND in the binaries it belongs to.
@@ -506,6 +569,14 @@ jobs:
         # method, it verifies under no other network's policy, and every other network is refused before a database opens. (The default-features
         # run below covers the test that the seed is unreachable.)
         run: cargo test --locked --release -p tari_core --features localnet-checkpoint-signer --lib -- --test-threads=1 the_localnet_checkpoint_key
+      - name: Keep the compiled dependencies for the next runs
+        if: github.ref == 'refs/heads/main' && steps.cargo.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            node/target
+          key: ${{ steps.cargo.outputs.cache-primary-key }}
 
   audit:
     name: advisories - node
@@ -597,7 +668,7 @@ jobs:
 
   wallet:
     needs: select
-    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'wallet')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'wallet')
     name: wallet
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -685,8 +756,12 @@ jobs:
 
   prover:
     needs: select
-    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'prover')
-    name: circuits, prover and proving tests
+    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'prover')
+    name: proving - ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ['circuits and wallet', 'payments through a node']   # two machines at the same time; every test step names the one that runs it
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -737,7 +812,7 @@ jobs:
           bad="$(printf '%s\n' "$out" | grep '❌' | grep -v 'python3' || true)"
           [ -z "$bad" ] || { echo "toolchain/check.sh: $bad" >&2; exit 1; }
       - name: Diagnostics for the agc_prover hash (cross-machine reproducibility is the question; the pin is from the server)
-        if: always()
+        if: always() && matrix.part == 'circuits and wallet'
         run: |
           export PATH="$HOME/toolchains/go/bin:$PATH"
           go version; go env GOAMD64 GOEXPERIMENT GOFLAGS GOOS GOARCH CGO_ENABLED
@@ -750,7 +825,7 @@ jobs:
           echo "GOROOT=$(go env GOROOT) GOGCCFLAGS-free env: $(env | grep -E '^(GO|CGO)' | tr '\n' ' ')"
           sha256sum "$RUNNER_TEMP/ap1/agc_prover"; ls -l "$RUNNER_TEMP/ap1/agc_prover"
       - name: Keep the runner-built agc_prover to diff against a local build
-        if: always()
+        if: always() && matrix.part == 'circuits and wallet'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: agc_prover-runner-build
@@ -759,28 +834,52 @@ jobs:
       - name: Make the proving keys in ~/.agc-plonk (the cheating prover inside check.sh proves with them; never committed)
         run: GOTOOLCHAIN=local GOFLAGS=-mod=vendor bash circuits/plonk/cmd/agc_prover/install.sh
       - name: circuits/plonk/check.sh (constants, Rust vectors, go vet, go test)
+        if: matrix.part == 'circuits and wallet' && needs.select.outputs.depth != 'quick'   # a change to the circuits is never quick
         run: GOTOOLCHAIN=local GOFLAGS=-mod=vendor bash circuits/plonk/check.sh
       - name: wallet - the whole suite, proving through the pinned agc_prover
+        if: matrix.part == 'circuits and wallet'
         working-directory: wallet
         run: |
           export GOTOOLCHAIN=local GOFLAGS=-mod=vendor AGC_PLONK_DIR="$PWD/target/plonk-assets"
           cargo test --locked --release --features test-esk --no-fail-fast
+      - name: Take this job's compiled dependencies from main's cache (only main writes it, at the end)
+        id: cargo
+        if: matrix.part == 'payments through a node'
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            node/target
+          key: node-payments-${{ steps.pins.outputs.rust_version }}-${{ hashFiles('node/Cargo.lock') }}
       - name: agc_node - the end-to-end tests that build a real payment
+        if: matrix.part == 'payments through a node'
+        env:
+          DEPTH: ${{ needs.select.outputs.depth }}
         working-directory: node
         run: |
           sudo apt-get update && sudo apt-get install -y libsqlite3-dev protobuf-compiler libudev-dev pkg-config
-          export GOTOOLCHAIN=local GOFLAGS=-mod=vendor AGC_PLONK_DIR="$GITHUB_WORKSPACE/wallet/target/plonk-assets"
+          # The tests that need no real proof run in `node-crates` too, so a quick run takes only those that do (they are the `#[ignore]`d ones).
+          which=--include-ignored; if [ "$DEPTH" = quick ]; then which=--ignored; fi
+          export GOTOOLCHAIN=local GOFLAGS=-mod=vendor AGC_PLONK_DIR="$HOME/.agc-plonk"   # made and checked against the pins by the step above
           # Story 21.15: three rows of this file are KNOWN RED (`#[ignore = "red: DW-n ..."]`: DW-1536, DW-281, DW-1949) and `--include-ignored` would run them.
           # Each is skipped BY ITS EXACT NAME; the fix that turns one green removes its `--skip` with its `#[ignore]`. Nothing else is skipped.
-          cargo test --locked --release -p agc_node --no-default-features payment_e2e -- --include-ignored --test-threads=1 \
+          cargo test --locked --release -p agc_node --no-default-features payment_e2e -- "$which" --test-threads=1 \
             --skip story_21_15_d_a_sibling_at_the_same_height_between_the_reads_answers_unknown \
             --skip story_21_15_e_a_damaged_block_never_tells_the_winner_it_lost \
             --skip story_21_15_the_conflict_table_follows_a_larger_configured_pool
+      - name: Keep the compiled dependencies for the next runs
+        if: github.ref == 'refs/heads/main' && steps.cargo.outputs.cache-hit != 'true' && matrix.part == 'payments through a node'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            node/target
+          key: ${{ steps.cargo.outputs.cache-primary-key }}
 
   # The 2,500 proofs take two hours on one machine, so five machines make 500 each. `verifier` below joins them, fails unless every part is there, and tests on the whole.
   verifier-proofs:
     needs: select
-    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'verifier')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'verifier')
     name: payment proofs, part ${{ matrix.part }} of 5
     strategy:
       matrix:
@@ -851,7 +950,7 @@ jobs:
 
   verifier:
     needs: [select, verifier-proofs]
-    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'verifier')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'verifier')
     name: payment verifier, on 2,500 generated payments
     runs-on: ubuntu-24.04
     timeout-minutes: 90   # about 20 minutes
@@ -1008,7 +1107,7 @@ jobs:
   # rule for `node/`, `wallet/`, `plonk-verifier/`, `reference/phase1-math/`, `constants/`, `poseidon2/`).
   fuzz-replay:
     needs: select
-    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'fuzz-replay')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'fuzz-replay')
     name: fuzz corpus replay
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -1040,7 +1139,7 @@ jobs:
   # `bench/difficulty_lab/`, `node/base_layer/core/src/proof_of_work/`, the consensus constants, phase1-math and `core/src/validation/helpers.rs`, whose median it compiles (the maintainers' local CI runner (not published) ADDITIVE_TRIGGERS). The DR-9 threshold test runs, un-ignored, since Story 17.15 (D-833: the future-time limit is 240 s).
   difficulty-lab:
     needs: select
-    if: github.event_name != 'schedule' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'difficulty-lab')
+    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'difficulty-lab')
     name: difficulty rule
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -1070,7 +1169,6 @@ jobs:
   # catches a commit made with the hook bypassed. Its input is the HISTORY, not a path: locally the maintainers' local CI runner (not published) selects it whenever HEAD moved since its last pass, over the range since that pass
   # (the first run reports the last 50 commits and fails on none).
   rulings:
-    if: github.event_name != 'schedule'
     name: consensus commits name a ruling
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -1090,7 +1188,7 @@ jobs:
   # every job below ran and passed, or is a long job that `select` said this change cannot affect.
   full-suite:
     name: full suite passed
-    if: always() && github.event_name != 'schedule'
+    if: always()
     needs: [select, phase1-math, constants, roster, genesis, node, node-crates, node-features, audit, audit-trees, wallet, prover, verifier-proofs, verifier, fuzz-replay, difficulty-lab, rulings]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
