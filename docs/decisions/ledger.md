@@ -1496,7 +1496,7 @@
 | DW-1833 | medium | Resolved | Story 24.7a | Under the pair-key format a sweep's output to the wallet's own address could carry a handshake to itself, marking the sweep and costing 800 B. |
 | DW-1840 | low | Open |  | The tests of Story 19.20 are selected by no CI command: the difficulty-lab job filters on `difficulty_lab`, which none of their names holds. |
 | DW-1768 | medium | Partly open |  | Slow handshakes from 30 addresses of one network could take all 100 handshake slots. One network now holds at most a quarter, so it takes four networks. |
-| DW-1769 | medium | Partly open |  | 16 addresses of one network could take all 500 inbound places. One network now holds at most a quarter, so it takes four networks. |
+| DW-1769 | medium | Partly open |  | 16 addresses of one network could take all 500 inbound places, and then all 70 request sessions. One network now holds at most a quarter of either, so it takes four networks or more. |
 | DW-1770 | medium | Resolved |  | A peer that answered "retry later" was left alone for 240 s, even when it was the only pinned peer. It is asked again after 30 s when the answer comes within 5 s. |
 | DW-1771 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1772 | medium | Open |  | *Summary withheld pending a disclosure decision.* |

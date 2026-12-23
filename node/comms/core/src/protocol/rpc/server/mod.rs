@@ -79,7 +79,7 @@ use crate::{
     BytesMut,
     Substream,
     bounded_executor::BoundedExecutor,
-    connection_manager::{PoolAddressGroup, TOR_GROUP_MAX_SESSIONS, inbound_pool_group, pool_address_group},
+    connection_manager::{PoolAddressGroup, TOR_GROUP_MAX_SESSIONS, inbound_network_key, inbound_pool_group, network_share, pool_address_group},
     framing,
     framing::CanonicalFraming,
     message::MessageExt,
@@ -227,6 +227,7 @@ pub struct RpcServerBuilder {
     cull_oldest_peer_rpc_connection_on_full: bool,
     reserved_sessions: usize,
     maximum_sessions_per_address: Option<usize>,
+    network_share_of_sessions: bool,
     address_exempt_cidrs: Vec<cidr::AnyIpCidr>,
     priority_peer: Option<PriorityPeerFn>,
     dialled_priority: Option<PriorityPeerFn>,
@@ -277,6 +278,15 @@ impl RpcServerBuilder {
     /// Priority peers, loopback and `with_address_exempt_cidrs` sources are not counted. `0` removes the cap.
     pub fn with_maximum_sessions_per_address(mut self, limit: usize) -> Self {
         self.maximum_sessions_per_address = if limit == 0 { None } else { Some(limit) };
+        self
+    }
+
+    /// DW-1769. Caps the sessions inbound strangers hold from one address NETWORK (an IPv4 /16 or an IPv6 /32) at a quarter of
+    /// the general slots (those not reserved), as the listener does with its inbound places: with 100 slots and 30 reserved,
+    /// 17 of 70. Without it nine addresses of one network, each within the per-address cap, take every general slot, and no
+    /// other stranger is served. Counts what the per-address cap counts, and does nothing while that cap is off.
+    pub fn with_network_share_of_sessions(mut self, on: bool) -> Self {
+        self.network_share_of_sessions = on;
         self
     }
 
@@ -465,6 +475,7 @@ impl Default for RpcServerBuilder {
             cull_oldest_peer_rpc_connection_on_full: false,
             reserved_sessions: 0,
             maximum_sessions_per_address: None,
+            network_share_of_sessions: false,
             address_exempt_cidrs: Vec::new(),
             maximum_proven_peers_per_address_range: None,
             tor_forwarder_loopback: false,
@@ -783,7 +794,7 @@ where
             _ => self.config.maximum_sessions_per_address,
         };
         if let (Some(max), Some(key)) = (session_cap, address) {
-            let held = self.sessions_for_address(&key);
+            let held = self.sessions_where(|address| *address == key);
             if held >= max {
                 trace!(
                     target: LOG_TARGET,
@@ -797,6 +808,21 @@ where
                     HandshakeRejectReason::NoServerSessionsAvailable("Maximum sessions for address"),
                     RpcServerError::MaximumSessionsReached(format!("address {key} holds {held} of {max}")),
                 );
+            }
+            if self.config.network_share_of_sessions && let Some(network) = inbound_network_key(key) {
+                let general = self.executor.max_available().saturating_sub(self.effective_reserve());
+                let share = network_share(general, max);
+                let held = self.sessions_where(|address| inbound_network_key(*address) == Some(network));
+                if held >= share {
+                    trace!(
+                        target: LOG_TARGET,
+                        "Rejecting RPC session request for peer `{node_id}`: its network {network} already holds {held} of {share} session(s)"
+                    );
+                    return SessionDecision::Reject(
+                        HandshakeRejectReason::NoServerSessionsAvailable("Maximum sessions for address network"),
+                        RpcServerError::MaximumSessionsReached(format!("network {network} holds {held} of {share}")),
+                    );
+                }
             }
         }
 
@@ -922,18 +948,19 @@ where
             .min(self.executor.max_available().saturating_sub(1))
     }
 
-    /// Sessions of inbound strangers on `key`: running ones and accepted handshakes (which hold a reservation)
-    fn sessions_for_address(&self, key: &IpAddr) -> usize {
+    /// Sessions of inbound strangers whose address `counts` names: running ones and accepted handshakes (which hold a
+    /// reservation)
+    fn sessions_where<F: Fn(&IpAddr) -> bool>(&self, counts: F) -> usize {
         let running = self
             .sessions
             .values()
             .flatten()
-            .filter(|info| info.address.as_ref() == Some(key))
+            .filter(|info| info.address.as_ref().is_some_and(&counts))
             .count();
         let pending = self
             .handshake_peers
             .values()
-            .filter(|(_, accepted, address)| *accepted && address.as_ref() == Some(key))
+            .filter(|(_, accepted, address)| *accepted && address.as_ref().is_some_and(&counts))
             .count();
         running.saturating_add(pending)
     }

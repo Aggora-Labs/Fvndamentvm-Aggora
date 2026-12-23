@@ -120,6 +120,19 @@ async fn harness_full(
     dialled_check: bool,
     tor_loopback: bool,
 ) -> Harness {
+    harness_of(service, proven_per_range, reserved, address_cap, dialled_check, tor_loopback, false).await
+}
+
+/// `network_share`: one address network holds at most its share of the general sessions (DW-1769)
+async fn harness_of(
+    service: GreetingService,
+    proven_per_range: usize,
+    reserved: usize,
+    address_cap: usize,
+    dialled_check: bool,
+    tor_loopback: bool,
+    network_share: bool,
+) -> Harness {
     let (notif_tx, notif_rx) = mpsc::channel(32);
     let shutdown = Shutdown::new();
     let (context, mock) = create_mocked_rpc_context();
@@ -131,6 +144,7 @@ async fn harness_full(
         .with_maximum_simultaneous_sessions(GLOBAL)
         .with_reserved_sessions(reserved)
         .with_maximum_sessions_per_address(address_cap)
+        .with_network_share_of_sessions(network_share)
         .with_address_exempt_cidrs(vec!["192.0.2.0/24".parse().unwrap()])
         .with_priority_peer(Arc::new(move |id: &NodeId| check_set.lock().unwrap().contains(id)))
         .with_maximum_proven_peers_per_address_range(proven_per_range)
@@ -490,6 +504,47 @@ async fn story_20_5_few_proven_peers_of_one_address_range_hold_the_session_exemp
     drop(first);
     time::sleep(Duration::from_millis(500)).await;
     let _third = open(&same_range[PER_RANGE]).await.expect("a place is free once a holder has no session");
+}
+
+/// The measured attack: 16 addresses of one network, each within the per-address cap, held every general session, and an
+/// honest stranger from elsewhere was refused. A quarter of the 6 general sessions is below one address's cap of 3, so
+/// here a network holds 3.
+#[tokio::test]
+async fn dw_1769_one_network_cannot_take_every_general_session() {
+    for (share, served) in [(false, GLOBAL - RESERVED), (true, ADDR_CAP)] {
+        let mut h = harness_of(GreetingService::default(), 0, RESERVED, ADDR_CAP, false, false, share).await;
+        let (mut held, mut hostile) = (Vec::new(), Vec::new());
+        for i in 0..GLOBAL {
+            hostile.push(h.peer(&format!("203.0.{i}.1"), ConnectionDirection::Inbound).await);
+        }
+        assert_eq!(grab(&hostile, 1, &mut held).await, served, "one IPv4 /16, network share {share}");
+        let honest = h.peer("198.51.100.1", ConnectionDirection::Inbound).await;
+        if !share {
+            assert_refused(open(&honest).await);
+            continue;
+        }
+        let _honest_session = open(&honest).await.expect("a stranger of another network is served");
+        // A peer the node dialled is not counted, even in the network that is at its share
+        let dialled = h.peer("203.0.99.1", ConnectionDirection::Outbound).await;
+        let _dialled_session = open(&dialled).await.expect("a dialled peer is not counted");
+        // A place comes back when a session ends
+        drop(held);
+        time::timeout(HANDSHAKE, async {
+            while open(&hostile[0]).await.is_err() {
+                time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .expect("the network's places are given back");
+    }
+
+    // An IPv6 /32 is one network
+    let mut h = harness_of(GreetingService::default(), 0, RESERVED, ADDR_CAP, false, false, true).await;
+    let (mut held, mut hostile) = (Vec::new(), Vec::new());
+    for i in 0..GLOBAL {
+        hostile.push(h.peer(&format!("2001:db8:{i:x}::1"), ConnectionDirection::Inbound).await);
+    }
+    assert_eq!(grab(&hostile, 1, &mut held).await, ADDR_CAP, "one IPv6 /32");
 }
 
 /// Strangers take the whole general share, so any session served afterwards is a reserved one. The caller keeps the

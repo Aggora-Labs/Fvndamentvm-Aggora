@@ -32,7 +32,7 @@ mod dialer;
 mod listener;
 #[cfg(test)]
 pub(crate) use listener::per_source_key;
-pub(crate) use listener::{TOR_GROUP_SOURCE, per_source_key_tor};
+pub(crate) use listener::{TOR_GROUP_SOURCE, inbound_network_key, network_share, per_source_key_tor};
 pub use listener::{
     DialledEndpoint,
     HANDSHAKE_RATE_BURST,

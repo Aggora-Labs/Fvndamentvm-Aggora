@@ -226,7 +226,7 @@ fn inbound_range_key(source: IpAddr) -> Option<IpAddr> {
 }
 
 /// The network a source belongs to: the IPv4 /16 or the IPv6 /32, as in the outbound pool ([pool_address_group]). None for the Tor group.
-fn inbound_network_key(source: IpAddr) -> Option<IpAddr> {
+pub(crate) fn inbound_network_key(source: IpAddr) -> Option<IpAddr> {
     const IPV6_SLASH_32_MASK: u128 = 0xffff_ffff_0000_0000_0000_0000_0000_0000;
     if source == TOR_GROUP_SOURCE {
         return None;
@@ -241,7 +241,7 @@ fn inbound_network_key(source: IpAddr) -> Option<IpAddr> {
 }
 
 /// The most of `total` one network may hold: its share, but never less than one address alone may hold.
-fn network_share(total: usize, per_address: usize) -> usize {
+pub(crate) fn network_share(total: usize, per_address: usize) -> usize {
     total.checked_div(INBOUND_NETWORK_SHARE).unwrap_or(total).max(per_address)
 }
 
