@@ -904,7 +904,15 @@ async fn inbound_handshake_does_not_mark_claimed_addresses_seen() {
             .unwrap();
         let _conn = reply_rx.await.unwrap().unwrap();
 
-        // The listener's side of the handshake: it stores the dialler and dialled nothing
+        // The listener's side of the handshake: it stores the dialler and dialled nothing. A dialler it knew already has a
+        // row before that, so wait for the source of this connection, which the same write records.
+        timeout(Duration::from_secs(10), async {
+            while peer_manager1.source_columns(node_identity2.node_id()).await.1.is_none() {
+                time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap_or_else(|_| panic!("known: {already_known}: the listener did not record the connection"));
         let inbound = find_peer_eventually(&peer_manager1, node_identity2.node_id(), "listener").await;
         for claim in &claimed {
             let stored = inbound.addresses.iter().find(|a| a.address() == claim).unwrap();
