@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/aggoracoin-logo.png" alt="The AggoraCoin coin: a gold rim around a compass with the letters AGC" width="220">
+</p>
+
 # AggoraCoin (AGC)
 
 **A private payment currency whose idle value funds the cities its holders choose.**
@@ -14,7 +18,7 @@ AGC runs on its own proof-of-work chain, merge-mined with Monero. A coin that is
 | **Private payments** | Sender, receiver and amount are hidden by a zero-knowledge proof (PLONK on gnark). A repeat payment is 751 bytes; every node verifies every proof. The city, the decay owed and the fee are public. |
 | **City funding** | Each roster city also receives a yearly deposit, fixed at genesis. A city holds no coins: it has public counters, and coins are minted when it pays for work. |
 | **No operator** | No bridge, no oracle, no third party that sees or re-proves a payment. Every cost is paid in AGC. |
-| **Stated plainly** | There is no premine. There *is* a founder-directed Foundation that mints 3,000,000 AGC a year. See [`docs/mechanisms.md`](docs/mechanisms.md) §6 for its rules and limits. |
+| **Stated plainly** | There is no premine. There *is* a Foundation, which works between the cities as the United Nations works between countries: propagation of AGC, financial help and crisis management. It receives 3,000,000 newly minted AGC a year. It is meant to be directed by many people; at launch the founder holds its one key. See [section 5.4 of the white paper](docs/whitepaper.md#54-mechanism-4-the-foundation) and the rules in [`docs/mechanisms.md`](docs/mechanisms.md) §6. |
 
 Constants are quoted here for orientation. They are defined only in [`docs/mechanisms.md`](docs/mechanisms.md) §2.
 
