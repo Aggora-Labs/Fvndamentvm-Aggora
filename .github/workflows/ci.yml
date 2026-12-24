@@ -253,8 +253,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # three machines, each with a third of the tests (toolchain/test_shards.py --machine); one is enough for a quick run
-        part: ${{ fromJSON(needs.select.outputs.depth == 'quick' && '[1]' || '[1, 2, 3]') }}
+        # three machines, each with a third of the tests (toolchain/test_shards.py --machine); two share a quick run
+        part: ${{ fromJSON(needs.select.outputs.depth == 'quick' && '[1, 2]' || '[1, 2, 3]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
@@ -1139,11 +1139,25 @@ jobs:
           tar -xzf "$tmp/go.tgz" -C "$tmp"
           mv "$tmp/go" "$HOME/toolchains/go"
           echo "$HOME/toolchains/go/bin" >> "$GITHUB_PATH"
-      - name: Fetch the Ignition setup (the first 2^22 points of g1.dat, and g2.dat)
+      - name: Restore the Ignition setup files (the proving jobs save them)
+        id: crs
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.bb-crs
+          key: ignition-${{ hashFiles('toolchain/pins.env') }}
+      - name: Fetch the Ignition setup (the first 2^22 points of g1.dat, and g2.dat), if it was not restored
+        if: steps.crs.outputs.cache-hit != 'true'
         run: |
           mkdir -p "$HOME/.bb-crs"
           curl -sSfL -r 0-268435455 -o "$HOME/.bb-crs/bn254_g1.dat" https://crs.aztec.network/g1.dat
           curl -sSfL -o "$HOME/.bb-crs/bn254_g2.dat" https://crs.aztec.network/g2.dat
+      - name: The setup files are the pinned ones
+        run: |
+          source toolchain/pins.env
+          echo "$BN254_CRS_SHA256  $HOME/.bb-crs/bn254_g1.dat" | sha256sum -c --quiet
+          echo "$BN254_G2_SHA256  $HOME/.bb-crs/bn254_g2.dat" | sha256sum -c --quiet
+      - name: Make the proving keys in ~/.agc-plonk (the cheating prover in suite 1 proves with them; never committed)
+        run: GOTOOLCHAIN=local GOFLAGS=-mod=vendor bash circuits/plonk/cmd/agc_prover/install.sh
       - name: cargo-mutants at its pinned version (toolchain/pins.env; the wallet suite, Story 21.17)
         run: |
           . toolchain/pins.env
