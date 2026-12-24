@@ -16,6 +16,9 @@ Pinned versions, repository checks and git hooks. Measurements, verification key
 | `test_shards.py` | Runs one crate's tests in several processes, and with `--machine 2/3` on several machines. Every test runs exactly once |
 | `update_timings.py` | Brings `testnet/results/test-speed/*-timings.json` up to date from the log of a full run. Those times decide what a quick run leaves out and how tests are spread over machines |
 | `trace_ignition.sh` | Compares the pinned setup file with its published source |
+| `release_build.sh` | Builds the release files the same way on every machine, in the image and packages [`release.env`](release.env) pins (`release_inside.sh` is the part that runs in the container). See [verify a build](../docs/operations/verify-a-build.md) |
+| `release_smoke.sh` | Tries the release archive on a clean Ubuntu system without Rust or Go |
+| `release_compare.py` | Compares two release builds and says which bytes differ |
 
 ## Changing a pin
 
