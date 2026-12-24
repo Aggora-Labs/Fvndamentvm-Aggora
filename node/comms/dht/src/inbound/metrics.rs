@@ -104,6 +104,7 @@ pub struct RelayedMetrics<S> {
     next_service: S,
     metric_collector: MetricsCollectorHandle,
     forwarding: bool,
+    propagate_joins: bool,
 }
 
 impl<S> RelayedMetrics<S> {
@@ -112,6 +113,7 @@ impl<S> RelayedMetrics<S> {
             next_service: service,
             metric_collector,
             forwarding: false,
+            propagate_joins: false,
         }
     }
 }
@@ -128,10 +130,13 @@ where S: Service<DecryptedDhtMessage>
     }
 
     fn call(&mut self, message: DecryptedDhtMessage) -> Self::Future {
+        // A node that carries nothing on has no relays to be fair to: a message somebody else signed is then the
+        // delivering peer's own, unless it is a copy
+        let may_be_passed_on = self.forwarding || self.propagate_joins || message.is_duplicate();
         if let Some(origin) = message
             .authenticated_origin
             .as_ref()
-            .filter(|o| **o != message.source_peer.public_key)
+            .filter(|o| may_be_passed_on && **o != message.source_peer.public_key)
         {
             let signer = (!message.is_duplicate()).then(|| NodeId::from_public_key(origin));
             let _queued = self
@@ -162,6 +167,7 @@ fn is_forwarded_ciphertext(message: &DecryptedDhtMessage) -> bool {
 pub struct RelayedMetricsLayer {
     metric_collector: MetricsCollectorHandle,
     forwarding: bool,
+    propagate_joins: bool,
 }
 
 impl RelayedMetricsLayer {
@@ -169,12 +175,14 @@ impl RelayedMetricsLayer {
         Self {
             metric_collector,
             forwarding: false,
+            propagate_joins: false,
         }
     }
 
-    /// Says whether this node forwards other peers' messages.
-    pub(crate) fn with_forwarding(mut self, forwarding: bool) -> Self {
+    /// Says what this node carries on for others: messages it forwards, and Joins it propagates.
+    pub(crate) fn with_relaying(mut self, forwarding: bool, propagate_joins: bool) -> Self {
         self.forwarding = forwarding;
+        self.propagate_joins = propagate_joins;
         self
     }
 }
@@ -185,6 +193,7 @@ impl<S> Layer<S> for RelayedMetricsLayer {
     fn layer(&self, service: S) -> Self::Service {
         let mut middleware = RelayedMetrics::new(service, self.metric_collector.clone());
         middleware.forwarding = self.forwarding;
+        middleware.propagate_joins = self.propagate_joins;
         middleware
     }
 }
@@ -211,7 +220,7 @@ mod test {
         let node_id = source.node_id().clone();
         let spy = service_spy();
         let mut service = RelayedMetricsLayer::new(collector.clone())
-            .with_forwarding(true)
+            .with_relaying(true, false)
             .layer(spy.to_service::<PipelineError>());
         assert!(collector.write_metric_message_received(node_id.clone()));
         let mut inbound = make_dht_inbound_message(&source, &vec![], DhtMessageFlags::ENCRYPTED, false, false).unwrap();

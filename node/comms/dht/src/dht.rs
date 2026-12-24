@@ -302,7 +302,8 @@ impl Dht {
                     .with_flood_metrics(self.metrics_collector.clone()),
             )
             .layer(
-                RelayedMetricsLayer::new(self.metrics_collector.clone()).with_forwarding(self.config.enable_forwarding),
+                RelayedMetricsLayer::new(self.metrics_collector.clone())
+                    .with_relaying(self.config.enable_forwarding, self.config.propagate_joins),
             )
             .layer(filter::FilterLayer::new(filter_messages_to_rebroadcast))
             .layer(MessageLoggingLayer::new(format!(
@@ -1467,6 +1468,8 @@ mod test {
         let config = DhtConfig {
             flood_ban_max_msg_count: LIMIT,
             flood_ban_timespan: Duration::from_secs(60),
+            // Passed-on messages are counted apart only on a node that carries them on
+            propagate_joins: true,
             ..DhtConfig::default_local_test()
         };
         // The peers that deliver messages are connected ones, so this node knows them
@@ -1668,7 +1671,8 @@ mod test {
         }
         let mut own_count = async |id: NodeId| metrics.get_messages_received_timeseries(id).await.unwrap().count();
         assert_eq!(own_count(second.node_id().clone()).await, 0);
-        assert_eq!(own_count(first.node_id().clone()).await, 1);
+        // The first delivery and its repeat: this node carries nothing on, so both are the peer's own
+        assert_eq!(own_count(first.node_id().clone()).await, 2);
     }
 
     #[test]
@@ -1744,5 +1748,38 @@ mod test {
     #[tokio::test]
     async fn story_20_29_with_forwarding_unreadable_messages_count_as_passed_on() {
         assert_eq!(deliver_ciphertext(true, 1_001).await, (false, true));
+    }
+
+    #[tokio::test]
+    async fn story_27_2_joins_signed_by_others_count_against_the_peer_on_a_node_that_carries_nothing_on() {
+        let source = make_node_identity();
+        let shutdown = Shutdown::new();
+        let (connectivity, _) = create_connectivity_mock();
+        let (out_tx, _out_rx) = mpsc::unbounded_channel();
+        let config = DhtConfig::default_local_test();
+        assert!(!config.enable_forwarding && !config.propagate_joins);
+        let limit = config.flood_ban_max_msg_count;
+        let timespan = config.flood_ban_timespan;
+        let dht = build_dht_with_config(config, make_node_identity(), &[&source], connectivity, out_tx, &shutdown).await;
+        let mut service = dht.inbound_middleware_layer().layer(service_spy().to_service());
+        let mut metrics = dht.metrics_collector.clone();
+        for _ in 0..=limit {
+            let signer = make_node_identity();
+            let envelope = signed_envelope(
+                &signer,
+                DhtMessageType::Join,
+                signer.public_key().clone().into(),
+                None,
+                wrap_in_envelope_body!(JoinMessage::from(&signer)).to_encoded_bytes(),
+            );
+            service
+                .call(make_comms_inbound_message(&source, envelope.to_encoded_bytes().into()))
+                .await
+                .unwrap();
+        }
+        let over = metrics.get_message_rates_exceeding(limit, timespan).await.unwrap();
+        assert_eq!(over.into_iter().map(|(id, _)| id).collect::<Vec<_>>(), vec![
+            source.node_id().clone()
+        ]);
     }
 }
