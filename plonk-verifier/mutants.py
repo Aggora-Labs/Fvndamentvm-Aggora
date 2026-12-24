@@ -10,6 +10,7 @@ other survivor, or an expected survivor that gets killed, fails the run.
     python3 mutants.py --list       list the mutants
     python3 mutants.py --dry-run    check that every mutation applies exactly once
     python3 mutants.py ID [ID ...]  run only these
+    python3 mutants.py --part K/N   run the K-th of N equal shares (each on its own machine in CI)
     python3 mutants.py --jobs N     run N mutants at a time (default: MUTANT_JOBS, else one per three CPUs, at most 4; --jobs 1 is the old serial run)
 
 Needs the corpora (README): AGC_PLONK_CORPUS or plonk-verifier/corpus, and (Story 14.7) AGC_PLONK_CORPUS2 or plonk-verifier/corpus2. Scratch: $MUTANT_SCRATCH or ~/scratch/plonk-verifier-mutants.
@@ -235,13 +236,13 @@ def repo_view():
         dst = os.path.join(SCRATCH, rel)
         if os.path.lexists(dst) and not os.path.isfile(os.path.join(dst, VIEW_MARK)):
             sys.exit("%s was not made by this script (no %s in it), so it is not deleted: point MUTANT_SCRATCH at a directory of its own" % (dst, VIEW_MARK))
-    for rel in ("circuits/plonk/vk", "plonk-verifier/corpus", "testnet/results/story-18-17"):   # Story 18.17: tests/speed.rs includes its record
+    for rel in ("circuits/plonk/vk", "plonk-verifier/corpus", "plonk-verifier/corpus2", "testnet/results/story-18-17"):   # Story 18.17: tests/speed.rs includes its record
         dst = os.path.join(SCRATCH, rel)
         if os.path.exists(dst): shutil.rmtree(dst)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copytree(os.path.join(root, rel), dst)
     # single files speed.rs reads at run time (DW-802: the stated junk charge is held to the node's constants and to docs/fees.md)
-    for rel in ("node/base_layer/core/src/agc_service/junk_defence.rs", "docs/fees.md"):
+    for rel in ("node/base_layer/core/src/agc_service/junk_defence.rs", "docs/fees.md", "toolchain/pins.env"):
         dst = os.path.join(SCRATCH, rel)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copy(os.path.join(root, rel), dst)
@@ -303,8 +304,13 @@ def main():
     if "--jobs" in args:
         k = args.index("--jobs"); jobs = int(args[k + 1]); del args[k:k + 2]
     jobs = max(1, jobs)
+    part, parts = 1, 1
+    if "--part" in args:
+        k = args.index("--part"); part, parts = (int(v) for v in args[k + 1].split("/")); del args[k:k + 2]
+        if not 1 <= part <= parts: sys.exit("--part K/N: K is 1 to N")
     ids = [a for a in args if not a.startswith("--")]
-    ms = [x for x in M if not ids or x[0] in ids]
+    ms = [x for x in M if not ids or x[0] in ids][part - 1::parts]
+    if not ms: sys.exit("no mutant is named by %s" % " ".join(sys.argv[1:]))
     os.makedirs(SCRATCH, exist_ok=True)
     bad = []
     seq = [0]
