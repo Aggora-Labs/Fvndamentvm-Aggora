@@ -62,7 +62,12 @@ where D: Deserializer<'de> {
         where A: de::SeqAccess<'de> {
             let mut dns_list = Vec::new();
             while let Some(value) = seq.next_element::<String>()? {
-                let dns_name_server = DnsNameServer::from_str(&value).map_err(de::Error::custom)?;
+                // A blank entry is skipped, as it is in the comma separated string form
+                let trimmed = value.trim();
+                if trimmed.is_empty() {
+                    continue;
+                }
+                let dns_name_server = DnsNameServer::from_str(trimmed).map_err(de::Error::custom)?;
                 dns_list.push(dns_name_server);
             }
             Ok(DnsNameServerList::from(dns_list))
@@ -164,6 +169,12 @@ mod tests {
             DnsNameServer::from_str("system").unwrap(),
             DnsNameServer::from_str("1.1.1.1:853/cloudflare-dns.com").unwrap(),
         ]);
+    }
+
+    #[test]
+    fn story_20_29_blank_entries_in_a_dns_server_list_are_skipped() {
+        let test = toml::from_str::<Test>(r#"something = ["", "system", "   "]"#).unwrap();
+        assert_eq!(test.something.into_vec(), vec![DnsNameServer::System]);
     }
 
     #[test]

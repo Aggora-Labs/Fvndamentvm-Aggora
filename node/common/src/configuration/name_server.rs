@@ -71,6 +71,9 @@ impl FromStr for DnsNameServer {
             .next()
             .ok_or_else(|| anyhow!("failed to parse DNS name server 'addr'"))?;
         if addr == "system" {
+            if split.next().is_some() {
+                return Err(anyhow!("system DNS name server cannot include a dns_name suffix"));
+            }
             return Ok(Self::System);
         }
         let dns_name = split.next().unwrap_or("");
@@ -108,6 +111,12 @@ mod test {
 
         // default
         assert_eq!(DnsNameServer::default(), DnsNameServer::System);
+    }
+
+    #[test]
+    fn story_20_29_the_system_name_server_takes_no_suffix() {
+        assert!("system/cloudflare-dns.com".parse::<DnsNameServer>().is_err());
+        assert_eq!("system".parse::<DnsNameServer>().unwrap(), DnsNameServer::System);
     }
 
     #[test]

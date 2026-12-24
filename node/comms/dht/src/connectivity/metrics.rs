@@ -67,6 +67,8 @@ pub enum MetricWrite {
     /// sighting of the message (`to` is the signer), it is counted against the signer instead.
     MessageRelayed { from: NodeId, to: Option<NodeId> },
     ClearMetrics(NodeId),
+    /// The peer's connection ended. Its counts stay, so that reconnecting does not reset them
+    Disconnected(NodeId),
     /// Drop the metrics of every peer not in the set
     RetainOnly(HashSet<NodeId>),
 }
@@ -173,6 +175,7 @@ impl MetricsState {
             };
             self.signers.remove(&quietest);
             self.messages_recv.remove(&quietest);
+            self.relayed_recv.remove(&quietest);
         }
     }
 
@@ -189,6 +192,18 @@ impl MetricsState {
         self.messages_recv.remove(node_id);
         self.signers.remove(node_id);
         self.relayed_recv.remove(node_id);
+    }
+
+    /// Keeps a disconnected peer's counts (upstream Tari #8322). Its entry is then bounded as a signer's is, because
+    /// identities are free and a peer can come and go under a new one each time.
+    pub fn peer_disconnected(&mut self, node_id: NodeId) {
+        if !self.messages_recv.contains_key(&node_id) {
+            return;
+        }
+        if !self.signers.contains_key(&node_id) {
+            self.make_room_for_a_signer();
+        }
+        self.signers.insert(node_id, Instant::now());
     }
 
     pub fn retain_only(&mut self, node_ids: &HashSet<NodeId>) {
@@ -303,13 +318,16 @@ impl MetricsCollector {
     }
 
     fn handle_write(&mut self, write: MetricWrite) {
-        use MetricWrite::{ClearMetrics, MessageReceived, MessageRelayed, RetainOnly};
+        use MetricWrite::{ClearMetrics, Disconnected, MessageReceived, MessageRelayed, RetainOnly};
         match write {
             MessageReceived(node_id) => {
                 self.state.add_message_received(node_id);
             },
             MessageRelayed { from, to } => {
                 self.state.move_message_received(&from, to);
+            },
+            Disconnected(node_id) => {
+                self.state.peer_disconnected(node_id);
             },
             ClearMetrics(node_id) => {
                 self.state.drop_metrics(&node_id);
@@ -470,6 +488,14 @@ impl MetricsCollectorHandle {
     pub async fn clear_metrics(&mut self, node_id: NodeId) -> Result<(), MetricsError> {
         self.inner
             .send(MetricOp::Write(MetricWrite::ClearMetrics(node_id)))
+            .await
+            .map_err(Into::into)
+    }
+
+    /// Record that a peer's connection ended. Err is returned if the metric collector has been shut down.
+    pub async fn peer_disconnected(&mut self, node_id: NodeId) -> Result<(), MetricsError> {
+        self.inner
+            .send(MetricOp::Write(MetricWrite::Disconnected(node_id)))
             .await
             .map_err(Into::into)
     }
@@ -799,5 +825,29 @@ mod test {
         assert_eq!(ts.count(), 1);
         let ts = collector.get_messages_received_timeseries(node_id(2)).await.unwrap();
         assert_eq!(ts.count(), 0);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn story_20_29_reconnecting_does_not_reset_a_peers_count() {
+        let mut collector = MetricsCollector::spawn(PER_PEER_CAPACITY, FLOOD_BAN_TIMESPAN);
+        let peer = node_id(1);
+        for _ in 0..3 {
+            assert!(collector.write_metric_message_received(peer.clone()));
+        }
+        collector.peer_disconnected(peer.clone()).await.unwrap();
+        assert!(collector.write_metric_message_received(peer.clone()));
+        let ts = collector.get_messages_received_timeseries(peer).await.unwrap();
+        assert_eq!(ts.count(), 4);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn story_20_29_the_counts_of_disconnected_peers_are_bounded() {
+        let mut state = MetricsState::new(PER_PEER_CAPACITY);
+        for n in 0..(MAX_SIGNER_ENTRIES as u64 + 10) {
+            state.add_message_received(numbered(n));
+            state.peer_disconnected(numbered(n));
+            time::advance(Duration::from_millis(1)).await;
+        }
+        assert_eq!(state.messages_recv.len(), MAX_SIGNER_ENTRIES);
     }
 }

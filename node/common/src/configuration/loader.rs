@@ -165,6 +165,9 @@ impl<C: SubConfigPath> ConfigPath for C {
         let network_val: Option<String> = config
             .get_string(subconfig_key.as_str())
             .ok()
+            // A blank value names no table
+            .map(|network| network.trim().to_string())
+            .filter(|network| !network.is_empty())
             .map(|network| format!("{}.{}", network, Self::main_key_prefix()));
         Ok(network_val)
     }
@@ -432,6 +435,13 @@ mod test {
         fn overload_key_prefix(_: &Config) -> Result<Option<String>, ConfigurationError> {
             Ok(None)
         }
+    }
+
+    #[test]
+    fn story_20_29_a_blank_override_from_names_no_table() -> anyhow::Result<()> {
+        let config = Config::builder().set_override("crypto.override_from", "   ")?.build()?;
+        assert_eq!(<SuperTari as ConfigPath>::overload_key_prefix(&config)?, None);
+        Ok(())
     }
 
     #[test]

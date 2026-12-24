@@ -2219,3 +2219,41 @@ async fn story_20_15c_a_fresh_node_with_only_a_loopback_seed_dials_it_on_its_fir
     let (tried, new) = pm.address_table_sizes();
     assert_eq!(tried + new, 2, "the seed and the public peer");
 }
+
+/// A burst followed by silence: checked only on the pool's tick (minutes), it is out of the flood window before anyone looks
+#[tokio::test]
+async fn story_20_29_a_burst_followed_by_silence_is_banned_within_the_flood_window() {
+    let config = DhtConfig {
+        flood_ban_max_msg_count: 100,
+        flood_ban_timespan: Duration::from_secs(2),
+        ..DhtConfig::default()
+    };
+    let (dht, _dht_state, connectivity_state, _, _, shutdown) = setup(config, make_node_identity(), vec![]).await;
+    let mut metrics_collector = dht.metrics_collector.clone();
+    let (_event_tx, event_rx) = broadcast::channel(1);
+    let handle = tokio::spawn(dht.run(event_rx));
+    // Past the tick at start-up
+    tokio::time::sleep(Duration::from_millis(500)).await;
+
+    let flooder = make_node_identity().node_id().clone();
+    for _ in 0..101 {
+        assert!(metrics_collector.write_metric_message_received(flooder.clone()));
+    }
+    let mut banned = vec![];
+    for _ in 0..100 {
+        banned.extend(connectivity_state.take_banned_peers().await);
+        if !banned.is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert_eq!(banned.len(), 1, "{banned:?}");
+    assert_eq!(banned[0].0, flooder);
+
+    shutdown.trigger();
+    tokio::time::timeout(Duration::from_secs(5), handle)
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+}

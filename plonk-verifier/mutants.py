@@ -10,6 +10,7 @@ other survivor, or an expected survivor that gets killed, fails the run.
     python3 mutants.py --list       list the mutants
     python3 mutants.py --dry-run    check that every mutation applies exactly once
     python3 mutants.py ID [ID ...]  run only these
+    python3 mutants.py --part K/N   run the K-th of N equal shares (each on its own machine in CI)
     python3 mutants.py --jobs N     run N mutants at a time (default: MUTANT_JOBS, else one per three CPUs, at most 4; --jobs 1 is the old serial run)
 
 Needs the corpora (README): AGC_PLONK_CORPUS or plonk-verifier/corpus, and (Story 14.7) AGC_PLONK_CORPUS2 or plonk-verifier/corpus2. Scratch: $MUTANT_SCRATCH or ~/scratch/plonk-verifier-mutants.
@@ -73,11 +74,11 @@ m("vk-cci", K, "if c.u32()? != 0 {\n            return Err(Error::Key(\"Commitme
 m("vk-trailing", K, "if c.off != bytes.len() {", "if false {", ["key_row_the_real_key_parses_and_every_length_change_is_refused"], "the trailing-bytes refusal")
 m("vk-nb-public", K, "if nb_public != shape.public_inputs() as u64 {", "if false {", ["key_row_shape_of_the_domain", "a_key_is_read_for_the_shape_the_caller_names_and_for_no_other"], "NbPublicVariables == the shape's count")
 # Story 14.7: the second shape
-m("shape-two-count", K, "Shape::TwoInput => PUBLIC_INPUTS_TWO,", "Shape::TwoInput => PUBLIC_INPUTS,", ["the_two_input_key_is_the_story_14_7_key_and_has_17_inputs_in_a_2_pow_17_domain", "a_key_is_read_for_the_shape_the_caller_names_and_for_no_other"], "the two-input shape's count (17 made 12)")
-m("shape-one-count", K, "Shape::OneInput => PUBLIC_INPUTS,", "Shape::OneInput => PUBLIC_INPUTS_TWO,", ["a_key_is_read_for_the_shape_the_caller_names_and_for_no_other", "the_payment_key_is_the_pinned_story_14_4_key"], "the one-input shape's count (12 made 17)")
+m("shape-two-count", K, "Shape::TwoInput => PUBLIC_INPUTS_TWO,", "Shape::TwoInput => PUBLIC_INPUTS,", ["a_key_is_read_for_the_shape_the_caller_names_and_for_no_other"], "the two-input shape's count (17 made 12)")
+m("shape-one-count", K, "Shape::OneInput => PUBLIC_INPUTS,", "Shape::OneInput => PUBLIC_INPUTS_TWO,", ["a_key_is_read_for_the_shape_the_caller_names_and_for_no_other"], "the one-input shape's count (12 made 17)")
 m("verify-count-fixed", V, "let want = vk.public_inputs();", "let want = 12usize;", ["honest_two_input_proofs_are_accepted_and_no_honest_proof_carries_the_identity", "a_proof_under_the_other_circuits_key_is_refused_by_name_in_both_directions"], "the input count taken from the key's shape (fixed at 12)")
 m("verify-count-unchecked", V, "if public_inputs.len() != want {", "if false {", ["a_proof_under_the_other_circuits_key_is_refused_by_name_in_both_directions", "a_wrong_number_of_public_inputs_is_refused_by_name"], "the public-input count check")
-m("shape-key-ignores-caller", K, "Self::from_bytes_for(Shape::OneInput, bytes)", "Self::from_bytes_for(Shape::TwoInput, bytes)", ["a_key_is_read_for_the_shape_the_caller_names_and_for_no_other", "the_payment_key_is_the_pinned_story_14_4_key"], "from_bytes reads the one-input shape")
+m("shape-key-ignores-caller", K, "Self::from_bytes_for(Shape::OneInput, bytes)", "Self::from_bytes_for(Shape::TwoInput, bytes)", ["a_key_is_read_for_the_shape_the_caller_names_and_for_no_other"], "from_bytes reads the one-input shape")
 m("vk-size-small", K, "if size < 2 * nb_public || !size.is_power_of_two() || size.trailing_zeros() > MAX_LOG_SIZE {", "if !size.is_power_of_two() || size.trailing_zeros() > MAX_LOG_SIZE {", ["key_row_shape_of_the_domain"], "the size >= 2 * public inputs bound")
 m("vk-size-pow2", K, "if size < 2 * nb_public || !size.is_power_of_two() || size.trailing_zeros() > MAX_LOG_SIZE {", "if size < 2 * nb_public || size.trailing_zeros() > MAX_LOG_SIZE {", ["key_row_shape_of_the_domain"], "the power-of-two rule")
 m("vk-size-max", K, "if size < 2 * nb_public || !size.is_power_of_two() || size.trailing_zeros() > MAX_LOG_SIZE {", "if size < 2 * nb_public || !size.is_power_of_two() {", ["key_row_shape_of_the_domain"], "the 2^28 ceiling")
@@ -94,7 +95,7 @@ m("vk-g2-canonical", K, "let a1 = fq_from_be(&hi).ok_or(Error::Key(slot))?;\n   
 m("vk-g2-subgroup", K, "if !p.is_on_curve() || !p.is_in_correct_subgroup_assuming_on_curve() {", "if !p.is_on_curve() {", ["key_row_g2_point_off_the_prime_order_subgroup"], "the G2 subgroup check")
 m("vk-g2-oncurve", K, "if !p.is_on_curve() || !p.is_in_correct_subgroup_assuming_on_curve() {", "if !p.is_in_correct_subgroup_assuming_on_curve() {", [], "the G2 explicit on-curve check (the square root still stands)")
 m("vk-g2-sign", K, "let y = if largest(&y) == want_largest { y } else { -y };", "let y = y;", ["key_row_kzg_points", "honest_proofs_are_accepted_and_no_honest_proof_carries_the_identity"], "the G2 root named by the sign flag")
-m("vk-fingerprint", K, "fingerprint.copy_from_slice(&Sha256::digest(bytes));", "fingerprint.copy_from_slice(&Sha256::digest(&bytes[..1]));", ["the_payment_key_is_the_pinned_story_14_4_key"], "the key fingerprint covering every byte")
+m("vk-fingerprint", K, "fingerprint.copy_from_slice(&Sha256::digest(bytes));", "fingerprint.copy_from_slice(&Sha256::digest(&bytes[..1]));", ["story_18_21_the_test_key_is_not_the_pinned_key", "key_row_the_pairing_line_cache_is_ignored_by_the_verifier_but_not_by_the_fingerprint"], "the key fingerprint covering every byte")
 m("vk-pairing-line-skip", K, "const LINES_LEN: usize = 2 * 2 * 66 * 128;", "const LINES_LEN: usize = 2 * 2 * 65 * 128;", ["key_row_the_real_key_parses_and_every_length_change_is_refused"], "the length of the skipped pairing-line cache")
 
 # ---- the transcript: every value bound into a challenge ---------------------------------------------------------------------------------------
@@ -173,7 +174,7 @@ m("static-io", C, "let p = G1Affine::new_unchecked(x, y);", "let p = G1Affine::n
 
 # ---- Story 18.21 (R3): one mutant per new test, each turning THAT test red by name ------------------------------------------------------------------
 S, RD, RF = "tests/story_18_21_support/mod.rs", "README.md", "reference/verify_ref.py"
-m("story-18-21-diff-flags-00", C, "    if flags == FLAG_UNCOMPRESSED {\n        return Err(Error::PointUncompressed { slot });\n    }\n", "", ["story_18_21_the_generated_differential_has_no_unlisted_difference"], "the uncompressed-flag refusal: Rust then reads flags 00 as the smaller root and ACCEPTS what gnark refuses (Rust looser), which only the generated differential sees as a difference")
+m("story-18-21-diff-flags-00", C, [("    if flags == FLAG_UNCOMPRESSED {\n        return Err(Error::PointUncompressed { slot });\n    }\n", ""), ("        if proof.to_bytes().as_slice() != bytes {\n            return Err(Error::NotTheOnlyEncoding);\n        }\n", "")], None, ["story_18_21_the_generated_differential_has_no_unlisted_difference"], "the uncompressed-flag refusal AND the re-encoding check behind it (either alone still refuses these bytes): Rust then reads flags 00 as the smaller root and ACCEPTS what gnark refuses (Rust looser), which only the generated differential sees as a difference")
 m("story-18-21-forgery-no-relation", V, "if s1.const_lin != proof.claimed[0] {", "if false {", ["story_18_21_a_forged_element_is_refused_by_name_under_a_known_trapdoor"], "the algebraic relation: every R-form forgery (the pairing satisfied with the trapdoor) is then accepted")
 m("story-18-21-forger-opening", S, "let h1 = (folded - d.folded_value) / (s.k.tau - d.zeta);", "let h1 = (folded - d.folded_value) / (s.k.tau + d.zeta);", ["story_18_21_the_forger_builds_proofs_the_verifier_accepts"], "the forger's opening at zeta: its positive control is then refused")
 m("story-18-21-forgery-row-dropped", RD, "| `LRO[0]` | R |", "| `LRO[9]` | R |", ["story_18_21_the_forgery_table_covers_every_slot_of_the_codec"], "a forgery row of the README table (the slot LRO[0]'s R-form row now names no slot)")
@@ -235,13 +236,13 @@ def repo_view():
         dst = os.path.join(SCRATCH, rel)
         if os.path.lexists(dst) and not os.path.isfile(os.path.join(dst, VIEW_MARK)):
             sys.exit("%s was not made by this script (no %s in it), so it is not deleted: point MUTANT_SCRATCH at a directory of its own" % (dst, VIEW_MARK))
-    for rel in ("circuits/plonk/vk", "plonk-verifier/corpus", "testnet/results/story-18-17"):   # Story 18.17: tests/speed.rs includes its record
+    for rel in ("circuits/plonk/vk", "plonk-verifier/corpus", "plonk-verifier/corpus2", "testnet/results/story-18-17"):   # Story 18.17: tests/speed.rs includes its record
         dst = os.path.join(SCRATCH, rel)
         if os.path.exists(dst): shutil.rmtree(dst)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copytree(os.path.join(root, rel), dst)
     # single files speed.rs reads at run time (DW-802: the stated junk charge is held to the node's constants and to docs/fees.md)
-    for rel in ("node/base_layer/core/src/agc_service/junk_defence.rs", "docs/fees.md"):
+    for rel in ("node/base_layer/core/src/agc_service/junk_defence.rs", "docs/fees.md", "toolchain/pins.env"):
         dst = os.path.join(SCRATCH, rel)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copy(os.path.join(root, rel), dst)
@@ -293,6 +294,16 @@ def run_tests(workdir, target="target", keep=()):
     failed = sorted(set(re.findall(r"^test (\S+) \.\.\. FAILED", out, re.M)))
     return ("PASS" if r.returncode == 0 else "RED"), failed, out
 
+def missing_tests(ms):
+    """The (mutant, test) pairs whose named test is not a function of the crate: a renamed or removed test would otherwise be found only by the hour-long run."""
+    have = set()
+    for d in ("src", "tests"):
+        for root, _, files in os.walk(os.path.join(HERE, d)):
+            for x in files:
+                if x.endswith(".rs"):
+                    with open(os.path.join(root, x)) as fh: have |= set(re.findall(r"\bfn (\w+)", fh.read()))
+    return [(x[0], t) for x in ms for t in x[4] if t not in have]
+
 def main():
     args = sys.argv[1:]
     if "--list" in args:
@@ -303,8 +314,15 @@ def main():
     if "--jobs" in args:
         k = args.index("--jobs"); jobs = int(args[k + 1]); del args[k:k + 2]
     jobs = max(1, jobs)
+    part, parts = 1, 1
+    if "--part" in args:
+        k = args.index("--part"); part, parts = (int(v) for v in args[k + 1].split("/")); del args[k:k + 2]
+        if not 1 <= part <= parts: sys.exit("--part K/N: K is 1 to N")
     ids = [a for a in args if not a.startswith("--")]
-    ms = [x for x in M if not ids or x[0] in ids]
+    ms = [x for x in M if not ids or x[0] in ids][part - 1::parts]
+    if not ms: sys.exit("no mutant is named by %s" % " ".join(sys.argv[1:]))
+    gone = missing_tests(ms)
+    if gone: sys.exit("mutants that name a test the crate does not have: %s" % "; ".join("%s: %s" % x for x in gone))
     os.makedirs(SCRATCH, exist_ok=True)
     bad = []
     seq = [0]

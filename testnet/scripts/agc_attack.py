@@ -228,8 +228,9 @@ def thaw_node(net: A.Net, i: int) -> int:
 
 def stop_node(net: A.Net, i: int, grace: float = 10.0) -> dict:
     """The operator's "stop the node": SIGINT (the node's own ctrl-c shutdown), SIGKILL if it is still there after `grace` seconds. Returns how it ended."""
-    t0 = time.monotonic()
+    t0, at = time.monotonic(), A.wall_stamp()
     pid = _signal_node(net, i, signal.SIGINT)
+    A.note_stop(net, i, at)
     how = "SIGINT"
     while not A._gone(pid):
         if time.monotonic() - t0 > grace:
@@ -264,6 +265,7 @@ def start_with_args(net: A.Net, i: int, extra: list[str]) -> None:
     """Start node i's window with extra arguments after the launcher's own (start.sh ends in `"$@"`)."""
     import shlex
     w = net.nodes[i]["window"]
+    A.note_start(i, A.wall_stamp())
     A.tmux(net, "kill-window", "-t", A.wtarget(net, w), check=False)
     A.tmux(net, "new-window", "-d", "-t", f"={net.session}:", "-n", w, "exec bash " + shlex.quote(f"{net.nodes[i]['dir']}/start.sh") + " " + " ".join(shlex.quote(x) for x in extra))
     A.tmux(net, "pipe-pane", "-o", "-t", A.wtarget(net, w), "cat >> " + shlex.quote(f"{A.RUN}/logs/{w}.pane.log"))

@@ -1629,7 +1629,7 @@ The record of what is built is the matrix an internal security record (not publi
      - 32 connections per IPv4 address or IPv6 /64, and 4 handshakes in flight from one source (`manager.rs:263-265`).
      - Story 20.18 added a range cap of `INBOUND_RANGE_CAP_ADDRESSES` x 32 = 64 per /24 or /48 (`listener.rs:137`), and a handshake bucket per source that holds `HANDSHAKE_RATE_BURST` = 32 and refills one every 2 s (`listener.rs:142-151`) [by test: `story_20_18_`].
      - Two runs read red against the listener (item 8). In one (DW-1769), 16 addresses, two in each of eight /24s of one /16, held all 500 places: two addresses of 32 each make exactly the /24 cap of 64, so neither cap refused them, and 8 ranges were enough.
-     - Since then one /16 (IPv6: one /32) holds at most a quarter of the inbound places and of the handshake slots: 125 of 500 and 25 of 100 (`INBOUND_NETWORK_SHARE`, `listener.rs`) [by test: `dw_1768_`, `dw_1769_`]. An attacker now needs four such networks. It raises the price of the attack and does not end it.
+     - Since then one /16 (IPv6: one /32) holds at most a quarter of the inbound places and of the handshake slots: 125 of the 500 and 25 of the 100 (`INBOUND_NETWORK_SHARE`, `listener.rs`) [by test: `dw_1768_`, `dw_1769_`]. An attacker now needs four such networks. It raises the price of the attack and does not end it.
    - **RPC sessions** (Story 18.7): 100 in all, of which 30 are reserved for peers the node dialled or proven peers, and 8 per address (`node/base_layer/p2p/src/config.rs:304-308`) [by reading]. One /16 (IPv6: one /32) holds at most a quarter of the other 70, so 17 [by test: `dw_1769_one_network_cannot_take_every_general_session`]. The run that asked for this: 16 addresses of one network, held to 125 of the 500 inbound places, still took all 70 sessions, and three honest peers of another network were refused (2026-12-23, at `920cb748`, before the change; item 8). The 32 handshakes in progress follow the same two rules: 8 are kept for those chosen peers, and one network holds at most 6 of the other 24 [by test: `dw_2045_`].
    - **Sync streams** (Stories 18.8, 15.3 and 20.12b) (`node/base_layer/core/src/base_node/sync/agc_sync/push_slots.rs:246, :635-648`):
      - `MAX_CONCURRENT_STREAMS` = 16 for the whole node, and at most `MAX_STREAMS_PER_ADDRESS` = 4 from one source [by reading].
@@ -1722,7 +1722,7 @@ The record of what is built is the matrix an internal security record (not publi
      - Gate chaining was not run with churn (DW-1752).
    - **[measured: Story 20.22b]** (`testnet/results/story-20-22/connection-legs.md`, 2026-12-07, at `6ca3eb03` plus uncommitted scripts and one test module; not a ten-node run). Three legs pass and three read red against the node:
      - Slow handshakes held from 30 addresses kept an honest newcomer from syncing within 200 s (DW-1768). Since then one address network holds at most a quarter of the handshake slots, so this takes four networks [by test: `dw_1768_`]. Repeated 2026-12-23: the newcomer synced in 8.1 s, against 7.9 s with no attack [measured: `testnet/results/story-20-22/2026-12-23/README.md`].
-     - 16 addresses held all 500 inbound places and kept every other inbound peer out (DW-1769). One address network now holds at most a quarter of the places, so this takes four networks as well [by test: `dw_1769_`]. Repeated 2026-12-23, that alone was not enough: the attacker still took every session that is not reserved. With one network held to a quarter of those too, the newcomer synced in 8.0 s and 3 of 3 honest probes were served [measured: the same file].
+     - 16 addresses held all 500 inbound places and kept every other inbound peer out (DW-1769). One address network now holds at most a quarter of the places, so this takes four networks as well [by test: `dw_1769_`]. Repeated 2026-12-23, that alone was not enough: the attacker still took every session that is not reserved. With one network held to a quarter of those too, the newcomer synced in 8.0 s and all three honest probes were served [measured: the same file].
      - An honest server that answered "retry later" was boxed for 240 s, even as the only pinned peer (DW-1770). The box is now 30 s (item 5). Repeated 2026-12-23, the leg is invalid: the pinned newcomer's first block came after 53.9 s (24.4 to 50.2 s with no attack), but the comparison peer was not held back, so the attack is not shown to have bitten.
 
      In the first two legs, the node that had dialled its honest peer still got the honest block, in 0.31 s and 1.35 s. Those attacks cut off a node that depends on being dialled, not a node that dials.
@@ -1769,6 +1769,26 @@ The record of what is built is the matrix an internal security record (not publi
    - **The ruling is not made.** The runs that were owed have been made (item 6, and the hostile leg above). The room has not ruled on DW-632, and no deferral with a trigger is recorded here. The ruling, or the deferral, goes here with its decision id and date.
 
 **The records.** What each finding of the AGC-09 report became is in the report's §11 (an internal security record (not published)). This story's record is `testnet/results/story-20-26/README.md`.
+
+**Bounds ported from upstream Tari (Story 20.29, DW-938) `[CANDIDATE]`.** Each has a test whose name starts `story_20_29_`; none has been exercised on a live network.
+
+| Bound | Value | Upstream |
+|---|---|---|
+| Body of a Join, Discovery or DiscoveryResponse, as received | 32 KiB; a larger one is dropped before its signature is checked; no ban | #8495 |
+| New peers one direct source may have stored by Join and Discovery messages | 50 an hour (upstream's value), counted per source address range (an IPv4 /16, an IPv6 /32) as the dial quota is, or per peer on a local address; no ban | #8266, #8342 |
+| One peer's sync, at first contact or in a discovery round | 30 s, then the next peer; no ban | #8266, #8354 |
+| A Join carried on (only with `propagate_joins`) | once per `join_cooldown_interval` per origin, only with a claim newer than the last carried on and not older than the one held; 10,000 origins remembered | #8266 |
+| One first-contact peer sync | 30 s | #8266 |
+| Flood counts | a copy of a message another peer delivered first counts against the wider passed-on limit. A message somebody else signed, and ciphertext for others, count against it only on a node that forwards or propagates Joins (both off by default); otherwise they are the delivering peer's own; a disconnect no longer resets a count; checked at least every 10 s; `flood_ban_max_msg_count` 1 to 1,000,000, `flood_ban_timespan` 1 s to 86,400 s | #8322 |
+| `get_peers` | returns nodes only, whatever `include_clients` says | #8322 |
+| Unsigned messages | the message type is part of the dedup key; unsigned Join, Discovery and DiscoveryResponse are refused | #8347 |
+| RPC client | the read deadline is set once per request, so ignored stale responses do not extend it | #8261 |
+| Identity claims | each distinct claim is checked and served once | #8339 |
+| Peer text in logs | a rejected address is cut at 256 bytes, an unreadable seed record at 512, both cleaned | #8314, #8316 |
+
+**The trade in the flood counts.** AGC's node ships with `enable_forwarding` off (Story 18.16), so ciphertext a node cannot read counts against the limit on the delivering peer's own messages. An operator who turns forwarding on changes two things. The node relays such ciphertext, and it counts what it receives of it against the wider passed-on limit (twelve times the own limit with the default pool), because a relay cannot be told from a peer sending junk of its own. **Upstream's budget on what a node forwards per source and per destination (#8322) is not ported**, so the receivers' two limits are then the only bound on forwarded traffic. It must be ported before anyone turns forwarding on.
+
+**GHSA-wh7f-8p58-g7qq (a messaging queue that outlives a failed negotiation) is not reachable.** In `node/comms/core/src/protocol/messaging/outbound.rs` a failed negotiation gets one retry on a new substream (`establish`, `MAX_SEND_RETRIES` = 1); then the queue is closed, every queued message is failed and the session exits (`run_inner`, `fail_all_pending_messages`). The whole attempt is limited to 60 s (`OUTBOUND_MESSAGE_TTL`), and a queue is bounded: 500 messages; 64 MiB once established; while it is still negotiating, one 8 MiB frame of new messages, and 64 MiB over all such queues together.
 
 ## 8. Security findings in force
 
