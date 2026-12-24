@@ -11,7 +11,11 @@ use thiserror::Error;
 use tokio::{io, net::TcpListener};
 use tower_http::limit::RequestBodyLimitLayer;
 
-use crate::{HttpCacheConfig, http::handler};
+use crate::{
+    HttpCacheConfig,
+    bounded_listener::{BoundedListener, HTTP_PATIENCE},
+    http::handler,
+};
 
 const LOG_TARGET: &str = "c::bn::rpc::http::server";
 
@@ -74,7 +78,7 @@ impl Server {
         let listen_ip = self.listen_ip;
         let address = SocketAddr::new(listen_ip, port);
 
-        let listener = TcpListener::bind(address).await?;
+        let listener = BoundedListener::new(TcpListener::bind(address).await?, "HTTP", Some(HTTP_PATIENCE));
 
         // spawn server
         tokio::spawn(async move {

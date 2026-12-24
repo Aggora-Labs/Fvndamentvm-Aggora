@@ -1525,6 +1525,7 @@ pub async fn start_with(
         target: LOG_TARGET,
         "the merge-mining JSON-RPC port listens at {bound} (merge_mining_get_chain_id, merge_mining_get_aux_block, merge_mining_submit_solution)"
     );
+    let listener = crate::bounded_listener::BoundedListener::new(listener, "merge-mining JSON-RPC", Some(crate::bounded_listener::HTTP_PATIENCE));
     let serving = tokio::spawn(async move {
         if let Err(e) = axum::serve(listener, router(service)).with_graceful_shutdown(shutdown).await {
             error!(target: LOG_TARGET, "the merge-mining JSON-RPC port stopped: {e}");
