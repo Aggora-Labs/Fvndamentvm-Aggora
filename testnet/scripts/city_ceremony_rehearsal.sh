@@ -6,6 +6,8 @@
 #
 #   testnet/scripts/city_ceremony_rehearsal.sh [--record FILE] [--threads N] [--keep]
 #
+# Story 26.4: section 0 also runs the two authority keys of the founder's sittings (made, backed up, tested; throwaway, TestNet). A pass is the last
+# line `REHEARSAL PASSED` and exit 0.
 # * Every seed is a REHEARSAL seed (`--rehearsal`): every file it makes ends `.rehearsal`, in a temporary directory under `$TMPDIR` (removed at the end unless
 #   `--keep`). It never writes under the repository, and it makes no REAL seed or key. The interface check is satisfied by `--i-am-offline-anyway` (this
 #   is a rehearsal, run on a machine that can be reached) on TestNet; MainNet's rehearsal runs through a pipe, which is allowed for a REHEARSAL seed alone.
@@ -68,6 +70,37 @@ say "machine: $(uname -sr), $(nproc) cores"
 git -C "$ROOT" rev-parse HEAD >/dev/null 2>&1 && say "commit: $(git -C "$ROOT" rev-parse HEAD)"
 say ""
 
+# ---- 0. the two authority keys (Story 26.4: the founder's sittings 2 and 3, docs/operations/testnet-key-sittings.md) ------------------
+say "## 0. TestNet: the Foundation key and the checkpoint key, made, backed up and tested"
+ONES="$(printf '01%.0s' {1..32})"
+for pair in "foundation foundation" "founder checkpoint"; do
+  read -r role name <<<"$pair"
+  mkdir -p "$WORK/$name/original" "$WORK/$name/backup"
+  store="$WORK/$name/original/$role-testnet.store.rehearsal"
+  pub="$WORK/$name/original/$name.hybrid.pub.rehearsal"
+  made="$(sign 1 keygen --network testnet --role "$role" --out "$store" --pub "$pub" --comment "REHEARSAL, throwaway" --i-am-offline-anyway 2>/dev/null)"
+  fingerprint="$(tail -n 1 <<<"$made")"
+  [[ "$fingerprint" == SHA256:* ]] || die "$name: keygen printed no fingerprint"
+  [ "$("$AGC_SIGN" fingerprint --pub "$pub")" = "$fingerprint $role REHEARSAL, throwaway" ] || die "$name: the public file and keygen disagree"
+  cp "$store" "$pub" "$WORK/$name/backup/"
+  key="$(awk '$1 == "agc-hybrid-v1" {print $2 $3}' "$pub")"
+  for copy in original backup; do
+    got="$(sign 1 city-key-public --network testnet --key-file "$WORK/$name/$copy/$role-testnet.store.rehearsal" 2>/dev/null)"
+    [ "$got" = "$key" ] || die "$name: the $copy store does not hold the public file's key"
+    if [ "$role" = foundation ]; then
+      sign 1 foundation-pay --network localnet --no-policy-check --seq 0 --amount 1000000000 --to-pk "$ONES" --purpose "key ceremony test" --expiry-height 1 \
+        --key-file "$WORK/$name/$copy/$role-testnet.store.rehearsal" --out "$WORK/$name/$copy/test.hex.rehearsal" >/dev/null 2>&1
+      kind=foundation-payment
+    else
+      sign 1 checkpoint --network localnet --no-policy-check --height 1 --hash "$ONES" \
+        --key-file "$WORK/$name/$copy/$role-testnet.store.rehearsal" --out "$WORK/$name/$copy/test.hex.rehearsal" >/dev/null 2>&1
+      kind=checkpoint
+    fi
+    "$AGC_SIGN" verify --network localnet --kind "$kind" --key "$key" "@$WORK/$name/$copy/test.hex.rehearsal" >/dev/null || die "$name: the $copy store's test signature does not verify"
+  done
+  say "    $name: made, fingerprint agrees, original and backup hold the key and sign as it"
+done
+
 # ---- 1. three operators, three ranges, one roster ---------------------------------------------------------------------------------------
 say "## 1. TestNet: three seed stores, three parts, one table"
 RANGES=("0 10000" "10000 10000" "20000 8414")
@@ -99,7 +132,10 @@ for i in 0 1 2; do
 done
 # A joined table verifies against each store's range, and a flipped byte in the table's row 12345 is named when operator 1 verifies it.
 cp "$WORK/table.bin.rehearsal" "$WORK/broken.table.rehearsal"
-printf '\xff' | dd of="$WORK/broken.table.rehearsal" bs=1 seek=$((12345 * 64 + 40)) conv=notrunc 2>/dev/null
+# Flip the byte: writing a fixed value would change nothing one time in 256.
+at=$((12345 * 64 + 40))
+byte="$(od -An -tu1 -j "$at" -N 1 "$WORK/broken.table.rehearsal" | tr -d ' ')"
+printf "\\$(printf '%03o' $((byte ^ 1)))" | dd of="$WORK/broken.table.rehearsal" bs=1 seek="$at" conv=notrunc 2>/dev/null
 refused "row 12345 differs" sign 1 city-table-verify --network testnet --seed-store "$WORK/op1.seedstore.rehearsal" --table "$WORK/broken.table.rehearsal" --i-am-offline-anyway "${THREAD_ARG[@]}"
 
 # ---- 3. a city's key, handed over, checked against the table ---------------------------------------------------------------------------

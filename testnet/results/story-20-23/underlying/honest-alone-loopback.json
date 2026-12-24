@@ -1,0 +1,39 @@
+{
+  "leg": "honest-alone",
+  "scope": "Loopback, 3 agc_node processes of one operator: it shows what one node does with these peers, not propagation and not independence.",
+  "started": "2026-12-24 04:16:17 +0000",
+  "repo_head": "f84b0a8ea4c2eef0c177b4994d982c69d2e1fc27",
+  "node_tree_uncommitted": [],
+  "agc_node": "~/scratch/fvn-validate/tree/node/target/release/agc_node",
+  "agc_node_sha256": "84893935b96671d724dc1561a6ca98e607f1b38524f350c2d20d59a00f194326",
+  "tool_sha256": "d6e3dfd11eff9c36ab6017e80dfbe7fbda87199d94981f35251bb4d53cda12bc",
+  "free_ram_gb_before": 13.7,
+  "chains": {
+    "prefix": {
+      "height": 40,
+      "hash": "6a5c258f8f551994cff9f9d1c2ab0ec6f13350c5360292bd2dc0e6933eaab6fe"
+    },
+    "donor_tip": {
+      "height": 41,
+      "hash": "a01583e2c870f12e8c9ac2e9bdfcd6fa150055d11d140f8396c2ea50f592137a"
+    },
+    "honest_tip": {
+      "height": 45,
+      "hash": "6388d35a72a18ddc7c46729408e61fa6e6775b4d263924a6ae7bd0212bd4fe90"
+    },
+    "target_tip": {
+      "height": 40,
+      "hash": "6a5c258f8f551994cff9f9d1c2ab0ec6f13350c5360292bd2dc0e6933eaab6fe"
+    },
+    "target_own_blocks": 0
+  },
+  "target_env": {},
+  "bystanders": 0,
+  "report": {
+    "script": "honest-alone",
+    "verdict": "pass",
+    "delivery": {
+      "delivered_s": 1.79
+    }
+  }
+}

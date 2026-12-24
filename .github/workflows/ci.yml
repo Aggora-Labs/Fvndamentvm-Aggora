@@ -187,6 +187,8 @@ jobs:
         run: python3 -m pip install --disable-pip-version-check cryptography==46.0.5
       - name: Verify the committed roster
         run: bash Resources/verify.sh
+      - name: A listed throwaway city table is refused by verify.sh and by genesis/build.sh (Story 26.4, DW-2337)
+        run: python3 toolchain/test_throwaway_tables.py
 
   genesis:
     needs: select
