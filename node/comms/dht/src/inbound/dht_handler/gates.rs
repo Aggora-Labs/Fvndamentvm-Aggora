@@ -85,7 +85,8 @@ struct Carried {
 }
 
 /// The Join origins this node carried on, when, and with which claim. An origin is carried on at most once per
-/// cooldown, and only with a claim newer than any before, so that an old Join cannot be replayed.
+/// cooldown, only with a claim newer than the one it was last carried with, and never with one older than the claim
+/// held for it, so that an old Join cannot be replayed.
 #[derive(Debug, Default)]
 pub(crate) struct JoinCooldown {
     carried: HashMap<CommsPublicKey, Carried>,
@@ -95,7 +96,8 @@ pub(crate) struct JoinCooldown {
 
 impl JoinCooldown {
     /// True if a Join from `origin`, whose newest claim is `incoming` while `stored` is the newest one already held for
-    /// it, is to be carried on. A true answer is recorded.
+    /// it, is to be carried on. A true answer is recorded. The two may be the same claim: a newcomer that connected
+    /// here was stored by its handshake before its Join arrived. A claim on the wire has whole seconds.
     pub fn admit(
         &mut self,
         origin: &CommsPublicKey,
@@ -105,8 +107,10 @@ impl JoinCooldown {
         interval: Duration,
     ) -> bool {
         let entry = self.carried.get(origin);
-        let known = stored.max(entry.map(|entry| entry.claim_updated_at));
-        let Some(incoming) = incoming.filter(|incoming| known.is_none_or(|known| *incoming > known)) else {
+        let Some(incoming) = incoming.filter(|incoming| {
+            stored.is_none_or(|stored| incoming.timestamp() >= stored.timestamp()) &&
+                entry.is_none_or(|entry| *incoming > entry.claim_updated_at)
+        }) else {
             return false;
         };
         if entry.is_some_and(|entry| now.saturating_duration_since(entry.at) < interval) {
@@ -177,8 +181,11 @@ mod test {
         let now = Instant::now();
         assert!(joins.admit(&origin, secs(10), None, now, interval));
         assert!(!joins.admit(&origin, secs(10), None, now, interval));
-        // Not newer than the stored claim
-        assert!(!joins.admit(&origin, secs(11), secs(11), now, interval));
+        // The same claim as the stored one is carried on, once; an older one is not
+        let other = make_node_identity().public_key().clone();
+        assert!(!joins.admit(&other, secs(10), secs(11), now, interval));
+        assert!(joins.admit(&other, secs(11), secs(11), now, interval));
+        assert!(!joins.admit(&other, secs(11), secs(11), now + interval, interval));
         // Newer, but inside the cooldown
         assert!(!joins.admit(&origin, secs(11), None, now, interval));
         let later = now + interval;

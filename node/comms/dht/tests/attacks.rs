@@ -37,12 +37,18 @@ async fn large_join_messages_with_many_addresses() {
     // Create 3 nodes where only Node B knows A and C, but A and C want to talk to each other
 
     // Node C knows no one
-    let node_c = make_node("node_C", PeerFeatures::COMMUNICATION_NODE, dht_config(), None).await;
+    let node_c = make_node(
+        "node_C",
+        PeerFeatures::COMMUNICATION_NODE,
+        dht_config_propagating(),
+        None,
+    )
+    .await;
     // Node B knows about Node C
     let node_b = make_node(
         "node_B",
         PeerFeatures::COMMUNICATION_NODE,
-        dht_config(),
+        dht_config_propagating(),
         Some(node_c.to_peer()),
     )
     .await;
@@ -50,7 +56,7 @@ async fn large_join_messages_with_many_addresses() {
     let node_a = make_node(
         "node_A",
         PeerFeatures::COMMUNICATION_NODE,
-        dht_config(),
+        dht_config_propagating(),
         Some(node_b.to_peer()),
     )
     .await;
@@ -93,22 +99,34 @@ async fn large_join_messages_with_many_addresses() {
     let node_b_peer_manager = node_b.comms.peer_manager();
     let node_c_peer_manager = node_c.comms.peer_manager();
 
-    // Check that Node B bans node A
+    // Node B drops a body over 32 KiB before it looks inside (upstream Tari #8495): nothing is propagated, and nobody
+    // is banned
+    for _ in 0..10 {
+        assert!(
+            !node_b_peer_manager
+                .is_peer_banned(node_a.node_identity().node_id())
+                .await
+                .unwrap()
+        );
+        assert!(
+            !node_c_peer_manager
+                .exists(node_a.node_identity().public_key())
+                .await
+                .unwrap()
+        );
+        tokio::time::sleep(Duration::from_secs(1)).await;
+    }
+
+    // The same path carries an honest Join, so the silence above was about the oversized one
+    node_a.dht.dht_requester().send_join().await.unwrap();
     async_assert_eventually!(
-        node_b_peer_manager
-            .is_peer_banned(node_a.node_identity().node_id())
+        node_c_peer_manager
+            .exists(node_a.node_identity().public_key())
             .await
             .unwrap(),
         expect = true,
         max_attempts = 20,
         interval = Duration::from_secs(1)
-    );
-    // Node B did not propagate
-    assert!(
-        !node_c_peer_manager
-            .exists(node_a.node_identity().public_key())
-            .await
-            .unwrap()
     );
 
     node_a.shutdown().await;
