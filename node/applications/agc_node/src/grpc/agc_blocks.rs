@@ -522,7 +522,7 @@ pub fn hashrate_from(blocks: u64, work: u128, span_secs: u64) -> u64 {
 }
 
 /// The header timestamp of the block at `height`, from the driver's kept header bytes; `None` if it is not held or not a header.
-fn timestamp_at(driver: &dyn ChainModelDriver, height: u64) -> Option<u64> {
+pub(crate) fn timestamp_at(driver: &dyn ChainModelDriver, height: u64) -> Option<u64> {
     let (bytes, _) = driver.header_bytes_at(height).ok()??;
     let (header, _) = AgcBlock::decode_header(&bytes).ok()?;
     Some(header.timestamp.as_u64())
@@ -582,6 +582,8 @@ async fn submit_bounded(
         .await
         .map_err(|e| Status::internal(format!("the apply task failed: {e}")))?
         .map_err(status_of)?;
+    // Story 27.9: it carries this miner's time, so it says nothing about this node's clock
+    crate::node_clock::note_own_block(hex::encode(applied.hash.as_slice()));
     Ok(tari_rpc::AgcSubmitResponse { block_hash: applied.hash.to_vec(), height: applied.height })
 }
 

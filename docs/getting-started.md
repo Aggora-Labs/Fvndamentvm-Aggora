@@ -15,6 +15,19 @@ sudo apt-get install -y build-essential libsqlite3-dev protobuf-compiler libudev
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh   # rustup installs the pinned Rust version by itself
 ```
 
+## Keep the clock right
+
+A node refuses a block stamped more than 240 seconds ahead of its own clock, and a miner stamps its blocks from its clock. So turn on time synchronisation before you run either:
+
+```bash
+sudo timedatectl set-ntp true
+timedatectl                     # look for "System clock synchronized: yes"
+```
+
+The node never changes its time and asks no time service. It compares the times in the blocks that arrive with its own clock, and if they are more than two minutes apart it says so: `Clock: WRONG, ...` on the status line, and `AGC_ALERT raise clock_wrong` in the log. It needs about seven new blocks to say it, and about six more to take it back. It cannot say anything while it is alone, while it is catching up, or about blocks it mined itself, so a lone miner is not warned.
+
+A miner whose clock is fast by more than 240 seconds makes blocks that other nodes refuse until their clocks reach that time, so it mostly loses them. A miner whose clock is slow stamps its blocks in the past; they are accepted, but if the node under it is slow by more than 240 seconds it also takes new blocks late and mines on an old tip.
+
 ## Set up the clone
 
 ```bash
