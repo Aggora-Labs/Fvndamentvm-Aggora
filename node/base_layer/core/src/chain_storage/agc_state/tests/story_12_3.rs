@@ -196,6 +196,70 @@ async fn claimed_work_an_honest_claim_is_met_by_an_extension_and_by_a_reorg() {
     assert_eq!((out.reorg_fork_height, out.blocks_applied), (Some(3), 5));
 }
 
+/// [`ClaimPeer`] that answers its tip `answers` times and then hangs up, as a peer closes a session left idle during a long reorg.
+struct HangsUp {
+    peer: ClaimPeer,
+    answers: std::sync::atomic::AtomicUsize,
+}
+
+impl HangsUp {
+    fn after(answers: usize, host: &Arc<ChainModelHost>) -> Self {
+        Self { peer: ClaimPeer::new(host, 0), answers: answers.into() }
+    }
+}
+
+#[async_trait]
+impl AgcSyncPeer for HangsUp {
+    async fn tip(&self) -> Result<Option<(u64, FixedHash)>, AgcSyncError> {
+        Ok(self.tip_claim().await?.map(|c| (c.height, c.hash)))
+    }
+
+    async fn tip_claim(&self) -> Result<Option<AgcTipClaim>, AgcSyncError> {
+        use std::sync::atomic::Ordering::SeqCst;
+        if self.answers.fetch_update(SeqCst, SeqCst, |n| n.checked_sub(1)).is_err() {
+            return Err(AgcSyncError::Transport("Remote peer unexpectedly closed the RPC connection".into()));
+        }
+        self.peer.tip_claim().await
+    }
+
+    async fn find_split(&self, points: Vec<(u64, FixedHash)>) -> Result<Option<u64>, AgcSyncError> {
+        self.peer.find_split(points).await
+    }
+
+    async fn headers(&self, start_height: u64, count: u64) -> Result<Vec<proto::core::AgcBlockHeader>, AgcSyncError> {
+        self.peer.headers(start_height, count).await
+    }
+
+    async fn blocks(&self, start_height: u64, count: u64) -> Result<Vec<proto::core::AgcBlock>, AgcSyncError> {
+        self.peer.blocks(start_height, count).await
+    }
+}
+
+/// DW-2362: a peer that hangs up AFTER this node applied its whole chain does not cost the node the record of what it did: the reorg is reported, with its fork.
+/// A peer that never answers, and one that hangs up while it still owes work, are errors as before.
+#[tokio::test]
+async fn dw_2362_a_peer_that_hangs_up_after_a_reorg_does_not_lose_the_reorgs_record() {
+    let (mut x, mut y, common) = two_states(3);
+    let (heavier, ours) = (extend(&mut x, 5, 50), extend(&mut y, 2, 70));
+    let (dc, dd, de) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (c, d, e) = (host_in(dc.path()), host_in(dd.path()), host_in(de.path()));
+    for (host, branch) in [(&c, &heavier), (&d, &ours)] {
+        apply_all(host, &common);
+        apply_all(host, branch);
+    }
+    let never = AgcSynchronizer::new(driver_of(&d)).sync_with(&HangsUp::after(0, &c)).await;
+    assert!(matches!(never, Err(AgcSyncError::Transport(_))), "{never:?}");
+
+    let out = AgcSynchronizer::new(driver_of(&d)).sync_with(&HangsUp::after(1, &c)).await.expect("the reorg is done, whatever the peer does next");
+    assert_eq!((out.reorg_fork_height, out.blocks_applied), (Some(3), 5));
+    assert_eq!(d.tip().unwrap(), c.tip().unwrap());
+
+    // Two blocks a round: after the first round the peer still owes the work of the rest, and hanging up then is not a finished sync.
+    let owing = AgcSynchronizer::new(driver_of(&e)).with_max_branch_len(2).sync_with(&HangsUp::after(1, &c)).await;
+    assert!(matches!(owing, Err(AgcSyncError::Transport(_))), "{owing:?}");
+    assert_eq!(e.tip().unwrap().unwrap().height, 2, "what it applied stays applied");
+}
+
 /// A peer that claims one more unit of work than its chain carries is `ClaimNotMet`: for an extension (after the blocks it delivered), for a
 /// branch BEFORE anything is rewound, and for a branch that turns out not to be heavier.
 #[tokio::test]

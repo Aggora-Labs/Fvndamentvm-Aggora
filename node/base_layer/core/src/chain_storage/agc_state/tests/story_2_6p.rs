@@ -66,6 +66,8 @@ fn agc_2_6p_a_stuck_node_leaves_a_note_the_offline_command_can_read() {
     assert!(text.contains("--repair-agc-state 6") && text.contains("--confirm-repair 6"), "{text}");
     let below = resync_instruction(3, 10);
     assert!(below.contains("agc_state") && below.contains("agc_blocks") && !below.contains("--confirm-repair"), "{below}");
+    // DW-2362: a wiped node keeps the standing of its old companions, so without named peers it can go back to the chain it left
+    assert!(below.contains("force_sync_peers"), "{below}");
 }
 
 /// **End to end:** a node refused at depth follows the heavier chain after the command, a node that is NOT stuck refuses the
