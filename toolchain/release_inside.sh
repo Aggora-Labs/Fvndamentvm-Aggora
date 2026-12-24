@@ -90,7 +90,8 @@ export GOTOOLCHAIN=local GOAMD64=v1
 say "agc_node and agc_miner (no feature flag: every test feature is off)"
 (cd "$src/node" && cargo build --locked --release -p agc_node --bin agc_node --bin agc_miner)
 say "agc-wallet"
-(cd "$src/wallet" && cargo build --locked --release --bin agc-wallet)
+# The wallet has no build script: `--version` takes its commit from here (Story 28.7).
+(cd "$src/wallet" && AGC_COMMIT="$commit" cargo build --locked --release --bin agc-wallet)
 say "agc_prover and the proving keys, each against its pin"
 assets="$ROOT/assets"
 AGC_CRS_DIR="$crs" bash "$src/circuits/plonk/cmd/agc_prover/install.sh" "$assets" >/dev/null
@@ -104,6 +105,7 @@ install -m 0755 "$src/node/target/release/agc_node" "$src/node/target/release/ag
 install -m 0755 "$assets/agc_prover" "$stage/plonk/"
 install -m 0644 "$assets/agc_payment.pk" "$assets/agc_payment.vk" "$assets/agc_payment2.pk" "$assets/agc_payment2.vk" "$stage/plonk/"
 install -m 0644 "$src/LICENSE" "$src/NOTICE" "$stage/"
+install -m 0755 "$src/toolchain/agc-report.sh" "$stage/"
 
 say "no published test seed or test-feature marker in any program"
 bash "$src/testnet/scripts/check_no_localnet_seed.sh" "$stage"/bin/* "$stage/plonk/agc_prover"
@@ -114,6 +116,7 @@ AGC (AggoraCoin), built from commit $commit. [CANDIDATE]: research-grade, not au
 bin/agc_node, bin/agc_miner, bin/agc-wallet    the node, the miner, the wallet (TestNet and LocalNet; not MainNet)
 plonk/                                         the prover and the proving keys the wallet uses
 
+A problem:        ./agc-report.sh writes a text file to read and then send; it sends nothing (docs/operations/report-a-problem.md).
 For the wallet:   export AGC_PLONK_DIR="\$PWD/plonk"   (an absolute path; keep it writable by you alone)
 Check the files:  sha256sum -c SHA256SUMS
 Built for Ubuntu 24.04 (x86-64). The node uses the system's libssl.so.3 and libstdc++.so.6, and ca-certificates for HTTPS.
