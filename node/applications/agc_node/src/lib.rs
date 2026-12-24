@@ -198,6 +198,7 @@ pub async fn run_base_node(
         disable_splash_screen: true,
         print_env: false,
         print_constants: false,
+        print_genesis_id: false,
         libtor_data_dir: None,
         repair_agc_state: None,
         confirm_repair: None,

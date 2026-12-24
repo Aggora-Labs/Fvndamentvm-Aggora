@@ -7,11 +7,13 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 ## [Unreleased]
 
 ### Added
+- A problem report: `./agc-report.sh` in the release archive writes one text file to read before sending, with no key, address or amount, and sends nothing. `agc_node`, `agc_miner` and `agc-wallet` answer `--version` with their commit, and `agc_node --print-genesis-id` prints the genesis id (Story 28.7).
 - Test network: `testnet/scripts/up.sh --network testnet` starts ten nodes on TestNet's own settings, on loopback only, with real mining; LocalNet-only tools refuse such a network by name (Story 26.8). No rule of the chain changes.
 - Testnet: the results of the restart and poisoned-start legs, in `testnet/results/story-20-23/` (Story 25.5). The 15 restart legs passed; three attack tools inside them did not. A hostile chain from genesis still needs a resync by a human (DW-632, DW-1993). `[CANDIDATE]`.
 - The public repository, exported from the project's development repository at commit `b112ac868ad5594b37e4785ff712760ac039ea25`. Earlier history is summarised in [`archive/history.md`](archive/history.md).
 - Node: the alert `other_history`. A peer holds a chain that parts from ours deeper than this node can follow, while the node still reads `healthy` (DW-632). It changes no rule of the chain.
 - Node: one address network (an IPv4 /16, an IPv6 /32) holds at most a quarter of the inbound places and of the handshake slots. Before, 16 to 30 addresses of one network could keep every newcomer out (DW-1768, DW-1769).
+- Node: a long reorganisation no longer ends a healthy node. The chain-model watchdog now sees progress from each header and block checked, each block undone, staged and kept, and each payment offered back; before, only an applied block counted, and a 1,420-block reorg ran past 120 s without a sign (DW-2380, Story 25.4). It changes no rule of the chain. `[CANDIDATE]`.
 - Node: the same network also holds at most a quarter of the request sessions that are not reserved, 17 of 70. Before, nine addresses of one network could take them all (DW-1769).
 - Node: unfinished session handshakes from strangers can no longer shut out the peers a node chose. A quarter of the slots is kept for those peers, and one network holds at most a quarter of the rest (DW-2045).
 - Node: when two nodes dial each other at once, a message is no longer lost because the older of two streams was taken for the newer.
@@ -31,6 +33,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Node: an honest neighbour is no longer flood-banned for copies of gossip, reconnecting no longer resets a flood count, a short burst is caught, and out-of-range flood settings are brought into range (upstream Tari #8322).
 - Node: `get_peers` no longer returns wallets, even when asked (upstream Tari #8322).
 - Node: unsigned Join and Discovery messages are refused (upstream Tari #8347).
+- Node: a pinned (allow-listed) peer's connection is no longer closed when the node is over its inbound soft limit or reaps idle connections.
 - Node: fixes from upstream Tari to discovery requests, repeated identity claims, the RPC read deadline, configuration names and overrides, and peer text in logs (#8225, #8261, #8314, #8316, #8321, #8337, #8339).
 - Testnet: liveness check L6 reads the node's drop counters; it said `not available` in every run, so no leg could be green. Counters are the difference from the leg's start; only the attacking legs have a bound, on two block-push counters (Story 25.4, Story 16.31).
 - Testnet: liveness no longer fails a leg for the sync box a peer earns when the leg itself stops the node it was syncing from (Story 25.4, Story 16.31).
