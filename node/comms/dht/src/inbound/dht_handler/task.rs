@@ -20,13 +20,18 @@
 // WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
 // USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-use std::{convert::TryInto, sync::Arc};
+use std::{
+    convert::TryInto,
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    time::Instant,
+};
 
 use log::*;
 use tari_comms::{
     Bytes,
     BytesMut,
     OrNotFound,
+    net_address::PeerAddressSource,
     peer_manager::{NodeId, NodeIdentity, PeerManager},
     pipeline::PipelineError,
     types::CommsPublicKey,
@@ -34,6 +39,7 @@ use tari_comms::{
 use tari_utilities::{ByteArray, hex::Hex};
 use tower::{Service, ServiceExt};
 
+use super::gates::GossipGates;
 use crate::{
     DhtConfig,
     DhtRequester,
@@ -53,6 +59,20 @@ use crate::{
 
 const LOG_TARGET: &str = "comms::dht::dht_handler";
 
+/// A poisoned lock means another task panicked while counting. The counts are only rate limits, so they are used as
+/// they are: refusing every new peer from then on would be worse.
+fn lock_gates(gates: &Mutex<GossipGates>) -> MutexGuard<'_, GossipGates> {
+    gates.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn drop_over_budget(source: &NodeId) {
+    debug!(
+        target: LOG_TARGET,
+        "Peer '{}' has delivered its share of new peers. Dropping the message.",
+        source.short_str()
+    );
+}
+
 pub struct ProcessDhtMessage<S> {
     next_service: S,
     peer_manager: Arc<PeerManager>,
@@ -62,6 +82,7 @@ pub struct ProcessDhtMessage<S> {
     message: Option<DecryptedDhtMessage>,
     discovery_requester: DhtDiscoveryRequester,
     config: Arc<DhtConfig>,
+    gates: Arc<Mutex<GossipGates>>,
 }
 
 impl<S> ProcessDhtMessage<S>
@@ -86,7 +107,24 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
             discovery_requester,
             message: Some(message),
             config,
+            gates: Default::default(),
         }
+    }
+
+    /// Shares the gates between the tasks of one node. A task built without this has its own.
+    pub fn with_gates(mut self, gates: Arc<Mutex<GossipGates>>) -> Self {
+        self.gates = gates;
+        self
+    }
+
+    /// True if `source` may still have a peer this node does not know stored. Asked before the claim is verified, so
+    /// that a source over its share costs no signature check.
+    fn has_budget_for_new_peer(&self, source: &str) -> bool {
+        lock_gates(&self.gates).budget.has_headroom(source, Instant::now())
+    }
+
+    fn charge_new_peer(&self, source: &str, peer: &NodeId) -> bool {
+        lock_gates(&self.gates).budget.try_charge(source, peer, Instant::now())
     }
 
     pub async fn run(mut self) -> Result<(), PipelineError> {
@@ -158,6 +196,7 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
         } = message;
 
         // Ban the source peer. They should not have propagated a DHT discover response.
+        // Backstop: initial_validation already rejects unsigned DHT protocol messages
         let Some(authenticated_pk) = authenticated_origin else {
             warn!(
                 target: LOG_TARGET,
@@ -231,7 +270,7 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
             "Received join Message from '{authenticated_pk}' {join_msg}"
         );
 
-        let Some(new_peer) = self
+        let Some(new_peer): Option<UnvalidatedPeerInfo> = self
             .ban_on_offence(
                 &authenticated_pk,
                 join_msg.try_into().map_err(DhtInboundError::InvalidDiscoveryMessage),
@@ -242,6 +281,30 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
         };
         let validator = PeerValidator::new(&self.config);
         let maybe_existing = self.peer_manager.find_by_public_key(&authenticated_pk).await?;
+        let is_new_peer = maybe_existing.is_none();
+        // The budget is the source's address range's, because a node id costs nothing to change
+        let source = match is_new_peer {
+            true => Some(self.peer_manager.connection_source(&source_peer.node_id).await?),
+            false => None,
+        };
+        if source
+            .as_ref()
+            .is_some_and(|source| !self.has_budget_for_new_peer(source))
+        {
+            drop_over_budget(&source_peer.node_id);
+            return Ok(());
+        }
+        // The newest claim of this origin that reached this node. It may be the very claim the Join carries (from the
+        // handshake, or a peer sync that arrived first). A claim made from a `NodeIdentity` was not received from anyone
+        let stored_newest = maybe_existing.as_ref().and_then(|peer| {
+            peer.addresses
+                .iter()
+                .filter(|address| !matches!(address.source(), PeerAddressSource::FromNodeIdentity { .. }))
+                .filter_map(|address| address.source().peer_identity_claim())
+                .map(|claim| claim.signature.updated_at())
+                .max()
+        });
+        let incoming_newest = new_peer.claims.iter().map(|claim| claim.signature.updated_at()).max();
         let Some(valid_peer) = self
             .ban_on_offence(
                 &authenticated_pk,
@@ -251,6 +314,13 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
         else {
             return Ok(());
         };
+        if source
+            .as_ref()
+            .is_some_and(|source| !self.charge_new_peer(source, &valid_peer.node_id))
+        {
+            drop_over_budget(&source_peer.node_id);
+            return Ok(());
+        }
 
         let is_banned = valid_peer.is_banned();
         let valid_peer_node_id = valid_peer.node_id.clone();
@@ -282,6 +352,23 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
         // operator asks for it (`propagate_joins`).
         if !self.config.propagate_joins {
             debug!(target: LOG_TARGET, "Not propagating a Join message (propagate_joins is off)");
+            return Ok(());
+        }
+
+        let interval = self.config.join_cooldown_interval;
+        let is_due = lock_gates(&self.gates).joins.admit(
+            &authenticated_pk,
+            incoming_newest,
+            stored_newest,
+            Instant::now(),
+            interval,
+        );
+        if !is_due {
+            debug!(
+                target: LOG_TARGET,
+                "Not propagating the Join from '{authenticated_pk}': no newer claim, or one was carried on less than \
+                 {interval:.0?} ago"
+            );
             return Ok(());
         }
 
@@ -327,6 +414,7 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
             .expect("already checked that this message decrypted successfully");
 
         // Ban the source peer. They should not have propagated a DHT discover response.
+        // Backstop: initial_validation already rejects unsigned DHT protocol messages
         let Some(authenticated_origin) = message.authenticated_origin.as_ref() else {
             warn!(
                 target: LOG_TARGET,
@@ -416,6 +504,7 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
             .success()
             .expect("already checked that this message decrypted successfully");
 
+        // Backstop: initial_validation already rejects unsigned DHT protocol messages
         let Some(authenticated_pk) = message.authenticated_origin.as_ref() else {
             warn!(
                 target: LOG_TARGET,
@@ -425,7 +514,7 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
                 .ban_peer(
                     message.source_peer.public_key.clone(),
                     OffenceSeverity::Low,
-                    "Received JoinMessage that did not have an authenticated origin",
+                    "Received DiscoveryMessage that did not have an authenticated origin",
                 )
                 .await;
 
@@ -497,6 +586,19 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
 
         let peer_validator = PeerValidator::new(&self.config);
         let maybe_existing_peer = self.peer_manager.find_by_public_key(&new_peer.public_key).await?;
+        let is_new_peer = maybe_existing_peer.is_none();
+        // Over its share, a source gets neither a row nor an answer, and nobody is banned
+        let source = match is_new_peer {
+            true => Some(self.peer_manager.connection_source(&message.source_peer.node_id).await?),
+            false => None,
+        };
+        if source
+            .as_ref()
+            .is_some_and(|source| !self.has_budget_for_new_peer(source))
+        {
+            drop_over_budget(&message.source_peer.node_id);
+            return Ok(());
+        }
         let Some(peer) = self
             .ban_on_offence(
                 authenticated_pk,
@@ -508,6 +610,13 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
         else {
             return Ok(());
         };
+        if source
+            .as_ref()
+            .is_some_and(|source| !self.charge_new_peer(source, &node_id))
+        {
+            drop_over_budget(&message.source_peer.node_id);
+            return Ok(());
+        }
         self.peer_manager
             .add_or_update_peer_relayed_by(peer, &message.source_peer.node_id)
             .await?;
@@ -622,10 +731,13 @@ mod test {
     #![allow(clippy::indexing_slicing)]
     use std::time::Duration;
 
+    use chrono::DateTime;
     use tari_comms::{
+        peer_manager::peer_source_key,
         message::{MessageExt, MessageTag},
         multiaddr::Multiaddr,
-        peer_manager::{NodeIdentity, PeerFeatures},
+        net_address::MultiaddressesWithStats,
+        peer_manager::{IdentitySignature, NodeIdentity, PeerFeatures, PeerIdentityClaim},
         wrap_in_envelope_body,
     };
     use tokio::sync::mpsc;
@@ -639,6 +751,8 @@ mod test {
         test_utils::{build_peer_manager, make_node_identity, service_spy},
         version::DhtProtocolVersion,
     };
+
+    use super::super::gates::MAX_NEW_PEERS_PER_SOURCE;
 
     struct Received {
         result: Result<(), PipelineError>,
@@ -1043,5 +1157,240 @@ mod test {
         let received = process(DhtConfig::default_local_test(), message).await;
         assert!(received.bans.is_empty());
         assert_eq!(received.outbound_sends, 0);
+    }
+
+    /// Sends one message of `message_type` from a new identity through `source`, with shared gates
+    async fn deliver(
+        peer_manager: &Arc<PeerManager>,
+        gates: &Arc<Mutex<GossipGates>>,
+        source: &NodeIdentity,
+        signer: &Arc<NodeIdentity>,
+        message_type: DhtMessageType,
+    ) -> usize {
+        let message = if message_type == DhtMessageType::Join {
+            make_message(source, signer, message_type, JoinMessage::from(signer))
+        } else {
+            make_message(source, signer, message_type, discovery_from(signer))
+        };
+        let (dht_tx, _dht_rx) = mpsc::unbounded_channel();
+        let (outbound_tx, mut outbound_rx) = mpsc::unbounded_channel();
+        let (discovery_tx, _discovery_rx) = mpsc::channel(10);
+        ProcessDhtMessage::new(
+            service_spy().to_service::<PipelineError>(),
+            peer_manager.clone(),
+            OutboundMessageRequester::new(outbound_tx),
+            make_node_identity(),
+            DhtRequester::new(dht_tx),
+            DhtDiscoveryRequester::new(discovery_tx, Duration::from_secs(10)),
+            message,
+            Arc::new(discovery_enabled()),
+        )
+        .with_gates(gates.clone())
+        .run()
+        .await
+        .unwrap();
+        let mut sends = 0usize;
+        while outbound_rx.try_recv().is_ok() {
+            sends += 1;
+        }
+        sends
+    }
+
+    #[tokio::test]
+    async fn story_20_29_joins_and_discoveries_from_one_source_stop_adding_peers_at_its_budget() {
+        let peer_manager = build_peer_manager();
+        let gates = Arc::new(Mutex::new(GossipGates::default()));
+        let source = make_node_identity();
+        // Every place but one is used by other peers of this source
+        let key = peer_manager.connection_source(&source.to_peer().node_id).await.unwrap();
+        {
+            let mut gates = gates.lock().unwrap();
+            for _ in 1..MAX_NEW_PEERS_PER_SOURCE {
+                let peer = NodeId::from_public_key(make_node_identity().public_key());
+                assert!(gates.budget.try_charge(&key, &peer, Instant::now()));
+            }
+        }
+        let last = identity_with_addresses(&["/ip4/23.1.1.1/tcp/18189"]);
+        deliver(&peer_manager, &gates, &source, &last, DhtMessageType::Join).await;
+        assert!(peer_manager.find_by_public_key(last.public_key()).await.unwrap().is_some());
+
+        for message_type in [DhtMessageType::Join, DhtMessageType::Discovery] {
+            let over = identity_with_addresses(&["/ip4/23.2.1.1/tcp/18189"]);
+            let sends = deliver(&peer_manager, &gates, &source, &over, message_type).await;
+            assert!(peer_manager.find_by_public_key(over.public_key()).await.unwrap().is_none());
+            assert_eq!(sends, 0);
+        }
+        // A peer already known is still answered, and another source has its own share
+        assert_eq!(
+            deliver(&peer_manager, &gates, &source, &last, DhtMessageType::Discovery).await,
+            1
+        );
+        let other = identity_with_addresses(&["/ip4/23.3.1.1/tcp/18189"]);
+        let sends = deliver(
+            &peer_manager,
+            &gates,
+            &make_node_identity(),
+            &other,
+            DhtMessageType::Discovery,
+        )
+        .await;
+        assert_eq!(sends, 1);
+    }
+
+    #[tokio::test]
+    async fn story_20_29_a_replayed_join_is_not_carried_on_again() {
+        let peer_manager = build_peer_manager();
+        let gates = Arc::new(Mutex::new(GossipGates::default()));
+        let (relay, signer) = (
+            make_node_identity(),
+            identity_with_addresses(&["/ip4/23.1.1.1/tcp/18189"]),
+        );
+        let run = |join: DecryptedDhtMessage| {
+            let (dht_tx, _dht_rx) = mpsc::unbounded_channel();
+            let (outbound_tx, mut outbound_rx) = mpsc::unbounded_channel();
+            let (discovery_tx, _discovery_rx) = mpsc::channel(10);
+            let task = ProcessDhtMessage::new(
+                service_spy().to_service::<PipelineError>(),
+                peer_manager.clone(),
+                OutboundMessageRequester::new(outbound_tx),
+                make_node_identity(),
+                DhtRequester::new(dht_tx),
+                DhtDiscoveryRequester::new(discovery_tx, Duration::from_secs(10)),
+                join,
+                Arc::new(joins_propagated()),
+            )
+            .with_gates(gates.clone());
+            async move {
+                task.run().await.unwrap();
+                let mut sends = 0usize;
+                while outbound_rx.try_recv().is_ok() {
+                    sends += 1;
+                }
+                sends
+            }
+        };
+        let join = make_message(&relay, &signer, DhtMessageType::Join, JoinMessage::from(&signer));
+        assert_eq!(run(join.clone()).await, 1);
+        assert_eq!(run(join).await, 0);
+    }
+
+    #[tokio::test]
+    async fn story_20_29_fifty_one_new_joins_from_one_source_store_fifty_rows() {
+        let peer_manager = build_peer_manager();
+        let gates = Arc::new(Mutex::new(GossipGates::default()));
+        let source = make_node_identity();
+        for n in 0..51 {
+            let signer = identity_with_addresses(&[&format!("/ip4/23.{n}.1.1/tcp/18189")]);
+            deliver(&peer_manager, &gates, &source, &signer, DhtMessageType::Join).await;
+        }
+        assert_eq!(peer_manager.count().await, 50);
+    }
+
+    #[tokio::test]
+    async fn story_20_29_a_poisoned_gates_lock_does_not_refuse_new_peers() {
+        let peer_manager = build_peer_manager();
+        let gates = Arc::new(Mutex::new(GossipGates::default()));
+        let poisoner = gates.clone();
+        std::thread::spawn(move || {
+            let _guard = poisoner.lock().unwrap();
+            panic!("poisoning the gates lock");
+        })
+        .join()
+        .unwrap_err();
+        assert!(gates.is_poisoned());
+        let signer = identity_with_addresses(&["/ip4/23.1.1.1/tcp/18189"]);
+        deliver(
+            &peer_manager,
+            &gates,
+            &make_node_identity(),
+            &signer,
+            DhtMessageType::Join,
+        )
+        .await;
+        assert_eq!(peer_manager.count().await, 1);
+    }
+
+    #[tokio::test]
+    async fn story_27_2_two_identities_in_one_address_range_share_one_budget_of_new_peers() {
+        let peer_manager = build_peer_manager();
+        let gates = Arc::new(Mutex::new(GossipGates::default()));
+        // Three neighbours: the first two connected from one /16, the third from another
+        let mut sources = Vec::new();
+        for address in [
+            "/ip4/45.1.1.1/tcp/18189",
+            "/ip4/45.1.2.2/tcp/18189",
+            "/ip4/45.2.1.1/tcp/18189",
+        ] {
+            let source = make_node_identity();
+            let key = peer_source_key(&address.parse().unwrap(), source.node_id());
+            peer_manager
+                .add_or_update_connected_peer(source.to_peer(), key)
+                .await
+                .unwrap();
+            sources.push(source);
+        }
+        let known = peer_manager.count().await;
+        for n in 0..51 {
+            let source = &sources[n % 2];
+            let signer = identity_with_addresses(&[&format!("/ip4/23.{n}.1.1/tcp/18189")]);
+            deliver(&peer_manager, &gates, source, &signer, DhtMessageType::Join).await;
+        }
+        assert_eq!(peer_manager.count().await, known + MAX_NEW_PEERS_PER_SOURCE);
+        let signer = identity_with_addresses(&["/ip4/23.200.1.1/tcp/18189"]);
+        deliver(&peer_manager, &gates, &sources[2], &signer, DhtMessageType::Join).await;
+        assert_eq!(peer_manager.count().await, known + MAX_NEW_PEERS_PER_SOURCE + 1);
+    }
+
+    #[tokio::test]
+    async fn story_27_2_the_join_of_a_peer_known_through_its_handshake_is_carried_on_once() {
+        let peer_manager = build_peer_manager();
+        let gates = Arc::new(Mutex::new(GossipGates::default()));
+        let signer = identity_with_addresses(&["/ip4/23.1.1.1/tcp/18189"]);
+        // What the handshake stores: the claim the Join also carries, in the whole seconds of the wire
+        let mut peer = signer.to_peer();
+        let signature = signer.identity_signature_read().clone().unwrap();
+        let claim = PeerIdentityClaim {
+            addresses: signer.public_addresses(),
+            features: signer.features(),
+            signature: IdentitySignature::new(
+                signature.version(),
+                signature.signature().clone(),
+                DateTime::from_timestamp(signature.updated_at().timestamp(), 0).unwrap(),
+            ),
+        };
+        peer.addresses = MultiaddressesWithStats::from_addresses_with_source(
+            signer.public_addresses(),
+            &PeerAddressSource::FromPeerConnection {
+                peer_identity_claim: claim,
+            },
+        );
+        peer_manager.add_or_update_peer(peer).await.unwrap();
+        let relay = make_node_identity();
+        let run = || {
+            let (dht_tx, _dht_rx) = mpsc::unbounded_channel();
+            let (outbound_tx, mut outbound_rx) = mpsc::unbounded_channel();
+            let (discovery_tx, _discovery_rx) = mpsc::channel(10);
+            let task = ProcessDhtMessage::new(
+                service_spy().to_service::<PipelineError>(),
+                peer_manager.clone(),
+                OutboundMessageRequester::new(outbound_tx),
+                make_node_identity(),
+                DhtRequester::new(dht_tx),
+                DhtDiscoveryRequester::new(discovery_tx, Duration::from_secs(10)),
+                make_message(&relay, &signer, DhtMessageType::Join, JoinMessage::from(&signer)),
+                Arc::new(joins_propagated()),
+            )
+            .with_gates(gates.clone());
+            async move {
+                task.run().await.unwrap();
+                let mut sends = 0usize;
+                while outbound_rx.try_recv().is_ok() {
+                    sends += 1;
+                }
+                sends
+            }
+        };
+        assert_eq!(run().await, 1);
+        assert_eq!(run().await, 0);
     }
 }

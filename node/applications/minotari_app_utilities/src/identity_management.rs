@@ -40,7 +40,7 @@ use tari_comms::{
     tor::TorIdentity,
 };
 use tari_p2p::TransportType;
-use tari_utilities::hex::Hex;
+use tari_utilities::{Hidden, hex::Hex};
 
 pub const LOG_TARGET: &str = "minotari_application";
 
@@ -69,13 +69,11 @@ pub fn setup_node_identity<P: AsRef<Path>>(
             id.set_peer_features(peer_features);
             // Filter addresses based on transport type
             let filtered_addresses = filter_addresses_for_transport(public_addresses, transport_type);
-            for public_address in filtered_addresses {
-                id.add_public_address(public_address.clone());
-                debug!(
-                    target: LOG_TARGET,
-                    "Added address: {}",
-                    public_address
-                );
+            // What the operator configured replaces what the file holds: an address that was once configured would
+            // otherwise be advertised for ever (upstream Tari #8414). With none configured, the file's stand.
+            if !filtered_addresses.is_empty() {
+                debug!(target: LOG_TARGET, "Public addresses as configured: {filtered_addresses:?}");
+                id.set_public_addresses(filtered_addresses);
             }
             Ok(Arc::new(id))
         },
@@ -153,9 +151,36 @@ fn load_node_identity<P: AsRef<Path>>(path: P, transport_type: TransportType) ->
     check_identity_file(&path)?;
 
     let id_str = read_identity_file(path.as_ref())?;
-    let id = json5::from_str::<NodeIdentity>(&id_str)?;
+    let id = json5::from_str::<NodeIdentity>(id_str.reveal())?;
+
+    // The file holds the public key and the node id next to the secret key, and nothing that reads it checks that
+    // they belong together. A file where they do not is refused like any other file that will not load: it is left
+    // untouched, so that no key is lost.
+    let derived = NodeIdentity::new(id.secret_key().clone(), vec![], id.features());
+    if id.public_key() != derived.public_key() {
+        return Err(IdentityError::PublicKeyMismatch);
+    }
+    if id.node_id() != derived.node_id() {
+        return Err(IdentityError::NodeIdMismatch);
+    }
+
     let addresses_before = id.public_addresses();
-    let was_signed = id.is_signed();
+    let signature_is_valid = id.identity_signature_read().as_ref().is_some_and(|signature| {
+        signature
+            .verify(id.public_key(), id.features(), &id.public_addresses())
+            .is_ok()
+    });
+    if !signature_is_valid {
+        if id.is_signed() {
+            warn!(
+                target: LOG_TARGET,
+                "Node identity file '{}' has an invalid signature; it is signed again with the same secret key",
+                path.as_ref().display()
+            );
+        }
+        // Peers reject an identity with a bad signature, so the file is signed again (the key does not change)
+        id.sign();
+    }
 
     let id = if transport_type == TransportType::Tcp {
         let current_addresses = id.public_addresses();
@@ -181,20 +206,16 @@ fn load_node_identity<P: AsRef<Path>>(path: P, transport_type: TransportType) ->
         id
     };
 
-    // Check whether the previous version has a signature and sign if necessary
-    if !id.is_signed() {
-        id.sign();
-    }
     debug!(
         target: LOG_TARGET,
         "Node ID loaded with public key {} and Node id {}",
         id.public_key().to_hex(),
         id.node_id().to_hex()
     );
-    // Story 12.25: a load rewrites the file only when the load CHANGED something (the signature migration, or the TCP
+    // Story 12.25: a load rewrites the file only when the load CHANGED something (a new signature, or the TCP
     // filter dropped an address). Re-saving on every load turned every start into a write, and a write that could be
     // interrupted.
-    if !was_signed || id.public_addresses() != addresses_before {
+    if !signature_is_valid || id.public_addresses() != addresses_before {
         save_as_json(&path, &id)?;
     }
     Ok(id)
@@ -269,7 +290,7 @@ pub fn load_from_json<P: AsRef<Path>, T: DeserializeOwned>(path: P) -> Result<Op
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(e.into()),
     };
-    let object = json5::from_str(&contents)?;
+    let object = json5::from_str(contents.reveal())?;
     Ok(Some(object))
 }
 
@@ -315,16 +336,19 @@ fn write_json<T: Serialize>(path: &Path, object: &T, overwrite: bool) -> Result<
         Err(e) if e.kind() == io::ErrorKind::NotFound => {},
         Err(e) => return Err(e.into()),
     }
-    let json = json5::to_string(object)?;
+    // The text holds the secret key: both buffers are wiped when dropped
+    let json = Hidden::hide(json5::to_string(object)?);
     if let Some(p) = path.parent() &&
         !p.as_os_str().is_empty() &&
         !p.exists()
     {
         fs::create_dir_all(p)?;
     }
-    let json_with_comment =
-        format!("// This file is generated by the Minotari base node. Any changes will be overwritten.\n{json}");
-    write_identity_file(path, json_with_comment.as_bytes(), overwrite)?;
+    let json_with_comment = Hidden::hide(format!(
+        "// This file is generated by the Minotari base node. Any changes will be overwritten.\n{}",
+        json.reveal()
+    ));
+    write_identity_file(path, json_with_comment.reveal().as_bytes(), overwrite)?;
     Ok(())
 }
 
@@ -479,7 +503,7 @@ fn write_identity_file(path: &Path, contents: &[u8], overwrite: bool) -> io::Res
 
 /// Reads the identity file without following a symlink at the final component (closes the gap between
 /// `check_identity_file` and the open).
-fn read_identity_file(path: &Path) -> io::Result<String> {
+fn read_identity_file(path: &Path) -> io::Result<Hidden<String>> {
     #[cfg(target_family = "unix")]
     {
         use std::{io::Read, os::unix::fs::OpenOptionsExt};
@@ -489,11 +513,11 @@ fn read_identity_file(path: &Path) -> io::Result<String> {
             .open(path)?;
         let mut s = String::new();
         file.read_to_string(&mut s)?;
-        Ok(s)
+        Ok(Hidden::hide(s))
     }
     #[cfg(not(target_family = "unix"))]
     {
-        fs::read_to_string(path)
+        fs::read_to_string(path).map(Hidden::hide)
     }
 }
 
@@ -559,6 +583,10 @@ pub enum IdentityError {
     Symlink,
     #[error("Malformed identity file at line {line}, column {column}")]
     Malformed { line: usize, column: usize },
+    #[error("The public key in the identity file does not match its secret key")]
+    PublicKeyMismatch,
+    #[error("The node id in the identity file does not match its secret key")]
+    NodeIdMismatch,
     #[error(transparent)]
     Io(#[from] io::Error),
 }
@@ -625,6 +653,50 @@ mod test {
             .collect();
         v.sort();
         v
+    }
+
+    #[test]
+    fn story_27_2_configured_public_addresses_replace_those_in_the_identity_file() {
+        let path = temp_path("story_27_2_addresses");
+        write_0600(&path, GOLDEN);
+        let in_file = setup(&path, false).unwrap().public_addresses();
+        let configured: Multiaddr = "/ip4/10.9.9.9/tcp/18189".parse().unwrap();
+        assert!(!in_file.contains(&configured));
+
+        let id = setup_node_identity(
+            &path,
+            vec![configured.clone()],
+            false,
+            PeerFeatures::COMMUNICATION_NODE,
+            TransportType::Tcp,
+        )
+        .unwrap();
+
+        assert_eq!(id.public_addresses(), vec![configured]);
+        let signature = id.identity_signature_read().clone().unwrap();
+        assert!(
+            signature
+                .verify(id.public_key(), id.features(), &id.public_addresses())
+                .is_ok()
+        );
+        // An empty list changes nothing
+        assert_eq!(setup(&path, false).unwrap().public_addresses(), in_file);
+    }
+
+    #[test]
+    fn story_27_2_an_address_configured_twice_does_not_keep_an_old_one() {
+        let path = temp_path("story_27_2_repeated_address");
+        write_0600(&path, GOLDEN);
+        let (first, second): (Multiaddr, Multiaddr) = (
+            "/ip4/10.9.9.9/tcp/18189".parse().unwrap(),
+            "/ip4/10.8.8.8/tcp/18189".parse().unwrap(),
+        );
+        let id = setup(&path, false).unwrap();
+        id.set_public_addresses(vec![first.clone(), second]);
+
+        id.set_public_addresses(vec![first.clone(), first.clone()]);
+
+        assert_eq!(id.public_addresses(), vec![first]);
     }
 
     #[test]
@@ -713,6 +785,40 @@ mod test {
                 assert_eq!(files_in(path.parent().unwrap()), vec!["identity.json"], "no backup, no temp");
             }
         }
+    }
+
+    #[test]
+    fn story_20_29_a_public_key_or_node_id_that_is_not_the_secret_keys_refuses_start() {
+        let other = NodeIdentity::random(&mut rand::rng(), Multiaddr::empty(), PeerFeatures::COMMUNICATION_NODE);
+        for (stored, replacement) in [
+            (GOLDEN_PK, other.public_key().to_hex()),
+            (GOLDEN_NODE_ID, other.node_id().to_hex()),
+        ] {
+            let path = temp_path("story_20_29_mismatch");
+            let tampered = GOLDEN.replace(stored, &replacement);
+            write_0600(&path, &tampered);
+
+            let err = setup(&path, true).unwrap_err();
+
+            assert!(matches!(err.exit_code, ExitCode::ConfigError));
+            assert_eq!(fs::read_to_string(&path).unwrap(), tampered, "file must be untouched");
+        }
+    }
+
+    #[test]
+    fn story_20_29_a_stored_signature_that_does_not_verify_is_replaced() {
+        let path = temp_path("story_20_29_signature");
+        // The signature in the file was made for another address
+        write_0600(&path, &GOLDEN.replace("10.1.2.3", "10.1.2.4"));
+
+        let id = setup(&path, false).unwrap();
+
+        assert_eq!(id.public_key().to_hex(), GOLDEN_PK);
+        let signature = id.identity_signature_read().clone().unwrap();
+        signature
+            .verify(id.public_key(), id.features(), &id.public_addresses())
+            .unwrap();
+        assert!(!fs::read_to_string(&path).unwrap().contains("ac9a6b0b473ef1db"));
     }
 
     #[test]
@@ -863,7 +969,7 @@ mod test {
         let link = dir.join("identity.json");
         symlink(&real, &link).unwrap();
         assert!(read_identity_file(&link).is_err());
-        assert_eq!(read_identity_file(&real).unwrap(), GOLDEN);
+        assert_eq!(read_identity_file(&real).unwrap().reveal(), GOLDEN);
     }
 
     // ---- symlinks ----

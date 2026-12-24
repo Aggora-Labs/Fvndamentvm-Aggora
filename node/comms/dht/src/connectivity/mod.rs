@@ -79,6 +79,8 @@ use tokio::{
 
 use crate::{DhtActorError, DhtConfig, DhtRequester, connectivity::metrics::MetricsError, event::DhtEvent};
 
+/// How often the flood counts are checked, at most. More often if the flood-ban timespan is shorter.
+const FLOOD_CHECK_INTERVAL: Duration = Duration::from_secs(10);
 const LOG_TARGET: &str = "comms::dht::connectivity";
 
 /// How long a peer may sit in the pool with an in-flight dial before we give up on it and free the
@@ -307,6 +309,11 @@ impl DhtConnectivity {
 
         let mut ticker = time::interval(self.config.connectivity.update_interval);
         ticker.set_missed_tick_behavior(MissedTickBehavior::Skip);
+        // A flood is counted over `flood_ban_timespan`, which is shorter than the pool's tick: checked only on that, a
+        // burst followed by silence would be gone from the window before anyone looked (upstream Tari #8322)
+        let flood_check_interval = FLOOD_CHECK_INTERVAL.min(self.config.flood_ban_timespan);
+        let mut flood_ticker = time::interval(flood_check_interval);
+        flood_ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
         let mut connectivity_events_closed = false;
         loop {
             tokio::select! {
@@ -345,12 +352,15 @@ impl DhtConnectivity {
                     }
                },
 
+               _ = flood_ticker.tick() => {
+                    if let Err(err) = self.check_and_ban_flooding_peers().await {
+                        error!(target: LOG_TARGET, "Error checking for peer flooding: {err:?}");
+                    }
+               },
+
                _ = ticker.tick() => {
                     if let Err(err) = self.redial_pinned(true).await {
                         error!(target: LOG_TARGET, "Error redialling the pinned peers: {err:?}");
-                    }
-                    if let Err(err) = self.check_and_ban_flooding_peers().await {
-                        error!(target: LOG_TARGET, "Error checking for peer flooding: {err:?}");
                     }
                     if let Err(err) = self.refresh_random_pool_if_required().await {
                         error!(target: LOG_TARGET, "Error refreshing random peer pool: {err:?}");
@@ -513,6 +523,8 @@ impl DhtConnectivity {
             .await?;
 
         for (peer, mps) in nodes {
+            // Counted afresh from here, or the same messages would ban it again on every check
+            self.metrics_collector.clear_metrics(peer.clone()).await?;
             warn!(
                 target: LOG_TARGET,
                 "Banning peer `{peer}` because of flooding. Message rate: {mps:.2}m/s"
@@ -536,6 +548,7 @@ impl DhtConnectivity {
             .flood_ban_max_msg_count
             .saturating_mul(self.config.num_neighbouring_nodes.saturating_add(self.config.num_random_nodes).max(1));
         for peer in self.metrics_collector.get_relayed_exceeding(relayed_limit).await? {
+            self.metrics_collector.clear_metrics(peer.clone()).await?;
             warn!(
                 target: LOG_TARGET,
                 "Banning peer `{peer}` because it passed on more than {relayed_limit} messages signed by others in {:#?}",
@@ -1417,10 +1430,10 @@ impl DhtConnectivity {
                 self.connection_handles.retain(|c| *c.peer_node_id() != node_id);
                 self.pending_dials.remove(&node_id);
                 self.record_dial_failure(&node_id);
-                if self.metrics_collector.clear_metrics(node_id.clone()).await.is_err() {
+                if self.metrics_collector.peer_disconnected(node_id.clone()).await.is_err() {
                     debug!(
                         target: LOG_TARGET,
-                        "Failed to clear metrics for peer `{node_id}`. Metric collector is shut down."
+                        "Failed to record the disconnect of peer `{node_id}`. Metric collector is shut down."
                     );
                 };
                 if !self.is_pool_peer(&node_id) {
@@ -1440,10 +1453,10 @@ impl DhtConnectivity {
                 self.pinned_dialled.remove(&node_id);
                 self.connection_handles.retain(|c| *c.peer_node_id() != node_id);
                 self.pending_dials.remove(&node_id);
-                if self.metrics_collector.clear_metrics(node_id.clone()).await.is_err() {
+                if self.metrics_collector.peer_disconnected(node_id.clone()).await.is_err() {
                     debug!(
                         target: LOG_TARGET,
-                        "Failed to clear metrics for peer `{node_id}`. Metric collector is shut down."
+                        "Failed to record the disconnect of peer `{node_id}`. Metric collector is shut down."
                     );
                 };
                 if !self.is_pool_peer(&node_id) {
