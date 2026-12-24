@@ -434,13 +434,17 @@ mod seed_reached_late {
 
     impl Node {
         async fn knows(&self, peer: &Peer) -> bool {
-            self.peer_manager.find_by_node_id(&peer.node_id).await.unwrap().is_some()
+            self.peer_manager
+                .find_by_node_id(&peer.node_id)
+                .await
+                .unwrap()
+                .is_some()
         }
     }
 
     /// `start` as `me`. With `other` there is a second seed, whose dial never ends if the flag is set: the node is
-    /// then returned while SeedStrap still waits. With `answer` the first seed is up from the start and gives those rows.
-    /// With a `table` of rows the node starts with those, and enough of them make it skip SeedStrap.
+    /// then returned while SeedStrap still waits. With `answer` the first seed is up from the start and gives those
+    /// rows. With a `table` of rows the node starts with those, and enough of them make it skip SeedStrap.
     async fn start_with(
         me: Arc<NodeIdentity>,
         other: Option<(Arc<NodeIdentity>, bool)>,

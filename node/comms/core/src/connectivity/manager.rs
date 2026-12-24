@@ -660,9 +660,12 @@ impl ConnectivityManagerActor {
         }
         self.maybe_collect_peer_garbage();
         if let Some(threshold) = self.config.maintain_n_closest_connections_only &&
-            time::timeout_at(closing_deadline, self.maintain_n_closest_peer_connections_only(threshold, task_id))
-                .await
-                .is_err()
+            time::timeout_at(
+                closing_deadline,
+                self.maintain_n_closest_peer_connections_only(threshold, task_id),
+            )
+            .await
+            .is_err()
         {
             debug!(target: LOG_TARGET, "({task_id}) Minimising connections ran out of time");
         }
@@ -923,8 +926,8 @@ impl ConnectivityManagerActor {
     /// do not touch the schedule. After a dial a seed waits 1, 2, 4, ... pool refreshes (at most
     /// [`SEED_REDIAL_MAX_GAP`]) plus a random part of up to half as much again, so that nodes started together drift
     /// apart. Until a seed is reached at most one is dialled per refresh, the least tried first, in random order among
-    /// equals. The schedule of a seed starts again only when a refresh finds that this node's own connection to it has lasted
-    /// `seed_redial_reset_age`.
+    /// equals. The schedule of a seed starts again only when a refresh finds that this node's own connection to it has
+    /// lasted `seed_redial_reset_age`.
     /// The reach is forgotten when the node has no outbound connection left.
     async fn redial_seeds(&mut self, num_outbound_nodes: usize, task_id: u64) {
         if !self.config.proactive_dialing_enabled {
@@ -2894,8 +2897,8 @@ mod story_27_3_tests {
         assert_eq!(dialled, vec![seed]);
     }
 
-    /// Promise: connections that are slow to close do not keep the refresh from dialling other peers, whether the reaper
-    /// or the minimiser is the one closing them
+    /// Promise: connections that are slow to close do not keep the refresh from dialling other peers, whether the
+    /// reaper or the minimiser is the one closing them
     #[tokio::test(start_paused = true)]
     async fn story_27_3_peers_that_are_slow_to_close_leave_time_for_the_proactive_dialer() {
         for reaping in [true, false] {

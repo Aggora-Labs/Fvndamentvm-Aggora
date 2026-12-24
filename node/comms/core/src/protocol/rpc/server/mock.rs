@@ -283,7 +283,12 @@ where
     }
 
     /// The connection `peer` dialled to `our_peer`, as `our_peer` holds it. This server answers at the far end.
-    pub async fn create_inbound_connection(&self, peer: Peer, our_peer: Peer, protocol_id: ProtocolId) -> PeerConnection {
+    pub async fn create_inbound_connection(
+        &self,
+        peer: Peer,
+        our_peer: Peer,
+        protocol_id: ProtocolId,
+    ) -> PeerConnection {
         let caller = our_peer.node_id.clone();
         let (our_conn, _, _, far_end) = create_peer_connection_mock_pair(our_peer, peer).await;
 
