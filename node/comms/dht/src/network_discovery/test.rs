@@ -421,6 +421,8 @@ mod seed_reached_late {
         connectivity: ConnectivityManagerMockState,
         peer_manager: Arc<PeerManager>,
         seed: Arc<NodeIdentity>,
+        /// An event can be published only while somebody listens
+        _events: broadcast::Receiver<ConnectivityEvent>,
         _shutdown: Shutdown,
     }
 
@@ -442,6 +444,7 @@ mod seed_reached_late {
         config.network_discovery.enabled = true;
         let shutdown = Shutdown::new();
         let (event_tx, _) = broadcast::channel(8);
+        let events = connectivity.get_event_subscription();
         DhtNetworkDiscovery::new(
             Arc::new(config),
             make_node_identity(),
@@ -458,6 +461,7 @@ mod seed_reached_late {
             connectivity: state,
             peer_manager,
             seed,
+            _events: events,
             _shutdown: shutdown,
         }
     }
