@@ -10,6 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import agc_attack as AT  # noqa: E402
+import attack_keeper as AK  # noqa: E402
 import hold_network as HN  # noqa: E402
 import restart_poison_legs as RP  # noqa: E402
 
@@ -205,9 +206,47 @@ class History(unittest.TestCase):
         src = (RP.HERE / "restart_poison_legs.py").read_text(); body = src[src.index("def kill_and_restart("):]
         self.assertLess(body.index("HN.wait_for_a_proven_peer("), body.index('"KILL"')); self.assertLess(body.index("HN.wait_for_a_proven_peer("), body.index('"-KILL"'))
 
+    def test_the_attack_is_up_at_the_kill_or_the_leg_did_not_run(self):
+        src = (RP.HERE / "restart_poison_legs.py").read_text(); body = src[src.index("def kill_and_restart("):]
+        gone = body.index("could not be started again")
+        for before, after in (("keeper.keep()", gone), ("could not be started again", body.index('"KILL"')), ("could not be started again", body.index('"-KILL"')),
+                              ('box["attack_share"] < CFG["attack_share"]', body.index('box["restarted"] = True'))):
+            self.assertLess(body.index(before), after, before)
+
     def test_no_history_is_waited_for_unless_a_leg_asks(self):
         self.addCleanup(os.environ.pop, HN.HISTORY_ENV, None)
         self.assertEqual(HN.history_wanted_s(), 0); os.environ[HN.HISTORY_ENV] = "1200"; self.assertEqual(HN.history_wanted_s(), 1200)
+
+
+class AttackKeeper(unittest.TestCase):
+    DOCKER = ("docker", "run", "--rm", "--name", "agc-addr-hostile0", "img", "/agc/bin/agc_hostile_peer")
+    TOOL = ("/x/release/examples/agc_hostile_peer", "--target-pubkey", "ab", "tip-flood")
+
+    def test_what_is_an_attack(self):
+        self.assertTrue(AK.is_attack(list(self.DOCKER), True)); self.assertTrue(AK.is_attack(list(self.TOOL), False))
+        for argv, addr in (([], True), ([], False), (["docker", "run", "--name"], True), (["docker", "run", "--name", "agc-addr-honest", "img"], True), (["docker", "inspect", "--name", "x-hostile"], True),
+                           (list(self.TOOL), True), (list(self.DOCKER), False), (["python3", "hostile_serve.py", "agc_hostile_peer"], False)):
+            self.assertFalse(AK.is_attack(argv, addr), argv)
+
+    def test_the_command_lines_are_read_from_proc(self):
+        with tempfile.TemporaryDirectory() as d:
+            for pid, argv in (("7", self.TOOL), ("8", ("bash",)), ("self", self.TOOL)):
+                (Path(d) / pid).mkdir(); (Path(d) / pid / "cmdline").write_bytes(b"".join(a.encode() + b"\0" for a in argv))
+            (Path(d) / "9").mkdir()      # ended while we looked: no cmdline
+            self.assertEqual(AK.running(False, Path(d)), [self.TOOL])
+
+    def test_what_is_gone_is_started_again_and_what_is_there_is_not(self):
+        a, b, now, started = ("a",), ("b",), [], []
+        k = AK.Keeper(True, now=lambda _: list(now), start=lambda argv: started.append(argv))
+        self.assertFalse(k.up()); self.assertFalse(k.keep()); self.assertEqual(started, [])      # nothing was ever seen: nothing to start
+        now[:] = [a, b]; self.assertTrue(k.up()); self.assertTrue(k.keep()); self.assertEqual(started, [])
+        now[:] = [b]; self.assertTrue(k.keep()); self.assertEqual(started, [["a"]])
+        now[:] = []; self.assertFalse(k.keep()); self.assertEqual(started, [["a"], ["a"], ["b"]])
+        self.assertEqual((k.started_again, k.share_up()), (3, 0.5))
+
+    def test_a_real_process_is_started_and_ended(self):
+        k = AK.Keeper(False, now=lambda _: []); k.commands = [("sleep", "60")]
+        k.keep(); self.assertIsNone(k.ours[0].poll()); k.stop(); self.assertIsNotNone(k.ours[0].poll())
 
 
 class EclipseRecord(unittest.TestCase):

@@ -15,7 +15,8 @@ THE LEGS (each: a name, the processes, the ports, the steps, the pass condition 
  (1) restart-<leg>, one for EVERY leg of Stories 20.22a and 20.22b (the 15 of `agc_attack.ATTACK_MATRIX_TIER`). The leg runs as its own tool runs it; once a
      hostile process is up, and at least `restart_after_s` (75: the standing file is written every 60 s, so a SIGKILL earlier would lose what the node had not yet
      saved, which is the file's own stated cost and not the question) later, and once it has saved a proven peer, the VICTIM is killed with SIGKILL and started again on its OWN data directory
-     while the attack goes on. PASS (every clause read from the node's own log and the network, never from this script's belief):
+     while the attack goes on: an attack that ended by itself is started again with the same words before the kill, and kept up while the restarted node is
+     watched, for at least `watch_s` (60; `attack_keeper.py`). One that cannot be kept up makes the leg `not_run`. PASS (every clause read from the node's own log and the network, never from this script's belief):
        A. anchors: the restarted node's log says `N anchor peer(s) read from ...` with N >= 1 (Story 20.15a), and within `reconnect_s` (240) it holds a connection
           to the honest peer it held before the kill. A node saves an anchor only after it has held the connection for 10 minutes, and a proven peer only after
           a sync from it, so on the address network the setup gives the victim both BEFORE the attack (`history_s`, `hold_network.py`); a victim that saved
@@ -75,7 +76,8 @@ sys.path.insert(0, str(HERE))
 RESULTS = REPO / "testnet" / "results" / "story-20-23"
 # This driver's own numbers (a dict, as in the other tools: a module-level integer would read as a node constant to test_liveness.Guard).
 CFG = {"restart_after_s": 75, "reconnect_s": 240, "settle_s": 240, "honest_up_after_s": 120, "prime_s": 150, "to_honest_s": 300, "tell_operator_s": 60,
-       "far_behind_blocks": 1500, "archives": 8, "poll_s": 3, "min_free_mb": 6000, "save_interval_s": 60, "attack_wait_s": 3000, "hold_margin_s": 60, "history_s": 1200, "proven_wait_s": 600}
+       "far_behind_blocks": 1500, "archives": 8, "poll_s": 3, "min_free_mb": 6000, "save_interval_s": 60, "attack_wait_s": 3000, "hold_margin_s": 60, "history_s": 1200, "proven_wait_s": 600,
+       "attack_settle_s": 10, "watch_s": 60, "attack_share": 0.5}
 
 # Ports and memory by family. Legs of one family share the network and run one after the other; two families may run at once only if their ports are disjoint.
 FAMILIES = {
@@ -110,7 +112,7 @@ def restart_leg(row: dict) -> dict:
                       *([f"before the attack the victim syncs a few blocks from its honest peer and keeps the connection until it has saved it (at most {CFG['history_s']} s)"]
                         if family == "addr" else []),
                       f"once a hostile process is up, wait restart_after_s={CFG['restart_after_s']} s and until the victim has saved a proven peer (at most {CFG['proven_wait_s']} s, else `not_run`), read the pre-kill log, SIGKILL the victim",
-                      "start the victim again on its own data directory, the attack still running",
+                      f"start the victim again on its own data directory, the attack running (one that ended is started again) and kept up for at least watch_s={CFG['watch_s']} s",
                       "read the restarted node's own log and the network: clauses A, S and G"],
             "pass_condition": ("A: `anchor peer(s) read` with N>=1 (address network only: a loopback link never lives the 10 minutes an anchor takes) and a connection to the honest peer within reconnect_s; S: `standing restored` with proven>=1, never REFUSED, "
                                "and banned+boxed>=1 if a ban or box of AGC's own was saved before the kill and is still in force at the restart; G: the victim's tip is the honest tip within settle_s of the attack ending"),
@@ -365,6 +367,7 @@ def judge_restart(box: dict) -> tuple[str, list[str]]:
 
 def run_restart_leg(leg: dict) -> dict:
     import addr_net as AN
+    import attack_keeper as AK
     import attack_matrix as AM
     import hold_network as HN
     import hostile_serve as HS
@@ -386,10 +389,7 @@ def run_restart_leg(leg: dict) -> dict:
     if is_addr:
         os.environ[HN.HISTORY_ENV] = str(CFG["history_s"])
 
-    def attack_up() -> bool:
-        if is_addr:
-            return any("hostile" in n for n in AN.our_container_names())
-        return subprocess.run(["pgrep", "-f", "agc_hostile_peer"], capture_output=True).returncode == 0
+    keeper = AK.Keeper(is_addr)
 
     def victim_log_dir() -> Path | None:
         if is_addr:
@@ -402,19 +402,29 @@ def run_restart_leg(leg: dict) -> dict:
     def kill_and_restart() -> None:
         try:
             end = time.monotonic() + CFG["attack_wait_s"]
-            while not attack_up():
+            while not keeper.up():
                 if stop.is_set() or time.monotonic() > end:
                     box["error"] = "no hostile process appeared: nothing to restart under"
                     return
                 time.sleep(CFG["poll_s"])
             hold.write_text(str(hold_s))
-            time.sleep(CFG["restart_after_s"])
+            until = time.monotonic() + CFG["restart_after_s"]
+            while time.monotonic() < until:
+                keeper.up()                    # every hostile process of a fleet is seen, however late it starts
+                time.sleep(CFG["poll_s"])
             # Some attacks let the honest peer in only after minutes. A victim that has saved no proven peer has nothing to restore, and says nothing then
             box["proven_saved_before_the_kill"] = HN.wait_for_a_proven_peer(victim_data_dir(), CFG["proven_wait_s"], CFG["poll_s"])
             if not box["proven_saved_before_the_kill"]:
                 box["error"] = f"the victim saved no proven peer within {CFG['proven_wait_s']} s of the attack: there is no standing to restart with"
                 return
-            box["attack_running_at_the_kill"] = attack_up()
+            box["attack_had_ended"] = not keeper.up()
+            keeper.keep()
+            if keeper.started_again:
+                time.sleep(CFG["attack_settle_s"])
+            if not keeper.up():
+                box["error"] = "the attack had ended and could not be started again: a restart after an attack is not a restart under one"
+                return
+            keeper.looks = keeper.looks_up = 0           # from here on: the restarted node's time
             box["pre_text"], marks = snapshot_logs(victim_log_dir())
             if is_addr:
                 victim = AN.read_record()["node"][-1]
@@ -430,6 +440,7 @@ def run_restart_leg(leg: dict) -> dict:
             # judge inputs are read HERE, inside the attack window: the tool tears the network down when it returns
             end = box["killed_at"] + CFG["reconnect_s"]
             while True:      # until every clause holds, or the time is up: what is judged is the last reading
+                keeper.keep()
                 time.sleep(CFG["poll_s"])
                 box["post_text"] = logs_since(victim_log_dir(), marks)
                 if is_addr:
@@ -439,12 +450,17 @@ def run_restart_leg(leg: dict) -> dict:
                     box["honest_tip"] = (HS.tip(HS.HONEST) or {}).get("hash")
                     box["final_tip"] = (HS.tip(HS.TARGET) or {}).get("hash")
                 box["read_after_s"] = round(time.monotonic() - box["killed_at"], 1)
-                if judge_restart(box)[0] == "pass" or time.monotonic() > end:
+                if (box["read_after_s"] >= CFG["watch_s"] and judge_restart(box)[0] == "pass") or time.monotonic() > end:
                     break
+            box["attack_share"] = keeper.share_up()
+            if box["attack_share"] < CFG["attack_share"]:
+                box["error"] = f"the attack was up in only {box['attack_share']:.0%} of the looks after the restart"
+                return
             box["restarted"] = True
         except Exception as e:      # noqa: BLE001. A broken watcher is not a verdict
             box["error"] = f"{type(e).__name__}: {e}"
         finally:
+            keeper.stop()
             hold.unlink(missing_ok=True)
 
     stop = threading.Event()
@@ -474,7 +490,7 @@ def run_restart_leg(leg: dict) -> dict:
         return out
     post_new, pre = box["post_text"], box["pre_text"]          # `post_new`: the lines written after the kill
     verdict, why = judge_restart(box)
-    out.update({"attack_running_at_the_kill": box["attack_running_at_the_kill"], "proven_saved_before_the_kill": box["proven_saved_before_the_kill"], "read_after_the_restart_s": box["read_after_s"]})
+    out.update({"attack_started_again": keeper.started_again, "attack_had_ended_before_the_kill": box["attack_had_ended"], "attack_up_share_after_the_restart": box["attack_share"], "proven_saved_before_the_kill": box["proven_saved_before_the_kill"], "read_after_the_restart_s": box["read_after_s"]})
     out.update({"verdict": verdict, "reasons": why, "anchors": parse_anchors(post_new), "anchors_judged": box["anchors_due"], "standing": parse_standing(post_new), "pre_kill_ban_box_lines": ban_box_lines(pre, restored_at(post_new)),
                 "words_the_node_said_after_restart": [ln[:300] for ln in post_new.splitlines() if re.search(r"anchor|standing|REFUSED|warn|stuck", ln, re.I)][:40]})
     return out
