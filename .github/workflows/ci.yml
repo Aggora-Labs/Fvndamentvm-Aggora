@@ -473,7 +473,11 @@ jobs:
   node-features:
     needs: select
     if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository || contains(github.event.pull_request.labels.*.name, 'full-ci')) && contains(fromJSON(needs.select.outputs.jobs), 'node-features')
-    name: node - LocalNet-only features
+    name: node - LocalNet-only features, ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ['signers', 'limits']   # two machines at the same time; every test step names the one that runs it
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     steps:
@@ -508,6 +512,7 @@ jobs:
             node/target
           key: node-features-${{ steps.pins.outputs.rust_version }}-${{ hashFiles('node/Cargo.lock') }}
       - name: The greps for LocalNet seeds and markers can find them (the positive control of `check_no_localnet_seed.sh`)
+        if: matrix.part == 'signers'
         # `node-crates` greps the default release binaries for every published LocalNet seed, label and test-feature marker and fails on a hit. This step proves
         # those greps are not blind: one build with every such feature on (nothing ever ships it), in which each string must be FOUND in the binaries it belongs to.
         # Stories 8.7d, 16.7 (DW-707), 12.30, 4.8 T7, 17.21, 19.13b and 16.25 T8; the SLH-DSA labels are Stories 23.4 and 23.5.
@@ -520,6 +525,7 @@ jobs:
           for seed in AGC-LOCALNET-WORTHLESS-CKP-KEY-1 AGC/v1/localnet-founder-slh; do find_in "$seed" "agc_node agc_checkpoint"; done
           for marker in WIDTH-PRESET TEST-LIST7 FREE-DIFFICULTY SMALL-SYNC-MESSAGE; do find_in "AGC-LOCALNET-$marker-v1-NOT-FOR-RELEASE" agc_node; done
       - name: The 2-of-3 test set meets the account's own check (Story 16.7)
+        if: matrix.part == 'signers'
         working-directory: node
         # A filter that matches nothing "passes": the step fails unless at least one test ran.
         run: |
@@ -527,6 +533,7 @@ jobs:
           cargo test --locked --release -p tari_core --features localnet-foundation-multisig --lib -- --test-threads=1 story_16_7_multisig_ 2>&1 | tee "$RUNNER_TEMP/fdn-multisig-core.log"
           grep -Eq '[1-9][0-9]* passed' "$RUNNER_TEMP/fdn-multisig-core.log" || { echo "FAIL: no story_16_7_multisig_ test ran" >&2; exit 1; }
       - name: agc_sign signs with the policy ON under each published signer set (Story 16.7)
+        if: matrix.part == 'signers'
         working-directory: node
         # The published seed at index 0 signs on LocalNet with the policy check on and the network's own set accepts it (1-of-1), and two published parts combine
         # under the 2-of-3 set. Each step fails unless at least one test ran.
@@ -537,6 +544,7 @@ jobs:
           cargo test --locked --release -p agc_node --features localnet-foundation-multisig --lib -- --test-threads=1 story_16_7_multisig_ 2>&1 | tee "$RUNNER_TEMP/fdn-multisig-agc-sign.log"
           grep -Eq '[1-9][0-9]* passed' "$RUNNER_TEMP/fdn-multisig-agc-sign.log" || { echo "FAIL: no agc_node story_16_7_multisig_ test ran" >&2; exit 1; }
       - name: LocalNet width preset feature tests (Story 4.8 T7)
+        if: matrix.part == 'limits'
         working-directory: node
         # With the feature ON: the start gate refuses TestNet and MainNet, the marker is the one the scripts grep for, and the preset tests hold. The step fails
         # unless at least one test ran.
@@ -545,6 +553,7 @@ jobs:
           cargo test --locked --release -p tari_core --features localnet-width-preset --lib -- --test-threads=1 story_4_8_t7 2>&1 | tee "$RUNNER_TEMP/wpr-core.log"
           grep -Eq '[1-9][0-9]* passed' "$RUNNER_TEMP/wpr-core.log" || { echo "FAIL: no story_4_8_t7 test ran" >&2; exit 1; }
       - name: test-list7 feature tests (Story 17.21)
+        if: matrix.part == 'limits'
         working-directory: node
         # With the feature ON: the table, the codec, the schedule, the start gate, the template reserve and the reorg across H hold. The step fails unless at least one test ran
         # in each crate.
@@ -557,6 +566,7 @@ jobs:
           cargo test --locked --release -p agc_node --features test-list7 --lib -- --test-threads=1 story_17_21 2>&1 | tee "$RUNNER_TEMP/tl7-node.log"
           grep -Eq '[1-9][0-9]* passed' "$RUNNER_TEMP/tl7-node.log" || { echo "FAIL: no test-list7 test ran in agc_node" >&2; exit 1; }
       - name: localnet-free-difficulty feature tests (Story 19.13b)
+        if: matrix.part == 'limits'
         working-directory: node
         # With the feature ON (and test-list7, so the composition test is built): the constants, the switch, the start gate, the genesis, the LWMA on the profile and the database refusal hold.
         # The step fails unless at least one test ran in each crate.
@@ -567,6 +577,7 @@ jobs:
           cargo test --locked --release -p tari_core --features localnet-free-difficulty,test-list7 --lib -- --test-threads=1 story_19_13b_ 2>&1 | tee "$RUNNER_TEMP/fd-core.log"
           grep -Eq '[1-9][0-9]* passed' "$RUNNER_TEMP/fd-core.log" || { echo "FAIL: no story_19_13b test ran in tari_core" >&2; exit 1; }
       - name: LocalNet small-sync-message feature tests (Story 4.8, D-826 §1 (i))
+        if: matrix.part == 'limits'
         working-directory: node
         # With the feature ON: the start gate refuses TestNet and MainNet, the feature alone changes nothing without AGC_LOCALNET_ONE_MESSAGE_LIMIT, the marker is the
         # one the scripts grep for, and a block above the scaled limit crosses in real-size pieces. The step fails unless at least one test ran.
@@ -575,18 +586,20 @@ jobs:
           cargo test --locked --release -p tari_core --features localnet-small-sync-message --lib -- --test-threads=1 story_4_8_small_sync 2>&1 | tee "$RUNNER_TEMP/ssm-core.log"
           grep -Eq '[1-9][0-9]* passed' "$RUNNER_TEMP/ssm-core.log" || { echo "FAIL: no story_4_8_small_sync test ran" >&2; exit 1; }
       - name: LocalNet Foundation signer feature tests (Story 8.7d)
+        if: matrix.part == 'signers'
         working-directory: node
         # With the feature ON: the published key is the LocalNet genesis signer, signs a payment the account accepts, and every other
         # network is refused before a database opens. (The default-features run below covers the test that the seed is unreachable.)
         run: cargo test --locked --release -p tari_core --features localnet-foundation-signer --lib -- --test-threads=1 foundation_localnet story_8_7d_the_localnet_signer
       - name: LocalNet founder checkpoint key feature tests (Story 12.30)
+        if: matrix.part == 'signers'
         working-directory: node
         # With the feature ON: the published key is LocalNet's founder key, a checkpoint it signs is taken by a LocalNet node through the submit
         # method, it verifies under no other network's policy, and every other network is refused before a database opens. (The default-features
         # run below covers the test that the seed is unreachable.)
         run: cargo test --locked --release -p tari_core --features localnet-checkpoint-signer --lib -- --test-threads=1 the_localnet_checkpoint_key
       - name: Keep the compiled dependencies for the next runs
-        if: github.ref == 'refs/heads/main' && steps.cargo.outputs.cache-hit != 'true'
+        if: matrix.part == 'signers' && github.ref == 'refs/heads/main' && steps.cargo.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |

@@ -113,7 +113,7 @@ class Select(unittest.TestCase):
                 self.assertLessEqual(set(used), set(l), job)
             if len(parts) > 1 and any(p.startswith("'") for p in parts):   # numbered parts share one step; named parts each need their own
                 self.assertEqual(set(used), set(parts), job); split += 1
-        self.assertEqual(split, 2)
+        self.assertEqual(split, 3)
         self.assertIn("--machine ${{ matrix.part }}/${{ strategy.job-total }} ", CI)
 
     def test_what_gets_a_full_run(self):

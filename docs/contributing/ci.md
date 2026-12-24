@@ -21,7 +21,7 @@ To see what a change will run: `python3 toolchain/ci_select.py --base origin/mai
 
 To get a full run on any pull request, add the `full-ci` label. Do that when you change one of the slow tests, or the code it is about.
 
-The long jobs are genesis, node (three jobs, all of them in a full run; two of them are split over several machines), wallet, prover, payment verifier (its 2,500 proofs are made by five jobs at the same time, then joined and checked as one), fuzz corpus replay and the difficulty rule. `toolchain/ci_select.py` lists which files can affect which job. A file it does not know runs everything, and the rules used are those of the branch you merge into, so a change cannot excuse itself from a job. `toolchain/test_ci_select.py` fails when a test reads a file whose rule leaves out that test's job: when you see that, add the rule.
+The long jobs are genesis, node (three jobs, all of them in a full run; all three are split over several machines), wallet, prover, payment verifier (its 2,500 proofs are made by five jobs at the same time, then joined and checked as one), fuzz corpus replay and the difficulty rule. `toolchain/ci_select.py` lists which files can affect which job. A file it does not know runs everything, and the rules used are those of the branch you merge into, so a change cannot excuse itself from a job. `toolchain/test_ci_select.py` fails when a test reads a file whose rule leaves out that test's job: when you see that, add the rule.
 
 The job **full suite passed** is red until every job the change needs has run and passed. A pull request from a fork that needs a long job therefore stays red until a maintainer adds `full-ci`. That is expected, and not a fault in your change.
 
