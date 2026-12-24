@@ -5208,8 +5208,8 @@ fn stuck_report_of(n: &StuckNote) -> StuckReport {
 /// Story 2.6p: the operator procedure for a node stuck below what a rewind can reach. It is a procedure, not a protocol: the
 /// node re-downloads the chain from its peers like a new one.
 pub const RESYNC_FROM_SCRATCH: &str = "stop the node, delete the `agc_state` and `agc_blocks` directories beside its `db` \
-     (keep the identity and the config), and start it: it syncs the chain from its peers from genesis. Nothing is lost that the \
-     network does not hold";
+     (keep the identity and the config), name peers on the chain you want in `force_sync_peers`, and start it: it syncs the chain \
+     from them from genesis (without that setting it may rejoin the chain it was on). Nothing is lost that the network does not hold";
 
 /// Story 2.6p: what a stuck node's log tells the operator to run, for a refused branch forking at `fork_height` when the lowest
 /// rewind target was `floor`.
