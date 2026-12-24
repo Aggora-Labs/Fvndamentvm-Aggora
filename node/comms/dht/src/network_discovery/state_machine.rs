@@ -37,7 +37,7 @@ use tari_comms::{
     NodeIdentity,
     PeerManager,
     connectivity::{ConnectivityEvent, ConnectivityRequester},
-    peer_manager::NodeId,
+    peer_manager::{NodeId, PeerFeatures},
 };
 use tari_shutdown::ShutdownSignal;
 use tokio::{
@@ -312,17 +312,20 @@ struct WaitingForSeed {
 }
 
 impl SeedStrapRetry {
-    /// A SeedStrap ended. Unless it gave peers, wait for a seed to be reached from now on: what its own dials did is
+    /// A SeedStrap ended. Unless the node now holds a usable peer that is not a seed, wait for a seed to be reached from now on: what its own dials did is
     /// not counted.
-    async fn seed_strap_ended(&mut self, gave_peers: bool, connectivity: &mut ConnectivityRequester) {
+    /// A reply with rows is not enough: the rows may all be seeds, this node itself or invalid.
+    async fn seed_strap_ended(&mut self, context: &mut NetworkDiscoveryContext) {
         self.waiting = None;
-        if gave_peers {
-            return;
-        }
+        let connectivity = &mut context.connectivity;
         let events = connectivity.get_event_subscription();
         match connectivity.get_seeds().await {
             Ok(seeds) if !seeds.is_empty() => {
                 let seeds = seeds.into_iter().map(|p| p.node_id).collect::<Vec<_>>();
+                if holds_usable_peer(context, &seeds).await {
+                    return;
+                }
+                let connectivity = &mut context.connectivity;
                 // A seed may have been reached while SeedStrap was still dialling another one
                 let reached = seed_connected(connectivity, &seeds).await;
                 self.waiting = Some(WaitingForSeed {
@@ -360,6 +363,24 @@ impl SeedStrapRetry {
             time::sleep_until(at).await;
         }
         self.last_retry = Some(time::Instant::now());
+    }
+}
+
+/// Whether the peer table holds a peer this node could use that is not one of the `seeds` or itself
+async fn holds_usable_peer(context: &NetworkDiscoveryContext, seeds: &[NodeId]) -> bool {
+    match context.peer_manager.all(None).await {
+        Ok(peers) => peers.iter().any(|p| {
+            !p.is_seed() &&
+                !p.is_banned() &&
+                p.deleted_at.is_none() &&
+                p.features == PeerFeatures::COMMUNICATION_NODE &&
+                p.node_id != *context.node_identity.node_id() &&
+                !seeds.contains(&p.node_id)
+        }),
+        Err(err) => {
+            warn!(target: LOG_TARGET, "Could not read the peer table: {err}");
+            false
+        },
     }
 }
 
@@ -571,12 +592,8 @@ impl DhtNetworkDiscovery {
                 }
             };
 
-            if state.is_seed_strap() &&
-                let StateEvent::DiscoveryComplete(stats) = &next_event
-            {
-                seed_retry
-                    .seed_strap_ended(stats.is_success(), &mut self.context.connectivity)
-                    .await;
+            if state.is_seed_strap() && matches!(next_event, StateEvent::DiscoveryComplete(_)) {
+                seed_retry.seed_strap_ended(&mut self.context).await;
             }
 
             // Check if bootstrap completed with this event
