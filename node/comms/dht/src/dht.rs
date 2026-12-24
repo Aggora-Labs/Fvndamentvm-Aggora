@@ -20,7 +20,7 @@
 // WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
 // USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use futures::Future;
 use log::*;
@@ -78,6 +78,23 @@ pub enum DhtInitializationError {
     BuilderNoOutboundMessageSender,
 }
 
+/// The bounds of the flood-ban settings (upstream Tari #8322): a count of 0 bans every peer that speaks, a huge one is
+/// memory a peer can fill, and a timespan of 0 never catches anything.
+fn bound_flood_ban_settings(config: &mut DhtConfig) {
+    let count = config.flood_ban_max_msg_count.clamp(1, 1_000_000);
+    let timespan = config
+        .flood_ban_timespan
+        .clamp(Duration::from_secs(1), Duration::from_secs(86_400));
+    if count != config.flood_ban_max_msg_count || timespan != config.flood_ban_timespan {
+        warn!(
+            target: LOG_TARGET,
+            "flood_ban_max_msg_count or flood_ban_timespan is out of bounds; using {count} and {timespan:?}"
+        );
+    }
+    config.flood_ban_max_msg_count = count;
+    config.flood_ban_timespan = timespan;
+}
+
 /// Responsible for starting the DHT actor, building the DHT middleware stack and as a factory
 /// for producing DHT requesters.
 #[derive(Clone)]
@@ -114,6 +131,9 @@ impl Dht {
         let (dht_sender, dht_receiver) = mpsc::unbounded_channel();
         let (discovery_sender, discovery_receiver) = mpsc::channel(DHT_DISCOVERY_CHANNEL_SIZE);
         let (event_publisher, _) = broadcast::channel(DHT_EVENT_BROADCAST_CHANNEL_SIZE);
+
+        let mut config = config;
+        bound_flood_ban_settings(&mut config);
 
         // One sample more than the flood-ban count is all the flood-ban check needs to see a flooding peer
         let metrics_collector = MetricsCollector::spawn(
@@ -277,10 +297,10 @@ impl Dht {
             .layer(filter::FilterLayer::new(self.unsupported_saf_messages_filter()))
             .layer(filter::FilterLayer::new(discard_expired_messages))
             .layer(inbound::DecryptionLayer::new(self.node_identity.clone()))
-            .layer(DedupLayer::new(
-                self.dht_requester(),
-                self.config.dedup_allowed_message_occurrences,
-            ))
+            .layer(
+                DedupLayer::new(self.dht_requester(), self.config.dedup_allowed_message_occurrences)
+                    .with_flood_metrics(self.metrics_collector.clone()),
+            )
             .layer(RelayedMetricsLayer::new(self.metrics_collector.clone()))
             .layer(filter::FilterLayer::new(filter_messages_to_rebroadcast))
             .layer(MessageLoggingLayer::new(format!(
@@ -435,7 +455,7 @@ mod test {
     use tokio::{task, time};
     use tower::service_fn;
 
-    use super::*;
+    use super::{bound_flood_ban_settings, *};
     use crate::{
         crypt,
         envelope::{DhtEnvelope, DhtMessageFlags, DhtMessageHeader, NodeDestination},
@@ -1608,5 +1628,61 @@ mod test {
         );
         assert!(exceeding.contains(direct.node_id()) && exceeding.contains(flooder.node_id()));
         assert!(!exceeding.contains(deliverer.node_id()) && !exceeding.contains(relay.node_id()));
+    }
+
+    /// Gossip brings the same message from several neighbours. Only the one that brought it first, and a neighbour that
+    /// repeats itself, have it in the count of their own messages.
+    #[tokio::test]
+    async fn story_20_29_a_duplicate_first_delivered_by_another_peer_leaves_the_senders_own_count() {
+        let node = make_node_identity();
+        let (first, second) = (make_node_identity(), make_node_identity());
+        let shutdown = Shutdown::new();
+        let (connectivity, _) = create_connectivity_mock();
+        let (out_tx, _out_rx) = mpsc::unbounded_channel();
+        let dht = build_dht_with_config(
+            DhtConfig::default_local_test(),
+            node,
+            &[&first, &second],
+            connectivity,
+            out_tx,
+            &shutdown,
+        )
+        .await;
+        let mut service = dht.inbound_middleware_layer().layer(service_spy().to_service());
+        let mut metrics = dht.metrics_collector.clone();
+        let signer = make_node_identity();
+        let envelope = signed_envelope(
+            &signer,
+            DhtMessageType::Join,
+            signer.public_key().clone().into(),
+            None,
+            wrap_in_envelope_body!(JoinMessage::from(&signer)).to_encoded_bytes(),
+        );
+        for source in [&first, &second, &first] {
+            service
+                .call(make_comms_inbound_message(source, envelope.to_encoded_bytes().into()))
+                .await
+                .unwrap();
+        }
+        let mut own_count = async |id: NodeId| metrics.get_messages_received_timeseries(id).await.unwrap().count();
+        assert_eq!(own_count(second.node_id().clone()).await, 0);
+        assert_eq!(own_count(first.node_id().clone()).await, 1);
+    }
+
+    #[test]
+    fn story_20_29_flood_ban_settings_are_held_to_bounds() {
+        let mut config = DhtConfig {
+            flood_ban_max_msg_count: 0,
+            flood_ban_timespan: Duration::ZERO,
+            ..DhtConfig::default_local_test()
+        };
+        bound_flood_ban_settings(&mut config);
+        assert_eq!(config.flood_ban_max_msg_count, 1);
+        assert_eq!(config.flood_ban_timespan, Duration::from_secs(1));
+        config.flood_ban_max_msg_count = usize::MAX;
+        config.flood_ban_timespan = Duration::MAX;
+        bound_flood_ban_settings(&mut config);
+        assert_eq!(config.flood_ban_max_msg_count, 1_000_000);
+        assert_eq!(config.flood_ban_timespan, Duration::from_secs(86_400));
     }
 }

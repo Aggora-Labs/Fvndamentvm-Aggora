@@ -149,7 +149,8 @@ where
                     res
                 },
                 Err(err) => {
-                    error!(target: LOG_TARGET, "DHT deserialization failed: {err}");
+                    // Any peer can send bytes that do not decode, as many as it likes
+                    debug!(target: LOG_TARGET, "DHT deserialization failed: {err}");
                     Err(err.into())
                 },
             }

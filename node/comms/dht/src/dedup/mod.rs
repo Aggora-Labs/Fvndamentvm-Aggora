@@ -44,6 +44,7 @@ use tower::{Service, ServiceExt, layer::Layer};
 
 use crate::{
     actor::DhtRequester,
+    connectivity::MetricsCollectorHandle,
     envelope::{DhtMessageFlags, DhtMessageType},
     inbound::{DecryptedDhtMessage, DhtInboundMessage},
     message_signature::{MessageSignature, ProtoMessageSignature},
@@ -137,6 +138,7 @@ pub struct DedupMiddleware<S> {
     next_service: S,
     dht_requester: DhtRequester,
     allowed_message_occurrences: usize,
+    flood_metrics: Option<MetricsCollectorHandle>,
 }
 
 impl<S> DedupMiddleware<S> {
@@ -145,6 +147,7 @@ impl<S> DedupMiddleware<S> {
             next_service: service,
             dht_requester,
             allowed_message_occurrences,
+            flood_metrics: None,
         }
     }
 }
@@ -166,6 +169,7 @@ where
         let next_service = self.next_service.clone();
         let mut dht_requester = self.dht_requester.clone();
         let allowed_message_occurrences = self.allowed_message_occurrences;
+        let flood_metrics = self.flood_metrics.clone();
         Box::pin(async move {
             if message.dedup_hash.is_empty() {
                 debug!(
@@ -183,14 +187,15 @@ where
                 message.dht_header.message_tag
             );
 
-            message.dedup_hit_count = dht_requester
-                .add_message_to_dedup_cache(
+            let (hit_count, from_first_sender) = dht_requester
+                .add_message_to_dedup_cache_from(
                     message.dedup_hash.clone(),
                     message.source_peer.public_key.clone(),
                     message.dht_header.expires,
                     message.has_message_signature(),
                 )
                 .await?;
+            message.dedup_hit_count = hit_count;
 
             if message.dedup_hit_count as usize > allowed_message_occurrences {
                 trace!(
@@ -201,6 +206,11 @@ where
                     message.source_peer.node_id.short_str(),
                     message.dht_header.message_tag,
                 );
+                // A copy of a message another peer delivered first is what gossip does, not this peer's flood: it
+                // moves to the wider count of what a peer passes on (upstream Tari #8322). A peer's own repeats stay.
+                if !from_first_sender && let Some(mut metrics) = flood_metrics {
+                    let _queued = metrics.write_metric_message_relayed(message.source_peer.node_id.clone(), None);
+                }
                 return Ok(());
             }
 
@@ -219,6 +229,7 @@ where
 pub struct DedupLayer {
     dht_requester: DhtRequester,
     allowed_message_occurrences: usize,
+    flood_metrics: Option<MetricsCollectorHandle>,
 }
 
 impl DedupLayer {
@@ -226,7 +237,14 @@ impl DedupLayer {
         Self {
             dht_requester,
             allowed_message_occurrences,
+            flood_metrics: None,
         }
+    }
+
+    /// Tells the flood counts about the duplicates this layer drops.
+    pub(crate) fn with_flood_metrics(mut self, flood_metrics: MetricsCollectorHandle) -> Self {
+        self.flood_metrics = Some(flood_metrics);
+        self
     }
 }
 
@@ -234,7 +252,10 @@ impl<S> Layer<S> for DedupLayer {
     type Service = DedupMiddleware<S>;
 
     fn layer(&self, service: S) -> Self::Service {
-        DedupMiddleware::new(service, self.dht_requester.clone(), self.allowed_message_occurrences)
+        let mut middleware =
+            DedupMiddleware::new(service, self.dht_requester.clone(), self.allowed_message_occurrences);
+        middleware.flood_metrics = self.flood_metrics.clone();
+        middleware
     }
 }
 

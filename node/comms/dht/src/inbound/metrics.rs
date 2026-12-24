@@ -131,9 +131,25 @@ where S: Service<DecryptedDhtMessage>
             let _queued = self
                 .metric_collector
                 .write_metric_message_relayed(message.source_peer.node_id.clone(), signer);
+        } else if is_forwarded_ciphertext(&message) {
+            let _queued = self
+                .metric_collector
+                .write_metric_message_relayed(message.source_peer.node_id.clone(), None);
+        } else {
+            // The delivering peer's own: it stays in that peer's count
         }
         self.next_service.call(message)
     }
+}
+
+/// True for a message this node cannot read, of a kind that nodes forward for each other, and not addressed to the peer
+/// that delivered it. Its sender cannot be known, so it is taken as passed on: counted against the delivering peer's
+/// wider limit, not the limit on its own messages, or an honest relay would be banned for forwarding (upstream Tari
+/// #8322).
+fn is_forwarded_ciphertext(message: &DecryptedDhtMessage) -> bool {
+    message.decryption_failed() &&
+        message.dht_header.message_type.is_forwardable() &&
+        message.dht_header.destination != message.source_peer.public_key
 }
 
 pub struct RelayedMetricsLayer {
@@ -151,5 +167,41 @@ impl<S> Layer<S> for RelayedMetricsLayer {
 
     fn layer(&self, service: S) -> Self::Service {
         RelayedMetrics::new(service, self.metric_collector.clone())
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use std::time::Duration;
+
+    use tari_comms::pipeline::PipelineError;
+
+    use super::*;
+    use crate::{
+        connectivity::MetricsCollector,
+        envelope::DhtMessageFlags,
+        proto::envelope::DhtMessageType,
+        test_utils::{make_dht_inbound_message, make_node_identity, service_spy},
+    };
+
+    /// An honest relay forwards ciphertext it cannot read. Counted as its own, that gets it banned by its neighbours.
+    #[tokio::test]
+    async fn story_20_29_forwarded_ciphertext_counts_against_the_passed_on_limit() {
+        let mut collector = MetricsCollector::spawn(100, Duration::from_secs(60));
+        let source = make_node_identity();
+        let node_id = source.node_id().clone();
+        let spy = service_spy();
+        let mut service = RelayedMetricsLayer::new(collector.clone()).layer(spy.to_service::<PipelineError>());
+        assert!(collector.write_metric_message_received(node_id.clone()));
+        let mut inbound = make_dht_inbound_message(&source, &vec![], DhtMessageFlags::ENCRYPTED, false, false).unwrap();
+        inbound.dht_header.message_type = DhtMessageType::None;
+        service.call(DecryptedDhtMessage::failed(inbound)).await.unwrap();
+
+        let own = collector
+            .get_messages_received_timeseries(node_id.clone())
+            .await
+            .unwrap();
+        assert_eq!(own.count(), 0);
+        assert_eq!(collector.get_relayed_exceeding(0).await.unwrap(), vec![node_id]);
     }
 }
