@@ -209,6 +209,7 @@ impl Solver {
         target: Option<u64>,
         start: u32,
         limit: Option<Duration>,
+        cancel: Option<&AtomicBool>,
     ) -> Result<Search, String> {
         let threads = self.threads;
         let engine = self.engine(data.randomx_key())?;
@@ -231,7 +232,10 @@ impl Solver {
                         let began = Instant::now();
                         let mut hashes = 0u64;
                         let mut nonce = u64::from(start) + t as u64;
-                        while !stop_ref.load(Ordering::Relaxed) && limit.is_none_or(|l| began.elapsed() < l) {
+                        while !stop_ref.load(Ordering::Relaxed)
+                            && !cancel.is_some_and(|c| c.load(Ordering::Relaxed))
+                            && limit.is_none_or(|l| began.elapsed() < l)
+                        {
                             let Ok(candidate) = u32::try_from(nonce) else {
                                 break;
                             };
@@ -264,18 +268,32 @@ impl Solver {
     /// The first nonce found from `start` whose hash reaches `target`; it is written into `data`'s Monero header. With one thread
     /// it is the lowest such nonce; with more, whichever a thread reaches first.
     pub fn solve(&mut self, data: &mut MoneroPowData, target: u64, start: u32) -> Result<Solution, String> {
-        let search = self.search(data, Some(target), start, None)?;
+        self.solve_until(data, target, start, None)?.ok_or_else(|| "the search was cancelled".to_string())
+    }
+
+    /// As [`Solver::solve`], but `None` as soon as `cancel` is set and no nonce was found: the work is no longer wanted (DW-1393).
+    pub fn solve_until(
+        &mut self,
+        data: &mut MoneroPowData,
+        target: u64,
+        start: u32,
+        cancel: Option<&AtomicBool>,
+    ) -> Result<Option<Solution>, String> {
+        let search = self.search(data, Some(target), start, None, cancel)?;
+        if search.found.is_none() && cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
+            return Ok(None);
+        }
         let hashes = search.runs.iter().map(|r| r.hashes).sum();
         let (nonce, achieved) = search.found.ok_or_else(|| {
             format!("no nonce from {start} to {} reaches difficulty {target} ({hashes} hashes): ask for a new template", u32::MAX)
         })?;
         data.header.nonce = nonce;
-        Ok(Solution { nonce, achieved, hashes })
+        Ok(Some(Solution { nonce, achieved, hashes }))
     }
 
     /// The hashrate of the mining loop over `data` for `duration`. The memory is built first and is not timed.
     pub fn hashrate(&mut self, data: &MoneroPowData, duration: Duration) -> Result<Rate, String> {
-        let search = self.search(data, None, 0, Some(duration))?;
+        let search = self.search(data, None, 0, Some(duration), None)?;
         Ok(Rate {
             hashes: search.runs.iter().map(|r| r.hashes).sum(),
             seconds: search.runs.iter().map(|r| r.elapsed.as_secs_f64()).fold(0.0, f64::max),
@@ -314,16 +332,30 @@ pub fn mine_pow(
     template: MoneroTemplate,
     work: Work<'_>,
 ) -> Result<MinedPow, String> {
+    mine_pow_until(rules, height, mm_hash, template, work, None)?.ok_or_else(|| "the search was cancelled".to_string())
+}
+
+/// As [`mine_pow`], but `None` when `cancel` was set before a nonce was found.
+pub fn mine_pow_until(
+    rules: &BaseNodeConsensusManager,
+    height: u64,
+    mm_hash: [u8; 32],
+    template: MoneroTemplate,
+    work: Work<'_>,
+    cancel: Option<&AtomicBool>,
+) -> Result<Option<MinedPow>, String> {
     let (mut data, mut monero_block) = build_pow_data(rules, height, mm_hash, template)?;
     let solution = match work {
         Work::NoHashing => None,
         Work::RandomX { solver, difficulty } => {
-            let solution = solver.solve(&mut data, difficulty, 0)?;
+            let Some(solution) = solver.solve_until(&mut data, difficulty, 0, cancel)? else {
+                return Ok(None);
+            };
             monero_block.header.nonce = solution.nonce;
             Some(solution)
         },
     };
-    Ok(MinedPow { pow_data: encode_pow_data(&data)?, monero_block, solution })
+    Ok(Some(MinedPow { pow_data: encode_pow_data(&data)?, monero_block, solution }))
 }
 
 #[cfg(test)]

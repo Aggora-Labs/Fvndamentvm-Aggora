@@ -7,6 +7,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 ## [Unreleased]
 
 ### Added
+- Testnet: the results of the restart and poisoned-start legs, in `testnet/results/story-20-23/` (Story 25.5). The 15 restart legs passed; three attack tools inside them did not. A hostile chain from genesis still needs a resync by a human (DW-632, DW-1993). `[CANDIDATE]`.
 - The public repository, exported from the project's development repository at commit `b112ac868ad5594b37e4785ff712760ac039ea25`. Earlier history is summarised in [`archive/history.md`](archive/history.md).
 - Node: the alert `other_history`. A peer holds a chain that parts from ours deeper than this node can follow, while the node still reads `healthy` (DW-632). It changes no rule of the chain.
 - Node: one address network (an IPv4 /16, an IPv6 /32) holds at most a quarter of the inbound places and of the handshake slots. Before, 16 to 30 addresses of one network could keep every newcomer out (DW-1768, DW-1769).
@@ -30,6 +31,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Node: `get_peers` no longer returns wallets, even when asked (upstream Tari #8322).
 - Node: unsigned Join and Discovery messages are refused (upstream Tari #8347).
 - Node: fixes from upstream Tari to discovery requests, repeated identity claims, the RPC read deadline, configuration names and overrides, and peer text in logs (#8225, #8261, #8314, #8316, #8321, #8337, #8339).
+- Miner: `agc_miner` goes on when the node restarts, refuses a block or is silent, and when the Monero daemon does, with waits of 1 to 30 seconds; it drops its work when the tip moves. It still stops for a wrong network, a bad key or address, or a refused argument. `--fail-fast` stops at the first failure, and the test scripts use it (Story 25.10, DW-1393).
 - Node: a flood of city items from strangers can no longer use up the budget of a peer that has brought valid ones: half of it is kept for those peers (DW-977).
 - Node: one peer that relays messages signed by ever new identities can no longer make the flood counters grow without bound (DW-2268).
 - Wallet: a receipt says that it does not show the coin can be spent (DW-2263), and a scan that finds blocks undone says when a scan from the start may find forgotten payers again (DW-2262).

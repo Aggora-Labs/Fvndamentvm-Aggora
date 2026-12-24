@@ -487,7 +487,7 @@ class Leg:
         rows: list[dict] = []
         end = time.monotonic() + 180 + n
         while len(rows) < n:
-            cmd = [str(self.bin / "agc_miner"), "--grpc", f"http://127.0.0.1:{self.net.nodes[0]['grpc']}", "--network", "localnet", "--miner-index", "0", "--blocks", str(n - len(rows)), "--pause-ms", "0"]
+            cmd = [str(self.bin / "agc_miner"), "--fail-fast", "--grpc", f"http://127.0.0.1:{self.net.nodes[0]['grpc']}", "--network", "localnet", "--miner-index", "0", "--blocks", str(n - len(rows)), "--pause-ms", "0"]
             if coinbase_pk:
                 cmd += ["--coinbase-pk", coinbase_pk, "--coinbase-tag", "0c" * 32]
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=120 + 2 * n)

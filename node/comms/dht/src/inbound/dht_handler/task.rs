@@ -294,12 +294,12 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
             drop_over_budget(&source_peer.node_id);
             return Ok(());
         }
-        // A direct neighbour already holds the claim from its handshake, which is the very claim the Join carries:
-        // counting that one would stop every Join at the first hop
+        // The newest claim of this origin that reached this node. It may be the very claim the Join carries (from the
+        // handshake, or a peer sync that arrived first). A claim made from a `NodeIdentity` was not received from anyone
         let stored_newest = maybe_existing.as_ref().and_then(|peer| {
             peer.addresses
                 .iter()
-                .filter(|address| !matches!(address.source(), PeerAddressSource::FromPeerConnection { .. }))
+                .filter(|address| !matches!(address.source(), PeerAddressSource::FromNodeIdentity { .. }))
                 .filter_map(|address| address.source().peer_identity_claim())
                 .map(|claim| claim.signature.updated_at())
                 .max()
@@ -731,11 +731,13 @@ mod test {
     #![allow(clippy::indexing_slicing)]
     use std::time::Duration;
 
+    use chrono::DateTime;
     use tari_comms::{
         peer_manager::peer_source_key,
         message::{MessageExt, MessageTag},
         multiaddr::Multiaddr,
-        peer_manager::{NodeIdentity, PeerFeatures},
+        net_address::MultiaddressesWithStats,
+        peer_manager::{IdentitySignature, NodeIdentity, PeerFeatures, PeerIdentityClaim},
         wrap_in_envelope_body,
     };
     use tokio::sync::mpsc;
@@ -1337,5 +1339,58 @@ mod test {
         let signer = identity_with_addresses(&["/ip4/23.200.1.1/tcp/18189"]);
         deliver(&peer_manager, &gates, &sources[2], &signer, DhtMessageType::Join).await;
         assert_eq!(peer_manager.count().await, known + MAX_NEW_PEERS_PER_SOURCE + 1);
+    }
+
+    #[tokio::test]
+    async fn story_27_2_the_join_of_a_peer_known_through_its_handshake_is_carried_on_once() {
+        let peer_manager = build_peer_manager();
+        let gates = Arc::new(Mutex::new(GossipGates::default()));
+        let signer = identity_with_addresses(&["/ip4/23.1.1.1/tcp/18189"]);
+        // What the handshake stores: the claim the Join also carries, in the whole seconds of the wire
+        let mut peer = signer.to_peer();
+        let signature = signer.identity_signature_read().clone().unwrap();
+        let claim = PeerIdentityClaim {
+            addresses: signer.public_addresses(),
+            features: signer.features(),
+            signature: IdentitySignature::new(
+                signature.version(),
+                signature.signature().clone(),
+                DateTime::from_timestamp(signature.updated_at().timestamp(), 0).unwrap(),
+            ),
+        };
+        peer.addresses = MultiaddressesWithStats::from_addresses_with_source(
+            signer.public_addresses(),
+            &PeerAddressSource::FromPeerConnection {
+                peer_identity_claim: claim,
+            },
+        );
+        peer_manager.add_or_update_peer(peer).await.unwrap();
+        let relay = make_node_identity();
+        let run = || {
+            let (dht_tx, _dht_rx) = mpsc::unbounded_channel();
+            let (outbound_tx, mut outbound_rx) = mpsc::unbounded_channel();
+            let (discovery_tx, _discovery_rx) = mpsc::channel(10);
+            let task = ProcessDhtMessage::new(
+                service_spy().to_service::<PipelineError>(),
+                peer_manager.clone(),
+                OutboundMessageRequester::new(outbound_tx),
+                make_node_identity(),
+                DhtRequester::new(dht_tx),
+                DhtDiscoveryRequester::new(discovery_tx, Duration::from_secs(10)),
+                make_message(&relay, &signer, DhtMessageType::Join, JoinMessage::from(&signer)),
+                Arc::new(joins_propagated()),
+            )
+            .with_gates(gates.clone());
+            async move {
+                task.run().await.unwrap();
+                let mut sends = 0usize;
+                while outbound_rx.try_recv().is_ok() {
+                    sends += 1;
+                }
+                sends
+            }
+        };
+        assert_eq!(run().await, 1);
+        assert_eq!(run().await, 0);
     }
 }
