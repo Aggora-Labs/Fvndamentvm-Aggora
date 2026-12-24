@@ -71,6 +71,10 @@ impl CommandContext {
         // Story 4.8 (T3): the payment pool's configured byte limit (base_node.mempool_max_bytes), so a record of a run states the pool it ran with.
         status_line.add_field("PoolMax", crate::config::pool_limit_field(self.config.base_node.mempool_max_bytes));
         status_line.add_field("Tip", tip.unwrap_or_else(|| "none".to_string()));
+        // Story 27.9: only when it looks wrong
+        if let Some(clock) = crate::node_clock::published() {
+            status_line.add_field("Clock", clock.status_word());
+        }
 
         let conns = self.comms.connectivity().get_active_connections().await?;
         let (num_nodes, num_clients) = conns.iter().fold((0usize, 0usize), |(nodes, clients), conn| {

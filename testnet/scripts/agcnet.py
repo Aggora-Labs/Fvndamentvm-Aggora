@@ -488,11 +488,12 @@ def kill_node(net: Net, i: int) -> int:
 
 
 def _gone(pid: int) -> bool:
-    """No such process, or a zombie waiting for tmux to reap it."""
+    """No such process, or a zombie with no thread left, waiting for tmux to reap it. The first thread of a killed node shows as a zombie while others are still
+    ending, and the node holds its files until the last one has: a node started then is refused the data folder's lock and exits 114."""
     try:
         for line in Path(f"/proc/{pid}/status").read_text().splitlines():
             if line.startswith("State:"):
-                return "Z" in line.split()[1]
+                return "Z" in line.split()[1] and len(os.listdir(f"/proc/{pid}/task")) <= 1
     except OSError:
         return True
     return False

@@ -19,6 +19,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -111,6 +112,26 @@ class FakeNet:
     """What the checks read of a Net: the node count."""
     def __init__(self, n):
         self.n = n
+
+
+class Gone(unittest.TestCase):
+    @unittest.skipUnless(platform.system() == "Linux", "reads /proc")
+    def test_a_zombie_first_thread_is_not_gone_while_another_thread_runs(self):
+        # A second thread sleeps while the first one ends: the state a killed node passes through
+        code = "import ctypes, threading, time\nthreading.Thread(target=time.sleep, args=(2,)).start()\nctypes.CDLL(None).pthread_exit(None)\n"
+        p = subprocess.Popen([sys.executable, "-c", code])
+        try:
+            end = time.monotonic() + 10
+            while "State:\tZ" not in Path(f"/proc/{p.pid}/status").read_text():
+                self.assertLess(time.monotonic(), end, "the first thread never ended")
+                time.sleep(0.02)
+            self.assertFalse(agcnet._gone(p.pid))
+            while not agcnet._gone(p.pid):
+                self.assertLess(time.monotonic(), end, "never counted as gone")
+                time.sleep(0.05)
+        finally:
+            p.kill()
+            p.wait()
 
 
 class Agreement(unittest.TestCase):
