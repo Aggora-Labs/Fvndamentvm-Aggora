@@ -517,6 +517,10 @@ class Story1917Robustness(unittest.TestCase):
         r = subprocess.run([sys.executable, str(HERE / "pow_legs.py"), "--legs", "A,Q"], capture_output=True, text=True, timeout=120)
         self.assertEqual(r.returncode, 2)
         self.assertIn("unknown leg", r.stderr)
+        for extra in ([], ["--plan"]):      # refused before anything is planned or started, the same way with and without --plan
+            r = subprocess.run([sys.executable, str(HERE / "pow_legs.py"), "--legs", "E-genesis,E-stamps", *extra], capture_output=True, text=True, timeout=120)
+            self.assertEqual((r.returncode, r.stdout), (2, ""), extra)
+            self.assertIn("ask for E-stay too", r.stderr)
 
     def test_story_19_17_an_empty_majority_or_honest_side_is_a_named_error(self):
         for maj, hon in (([], [6, 7]), ([0, 1], [])):
