@@ -41,16 +41,22 @@ use crate::{
         ConnectionDirection,
         ConnectionManagerConfig,
         ConnectionManagerError,
+        common,
         dialer::{Dialer, DialerRequest},
         listener::PeerListener,
         manager::ConnectionManagerEvent,
         tests::create_test_peer,
     },
+    multiplexing::WriteStallSocket,
     net_address::{MultiaddressesWithStats, PeerAddressSource},
     noise::NoiseConfig,
     peer_manager::{NodeId, Peer, PeerFeatures, PeerManager, peer_source_key},
     protocol::{IdentityProtocolError, ProtocolId},
-    test_utils::{build_peer_manager, node_identity::build_node_identity},
+    test_utils::{
+        build_peer_manager,
+        mocks::create_dummy_peer_connection,
+        node_identity::{build_node_identity, ordered_node_identities},
+    },
     transports::{MemoryTransport, Transport},
     types::TransportProtocol,
 };
@@ -961,5 +967,85 @@ async fn inbound_handshake_does_not_mark_claimed_addresses_seen() {
 
         shutdown.trigger();
         timeout(Duration::from_secs(5), dialer_fut).await.unwrap().unwrap();
+    }
+}
+
+/// Two nodes dial each other at once. When the peer's connection comes in, this node's own dial has finished its identity
+/// exchange on the wire, so the peer may count it as open. It is closed only if the peer's connection is the one that
+/// both keep. A cancel for any other reason always closes it.
+#[tokio::test]
+async fn a_dial_that_wins_the_tie_break_is_finished_when_the_peers_connection_comes_in() {
+    let ids = ordered_node_identities(2, PeerFeatures::COMMUNICATION_NODE);
+    for (us, them, inbound, kept) in [(0, 1, true, true), (1, 0, true, false), (0, 1, false, false), (1, 0, false, false)] {
+        let case = format!("we have the {} id, inbound: {inbound}", if us == 0 { "lower" } else { "higher" });
+        let (us, them) = (ids[us].clone(), ids[them].clone());
+        let mut shutdown = Shutdown::new();
+        let (mut listener, address) = MemoryTransport.listen(&"/memory/0".parse().unwrap()).await.unwrap();
+        let (event_tx, _events) = mpsc::channel(10);
+        let (request_tx, request_rx) = mpsc::channel(1);
+        let config = ConnectionManagerConfig::default();
+        let network_info = config.network_info.clone();
+        let dialer = Dialer::new(
+            config,
+            us.clone(),
+            build_peer_manager(&us.to_peer()).unwrap(),
+            MemoryTransport,
+            NoiseConfig::new(us.clone()),
+            ConstantBackoff::new(Duration::from_millis(1)),
+            request_rx,
+            event_tx,
+            shutdown.to_signal(),
+        );
+        let dialer_task = tokio::spawn(dialer.run());
+
+        let mut peer = them.to_peer();
+        peer.addresses = MultiaddressesWithStats::from_addresses_with_source(vec![address], &PeerAddressSource::Config);
+        peer.set_id_for_test(1);
+        let (reply_tx, reply_rx) = oneshot::channel();
+        request_tx
+            .send(DialerRequest::Dial(Box::new(peer), Some(reply_tx)))
+            .await
+            .unwrap();
+
+        // The peer's side: the network byte, noise, and this node's identity (one byte of version, two of length)
+        let (mut socket, _) = listener.next().await.unwrap().unwrap();
+        let mut wire_byte = [0u8; 1];
+        socket.read_exact(&mut wire_byte).await.unwrap();
+        let mut socket = NoiseConfig::new(them.clone())
+            .upgrade_socket(WriteStallSocket::new(socket), ConnectionDirection::Inbound)
+            .await
+            .unwrap();
+        let mut head = [0u8; 3];
+        socket.read_exact(&mut head).await.unwrap();
+        let mut identity = vec![0u8; usize::from(u16::from_le_bytes([head[1], head[2]]))];
+        socket.read_exact(&mut identity).await.unwrap();
+
+        // The dial now waits for the peer's identity alone
+        let (their_conn, _their_requests) = create_dummy_peer_connection(them.node_id().clone());
+        let request = if inbound {
+            DialerRequest::NotifyNewInboundConnection(Box::new(their_conn))
+        } else {
+            DialerRequest::CancelPendingDial(them.node_id().clone())
+        };
+        request_tx.send(request).await.unwrap();
+        // The channel holds one request, so once the second of these is in, the dialer has handled the one above
+        for _ in 0..2 {
+            let nobody = create_test_peer().node_id;
+            request_tx.send(DialerRequest::CancelPendingDial(nobody)).await.unwrap();
+        }
+        let exchange = tokio::spawn(async move {
+            // Sends the peer's identity, then holds the socket open: this node's own identity has been read above
+            let _result = common::perform_identity_exchange(&mut socket, &them, &[], network_info).await;
+        });
+
+        let result = timeout(Duration::from_secs(10), reply_rx).await.unwrap().unwrap();
+        if kept {
+            assert!(result.unwrap().direction().is_outbound(), "{case}");
+        } else {
+            assert!(matches!(result, Err(ConnectionManagerError::DialCancelled)), "{case}: {result:?}");
+        }
+        exchange.abort();
+        shutdown.trigger();
+        timeout(Duration::from_secs(5), dialer_task).await.unwrap().unwrap();
     }
 }
