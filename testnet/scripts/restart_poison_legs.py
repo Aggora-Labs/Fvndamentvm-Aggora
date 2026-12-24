@@ -15,8 +15,8 @@ THE LEGS (each: a name, the processes, the ports, the steps, the pass condition 
  (1) restart-<leg>, one for EVERY leg of Stories 20.22a and 20.22b (the 15 of `agc_attack.ATTACK_MATRIX_TIER`). The leg runs as its own tool runs it; once a
      hostile process is up, and at least `restart_after_s` (75: the standing file is written every 60 s, so a SIGKILL earlier would lose what the node had not yet
      saved, which is the file's own stated cost and not the question) later, and once it has saved a proven peer, the VICTIM is killed with SIGKILL and started again on its OWN data directory
-     while the attack goes on: an attack that ended by itself is started again with the same words before the kill, and kept up while the restarted node is
-     watched, for at least `watch_s` (60; `attack_keeper.py`). One that cannot be kept up makes the leg `not_run`. PASS (every clause read from the node's own log and the network, never from this script's belief):
+     while the attack goes on: on loopback the tool goes on after its report and its identities dial the restarted node again (`--keep-attacking`); on the
+     address network an attack that ended is started again with the same words. The restarted node is watched for at least `watch_s` (60; `attack_keeper.py`). One that cannot be kept up makes the leg `not_run`. PASS (every clause read from the node's own log and the network, never from this script's belief):
        A. anchors: the restarted node's log says `N anchor peer(s) read from ...` with N >= 1 (Story 20.15a), and within `reconnect_s` (240) it holds a connection
           to the honest peer it held before the kill. A node saves an anchor only after it has held the connection for 10 minutes, and a proven peer only after
           a sync from it, so on the address network the setup gives the victim both BEFORE the attack (`history_s`, `hold_network.py`); a victim that saved
@@ -426,6 +426,8 @@ def run_restart_leg(leg: dict) -> dict:
                 return
             keeper.looks = keeper.looks_up = 0           # from here on: the restarted node's time
             box["pre_text"], marks = snapshot_logs(victim_log_dir())
+            said = HS.RUN / "logs" / "tool.stderr.log"
+            said_before = 0 if is_addr else said.stat().st_size
             if is_addr:
                 victim = AN.read_record()["node"][-1]
                 box["victim"] = victim["name"]
@@ -456,6 +458,11 @@ def run_restart_leg(leg: dict) -> dict:
             if box["attack_share"] < CFG["attack_share"]:
                 box["error"] = f"the attack was up in only {box['attack_share']:.0%} of the looks after the restart"
                 return
+            if not is_addr:
+                box["attackers"] = AK.came_back(said.read_bytes()[said_before:].decode(errors="replace"))
+                if not box["attackers"]["tries"]:
+                    box["error"] = "no attacker dialled the restarted victim: it was not under the attack"
+                    return
             box["restarted"] = True
         except Exception as e:      # noqa: BLE001. A broken watcher is not a verdict
             box["error"] = f"{type(e).__name__}: {e}"
@@ -490,7 +497,7 @@ def run_restart_leg(leg: dict) -> dict:
         return out
     post_new, pre = box["post_text"], box["pre_text"]          # `post_new`: the lines written after the kill
     verdict, why = judge_restart(box)
-    out.update({"attack_started_again": keeper.started_again, "attack_had_ended_before_the_kill": box["attack_had_ended"], "attack_up_share_after_the_restart": box["attack_share"], "proven_saved_before_the_kill": box["proven_saved_before_the_kill"], "read_after_the_restart_s": box["read_after_s"]})
+    out.update({"attack_started_again": keeper.started_again, "attack_had_ended_before_the_kill": box["attack_had_ended"], "attack_up_share_after_the_restart": box["attack_share"], "attackers_that_dialled_again": box.get("attackers"), "proven_saved_before_the_kill": box["proven_saved_before_the_kill"], "read_after_the_restart_s": box["read_after_s"]})
     out.update({"verdict": verdict, "reasons": why, "anchors": parse_anchors(post_new), "anchors_judged": box["anchors_due"], "standing": parse_standing(post_new), "pre_kill_ban_box_lines": ban_box_lines(pre, restored_at(post_new)),
                 "words_the_node_said_after_restart": [ln[:300] for ln in post_new.splitlines() if re.search(r"anchor|standing|REFUSED|warn|stuck", ln, re.I)][:40]})
     return out

@@ -12,14 +12,36 @@ from pathlib import Path
 
 HOLD_ENV = "AGC_HOLD_NETWORK"
 HISTORY_ENV = "AGC_WAIT_FOR_A_HISTORY"
+KEPT: list = []           # attack processes that go on after their report (`--keep-attacking`), until the hold is over
+FILE_WAIT_S = 15.0        # an attack can be over before the watcher has seen it: with one kept, its file is waited for
+
+
+def wanted() -> bool:
+    return bool(os.environ.get(HOLD_ENV))
+
+
+def end_kept() -> None:
+    while KEPT:
+        p = KEPT.pop()
+        p.kill()
+        p.wait(timeout=30)
 
 
 def hold_network(poll_s: float = 1.0) -> float:
-    """Wait while the file is there; the seconds waited. Without the variable or the file it returns at once."""
+    """Wait while the file is there, then end the attacks that were kept up; the seconds waited. Without the variable or the file it returns at once."""
+    try:
+        return _wait_for_the_file(poll_s)
+    finally:
+        end_kept()
+
+
+def _wait_for_the_file(poll_s: float) -> float:
     named, start = os.environ.get(HOLD_ENV), time.monotonic()
     if not named:
         return 0.0
     path = Path(named)
+    while KEPT and not path.exists() and time.monotonic() - start < FILE_WAIT_S:
+        time.sleep(min(poll_s, 0.5))
     try:
         limit = float(path.read_text())
     except (OSError, ValueError):

@@ -2,6 +2,7 @@
 import os
 import re
 import sys
+import subprocess
 import tempfile
 import threading
 import time
@@ -243,6 +244,18 @@ class AttackKeeper(unittest.TestCase):
         now[:] = [b]; self.assertTrue(k.keep()); self.assertEqual(started, [["a"]])
         now[:] = []; self.assertFalse(k.keep()); self.assertEqual(started, [["a"], ["a"], ["b"]])
         self.assertEqual((k.started_again, k.share_up()), (3, 0.5))
+
+    def test_an_attacker_that_dials_again_is_counted_whether_it_was_let_in_or_not(self):
+        self.assertEqual(AK.came_back(""), {"tries": 0, "let_in": 0})
+        self.assertEqual(AK.came_back("tip-flood: armed\nkeep-attacking: ab is connected again\nkeep-attacking: cd was not let in: is connected again?\n"), {"tries": 2, "let_in": 1})
+
+    def test_a_kept_attack_is_ended_when_the_hold_is_over_and_its_file_is_waited_for(self):
+        self.addCleanup(os.environ.pop, HN.HOLD_ENV, None)
+        with tempfile.TemporaryDirectory() as d:
+            hold = Path(d) / "hold"; os.environ[HN.HOLD_ENV] = str(hold)
+            p = subprocess.Popen(["sleep", "60"]); HN.KEPT.append(p)
+            threading.Timer(0.3, hold.write_text, ("30",)).start(); threading.Timer(0.8, hold.unlink).start()
+            self.assertTrue(0.7 <= HN.hold_network(0.05) < 5); self.assertIsNotNone(p.poll()); self.assertEqual(HN.KEPT, [])
 
     def test_a_real_process_is_started_and_ended(self):
         k = AK.Keeper(False, now=lambda _: []); k.commands = [("sleep", "60")]

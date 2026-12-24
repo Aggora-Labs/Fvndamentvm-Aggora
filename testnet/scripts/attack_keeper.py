@@ -1,6 +1,7 @@
 """Keep an attack going past its own end. The attack tools run once and stop, some within seconds; a leg that asks what a restart does UNDER attack needs the
 attack there when the node dies and when it comes back. The keeper reads how each hostile process was started (`/proc/<pid>/cmdline`), and starts it again with
-the same words whenever it is gone. `restart_poison_legs.py` uses it."""
+the same words whenever it is gone. The loopback tools cannot be started twice (the target is past the fork by then), so they go on by themselves
+(`--keep-attacking`) and say on stderr when an identity dials the target again. `restart_poison_legs.py` uses both."""
 from __future__ import annotations
 
 import subprocess
@@ -31,6 +32,12 @@ def running(in_containers: bool, proc: Path = Path("/proc")) -> list[tuple[str, 
             if is_attack(argv, in_containers):
                 found.append(tuple(argv))
     return found
+
+
+def came_back(tool_stderr: str) -> dict:
+    """PURE. What `--keep-attacking` wrote: how often an identity whose connection was gone dialled the target again, and how often it was let in."""
+    lines = [ln for ln in tool_stderr.splitlines() if ln.startswith("keep-attacking: ")]
+    return {"tries": len(lines), "let_in": sum(ln.endswith(" is connected again") for ln in lines)}
 
 
 class Keeper:

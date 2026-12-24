@@ -102,6 +102,8 @@ static FEATURES: OnceLock<PeerFeatures> = OnceLock::new();
 
 /// The address this tool's own identities listen on (checked, as every address is, before any socket is opened).
 static LISTEN_IP: OnceLock<IpAddr> = OnceLock::new();
+/// `--keep-attacking`.
+static KEEP_ATTACKING: OnceLock<bool> = OnceLock::new();
 
 /// **Story 20.9 (DW-1478): the address an HONEST probe identity listens on.** Before this story every identity this tool ever spawned,
 /// hostile or honest, shared `--listen-ip`: on loopback no address-keyed defence cared, but with 20.7's real addresses the honest probe
@@ -128,6 +130,10 @@ struct Cli {
     /// The serving scripts only: advertise the identities as nodes, so the target's own DHT may dial them back (E1, E2).
     #[clap(long)]
     advertise_node: bool,
+    /// The gate scripts and push-squat only: print the report as ever, then go on attacking with the same identities until this process is ended. An
+    /// identity whose connection is gone dials again, so a target that restarts comes back under the attack.
+    #[clap(long)]
+    keep_attacking: bool,
     #[clap(subcommand)]
     cmd: Cmd,
 }
@@ -794,6 +800,7 @@ async fn main() -> anyhow::Result<()> {
     let first_scripts = matches!(cli.cmd, Cmd::Baseline { .. } | Cmd::SessionFill { .. } | Cmd::StreamPin { .. } | Cmd::Seed { .. });
     let features = if first_scripts || cli.advertise_node { PeerFeatures::COMMUNICATION_NODE } else { PeerFeatures::COMMUNICATION_CLIENT };
     FEATURES.set(features).map_err(|_| anyhow::anyhow!("the peer features were set twice"))?;
+    KEEP_ATTACKING.set(cli.keep_attacking).map_err(|_| anyhow::anyhow!("--keep-attacking was set twice"))?;
     let shutdown = Shutdown::new();
     if let Cmd::Spy { log, stop_file, poll_ms, max_secs, .. } = &cli.cmd {
         return spy(&shutdown, &spy_targets, log, stop_file, Duration::from_millis(*poll_ms), Duration::from_secs(*max_secs)).await;
@@ -1128,7 +1135,7 @@ impl Watcher {
 struct HostileId {
     stats: Arc<Stats>,
     comms: CommsNode,
-    _conn: PeerConnection,
+    conn: PeerConnection,
     _session: AgcSyncClient,
     shutdown: Shutdown,
     quiet: Arc<AtomicBool>,
@@ -1141,7 +1148,7 @@ async fn spawn_hostile(target: &Peer, service: HostileService) -> anyhow::Result
     let comms = spawn_comms(&shutdown, Some(service), listen_ip()).await?;
     let (conn, session) = dial_and_open(&comms, target).await?;
     // the session proves the connection is up. It is HELD with the id, so each live hostile id occupies one of the target's sessions
-    Ok(HostileId { stats, comms, _conn: conn, _session: session, shutdown, quiet })
+    Ok(HostileId { stats, comms, conn, _session: session, shutdown, quiet })
 }
 
 /// The protocol a node asks a seed for its peer list on.
@@ -1387,15 +1394,14 @@ async fn push_squat(
                 add_outcomes(&mut more, squat_round(&mut clients, &block).await);
                 tokio::time::sleep(interval).await;
             }
-            // squatter_comms and clients are kept alive for the whole hold by living inside this task; dropped together when it ends
-            let _ = &squatter_comms;
-            more
+            // squatter_comms and clients live inside this task for the whole hold, and are handed back for `--keep-attacking`
+            (more, squatter_comms, clients)
         })
     };
     let (delivered, unread) = wait_for_tip(&mut watcher, &honest_args.honest_tip, started, bound).await;
     keep_going.store(false, Ordering::SeqCst);
-    let hold_outcomes = match squat_task.await {
-        Ok(more) => more,
+    let (hold_outcomes, squatter_comms, mut clients) = match squat_task.await {
+        Ok(ended) => ended,
         Err(e) => {
             let mut report = json!({"script": "push-squat", "squatters": ids, "outcomes": outcomes_json(&outcomes), "node_numbers": numbers.as_json()});
             state_verdict(&mut report, &Verdict::invalid(format!("the squat task failed during the hold: {e}")));
@@ -1413,6 +1419,19 @@ async fn push_squat(
     let verdict = verdict::push_squat_verdict(honest, hold_outcomes[2], ids as u64);
     report["needs_sync_during_hold"] = json!(hold_outcomes[2]);
     state_verdict(&mut report, &verdict::watched_verdict(verdict, delivered.is_some(), unread, WATCHER_STALE.as_secs_f64()));
+    if goes_on(&report) {
+        loop {
+            for (comms, client) in squatter_comms.iter().zip(clients.iter_mut()) {
+                if !client.0.is_connected() {
+                    if let Some(again) = dial_again(comms, target).await {
+                        *client = again;
+                    }
+                }
+            }
+            squat_round(&mut clients, &squat_block).await;
+            tokio::time::sleep(interval).await;
+        }
+    }
     Ok(report)
 }
 
@@ -1740,6 +1759,24 @@ async fn gate_script(
     if verdict.outcome == Outcome::Invalid {
         eprintln!("{}: INVALID: {:?}", script.name(), verdict.reasons);
     }
+    if goes_on(&report) {
+        loop {
+            for id in &mut live {
+                if !id.conn.is_connected() {
+                    if let Some((conn, session)) = dial_again(&id.comms, target).await {
+                        (id.conn, id._session) = (conn, session);
+                    }
+                }
+            }
+            if script == GateScript::TipFlood {
+                // a fresh identity that is not let in (the target is down) is tried again in the next round
+                if let Err(e) = churn(target, &service, hold, &mut live, &mut retired, &mut node_ids).await {
+                    eprintln!("keep-attacking: a fresh identity was not let in: {e}");
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        }
+    }
     Ok(report)
 }
 
@@ -1790,6 +1827,31 @@ impl PowWatch {
 
 fn all_stats(retired: &[Arc<Stats>], live: &[HostileId]) -> Vec<Arc<Stats>> {
     retired.iter().cloned().chain(live.iter().map(|i| i.stats.clone())).collect()
+}
+
+/// Whether the script goes on after its report. The report is printed here, before the attack goes on: the leg reads it while the attack is up.
+fn goes_on(report: &serde_json::Value) -> bool {
+    let on = KEEP_ATTACKING.get().copied().unwrap_or(false);
+    if on {
+        println!("{report}");
+        let _ = std::io::stdout().flush();
+    }
+    on
+}
+
+/// Dial the target again from an identity whose connection is gone. One line on stderr a try, so a leg can read that the attackers came back.
+async fn dial_again(comms: &CommsNode, target: &Peer) -> Option<(PeerConnection, AgcSyncClient)> {
+    let id = node_id_of(comms);
+    match dial_and_open(comms, target).await {
+        Ok(again) => {
+            eprintln!("keep-attacking: {id} is connected again");
+            Some(again)
+        },
+        Err(e) => {
+            eprintln!("keep-attacking: {id} was not let in: {e}");
+            None
+        },
+    }
 }
 
 /// The flood churns: an identity that has had its turn is dropped and a FRESH one takes its place. Returns how many were made.
