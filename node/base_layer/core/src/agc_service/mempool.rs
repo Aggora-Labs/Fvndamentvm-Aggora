@@ -472,6 +472,7 @@ impl<V: PaymentCheck> AgcMempool<V> {
                     log::debug!(target: "agc::mempool", "an abandoned Foundation payment was not re-added: {e}");
                 },
             }
+            crate::chain_storage::chain_model_watchdog::beat();
         }
         match first_failure {
             Some(e) => Err(e),
@@ -583,6 +584,7 @@ impl<V: PaymentCheck> AgcMempool<V> {
                     log::debug!(target: "agc::mempool", "an abandoned term-decision item was not re-added: {e}");
                 },
             }
+            crate::chain_storage::chain_model_watchdog::beat();
         }
         match first_failure {
             Some(e) => Err(e),
@@ -676,6 +678,7 @@ impl<V: PaymentCheck> AgcMempool<V> {
                     },
                     Err(_) => out.skipped += 1,
                 }
+                crate::chain_storage::chain_model_watchdog::beat();
             }
         }
         match first_failure {
@@ -1004,6 +1007,8 @@ impl<V: PaymentCheck> AgcMempool<V> {
                     Err(AgcMempoolError::State(e)) => return Err(AgcMempoolError::State(e)),
                     Err(_) => skipped += 1,
                 }
+                // Story 25.4 (DW-2380): a payment offered back (a proof verified) is progress.
+                crate::chain_storage::chain_model_watchdog::beat();
             }
         }
         Ok(ReorgReadd { dropped_stale, readded, skipped, truncated })

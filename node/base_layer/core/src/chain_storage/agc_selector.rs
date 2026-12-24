@@ -1429,6 +1429,7 @@ pub(crate) fn prune_kept_blocks<V: PaymentCheck>(blocks: &mut KeptBlockStore, st
             },
         }
         cursor += 1;
+        chain_model_watchdog::beat();
     }
     pruner.cursor = Some(cursor);
 }
@@ -2003,7 +2004,10 @@ fn stage_branch(
         .map(|bytes| {
             let hash = state.hash_of_block_bytes(bytes)?;
             let key = StageKey::Hash(hash.as_slice().try_into().ok()?);
-            matches!(stage_or_warn(blocks, key, bytes), StageOutcome::Staged).then_some(key)
+            let staged = matches!(stage_or_warn(blocks, key, bytes), StageOutcome::Staged);
+            // Story 25.4 (DW-2380): a block written and synced is progress.
+            chain_model_watchdog::beat();
+            staged.then_some(key)
         })
         .collect()
 }
@@ -2047,6 +2051,8 @@ fn resync_blocks(
             },
             (false, None) => {},
         }
+        // Story 25.4 (DW-2380): a block's served copy settled is progress.
+        chain_model_watchdog::beat();
     }
 }
 
