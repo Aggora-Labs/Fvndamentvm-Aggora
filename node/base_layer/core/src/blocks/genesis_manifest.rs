@@ -219,9 +219,7 @@ fn constant_inputs(network: Network, c: &ConsensusConstants) -> Vec<(&'static st
         ("ROOT_WINDOW_LEN", ROOT_WINDOW_LEN.to_string()),
         ("WORK_PARITY_PERCENT", WORK_PARITY_PERCENT.to_string()),
         // The inherited `ConsensusConstants` fields, at height 0.
-        ("aux_chain_merkle_proof_depth_binding", c.aux_chain_merkle_proof_depth_binding().to_string()),
         ("blockchain_version", format!("{:?}", c.blockchain_version())),
-        ("derive_monero_coinbase_hasher", c.derive_monero_coinbase_hasher().to_string()),
         ("difficulty_block_window", c.difficulty_block_window().to_string()),
         ("effective_from_height", c.effective_from_height().to_string()),
         ("future_time_limit", c.future_time_limit_seconds().to_string()),
@@ -238,7 +236,6 @@ fn constant_inputs(network: Network, c: &ConsensusConstants) -> Vec<(&'static st
         // `PowVariant::RANDOMX_V2_FIRST_MAJOR_VERSION`); `none` at height 0 on every network. Read from the entry at height 0 only, so a later
         // entry that names a number does not move G.
         ("randomx_v2_first_major_version", c.randomx_v2_first_major_version().map_or_else(|| "none".to_string(), |n| n.to_string())),
-        ("strict_merkle_tree_parameter_decoding", c.strict_merkle_tree_parameter_decoding().to_string()),
         ("target_time", c.pow_target_block_interval(algo).to_string()),
         ("valid_blockchain_version_range", format!("{}..={}", versions.start(), versions.end())),
     ]
@@ -355,6 +352,10 @@ impl Inputs {
         // Story 26.2: every rule that has no register row of its own, each read from the constant in the file that uses it.
         for (name, value) in rule_inputs() {
             put(&format!("constant.{name}"), value);
+        }
+        // Story 26.9: the known answers of the live functions (`genesis_kats`).
+        for (name, value) in crate::blocks::genesis_kats::kats(network) {
+            put(&format!("kat.{name}"), value);
         }
         // Story 17.24 (D-828, DW-897): every other consensus constant of the register.
         for (name, value) in constant_inputs(network, c) {

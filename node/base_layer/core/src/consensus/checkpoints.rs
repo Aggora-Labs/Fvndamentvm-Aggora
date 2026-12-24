@@ -337,6 +337,11 @@ pub struct CheckpointPolicy {
 }
 
 impl CheckpointPolicy {
+    /// Story 26.9: no key, a dummy genesis. For [`super::BaseNodeConsensusManager::for_kats`] only: nothing can verify against it.
+    pub(crate) fn inert_for_kats(network: Network) -> Self {
+        Self { network, genesis: crate::blocks::genesis_kats::GENESIS, keys: Vec::new(), m: 1 }
+    }
+
     /// ⛔ Refuses an unusable hybrid key (`key_check::usable_hybrid_key`), a 32-byte HALF used twice (D-844: "never re-used" is per half), and
     /// an `m` of zero, above the number of keys, or above [`MAX_CHECKPOINT_SIGNATURES`] (no checkpoint could meet it).
     pub fn new(network: Network, keys: Vec<HybridPublicKey>, m: usize) -> Result<Self, CheckpointPolicyError> {

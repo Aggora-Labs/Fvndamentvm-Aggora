@@ -1052,3 +1052,80 @@ impl AgcBlock {
         self.check_body_root_for_network(Network::get_current_or_user_setting_or_default())
     }
 }
+
+/// Story 26.9: the header's two hashes and its proof-of-work digest.
+pub(crate) fn kat_header(k: &mut crate::blocks::genesis_kats::Kat, network: Network) {
+    let mut header = crate::blocks::genesis_kats::sample::header();
+    for data in [vec![], vec![0x76u8; 40]] {
+        header.pow.pow_data = data.try_into().expect("short");
+        {
+            let algo = PowAlgorithm::RandomXM;
+            header.pow.pow_algo = algo;
+            let digest = header.pow_data_digest_for_network(network);
+            let mining = AgcBlockHeader::mining_hash_of_parts(
+                network,
+                header.version,
+                header.height,
+                &header.prev_hash,
+                header.timestamp,
+                &header.note_root,
+                &header.body_root,
+            );
+            k.bytes(digest.as_slice());
+            k.bytes(mining.as_slice());
+            k.bytes(AgcBlockHeader::header_hash_of_parts(network, &mining, algo, &digest, header.nonce).as_slice());
+        }
+    }
+}
+
+/// Story 26.9: the root of each list of the body and the fold of the roots, each list empty and one at a time non-empty. The body
+/// with every list filled is Story 26.10's.
+pub(crate) fn kat_body_root(k: &mut crate::blocks::genesis_kats::Kat, network: Network) {
+    use crate::{
+        blocks::genesis_kats::sample,
+        chain_storage::foundation::term::TermItem,
+    };
+    let mut put = |root: Result<FixedHash, AgcBlockError>| k.opt(root.ok().map(|r| r.to_vec()));
+    let ids: [FixedHash; 3] = [[1; 32].into(), [2; 32].into(), [3; 32].into()];
+    for n in 0..=ids.len() {
+        put(two_input_root_from_ids(network, &ids[..n]));
+    }
+    let awards = [sample::signed_award(1), sample::signed_award(3)];
+    let cancels = [sample::signed_cancel()];
+    let stages = [StageAction::Release { c: [5; 32], k_i: [6; 32], bps: 7 }];
+    let foundation = [sample::foundation()];
+    let term = [TermItem::Rekey(sample::rekey())];
+    put(list_root(network, "agc_body.awards", &awards));
+    put(list_root(network, "agc_body.term", &term));
+    let coinbase = sample::coinbase();
+    for filled in 0..8usize {
+        put(body_root_fold(
+            network,
+            1,
+            (filled == 1).then_some(&coinbase),
+            if filled == 2 { &ids } else { &[] },
+            if filled == 3 { &awards } else { &[] },
+            if filled == 4 { &stages } else { &[] },
+            if filled == 5 { &cancels } else { &[] },
+            if filled == 6 { &foundation } else { &[] },
+            if filled == 7 { &term } else { &[] },
+            &[],
+            #[cfg(feature = "test-list7")]
+            &[],
+        ));
+    }
+    put(body_root_fold(
+        network,
+        2,
+        None,
+        &[],
+        &[],
+        &[],
+        &[],
+        &[],
+        &[],
+        &ids,
+        #[cfg(feature = "test-list7")]
+        &[],
+    ));
+}

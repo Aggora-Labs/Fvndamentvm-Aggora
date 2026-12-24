@@ -1395,3 +1395,28 @@ mod test {
         assert!(err.get_ban_reason().is_some(), "{err}");
     }
 }
+
+/// Story 26.9: the coinbase prefix check on `prefix` and on the shapes it refuses.
+pub(crate) fn kat_coinbase_prefix(k: &mut crate::blocks::genesis_kats::Kat, prefix: &[u8]) {
+    let mut check = |bytes: &[u8]| k.flag(check_coinbase_prefix_bytes(bytes).is_ok());
+    check(prefix);
+    check(&prefix[..prefix.len() - 1]);
+    let mut longer = prefix.to_vec();
+    longer.push(0);
+    check(&longer);
+    // version 2, unlock time 60, then the inputs: one `Gen` at height 5, and one output.
+    let mut head = vec![2u8, 60];
+    let outputs = {
+        let mut o = vec![1u8, 0, 2];
+        o.extend_from_slice(&[7; 32]);
+        o
+    };
+    for inputs in [&[1u8, 0xff, 5][..], &[0], &[2, 0xff, 5, 0xff, 5], &[1, 0x02, 5], &[1, 0xff, 0x85, 0x00]] {
+        let mut bytes = head.clone();
+        bytes.extend_from_slice(inputs);
+        bytes.extend_from_slice(&outputs);
+        check(&bytes);
+    }
+    head.clear();
+    check(&head);
+}

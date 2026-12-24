@@ -45,6 +45,17 @@ pub fn verify_parsed(vk: &VerifyingKey, proof: &Proof, public_inputs: &[[u8; 32]
     pairing_check(vk, proof, &s2)
 }
 
+/// Story 26.9: `gamma, beta, alpha, zeta`, the folding challenge's bytes and the batching challenge, from the same two stages a
+/// verification runs. `None` if the inputs or the proof do not parse. No check reads it.
+#[doc(hidden)]
+pub fn transcript_values(vk: &VerifyingKey, proof: &[u8], public_inputs: &[[u8; 32]]) -> Option<[[u8; 32]; 6]> {
+    let proof = Proof::from_bytes(proof).ok()?;
+    let w = parse_public_inputs(public_inputs).ok()?;
+    let s1 = stage1(vk, &proof, &w).ok()?;
+    let s2 = stage2(vk, &proof, &s1).ok()?;
+    Some([fr_to_be(&s1.gamma), fr_to_be(&s1.beta), fr_to_be(&s1.alpha), fr_to_be(&s1.zeta), s2.fold_raw, fr_to_be(&s2.lambda)])
+}
+
 /// Everything up to and including the constant term of the linearisation: the transcript, `PI(zeta)`, `L1(zeta)`.
 struct Stage1 {
     alpha: Fr,

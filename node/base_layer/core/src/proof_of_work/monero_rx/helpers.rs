@@ -3510,3 +3510,42 @@ mod test {
         }
     }
 }
+
+/// Story 26.9: the one-tag chain check of a real proof, and every way to miss it.
+pub(crate) fn kat_aux_chains(
+    k: &mut crate::blocks::genesis_kats::Kat,
+    data: &MoneroPowData,
+    params: VarInt,
+    root: &monero::Hash,
+    aux_hash: &FixedHash,
+    aux_chain_id: &FixedHash,
+) {
+    let other = FixedHash::from([0x54; 32]);
+    let mut check = |params: VarInt, root: &monero::Hash, hash: &FixedHash, id: &FixedHash| {
+        k.flag(check_aux_chains(data, params, root, hash, id, 1).is_ok());
+    };
+    check(params.clone(), root, aux_hash, aux_chain_id);
+    check(VarInt(params.0 | (1 << 62)), root, aux_hash, aux_chain_id);
+    check(VarInt(0), root, aux_hash, aux_chain_id);
+    check(VarInt(1), root, aux_hash, aux_chain_id);
+    check(params.clone(), &monero::Hash::from_slice(&[0x55; 32]), aux_hash, aux_chain_id);
+    check(params.clone(), root, &other, aux_chain_id);
+    check(params.clone(), root, aux_hash, &other);
+    check(VarInt(0), &monero::Hash::from_slice(aux_hash.as_slice()), aux_hash, aux_chain_id);
+}
+
+/// Story 26.9: the bounded extra-field parser: what it keeps and whether it refused.
+pub(crate) fn kat_extra_field(k: &mut crate::blocks::genesis_kats::Kat, real: &RawExtraField) {
+    use monero::consensus::serialize;
+    let mut trailing = real.0.clone();
+    trailing.extend_from_slice(&[0x02, 0xff]);
+    for raw in [real.0.clone(), vec![], trailing, vec![0x00, 0x00], vec![0x02, 3, 1, 2, 3], vec![0x99], vec![0x04, 0xff, 0x01]] {
+        let parsed = try_parse_extra_bounded(&RawExtraField(raw));
+        k.flag(parsed.is_ok());
+        let fields = parsed.unwrap_or_else(|kept| kept);
+        k.num(fields.0.len() as u128);
+        for field in &fields.0 {
+            k.bytes(serialize(field));
+        }
+    }
+}

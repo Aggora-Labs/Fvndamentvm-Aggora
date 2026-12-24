@@ -36,6 +36,8 @@ use sha2::{Digest, Sha256};
 use crate::chain_storage::{nullifiers::NullifierSet, poseidon2::Field, roots::RootWindow};
 
 pub use mempool_priority::{AnyPayment, MempoolRejectReason, PaymentMempool, DEFAULT_MEMPOOL_MAX_BYTES};
+/// Story 26.9: the shape part of the `kat.block.wire` line.
+pub(crate) use wire_pair::kat_wire_shapes;
 /// Tests only (DW-2111, Story 24.7a P7b): the count of proof decodes this thread made, for a test of another module.
 #[cfg(test)]
 pub(crate) use wire_pair::PROOF_DECODES;
@@ -794,3 +796,58 @@ pub(crate) fn map_verify_error(e: agc_plonk_verifier::Error) -> RejectReason {
 pub(crate) use proof_check::{standin_proof, standin_proof_salted};
 #[cfg(test)]
 mod tests;
+
+/// Story 26.9: the fee floor and the order of the cheap checks, as the mempool and the block check ask them.
+pub(crate) fn kat_fee_floor(k: &mut crate::blocks::genesis_kats::Kat) {
+    use crate::blocks::genesis_kats::{golden, PAYMENT, PAYMENT_TWO};
+    let mut validator = PaymentValidator::new().expect("the pinned keys parse");
+    let one = PaymentTransaction::from_wire_bytes(&golden(PAYMENT).wire).expect("the committed payment decodes");
+    let two = TwoInputPayment::from_wire_bytes(&golden(PAYMENT_TWO).wire).expect("the committed payment decodes");
+    let roots_of = |root: &Field| {
+        let mut roots = RootWindow::in_memory();
+        roots.push(1, *root).expect("an empty window");
+        roots
+    };
+    let price = phase1_math::FEE_PRICE_PER_BYTE as u64;
+    // One variation of one field at a time; the refusal's KIND is recorded (its place in the order), never its text.
+    let mut outcome = |k: &mut crate::blocks::genesis_kats::Kat, verdict: Result<(), RejectReason>| {
+        match verdict {
+            Ok(()) => k.bytes(b"ok"),
+            Err(e) => {
+                let debug = format!("{e:?}");
+                k.bytes(debug.split(|c: char| !c.is_alphanumeric()).next().unwrap_or("").as_bytes());
+            },
+        }
+    };
+    let floor = price * one.wire_size();
+    for (fee, epoch, height, known, spent) in [
+        (floor, 0u32, 2u64, true, false),
+        (floor - 1, 0, 2, true, false),
+        (floor, 1, 2, true, false),
+        (floor, 0, 3, true, false),
+        (floor, 0, 2, false, false),
+        (floor, 0, 2, true, true),
+    ] {
+        let mut tx = one.clone();
+        tx.fee = fee;
+        tx.epoch = epoch;
+        let roots = roots_of(if known { &tx.root } else { &tx.out0 });
+        let mut nullifiers = NullifierSet::in_memory();
+        if spent {
+            nullifiers.begin_block(1).expect("an empty set");
+            nullifiers.insert_if_absent(tx.nullifier).expect("new");
+        }
+        outcome(k, validator.validate_cheap(&tx, height, &roots, &nullifiers));
+    }
+    let floor = price * two.wire_size();
+    for (fee, epoch, swapped) in [(floor, 0u32, false), (floor - 1, 0, false), (floor, 1, false), (floor, 0, true)] {
+        let mut tx = two.clone();
+        tx.fee = fee;
+        tx.epoch = epoch;
+        if swapped {
+            std::mem::swap(&mut tx.nf_a, &mut tx.nf_b);
+        }
+        let roots = roots_of(&tx.root);
+        outcome(k, validator.validate_two_input_cheap(&tx, 2, &roots, &NullifierSet::in_memory()));
+    }
+}

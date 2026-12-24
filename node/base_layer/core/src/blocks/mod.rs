@@ -33,4 +33,6 @@ pub mod genesis_block;
 
 pub mod genesis_manifest;
 
+pub mod genesis_kats;
+
 pub mod pre_mine;

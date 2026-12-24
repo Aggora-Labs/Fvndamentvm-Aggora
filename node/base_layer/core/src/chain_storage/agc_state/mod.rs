@@ -5432,3 +5432,15 @@ struct JudgedRelease {
     bps: u16,
     released: Released,
 }
+
+/// Story 26.9: the block's two size limits, as the block check asks them.
+pub(crate) fn kat_block_size(k: &mut crate::blocks::genesis_kats::Kat) {
+    let whole = |fee_weight: u128| crate::blocks::agc_block::max_whole_block_bytes(fee_weight);
+    for max in [0u128, 100_000, 1 << 25] {
+        for fee_weight in [0, max, max + 1] {
+            for size in [0, whole(max), whole(max) + 1] {
+                k.flag(check_block_size(fee_weight, size, max).is_ok());
+            }
+        }
+    }
+}

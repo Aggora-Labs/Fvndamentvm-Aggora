@@ -405,6 +405,13 @@ fn entry_problems(
                     problems.push(format!("{who}: a genesis manifest has no line `{line}`"));
                 }
             },
+            // Story 26.9: a known-answer line that calls the function.
+            "consensus" if e.link.starts_with("kat:") => {
+                let line = e.link.trim_start_matches("kat:");
+                if !e.name.starts_with("fn:") || !line.starts_with("kat.") || !in_manifests(line) {
+                    problems.push(format!("{who}: a `kat:` link is a function with a manifest line `kat.<name>`, not `{line}`"));
+                }
+            },
             "consensus" => match e.link.strip_prefix("line:") {
                 Some(link) => {
                     let (line, word) = link.split_once('@').unwrap_or((link, ""));
@@ -914,6 +921,35 @@ fn story_26_2_later_constants_entries_differ_only_in_fields_no_agc_rule_reads() 
         let entries = ConsensusConstants::for_network(network);
         for later in &entries[1..] {
             assert_eq!(shown(&entries[0]), shown(later), "{name}: a later entry changes a field G does not cover");
+        }
+    }
+}
+
+/// `kat.` lines of the manifest with no entry, and `kat:` entries with no line.
+fn kat_problems(lines: &[String], entries: &[Entry]) -> Vec<String> {
+    let listed: BTreeSet<&str> = entries.iter().filter_map(|e| e.link.strip_prefix("kat:")).collect();
+    let there: BTreeSet<&str> = lines.iter().map(String::as_str).collect();
+    let mut problems: Vec<String> = listed.difference(&there).map(|l| format!("the manifest has no line `{l}`")).collect();
+    problems.extend(there.difference(&listed).map(|l| format!("the line `{l}` has no entry")));
+    problems
+}
+
+#[test]
+fn story_26_9_every_kat_entry_has_its_line_and_every_kat_line_its_entry() {
+    let mut problems = Vec::new();
+    let entries = entries(INVENTORY, OWED, &mut problems);
+    assert!(problems.is_empty(), "{problems:?}");
+    for network in [Network::MainNet, Network::TestNet, Network::LocalNet] {
+        let lines: Vec<String> =
+            tari_core::blocks::genesis_kats::kats(network).iter().map(|(name, _)| format!("kat.{name}")).collect();
+        assert!(kat_problems(&lines, &entries).is_empty(), "{network}: {:?}", kat_problems(&lines, &entries));
+        assert!(!kat_problems(&lines[1..], &entries).is_empty(), "a missing line is seen");
+        let mut more = lines.clone();
+        more.push("kat.nobody".to_string());
+        assert!(!kat_problems(&more, &entries).is_empty(), "a line with no entry is seen");
+        let inputs = Inputs::for_network(network);
+        for (name, value) in tari_core::blocks::genesis_kats::kats(network) {
+            assert_eq!(inputs.get(&format!("kat.{name}")), Some(value.as_str()), "{network}: kat.{name}");
         }
     }
 }

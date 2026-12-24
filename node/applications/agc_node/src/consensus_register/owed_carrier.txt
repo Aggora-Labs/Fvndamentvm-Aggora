@@ -12,33 +12,14 @@
 # (node/hashing), which labels the header hash, and the network bytes (node/common/src/configuration/network.rs), which the header
 # hash and the first note leaf take in.
 
-node/base_layer/core/src/blocks/agc_block/codec.rs | fn:AgcBlock::to_bytes | kat | kat.block.wire | It fixes the wire order of a block.
-node/base_layer/core/src/blocks/agc_block/codec.rs | fn:AgcBlock::decode_body | kat | kat.block.wire | It fixes the wire order of a block.
 
-node/base_layer/core/src/blocks/agc_block/items.rs | fn:item_fee | kat | kat.fee.floor | It prices an item by its wire length.
-node/base_layer/core/src/blocks/agc_block/items.rs | fn:list_root | kat | kat.block.body_root | It fixes how a list root is built.
-node/base_layer/core/src/blocks/agc_block/items.rs | fn:FoundationPayment::write_wire | kat | kat.block.wire | It fixes the wire order of one kind of list item.
-node/base_layer/core/src/blocks/agc_block/items.rs | fn:SignedAward::write_wire | kat | kat.block.wire | It fixes the wire order of one kind of list item.
-node/base_layer/core/src/blocks/agc_block/items.rs | fn:SignedCancel::write_wire | kat | kat.block.wire | It fixes the wire order of one kind of list item.
-node/base_layer/core/src/blocks/agc_block/items.rs | fn:StageAction::write_wire | kat | kat.block.wire | It fixes the wire order of one kind of list item.
-node/base_layer/core/src/blocks/agc_block/items.rs | fn:TermItem::write_wire | kat | kat.block.wire | It fixes the wire order of one kind of list item.
 node/base_layer/core/src/blocks/agc_block/items.rs | fn:TestSeventhItem::write_wire | kat | kat.block.wire | It fixes the wire order of one kind of list item.
-node/base_layer/core/src/blocks/agc_block/items.rs | fn:WireItem::write_wire | kat | kat.block.wire | It fixes the wire order of one kind of list item.
 
 
-node/base_layer/core/src/blocks/agc_block/mod.rs | fn:body_root_fold | kat | kat.block.body_root | It fixes the order of coinbase, payment ids and list roots under the body root.
-node/base_layer/core/src/blocks/agc_block/mod.rs | fn:two_input_root_from_ids | kat | kat.block.body_root | It fixes the order of coinbase, payment ids and list roots under the body root.
-node/base_layer/core/src/blocks/agc_block/mod.rs | fn:AgcBlockHeader::mining_hash_of_parts | kat | kat.block.header | It fixes the field order of the mining hash and of the header hash.
-node/base_layer/core/src/blocks/agc_block/mod.rs | fn:AgcBlockHeader::header_hash_of_parts | kat | kat.block.header | It fixes the field order of the mining hash and of the header hash.
-node/base_layer/core/src/blocks/agc_block/mod.rs | fn:AgcBlockHeader::pow_data_digest_for_network | kat | kat.block.header | It fixes the field order of the mining hash and of the header hash.
 
-node/base_layer/core/src/blocks/agc_block/notes.rs | fn:note_leaves_with_two_input | kat | kat.block.notes | It derives a minted note or fixes the order of the leaves of a block.
-node/base_layer/core/src/blocks/agc_block/notes.rs | fn:derive_coinbase_note | kat | kat.block.notes | It derives a minted note or fixes the order of the leaves of a block.
-node/base_layer/core/src/blocks/agc_block/notes.rs | fn:release_note_opening | kat | kat.block.notes | It derives a minted note or fixes the order of the leaves of a block.
 
 node/base_layer/core/src/chain_storage/agc_state/fork_choice.rs | fn:decide | kat | kat.fork.choice | A branch replaces the chain only if strictly stronger over the summed base targets.
 
-node/base_layer/core/src/chain_storage/agc_state/mod.rs | fn:check_block_size | kat | kat.width.limits | It refuses a block over the fee weight cap or the byte ceiling.
 node/base_layer/core/src/chain_storage/agc_state/mod.rs | fn:AgcChainState::plan_block | kat | kat.block.apply | The lists of a block are judged and applied in this order.
 node/base_layer/core/src/chain_storage/agc_state/mod.rs | fn:AgcChainState::stage_and_commit | kat | kat.block.apply | The lists of a block are judged and applied in this order.
 node/base_layer/core/src/chain_storage/agc_state/mod.rs | fn:AgcChainState::judge_items | kat | kat.block.apply | The lists of a block are judged and applied in this order.
@@ -46,129 +27,40 @@ node/base_layer/core/src/chain_storage/agc_state/mod.rs | fn:AgcChainState::judg
 node/base_layer/core/src/chain_storage/agc_state/retirement.rs | fn:compute | kat | kat.fork.retirement | It decides when checkpoints retire: a median over epochs, or 90 percent of the main curve.
 node/base_layer/core/src/chain_storage/agc_state/retirement.rs | fn:r_b_holds | kat | kat.fork.retirement | It decides when checkpoints retire: a median over epochs, or 90 percent of the main curve.
 
-node/base_layer/core/src/chain_storage/authority_sig.rs | fn:HybridStrict::verify | kat | kat.signature.verify | It runs the Ed25519 and SLH-DSA halves of an authority signature.
 
 node/base_layer/core/src/chain_storage/awards.rs | fn:AwardStore::prune_touched | kat | kat.awards.prune | It decides which awards a block prunes, and in what order.
 node/base_layer/core/src/chain_storage/awards.rs | fn:AwardStore::drop_tombstones | kat | kat.awards.prune | It decides which awards a block prunes, and in what order.
 node/base_layer/core/src/chain_storage/awards.rs | fn:AwardStore::prune_and_drop | kat | kat.awards.prune | It decides which awards a block prunes, and in what order.
-node/base_layer/core/src/chain_storage/awards.rs | fn:AwardDigest::canonical_bytes | kat | kat.signature.message | It fixes the field order of what a city signs.
-node/base_layer/core/src/chain_storage/awards.rs | fn:AwardTerms::canonical_bytes | kat | kat.signature.message | It fixes the field order of what a city signs.
-node/base_layer/core/src/chain_storage/awards.rs | fn:CancelDigest::canonical_bytes | kat | kat.signature.message | It fixes the field order of what a city signs.
-node/base_layer/core/src/chain_storage/awards.rs | fn:CancelTerms::canonical_bytes | kat | kat.signature.message | It fixes the field order of what a city signs.
-node/base_layer/core/src/chain_storage/awards.rs | fn:AwardDigest::digest | kat | kat.signature.message | It fixes the field order of what a city signs.
-node/base_layer/core/src/chain_storage/awards.rs | fn:AwardTerms::digest | kat | kat.signature.message | It fixes the field order of what a city signs.
-node/base_layer/core/src/chain_storage/awards.rs | fn:CancelDigest::digest | kat | kat.signature.message | It fixes the field order of what a city signs.
-node/base_layer/core/src/chain_storage/awards.rs | fn:CancelTerms::digest | kat | kat.signature.message | It fixes the field order of what a city signs.
-
-node/base_layer/core/src/chain_storage/block_width.rs | fn:OrderStat::monero_median | kat | kat.width.median | The node takes the median of its stored windows with its own order statistics.
-node/base_layer/core/src/chain_storage/block_width.rs | fn:BlockWidthWindows::effective_median | kat | kat.width.median | The node takes the median of its stored windows with its own order statistics.
 
 
-node/base_layer/core/src/chain_storage/city_keys.rs | fn:Ed25519Strict::verify | kat | kat.signature.verify | It checks a signature with `verify_strict` or hands it to the hybrid check.
-node/base_layer/core/src/chain_storage/city_keys.rs | fn:RememberedHybrid::verify | kat | kat.signature.verify | It checks a signature with `verify_strict` or hands it to the hybrid check.
 
-node/base_layer/core/src/chain_storage/foundation.rs | fn:foundation_note_opening | kat | kat.block.notes | It derives the note of a Foundation payment.
-node/base_layer/core/src/chain_storage/foundation.rs | fn:FoundationPayment::digest | kat | kat.signature.message | It fixes the field order of a signed Foundation payment.
 
-node/base_layer/core/src/chain_storage/foundation/rekey.rs | fn:CityRekeyBatch::digest_under | kat | kat.signature.message | It fixes the field order of a signed city re-key.
 
-node/base_layer/core/src/chain_storage/foundation/term.rs | fn:leaf_hash | kat | kat.term.tree | It fixes the shape of the term decision Merkle tree.
-node/base_layer/core/src/chain_storage/foundation/term.rs | fn:node_hash | kat | kat.term.tree | It fixes the shape of the term decision Merkle tree.
-node/base_layer/core/src/chain_storage/foundation/term.rs | fn:merkle_root | kat | kat.term.tree | It fixes the shape of the term decision Merkle tree.
-node/base_layer/core/src/chain_storage/foundation/term.rs | fn:verify_path | kat | kat.term.tree | It fixes the shape of the term decision Merkle tree.
-node/base_layer/core/src/chain_storage/foundation/term.rs | fn:TermDecisionSeal::digest | kat | kat.signature.message | It fixes the field order of a signed term seal.
+
 
 
 node/base_layer/core/src/consensus/base_node_consensus_manager.rs | fn:BaseNodeConsensusManagerBuilder::build | kat | kat.fork.choice | It builds the comparer: work, then height, then Monero difficulty.
 
-node/base_layer/core/src/consensus/checkpoints.rs | fn:work_parity_honours | kat | kat.fork.checkpoint | A founder checkpoint is honoured only at a share of the heaviest work.
-node/base_layer/core/src/consensus/checkpoints.rs | fn:checkpoint_digest | kat | kat.signature.message | It fixes the field order of a signed checkpoint.
 
-node/base_layer/core/src/proof_of_work/lwma_diff.rs | fn:LinearWeightedMovingAverage::raw_difficulty | kat | kat.difficulty.lwma | It is the whole averaging and scaling of the difficulty calculation, the timestamp rule included.
 
 
 node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | fn:get_random_x_difficulty | kat | kat.difficulty.hash | It reads the RandomX hash as little endian.
-node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | fn:aux_hash_position | kat | kat.aux.slot | It places this chain in the merge-mining tree and checks the depth-0 case, the branch length, the position and the root.
-node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | fn:check_aux_chains | kat | kat.aux.slot | It places this chain in the merge-mining tree and checks the depth-0 case, the branch length, the position and the root.
-node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | fn:verify_header_at_rules_height | kat | kat.merge.header | It accepts or refuses a merge-mined header: one tag, the tolerant extra field parser and the Monero version rule.
-node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | fn:try_parse_extra_bounded_counting | kat | kat.merge.header | It accepts or refuses a merge-mined header: one tag, the tolerant extra field parser and the Monero version rule.
-node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | fn:check_monero_major_version | kat | kat.merge.header | It accepts or refuses a merge-mined header: one tag, the tolerant extra field parser and the Monero version rule.
-
-node/base_layer/core/src/proof_of_work/monero_rx/merkle_tree.rs | fn:expected_branch_len | kat | kat.aux.slot | It gives the branch length, the position and the root of an aux-chain proof.
-node/base_layer/core/src/proof_of_work/monero_rx/merkle_tree.rs | fn:MerkleProof::get_position_from_path | kat | kat.aux.slot | It gives the branch length, the position and the root of an aux-chain proof.
-node/base_layer/core/src/proof_of_work/monero_rx/merkle_tree.rs | fn:MerkleProof::checked_position | kat | kat.aux.slot | It gives the branch length, the position and the root of an aux-chain proof.
-node/base_layer/core/src/proof_of_work/monero_rx/merkle_tree.rs | fn:MerkleProof::calculate_root | kat | kat.aux.slot | It gives the branch length, the position and the root of an aux-chain proof.
-
-node/base_layer/core/src/proof_of_work/monero_rx/merkle_tree_parameters.rs | fn:MerkleTreeParameters::from_varint | kat | kat.aux.params | It decodes the merge-mining tag and refuses a non-canonical encoding.
-node/base_layer/core/src/proof_of_work/monero_rx/merkle_tree_parameters.rs | fn:MerkleTreeParameters::to_varint | kat | kat.aux.params | It decodes the merge-mining tag and refuses a non-canonical encoding.
-
-node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | fn:MoneroPowData::deserialize_with_mode | kat | kat.merge.header | It decodes the Monero proof-of-work data and derives the coinbase hash from raw bytes.
-node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | fn:MoneroPowData::from_header_at_rules_height | kat | kat.merge.header | It decodes the Monero proof-of-work data and derives the coinbase hash from raw bytes.
-node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | fn:MoneroPowData::is_coinbase_valid_merkle_root | kat | kat.merge.header | It decodes the Monero proof-of-work data and derives the coinbase hash from raw bytes.
-node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | fn:decode_coinbase_inputs | kat | kat.merge.header | It decodes the Monero proof-of-work data and derives the coinbase hash from raw bytes.
-node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | fn:check_coinbase_prefix_bytes | kat | kat.merge.header | It decodes the Monero proof-of-work data and derives the coinbase hash from raw bytes.
-node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | fn:CoinbasePrefix::seeded_hasher | kat | kat.merge.header | It decodes the Monero proof-of-work data and derives the coinbase hash from raw bytes.
-
-node/base_layer/core/src/proof_of_work/pow_backoff.rs | fn:PowBackoffTracker::modifier_for | kat | kat.difficulty.retarget | It gives the backoff modifier of a run of blocks.
-node/base_layer/core/src/proof_of_work/pow_backoff.rs | fn:PowBackoffTracker::push | kat | kat.difficulty.retarget | It gives the backoff modifier of a run of blocks.
-
-node/base_layer/core/src/proof_of_work/target_difficulty_window.rs | fn:capped_rise | kat | kat.difficulty.retarget | It applies the rise cap, then the clamp, then the modifier, in this order.
-node/base_layer/core/src/proof_of_work/target_difficulty_window.rs | fn:adjust | kat | kat.difficulty.retarget | It applies the rise cap, then the clamp, then the modifier, in this order.
-node/base_layer/core/src/proof_of_work/target_difficulty_window.rs | fn:TargetDifficultyWindow::capped_base | kat | kat.difficulty.retarget | It applies the rise cap, then the clamp, then the modifier, in this order.
-node/base_layer/core/src/proof_of_work/target_difficulty_window.rs | fn:TargetDifficultyWindow::calculate_pair | kat | kat.difficulty.retarget | It applies the rise cap, then the clamp, then the modifier, in this order.
-
-node/base_layer/core/src/validation/header/header_full_validator.rs | fn:check_timestamp_ftl | kat | kat.time | It refuses a header too far in the future.
-
-node/base_layer/core/src/validation/helpers.rs | fn:calc_median_timestamp | kat | kat.time | It averages the two middle timestamps of an even count and refuses a header not after the median.
-node/base_layer/core/src/validation/helpers.rs | fn:check_header_timestamp_greater_than_median | kat | kat.time | It averages the two middle timestamps of an even count and refuses a header not after the median.
-
-node/base_layer/core/src/validation/payment/mod.rs | fn:PaymentValidator::validate_cheap | kat | kat.fee.floor | It refuses a payment whose fee is under the price of its bytes.
-node/base_layer/core/src/validation/payment/mod.rs | fn:PaymentValidator::validate_two_input_cheap | kat | kat.fee.floor | It refuses a payment whose fee is under the price of its bytes.
-
-node/base_layer/core/src/validation/payment/wire_pair.rs | fn:id_of_parts | kat | kat.block.body_root | It fixes how a transaction id is built.
-node/base_layer/core/src/validation/payment/wire_pair.rs | fn:check_shape | kat | kat.block.wire | It fixes the wire layout of a payment and the flag values it takes.
-node/base_layer/core/src/validation/payment/wire_pair.rs | fn:PaymentTransaction::to_statement_bytes | kat | kat.block.wire | It fixes the wire layout of a payment and the flag values it takes.
-node/base_layer/core/src/validation/payment/wire_pair.rs | fn:TwoInputPayment::to_statement_bytes | kat | kat.block.wire | It fixes the wire layout of a payment and the flag values it takes.
-
-node/base_layer/transaction_components/src/consensus/consensus_manager.rs | fn:ConsensusManager::calculate_agc_coinbase | kat | kat.width.penalty | Block acceptance reads the coinbase amount through it.
-
-node/base_layer/transaction_components/src/tari_proof_of_work/difficulty.rs | fn:Difficulty::little_endian_difficulty | kat | kat.difficulty.hash | It turns a proof-of-work hash into a difficulty.
-node/base_layer/transaction_components/src/tari_proof_of_work/difficulty.rs | fn:Difficulty::u256_scalar_to_difficulty | kat | kat.difficulty.hash | It turns a proof-of-work hash into a difficulty.
 
 
-node/base_layer/transaction_components/src/tari_proof_of_work/proof_of_work_algorithm.rs | fn:PowAlgorithm::as_u64 | kat | kat.difficulty.hash | It reads the algorithm byte, whose discriminant a header hashes and carries.
 
 
-plonk-verifier/src/verify.rs | fn:stage1 | kat | kat.proof | It names the transcript challenges and accepts or refuses a proof.
-plonk-verifier/src/verify.rs | fn:batching_challenge | kat | kat.proof | It names the transcript challenges and accepts or refuses a proof.
-plonk-verifier/src/verify.rs | fn:verify | kat | kat.proof | It names the transcript challenges and accepts or refuses a proof.
 
-poseidon2/src/lib.rs | fn:Spec::sponge | kat | kat.sponge | It fixes the sponge: the length in the capacity, and the framing of bytes.
-poseidon2/src/lib.rs | fn:framed | kat | kat.sponge | It fixes the sponge: the length in the capacity, and the framing of bytes.
-poseidon2/src/lib.rs | fn:trailer_hash | kat | kat.sponge | It fixes the sponge: the length in the capacity, and the framing of bytes.
 
-reference/phase1-math/src/foundation.rs | fn:FoundationState::settle_epoch | kat | kat.foundation.settle | It mints, then decays, then splits the Foundation balance at an epoch.
 
-reference/phase1-math/src/lib.rs | fn:monero_median | kat | kat.width.median | It takes a median or the effective median of the block width rule.
-reference/phase1-math/src/lib.rs | fn:long_term_median | kat | kat.width.median | It takes a median or the effective median of the block width rule.
-reference/phase1-math/src/lib.rs | fn:effective_median | kat | kat.width.median | It takes a median or the effective median of the block width rule.
-reference/phase1-math/src/lib.rs | fn:max_block_bytes | kat | kat.width.limits | It bounds a block weight, with its own literal factors.
-reference/phase1-math/src/lib.rs | fn:clamp_long_term_weight | kat | kat.width.limits | It bounds a block weight, with its own literal factors.
-reference/phase1-math/src/lib.rs | fn:width_penalty | kat | kat.width.penalty | It gives the width penalty and the coinbase a block may claim.
-reference/phase1-math/src/lib.rs | fn:width_penalty_within_fees_above_median | kat | kat.width.penalty | It gives the width penalty and the coinbase a block may claim.
-reference/phase1-math/src/lib.rs | fn:coinbase_with_width_penalty | kat | kat.width.penalty | It gives the width penalty and the coinbase a block may claim.
-reference/phase1-math/src/lib.rs | fn:m3_block_budget | kat | kat.width.m3 | It bounds the bytes of the Mechanism 3 items of a block.
-reference/phase1-math/src/lib.rs | fn:block_reward | kat | kat.emission.reward | It gives the reward of a block from what was already generated.
-reference/phase1-math/src/lib.rs | fn:entitlement | kat | kat.treasury.entitlement | It floors once over all terms what a city has accrued.
-reference/phase1-math/src/lib.rs | fn:deposit_in | kat | kat.treasury.entitlement | It floors once over all terms what a city has accrued.
-reference/phase1-math/src/lib.rs | fn:mint_at_payout | kat | kat.treasury.payout | It decides what a fee or a release draws from collected demurrage and what it mints.
-reference/phase1-math/src/lib.rs | fn:Treasury::charge_fee_inner | kat | kat.treasury.payout | It decides what a fee or a release draws from collected demurrage and what it mints.
-reference/phase1-math/src/lib.rs | fn:Treasury::release_tranche_minting | kat | kat.treasury.payout | It decides what a fee or a release draws from collected demurrage and what it mints.
-reference/phase1-math/src/lib.rs | fn:Award::advance | kat | kat.treasury.advance | It gives the tranche a progress figure releases.
-reference/phase1-math/src/lib.rs | fn:verify_hybrid | kat | kat.signature.verify | It accepts a hybrid signature only if both halves verify and the two keys differ.
-reference/phase1-math/src/lib.rs | fn:sync_message | kat | kat.signature.message | It fixes the field order of a signed message or of a hashed preimage.
-reference/phase1-math/src/lib.rs | fn:link_ctx | kat | kat.signature.message | It fixes the field order of a signed message or of a hashed preimage.
-reference/phase1-math/src/lib.rs | fn:award_commitment | kat | kat.signature.message | It fixes the field order of a signed message or of a hashed preimage.
-reference/phase1-math/src/lib.rs | fn:progress_link | kat | kat.signature.message | It fixes the field order of a signed message or of a hashed preimage.
 
-reference/phase1-math/src/permutation.rs | fn:positions_for_epoch | kat | kat.foundation.settle | It chooses the cities of an epoch from the permutation.
+
+
+
+
+
+
+
+
+
+
+

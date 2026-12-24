@@ -52,6 +52,9 @@ pub use fixed_array::FixedByteArray;
 mod pow_data;
 pub use pow_data::{CoinbasePrefix, CoinbasePrefixMode, CoinbaseTxPrefix, MoneroPowData};
 
+mod kats;
+pub(crate) use kats::{kat_aux_params, kat_aux_slot, kat_merge_header};
+
 mod merkle_tree;
 mod merkle_tree_parameters;
 /// Story 26.2: the manifest values of this module's private children.

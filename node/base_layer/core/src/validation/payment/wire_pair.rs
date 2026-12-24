@@ -1243,3 +1243,24 @@ mod tests {
         assert_ne!(transaction_id_of_wire_bytes(net, &wire), two_input_transaction_id_of_wire_bytes(net, &wire));
     }
 }
+
+/// Story 26.9: the shape checks every wire passes before any field is read, and the id of its parts.
+pub(crate) fn kat_wire_shapes(k: &mut crate::blocks::genesis_kats::Kat, one: &[u8], two: &[u8]) {
+    for (wire, flag_at, after) in [(one, FLAG_AT_ONE, PROOF_LEN), (two, FLAG_AT_TWO, PROOF_LEN)] {
+        for flag in [0u8, 1, 2] {
+            let mut bytes = wire.to_vec();
+            bytes[flag_at] = flag;
+            k.flag(check_shape(&bytes, flag_at, after).is_ok());
+            k.flag(PaymentTransaction::from_wire_bytes(&bytes).is_ok());
+            k.flag(TwoInputPayment::from_wire_bytes(&bytes).is_ok());
+        }
+        for len in [0, flag_at, wire.len() - 1, wire.len(), wire.len() + 1] {
+            let mut bytes = wire.to_vec();
+            bytes.resize(len, 0);
+            k.flag(check_shape(&bytes, flag_at, after).is_ok());
+        }
+    }
+    for network in [Network::MainNet, Network::TestNet, Network::LocalNet] {
+        k.bytes(id_of_parts("agc-kat", network, one, &[0x81; 32]).as_slice());
+    }
+}

@@ -542,9 +542,9 @@ const CARRIERS: &[Carrier] = {
         ("ROOT_WINDOW_LEN", "constant.ROOT_WINDOW_LEN", Everywhere),
         ("ROSTER_SIZE", "roster.live_size", Everywhere),
         ("WORK_PARITY_PERCENT", "constant.WORK_PARITY_PERCENT", Everywhere),
-        ("aux_chain_merkle_proof_depth_binding", "constant.aux_chain_merkle_proof_depth_binding", Everywhere),
+        ("aux_chain_merkle_proof_depth_binding", "kat.aux.slot", Everywhere),
         ("blockchain_version", "constant.blockchain_version", Everywhere),
-        ("derive_monero_coinbase_hasher", "constant.derive_monero_coinbase_hasher", Everywhere),
+        ("derive_monero_coinbase_hasher", "kat.merge.header", Everywhere),
         ("difficulty_block_window", "constant.difficulty_block_window", Everywhere),
         ("effective_from_height", "constant.effective_from_height", Everywhere),
         ("future_time_limit", "constant.future_time_limit", Everywhere),
@@ -559,7 +559,7 @@ const CARRIERS: &[Carrier] = {
         ("proof_of_work", "constant.proof_of_work", Everywhere),
         // Story 19.2c (D-905 question 4): the Monero version that names RandomX v2, a field of the entry (`none` at genesis on every network).
         ("randomx_v2_first_major_version", "constant.randomx_v2_first_major_version", Everywhere),
-        ("strict_merkle_tree_parameter_decoding", "constant.strict_merkle_tree_parameter_decoding", Everywhere),
+        ("strict_merkle_tree_parameter_decoding", "kat.aux.params", Everywhere),
         ("target_time", "constant.target_time", Everywhere),
         ("valid_blockchain_version_range", "constant.valid_blockchain_version_range", Everywhere),
     ]
@@ -573,6 +573,11 @@ fn token_for(token: &str, network: Network) -> Option<String> {
     let (name, _) = NETS.iter().find(|(_, n)| *n == network)?;
     token.split(',').find_map(|p| p.strip_prefix(name).and_then(|r| r.strip_prefix('='))).map(str::to_string)
 }
+
+/// Story 26.9: rows nothing reads as a value. Each is carried by the known answer of the behaviour it names, so its line is a hash
+/// and there is no value to compare; `story_19_9` still pins the flags themselves.
+const BEHAVIOUR_ROWS: [&str; 3] =
+    ["aux_chain_merkle_proof_depth_binding", "derive_monero_coinbase_hasher", "strict_merkle_tree_parameter_decoding"];
 
 /// What the manifest line of `network` must say for `row`, from the code. A scalar is the register test's own reading ([`code_values`]). A row
 /// the register shows shortened (a key set, a list, the key bytes) or as `structure` is rendered here, independently of the manifest's code.
@@ -701,6 +706,9 @@ fn coverage_problems(register: &str, carriers: &[Carrier], manifests: &[(Network
                 problems.push(format!("`{row}`: the {network} manifest has no line `{line}`"));
                 continue;
             };
+            if BEHAVIOUR_ROWS.contains(row) && line.starts_with("kat.") && carried.len() == 64 {
+                continue;
+            }
             match expected_carried(row, network, code) {
                 Err(why) => problems.push(why),
                 Ok(want) if want != carried => {

@@ -59,6 +59,19 @@ pub struct BaseNodeConsensusManager {
 }
 
 impl BaseNodeConsensusManager {
+    /// Story 26.9: the rules of `network` for the genesis manifest's known-answer lines. Built without the genesis id, which the
+    /// manifest itself makes: an inert checkpoint policy and no compiled checkpoint. Nothing else may use it.
+    pub(crate) fn for_kats(network: Network) -> Self {
+        let inner = BaseNodeConsensusManagerInner {
+            consensus_manager: ConsensusManagerBuilder::new(network).build(),
+            gen_block: None,
+            chain_strength_comparer: strongest_chain().by_height().build(),
+            checkpoint_policy: CheckpointPolicy::inert_for_kats(network),
+            checkpoint_store: CheckpointStore::with_compiled(&[]),
+        };
+        BaseNodeConsensusManager { inner: Arc::new(inner) }
+    }
+
     /// Start a builder for specified network
     pub fn builder(network: Network) -> BaseNodeConsensusManagerBuilder {
         BaseNodeConsensusManagerBuilder::new(network)
