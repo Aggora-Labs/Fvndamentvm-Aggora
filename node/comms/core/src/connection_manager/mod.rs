@@ -56,6 +56,7 @@ pub use common::PeerConnectionInfo;
 
 mod direction;
 pub use direction::ConnectionDirection;
+pub(crate) use direction::our_dial_wins;
 
 mod requester;
 pub use requester::{ConnectionManagerRequest, ConnectionManagerRequester};

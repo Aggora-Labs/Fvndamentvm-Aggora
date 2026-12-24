@@ -530,6 +530,7 @@ async fn test_dht_do_not_store_invalid_message_in_dedup() {
         .dial_peer(node_C.node_identity().node_id().clone(), RefKind::Weak)
         .await
         .unwrap();
+    wait_until_settled(&[&node_A, &node_B, &node_C]).await;
 
     let mut node_C_messaging = node_C.messaging_events.subscribe();
 
@@ -641,6 +642,36 @@ async fn test_dht_do_not_store_invalid_message_in_dedup() {
     assert_eq!(received_from_b, 1);
 }
 
+/// Waits until every node is connected to every other one, on connections that stay the same for half a second.
+///
+/// A node also dials the peers it knows by itself. When two nodes dial each other at once, one of the two connections is
+/// closed, and for some milliseconds there may be none to select. A message propagated then goes to one peer fewer.
+async fn wait_until_settled(nodes: &[&TestNode]) {
+    const SAME_READINGS: usize = 10;
+    let settled = async {
+        let mut last = Vec::new();
+        let mut same = 0;
+        while same < SAME_READINGS {
+            let mut now = Vec::new();
+            for node in nodes {
+                for peer in nodes {
+                    let (node_id, peer_id) = (node.node_identity().node_id().clone(), peer.node_identity().node_id().clone());
+                    if node_id != peer_id {
+                        let conn = node.comms.connectivity().get_connection(peer_id, RefKind::Weak).await.unwrap();
+                        now.push(conn.filter(|c| c.is_connected()).map(|c| c.id()));
+                    }
+                }
+            }
+            same = if now == last && now.iter().all(Option::is_some) { same + 1 } else { 0 };
+            last = now;
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(30), settled)
+        .await
+        .expect("the nodes did not settle on their connections");
+}
+
 #[tokio::test]
 #[allow(clippy::too_many_lines)]
 #[allow(non_snake_case)]
@@ -701,6 +732,7 @@ async fn test_dht_repropagate() {
     connect_nodes(&mut node_A, &mut node_B).await;
     connect_nodes(&mut node_A, &mut node_C).await;
     connect_nodes(&mut node_B, &mut node_C).await;
+    wait_until_settled(&[&node_A, &node_B, &node_C]).await;
 
     #[derive(Clone, PartialEq, ::prost::Message, tari_comms_rpc_macros::DecodeBudget)]
     struct Person {

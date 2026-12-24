@@ -30,7 +30,10 @@ use std::{
 use futures::{StreamExt, future};
 use tari_shutdown::Shutdown;
 use tari_test_utils::{collect_try_recv, streams, unpack_enum};
-use tokio::sync::{broadcast, mpsc};
+use tokio::{
+    sync::{broadcast, mpsc},
+    time,
+};
 
 use super::{
     config::ConnectivityConfig,
@@ -750,4 +753,87 @@ async fn dials_over(cm_mock_state: &ConnectionManagerMockState, window: Duration
         .iter()
         .filter(|call| call.contains("DialPeer"))
         .count()
+}
+
+/// A peer that cancels its dial closes the connection at once, and the news of the disconnect can come first. The closed
+/// connection must not take the place of a live one, whichever of the two would win the tie-break.
+#[tokio::test]
+async fn a_connection_that_is_already_closed_does_not_replace_a_live_one() {
+    let (mut connectivity, _events, _identity, peer_manager, cm_mock_state, _shutdown) =
+        setup_connectivity_manager(Default::default());
+    // The events are handled in order, so once a later peer's connection is in the pool, those before it are handled
+    let mut peers = add_test_peers(&peer_manager, 12).await.into_iter();
+    while let (Some(peer), Some(later_peer)) = (peers.next(), peers.next()) {
+        for (existing, new) in [
+            (ConnectionDirection::Inbound, ConnectionDirection::Inbound),
+            (ConnectionDirection::Inbound, ConnectionDirection::Outbound),
+            (ConnectionDirection::Outbound, ConnectionDirection::Inbound),
+        ] {
+            let (live, mut requests) = create_dummy_peer_connection_with_direction(peer.node_id.clone(), existing);
+            let (closed, receiver) = create_dummy_peer_connection_with_direction(peer.node_id.clone(), new);
+            drop(receiver);
+            let (later, _later_requests) = create_dummy_peer_connection_with_direction(later_peer.node_id.clone(), new);
+            for conn in [&live, &closed, &later] {
+                cm_mock_state.publish_event(ConnectionManagerEvent::PeerConnected(conn.clone().into()));
+            }
+            time::timeout(Duration::from_secs(60), async {
+                while !connectivity
+                    .get_connection(later_peer.node_id.clone(), RefKind::Weak)
+                    .await
+                    .unwrap()
+                    .is_some_and(|c| c.id() == later.id())
+                {
+                    time::sleep(Duration::from_millis(5)).await;
+                }
+            })
+            .await
+            .expect("the events were not handled");
+
+            let held = connectivity
+                .get_connection(peer.node_id.clone(), RefKind::Weak)
+                .await
+                .unwrap();
+            assert_eq!(held.map(|c| c.id()), Some(live.id()), "existing {existing}, new {new}");
+            assert!(requests.try_recv().is_err(), "existing {existing}, new {new}: the live one was asked to close");
+            // Both connections close here, so the next pair starts from a pool without a live one
+        }
+    }
+}
+
+/// A second dial to a peer is cancelled when a connection to it comes up. That says nothing about the connection the node
+/// already has, whoever dialled it.
+#[tokio::test]
+async fn a_cancelled_dial_does_not_fail_a_live_connection() {
+    let (mut connectivity, _events, _identity, peer_manager, cm_mock_state, _shutdown) =
+        setup_connectivity_manager(Default::default());
+    let peers = add_test_peers(&peer_manager, 4).await;
+    for (direction, peers) in [ConnectionDirection::Inbound, ConnectionDirection::Outbound].into_iter().zip(peers.chunks(2)) {
+        let (live, _requests) = create_dummy_peer_connection_with_direction(peers[0].node_id.clone(), direction);
+        let (later, _later_requests) = create_dummy_peer_connection_with_direction(peers[1].node_id.clone(), direction);
+        cm_mock_state.publish_event(ConnectionManagerEvent::PeerConnected(live.clone().into()));
+        cm_mock_state.publish_event(ConnectionManagerEvent::PeerConnectFailed(
+            peers[0].node_id.clone(),
+            ConnectionManagerError::DialCancelled,
+        ));
+        // The events are handled in order: once this one is in the pool, the two before it are handled
+        cm_mock_state.publish_event(ConnectionManagerEvent::PeerConnected(later.into()));
+        time::timeout(Duration::from_secs(60), async {
+            while connectivity
+                .get_connection(peers[1].node_id.clone(), RefKind::Weak)
+                .await
+                .unwrap()
+                .is_none()
+            {
+                time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .expect("the events were not handled");
+
+        let held = connectivity
+            .get_connection(peers[0].node_id.clone(), RefKind::Weak)
+            .await
+            .unwrap();
+        assert_eq!(held.map(|c| c.id()), Some(live.id()), "{direction}");
+    }
 }
