@@ -5,6 +5,7 @@
 #   file       the mutated file, relative to wallet/ (as cargo-mutants prints it)
 #   mutant     what cargo-mutants prints, WITHOUT the `file:line:col: ` prefix (lines drift): `replace < with <= in <fn>`
 #   count      how many identical mutants of that text there are in the file (default 1)
+#   site       (optional) the exact source line, trimmed: the entry holds for a mutant of that line only. Needed when the same text occurs at other places of the function
 #   reason     one line: why it is equivalent or harmless
 #   signed_by  and date: ONLY Heiko, in a sitting between loop runs, fills these. An entry without them is an UNSIGNED proposal: it counts as a survivor and the run is red.
 # A listed survivor a test now kills turns the run red ("stale"): delete the entry.
@@ -52,23 +53,25 @@ reason = "equivalent (Heiko, proven): `Fact` has two variants and `hold_of` retu
 signed_by = "Heiko"
 date = "2026-12-09"
 
-# Story 25.6: PROPOSED, unsigned. The other 13 survivors of this module's first run are killed by the `story_25_6_` tests in src/pair_pay.rs. Each text below is shared with
-# mutants of the same function that those tests kill, so a count of 1 means the one named in the reason.
+# Story 25.6 (room sitting 2026-12-24, Heiko): two of the 15 survivors of this module's first run are equivalent and SIGNED; the `story_25_6_` tests in src/pair_pay.rs are
+# written to kill the other 13. The same text occurs at other places of the function, so each entry names its `site`.
 
 [[survivor]]
 module = "pair_select"
 file = "src/pair_pay.rs"
 mutant = "replace + with * in select_pair_with"
 count = 1
-reason = "equivalent: the site `for y in x + 1..`; from y = x the only added pair is a note with itself, whose two commitments are equal, so the next line skips it before anything is read or written"
-signed_by = ""
-date = ""
+site = "for y in x + 1..usable.len() {"
+reason = "equivalent: the site `for y in x + 1..usable.len()` (one of six `+` in this function; the other five change a sum and must be killed); from y = x the only added pair is a note with itself, whose two commitments are equal, so the next check skips it before `closest` or `best` is touched"
+signed_by = "Heiko"
+date = "2026-12-24"
 
 [[survivor]]
 module = "pair_select"
 file = "src/pair_pay.rs"
 mutant = "replace < with <= in select_pair_with"
 count = 1
-reason = "equivalent: the site `if i < j`; `usable` holds indexes in strictly increasing order and y starts after x, so i < j always and i == j cannot reach this line"
-signed_by = ""
-date = ""
+site = "let sel = if i < j {"
+reason = "equivalent: the site `if i < j` (one of four `<` in this function; the other three decide a cover or a tie and must be killed); `usable` holds indexes in strictly increasing order and y starts after x, so i < j always and i == j cannot reach this line"
+signed_by = "Heiko"
+date = "2026-12-24"
