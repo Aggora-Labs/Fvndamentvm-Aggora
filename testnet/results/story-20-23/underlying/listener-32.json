@@ -1,0 +1,176 @@
+{
+ "leg": "listener-32",
+ "story": "20.22b",
+ "network": "addr",
+ "network_note": "",
+ "hostile_ids": 40,
+ "hostile_addresses": 1,
+ "judge": "connection_legs.listener_leg_verdict",
+ "red_control_is": "the same honest stream probe made from an ATTACKING address must be refused",
+ "honest_control_is": "an honest newcomer on another address syncs from the victim with no attack, and the block with no attack",
+ "started": "2026-12-24 11:38:17 +0000",
+ "repo_head": "95c1439c2611984cce3f8318809339952879c9e1",
+ "scope": "one machine, one operator: not propagation, not independence. [CANDIDATE]",
+ "one_address_because": "the per-address connection cap is what is asked",
+ "sha256": {
+  "agc_node": "84893935b96671d724dc1561a6ca98e607f1b38524f350c2d20d59a00f194326",
+  "agc_miner": "21a03ddfd4a73393ab53b3933dcb202c71f8b0f887d5b1054e0be339c8d2ce1c",
+  "agc_hostile_peer": "d6e3dfd11eff9c36ab6017e80dfbe7fbda87199d94981f35251bb4d53cda12bc"
+ },
+ "setup": {
+  "containers_brought_up": 10,
+  "nodes_running_in_the_leg": "the victim and one honest peer, plus a newcomer when one is measured",
+  "chain_height": 60,
+  "victim_pins": null,
+  "pin_took_effect": null,
+  "victim_dialled_the_honest_peer": true,
+  "tries_until_it_dialled": 1
+ },
+ "node_limits": {
+  "max_inbound": 500,
+  "per_ip": 32,
+  "handshakes_per_ip": 4,
+  "handshake_slots": 100,
+  "rate_burst": 32,
+  "range_addresses": 2
+ },
+ "resources": {
+  "rss_kb_start": 317420,
+  "rss_kb_end": 322096,
+  "rss_kb_peak_sampled": 322096,
+  "vmhwm_kb": 322096,
+  "cpu_s_start": 10.98,
+  "cpu_s_end": 13.67,
+  "cpu_s_used": 2.69,
+  "cpu_percent_of_one_core_peak": 58.7,
+  "window_s": 39.9,
+  "samples": 15
+ },
+ "attack": {
+  "kind": "established",
+  "addresses": [
+   "10.245.0.10"
+  ],
+  "per_address_asked": 40,
+  "reports": [
+   {
+    "attacker_ids": 40,
+    "sessions_opened": 8,
+    "honest_peer": {
+     "connect_error": "ConnectionFailed: Failed to connect to peer within the maximum number of attempts",
+     "failures": 1,
+     "median_ms": null,
+     "p95_ms": null,
+     "samples": 1,
+     "worst_ms": null
+    }
+   }
+  ],
+  "done": [],
+  "containers_running_when_measured": 1
+ },
+ "guard_that_bit": {
+  "inbound_cap_per_ip": 10
+ },
+ "refusals_of_hostile_sources": {
+  "inbound_cap_per_ip": 10
+ },
+ "refusals_of_honest_sources": {},
+ "victim_log_rolled": false,
+ "peak_per_hostile_address": 32,
+ "peak_hostile_total": 32,
+ "peak_inbound_total": 33,
+ "inbound_samples": 29,
+ "honest_control": {
+  "block_s_no_attack": 0.32,
+  "newcomer": {
+   "node": "agc-addr-node2",
+   "address": "10.242.0.12",
+   "target_height": 66,
+   "http_up_s": 1.95,
+   "first_block_s": 5.51,
+   "synced_s": 8.83,
+   "inbound_at_victim": true,
+   "first_block_after_up_s": 3.56
+  },
+  "baseline_probe": {
+   "first_item": "an item",
+   "first_item_within_5s": true,
+   "open_ms": 84.324629,
+   "opened": true
+  }
+ },
+ "red_control": {
+  "read_red": true,
+  "what": "a stream probe from an attacking address",
+  "probe": {
+   "error": "ConnectionFailed: Failed to connect to peer within the maximum number of attempts",
+   "opened": false
+  }
+ },
+ "honest_probes_other_address": {
+  "served": 3,
+  "of": 3,
+  "answers": [
+   {
+    "first_item": "an item",
+    "first_item_within_5s": true,
+    "open_ms": 82.91190599999999,
+    "opened": true
+   },
+   {
+    "first_item": "an item",
+    "first_item_within_5s": true,
+    "open_ms": 83.353271,
+    "opened": true
+   },
+   {
+    "first_item": "an item",
+    "first_item_within_5s": true,
+    "open_ms": 83.037403,
+    "opened": true
+   }
+  ],
+  "after_the_attack": {
+   "first_item": "an item",
+   "first_item_within_5s": true,
+   "open_ms": 84.26828499999999,
+   "opened": true
+  }
+ },
+ "newcomer_under_attack": {
+  "node": "agc-addr-node1",
+  "address": "10.241.0.11",
+  "target_height": 67,
+  "http_up_s": 1.84,
+  "first_block_s": 5.63,
+  "synced_s": 7.93,
+  "inbound_at_victim": true,
+  "first_block_after_up_s": 3.79
+ },
+ "honest_block": {
+  "seconds": 0.33,
+  "control_seconds": 0.32,
+  "bound_s": 275.0,
+  "grant_bound_s": 230.0,
+  "turn_assumed_s": 46,
+  "waiter_ttl_s": 32.0,
+  "blocks": 1,
+  "stated_in": "node/applications/agc_node/src/agc_sync_gate.rs `dialled_grant_bound` (Story 20.10, spec-20-10 change log); printed by `agc_node --print-constants`"
+ },
+ "tables": {
+  "status_line": {
+   "tip": "67",
+   "connections": "33|0",
+   "peer_table": "in 32 out 1 addr 2 ranges 2 seen 7 unseen 2",
+   "banned": "0",
+   "rpc_sessions": "9/100",
+   "drops": "block_relay.no_permit=17 block_relay.send_failed=16"
+  }
+ },
+ "victim_ban_lines": [],
+ "verdict": "pass",
+ "reasons": [
+  "guard(s) that refused the attacker: {'inbound_cap_per_ip': 10}; the newcomer synced in 7.93 s (no attack: 8.83 s)"
+ ]
+}

@@ -8,6 +8,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 
 ### Added
 - Test network: `testnet/scripts/up.sh --network testnet` starts ten nodes on TestNet's own settings, on loopback only, with real mining; LocalNet-only tools refuse such a network by name (Story 26.8). No rule of the chain changes.
+- Testnet: the results of the restart and poisoned-start legs, in `testnet/results/story-20-23/` (Story 25.5). The 15 restart legs passed; three attack tools inside them did not. A hostile chain from genesis still needs a resync by a human (DW-632, DW-1993). `[CANDIDATE]`.
 - The public repository, exported from the project's development repository at commit `b112ac868ad5594b37e4785ff712760ac039ea25`. Earlier history is summarised in [`archive/history.md`](archive/history.md).
 - Node: the alert `other_history`. A peer holds a chain that parts from ours deeper than this node can follow, while the node still reads `healthy` (DW-632). It changes no rule of the chain.
 - Node: one address network (an IPv4 /16, an IPv6 /32) holds at most a quarter of the inbound places and of the handshake slots. Before, 16 to 30 addresses of one network could keep every newcomer out (DW-1768, DW-1769).

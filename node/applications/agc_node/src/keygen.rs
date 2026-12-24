@@ -350,6 +350,166 @@ mod tests {
         Ok(())
     }
 
+    /// **Story 26.4 (DW-2112).** The authority places whose compiled key is a REAL key, with its committed hybrid file. ⛔ EMPTY while every one is
+    /// still a placeholder: the commit that compiles a real key in (Story 26.7 for TestNet) adds its place here, in the same change as the file.
+    const PLACES_WITH_A_REAL_KEY: &[(Network, KeyRole)] = &[];
+
+    /// What one authority place holds.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum KeyState {
+        /// The compiled SLH-DSA half is the hash of a public label: nobody can sign, and no hybrid public file may exist.
+        Placeholder,
+        /// A real key: its hybrid public file is committed under its exact name and equals the node's 64 bytes.
+        Committed,
+    }
+
+    /// `(directory, the old ssh-ed25519 file, the hybrid file)` of an authority place.
+    fn place_files(network: Network, role: KeyRole) -> (&'static str, &'static str, &'static str) {
+        match (network, role) {
+            (Network::MainNet, KeyRole::Foundation) => ("Mainnet_Keys", "id_ed25519_foundationKey.pub", "foundation.hybrid.pub"), // gitleaks:allow (a file name)
+            (Network::MainNet, KeyRole::Founder) => ("Mainnet_Keys", "id_ed25519_checkpointKey.pub", "checkpoint.hybrid.pub"),
+            (Network::TestNet, KeyRole::Foundation) => ("Testnet_Keys", "testnet_foundation_key.pub", "foundation.hybrid.pub"),
+            (Network::TestNet, KeyRole::Founder) => ("Testnet_Keys", "testnet_checkpoint_key.pub", "checkpoint.hybrid.pub"),
+            other => panic!("{other:?} is no authority place"),
+        }
+    }
+
+    /// Whether `half` is a placeholder this repository makes: `SHA-256(label ‖ network byte)` for the Foundation's or the founder's label.
+    fn is_placeholder_half(half: &[u8]) -> bool {
+        [Network::MainNet, Network::TestNet, Network::LocalNet].into_iter().any(|network| {
+            [&b"AGC/v1/placeholder-foundation-slh"[..], &b"AGC/v1/placeholder-founder-slh"[..]]
+                .into_iter()
+                .any(|label| Sha256::new().chain_update(label).chain_update([network.as_byte()]).finalize().as_slice() == half)
+        })
+    }
+
+    /// **The check of `Public_keys/` against the node's compiled keys** (DW-2112, DW-2113). `keys` are the places with the node's 64 bytes.
+    /// It fails, naming the file, on: a file that is neither a place's old nor its hybrid file (a misnamed key); a real key with no hybrid file (never
+    /// a fall back to the Ed25519 half); a hybrid file beside a placeholder key; another key or role; a comment that does not say its network, or
+    /// says the other one; and a 32-byte half used by two places.
+    fn check_authority_keys(public_keys: &Path, keys: &[(Network, KeyRole, Vec<u8>)]) -> Result<Vec<KeyState>, String> {
+        for directory in ["Mainnet_Keys", "Testnet_Keys"] {
+            let at = public_keys.join(directory);
+            for entry in std::fs::read_dir(&at).map_err(|e| format!("{}: {e}", at.display()))? {
+                let name = entry.map_err(|e| e.to_string())?.file_name().to_string_lossy().into_owned();
+                let known = keys.iter().any(|(network, role, _)| {
+                    let (dir, ssh, hybrid) = place_files(*network, *role);
+                    dir == directory && (name == ssh || name == hybrid)
+                });
+                if !known {
+                    return Err(format!("{directory}/{name}: not a name this repository reads; an authority key is foundation.hybrid.pub or checkpoint.hybrid.pub"));
+                }
+            }
+        }
+        for entry in std::fs::read_dir(public_keys).map_err(|e| format!("{}: {e}", public_keys.display()))? {
+            let name = entry.map_err(|e| e.to_string())?.file_name().to_string_lossy().into_owned();
+            if name != "Mainnet_Keys" && name != "Testnet_Keys" {
+                return Err(format!("Public_keys/{name}: not a name this repository reads"));
+            }
+        }
+        let mut halves: Vec<(&[u8], String)> = Vec::new();
+        let mut states = Vec::new();
+        for (network, role, node_key) in keys {
+            let (directory, ssh, hybrid) = place_files(*network, *role);
+            let what = format!("{network:?} {}", role.word());
+            if node_key.len() != 64 {
+                return Err(format!("{what}: the node holds {} bytes, not one 64-byte hybrid key", node_key.len()));
+            }
+            for half in node_key.chunks(32) {
+                if let Some((_, other)) = halves.iter().find(|(seen, _)| *seen == half) {
+                    return Err(format!("{what} and {other} hold the same 32-byte half: every authority key is its own"));
+                }
+                halves.push((half, what.clone()));
+            }
+            let at = public_keys.join(directory).join(hybrid);
+            let present = at.symlink_metadata().is_ok();
+            if is_placeholder_half(&node_key[32..]) {
+                if present {
+                    return Err(format!("{directory}/{hybrid}: committed, but the {what} key the node holds is still a PLACEHOLDER"));
+                }
+                let old = public_keys.join(directory).join(ssh);
+                let blob = std::fs::read_to_string(&old).map_err(|e| format!("{directory}/{ssh}: {e}"))?;
+                let blob = blob.split_whitespace().nth(1).and_then(|b| base64_decode(b).ok()).ok_or(format!("{directory}/{ssh}: no key blob"))?;
+                if blob.len() < 32 || blob[blob.len() - 32..] != node_key[..32] {
+                    return Err(format!("{directory}/{ssh}: not the Ed25519 half of the node's {what} key"));
+                }
+                states.push(KeyState::Placeholder);
+                continue;
+            }
+            if !present {
+                return Err(format!("{directory}/{hybrid}: MISSING, and the node holds a real {what} key: commit the public file under exactly this name"));
+            }
+            check_committed_hybrid(&at, node_key)?;
+            let comment = read_public_file(&at)?.comment.to_lowercase();
+            let (own, other) = match network {
+                Network::MainNet => ("mainnet", "testnet"),
+                _ => ("testnet", "mainnet"),
+            };
+            if !comment.contains(own) || comment.contains(other) {
+                return Err(format!("{directory}/{hybrid}: its comment must name its network ({own}) and no other"));
+            }
+            states.push(KeyState::Committed);
+        }
+        Ok(states)
+    }
+
+    /// **Story 26.4 (DW-2112, DW-2113).** On throwaway files: a missing and a misnamed hybrid file fail by name, a placeholder is a state of its
+    /// own that accepts no hybrid file, and a file of the other network or a key used twice is refused.
+    #[test]
+    fn story_26_4_a_missing_or_misnamed_hybrid_file_fails_the_pin_by_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let net = offline(dir.path());
+        let make = |name: &str, role: KeyRole, comment: &str| {
+            let (store, public_file) = (dir.path().join(format!("{name}.store")), dir.path().join(format!("{name}.pub")));
+            let asked = KeygenRequest { network: Network::TestNet, role: Some(role), comment: Some(comment), ..request(&store, &public_file, &net) };
+            keygen(&asked, &mut passphrase).expect("keygen").public
+        };
+        let foundation = make("f", KeyRole::Foundation, "AGC TestNet Foundation");
+        let keys_dir = dir.path().join("Public_keys");
+        for directory in ["Mainnet_Keys", "Testnet_Keys"] {
+            std::fs::create_dir_all(keys_dir.join(directory)).unwrap();
+        }
+        let testnet = keys_dir.join("Testnet_Keys");
+        let put = |name: &str, file: &PublicKeyFile| std::fs::write(testnet.join(name), format!("{}\n", file.line())).unwrap();
+        let held = vec![(Network::TestNet, KeyRole::Foundation, foundation.key.to_vec())];
+
+        let e = check_authority_keys(&keys_dir, &held).unwrap_err();
+        assert!(e.contains("Testnet_Keys/foundation.hybrid.pub: MISSING"), "{e}");
+        for misnamed in ["foundation-testnet.hybrid.pub", "foundation.pub", "Foundation.hybrid.pub"] {
+            put(misnamed, &foundation);
+            let e = check_authority_keys(&keys_dir, &held).unwrap_err();
+            assert!(e.contains(&format!("Testnet_Keys/{misnamed}: not a name")), "{e}");
+            std::fs::remove_file(testnet.join(misnamed)).unwrap();
+        }
+        put("foundation.hybrid.pub", &foundation);
+        assert_eq!(check_authority_keys(&keys_dir, &held), Ok(vec![KeyState::Committed]));
+        for comment in ["a comment", "AGC MainNet Foundation", "TestNet and MainNet"] {
+            put("foundation.hybrid.pub", &PublicKeyFile { comment: comment.to_string(), ..foundation.clone() });
+            let e = check_authority_keys(&keys_dir, &held).unwrap_err();
+            assert!(e.contains("must name its network"), "{comment}: {e}");
+        }
+        // One key in two places.
+        put("foundation.hybrid.pub", &foundation);
+        put("checkpoint.hybrid.pub", &foundation);
+        let twice = vec![held[0].clone(), (Network::TestNet, KeyRole::Founder, foundation.key.to_vec())];
+        assert!(check_authority_keys(&keys_dir, &twice).unwrap_err().contains("same 32-byte half"));
+        std::fs::remove_file(testnet.join("checkpoint.hybrid.pub")).unwrap();
+
+        // The placeholder state: the label's hash as the SLH-DSA half, the ssh file for the Ed25519 half, and NO hybrid file.
+        let mut placeholder = foundation.key.to_vec();
+        placeholder[32..].copy_from_slice(&Sha256::new().chain_update(b"AGC/v1/placeholder-foundation-slh").chain_update([Network::TestNet.as_byte()]).finalize());
+        let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../Public_keys/Testnet_Keys/testnet_foundation_key.pub");
+        let ssh = std::fs::read_to_string(repo).unwrap();
+        let blob = base64_decode(ssh.split_whitespace().nth(1).unwrap()).unwrap();
+        placeholder[..32].copy_from_slice(&blob[blob.len() - 32..]);
+        std::fs::write(testnet.join("testnet_foundation_key.pub"), &ssh).unwrap();
+        let waiting = vec![(Network::TestNet, KeyRole::Foundation, placeholder)];
+        let e = check_authority_keys(&keys_dir, &waiting).unwrap_err();
+        assert!(e.contains("still a PLACEHOLDER"), "{e}");
+        std::fs::remove_file(testnet.join("foundation.hybrid.pub")).unwrap();
+        assert_eq!(check_authority_keys(&keys_dir, &waiting), Ok(vec![KeyState::Placeholder]));
+    }
+
     /// **Story 23.6a.** Off LocalNet `keygen` refuses no role and `unnamed` before a passphrase is asked, with nothing written; the role it is given is
     /// sealed in the store and written in the public file. On LocalNet the role may be left out.
     #[test]
@@ -597,9 +757,9 @@ mod tests {
 
     /// **Story 23.6.** The public file's form round-trips; anything else is refused, an `ssh-ed25519` line with a message that names D-844.
     ///
-    /// **How the two forms coexist until Story 23.8** (the last block): a committed `Public_keys/<network>/<role>.hybrid.pub` is compared with the
-    /// node's whole 64-byte key; while there is none, the Ed25519 half of the node's key is compared with the `ssh-ed25519` file, which is history
-    /// once 23.8 lands.
+    /// **How the two forms coexist** (the last block, `check_authority_keys`; Story 26.4, DW-2112): while a compiled key is a named PLACEHOLDER, its
+    /// Ed25519 half is compared with the `ssh-ed25519` file and no hybrid file may exist; a real key must have its hybrid file, compared whole. There
+    /// is no fall back from one to the other.
     #[test]
     fn story_23_6_the_public_file_form_round_trips_and_refuses_ssh_ed25519() {
         // The Ed25519 half is a real point (the Story 12.30 throwaway's); the SLH-DSA half is any non-zero string.
@@ -661,18 +821,18 @@ mod tests {
         }
         // A build with a LocalNet signer feature has no MainNet or TestNet signer set to compare with.
         #[cfg(not(any(feature = "localnet-foundation-signer", feature = "localnet-checkpoint-signer")))]
-        for (network, files) in [(Network::MainNet, &ssh[..2]), (Network::TestNet, &ssh[2..])] {
-            let (foundation, founder) = crate::authority_sign::role_keys_for_test(network);
-            for (node_key, (old, new)) in [foundation, founder].into_iter().zip(files) {
-                let node_key = node_key.concat();
-                assert_eq!(node_key.len(), 64, "{network:?}: one hybrid signer");
-                if keys.join(new).exists() {
-                    check_committed_hybrid(&keys.join(new), &node_key).expect(new);
-                } else {
-                    let blob = std::fs::read_to_string(keys.join(old)).expect(old);
-                    let blob = base64_decode(blob.split_whitespace().nth(1).expect("the key blob")).unwrap();
-                    assert_eq!(blob[blob.len() - 32..], node_key[..32], "{old}: the node's Ed25519 half");
-                }
+        {
+            let held: Vec<(Network, KeyRole, Vec<u8>)> = [Network::MainNet, Network::TestNet]
+                .into_iter()
+                .flat_map(|network| {
+                    let (foundation, founder) = crate::authority_sign::role_keys_for_test(network);
+                    [(network, KeyRole::Foundation, foundation.concat()), (network, KeyRole::Founder, founder.concat())]
+                })
+                .collect();
+            let states = check_authority_keys(&keys, &held).unwrap_or_else(|e| panic!("{e}"));
+            for ((network, role, _), state) in held.iter().zip(states) {
+                let expected = if PLACES_WITH_A_REAL_KEY.contains(&(*network, *role)) { KeyState::Committed } else { KeyState::Placeholder };
+                assert_eq!(state, expected, "{network:?} {}: PLACES_WITH_A_REAL_KEY says otherwise", role.word());
             }
         }
     }

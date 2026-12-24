@@ -1,0 +1,170 @@
+{
+ "leg": "identity-churn",
+ "story": "20.22b",
+ "network": "addr",
+ "network_note": "",
+ "hostile_ids": 12,
+ "hostile_addresses": 3,
+ "judge": "connection_legs.churn_leg_verdict",
+ "red_control_is": "identity_churn's judge on a PAUSED victim must read fail",
+ "honest_control_is": "the honest block with no attack",
+ "started": "2026-12-24 12:12:16 +0000",
+ "repo_head": "95c1439c2611984cce3f8318809339952879c9e1",
+ "scope": "one machine, one operator: not propagation, not independence. [CANDIDATE]",
+ "ids_note": "12 fresh identities a cycle",
+ "sha256": {
+  "agc_node": "84893935b96671d724dc1561a6ca98e607f1b38524f350c2d20d59a00f194326",
+  "agc_miner": "21a03ddfd4a73393ab53b3933dcb202c71f8b0f887d5b1054e0be339c8d2ce1c",
+  "agc_hostile_peer": "d6e3dfd11eff9c36ab6017e80dfbe7fbda87199d94981f35251bb4d53cda12bc"
+ },
+ "setup": {
+  "containers_brought_up": 10,
+  "nodes_running_in_the_leg": "the victim and one honest peer, plus a newcomer when one is measured",
+  "chain_height": 60,
+  "victim_pins": null,
+  "pin_took_effect": null,
+  "victim_dialled_the_honest_peer": true,
+  "tries_until_it_dialled": 1
+ },
+ "resources": {
+  "rss_kb_start": 318988,
+  "rss_kb_end": 336188,
+  "rss_kb_peak_sampled": 336896,
+  "vmhwm_kb": 336896,
+  "cpu_s_start": 11.09,
+  "cpu_s_end": 13.17,
+  "cpu_s_used": 2.07,
+  "cpu_percent_of_one_core_peak": 29.9,
+  "window_s": 248.6,
+  "samples": 80
+ },
+ "churn": {
+  "variant": "churn",
+  "cycles": 48,
+  "elapsed_s": 246,
+  "identities_opened_streams": 277,
+  "ids_per_hour": 4052,
+  "probes_ok": 48,
+  "probes_total": 48,
+  "probe_series": [
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true,
+   true
+  ],
+  "victim_mem_mb_before": 277.2,
+  "victim_mem_mb_after": 295.6,
+  "ban_lines_in_victim_log": 0,
+  "compression": "minutes of churn at the stated per-hour rate; nothing that needs hours is shown",
+  "verdict": "pass",
+  "reasons": [
+   "48 of 48 honest probes served"
+  ]
+ },
+ "compressed": "minutes of churn at the stated per-hour rate; nothing that needs hours is shown",
+ "not_churned": "the sync gate and the push slots (those scripts need Story 20.8's loopback network)",
+ "refusals_of_hostile_sources": {
+  "handshake_rate_per_source": 87
+ },
+ "victim_ban_lines": [
+  "2026-12-24 12:25:54.963502907 [agc::standing] [,] INFO  standing restored from ~/scratch-tmp/agc-addr/run/node9/localnet/data/base_node/agc_standing.dat: 1 proven, 0 banned, 0 boxed, 0 penalised address ranges (0 had run out) // applications/agc_node/src/agc_standing.rs:279"
+ ],
+ "honest_control": {
+  "block_s_no_attack": 0.32
+ },
+ "red_control": {
+  "read_red": true,
+  "what": "the same judge on a PAUSED victim",
+  "run": {
+   "variant": "control",
+   "cycles": 3,
+   "elapsed_s": 107,
+   "identities_opened_streams": 0,
+   "ids_per_hour": 0,
+   "probes_ok": 0,
+   "probes_total": 3,
+   "probe_series": [
+    false,
+    false,
+    false
+   ],
+   "victim_mem_mb_before": 295.5,
+   "victim_mem_mb_after": 295.9,
+   "ban_lines_in_victim_log": 0,
+   "compression": "minutes of churn at the stated per-hour rate; nothing that needs hours is shown",
+   "verdict": "pass",
+   "reasons": [
+    "control read RED as it must: the honest peer was served in 0 of 3 probes (0%), below 95%"
+   ]
+  }
+ },
+ "honest_block": {
+  "seconds": 0.33,
+  "control_seconds": 0.32,
+  "bound_s": 275.0,
+  "grant_bound_s": 230.0,
+  "turn_assumed_s": 46,
+  "waiter_ttl_s": 32.0,
+  "blocks": 1,
+  "stated_in": "node/applications/agc_node/src/agc_sync_gate.rs `dialled_grant_bound` (Story 20.10, spec-20-10 change log); printed by `agc_node --print-constants`"
+ },
+ "tables": {
+  "status_line": {
+   "tip": "69",
+   "connections": "1|0",
+   "peer_table": "in 1 out 0 addr 1 ranges 1 seen 7 unseen 2",
+   "banned": "0",
+   "rpc_sessions": "1/100",
+   "drops": "block_relay.send_failed=28"
+  }
+ },
+ "verdict": "pass",
+ "reasons": [
+  "48 of 48 honest probes served",
+  "the honest block arrived in 0.3 s (bound 275 s)"
+ ]
+}
