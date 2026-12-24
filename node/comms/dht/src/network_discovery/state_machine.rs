@@ -305,6 +305,7 @@ struct SeedStrapRetry {
 
 struct WaitingForSeed {
     events: broadcast::Receiver<ConnectivityEvent>,
+    connectivity: ConnectivityRequester,
     seeds: Vec<NodeId>,
     /// A seed was reached; kept until the retry runs, however long the interval holds it back
     reached: bool,
@@ -321,10 +322,14 @@ impl SeedStrapRetry {
         let events = connectivity.get_event_subscription();
         match connectivity.get_seeds().await {
             Ok(seeds) if !seeds.is_empty() => {
+                let seeds = seeds.into_iter().map(|p| p.node_id).collect::<Vec<_>>();
+                // A seed may have been reached while SeedStrap was still dialling another one
+                let reached = seed_connected(connectivity, &seeds).await;
                 self.waiting = Some(WaitingForSeed {
                     events,
-                    seeds: seeds.into_iter().map(|p| p.node_id).collect(),
-                    reached: false,
+                    connectivity: connectivity.clone(),
+                    seeds,
+                    reached,
                 });
             },
             Ok(_) => {},
@@ -343,7 +348,11 @@ impl SeedStrapRetry {
                 Ok(ConnectivityEvent::PeerConnected(conn)) => {
                     waiting.reached = conn.direction().is_outbound() && waiting.seeds.contains(conn.peer_node_id());
                 },
-                Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {},
+                Ok(_) => {},
+                // The event that was waited for may be among the lost ones
+                Err(broadcast::error::RecvError::Lagged(_)) => {
+                    waiting.reached = seed_connected(&mut waiting.connectivity, &waiting.seeds).await;
+                },
                 Err(broadcast::error::RecvError::Closed) => return future::pending().await,
             }
         }
@@ -351,6 +360,19 @@ impl SeedStrapRetry {
             time::sleep_until(at).await;
         }
         self.last_retry = Some(time::Instant::now());
+    }
+}
+
+/// Whether a connection this node dialled to one of the `seeds` is up
+async fn seed_connected(connectivity: &mut ConnectivityRequester, seeds: &[NodeId]) -> bool {
+    match connectivity.get_active_connections().await {
+        Ok(conns) => conns
+            .iter()
+            .any(|c| c.is_connected() && c.direction().is_outbound() && seeds.contains(c.peer_node_id())),
+        Err(err) => {
+            warn!(target: LOG_TARGET, "Could not read the connections: {err}");
+            false
+        },
     }
 }
 

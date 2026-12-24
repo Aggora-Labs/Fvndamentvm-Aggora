@@ -428,6 +428,17 @@ mod seed_reached_late {
 
     /// A node with one seed, running discovery, with one stranger connected in, and the seed down
     async fn start() -> Node {
+        start_with(None).await
+    }
+
+    impl Node {
+        async fn knows(&self, peer: &Peer) -> bool {
+            self.peer_manager.find_by_node_id(&peer.node_id).await.unwrap().is_some()
+        }
+    }
+
+    /// `start`, with a second seed whose dial never ends. The node is then returned while SeedStrap still waits.
+    async fn start_with(hanging: Option<Arc<NodeIdentity>>) -> Node {
         let seed = make_node_identity();
         let mut seed_peer = seed.to_peer();
         seed_peer.add_flags(PeerFlags::SEED);
@@ -437,7 +448,15 @@ mod seed_reached_late {
         let (connectivity, mock) = create_connectivity_mock();
         let state = mock.get_shared_state();
         mock.spawn();
-        state.set_seeds(vec![seed_peer]).await;
+        let mut seeds = vec![seed_peer];
+        if let Some(hanging) = &hanging {
+            let mut peer = hanging.to_peer();
+            peer.add_flags(PeerFlags::SEED);
+            peer_manager.add_or_update_peer(peer.clone()).await.unwrap();
+            state.set_pending_connection(hanging.node_id()).await;
+            seeds.push(peer);
+        }
+        state.set_seeds(seeds).await;
         state.set_connectivity_status(ConnectivityStatus::Online(1)).await;
 
         let mut config = DhtConfig::default_local_test();
@@ -454,7 +473,8 @@ mod seed_reached_late {
             shutdown.to_signal(),
         )
         .spawn();
-        time::sleep(Duration::from_secs(60)).await;
+        let settle = if hanging.is_some() { 1 } else { 60 };
+        time::sleep(Duration::from_secs(settle)).await;
         assert!(state.is_peer_dialed(seed.node_id()).await, "SeedStrap did not run");
 
         Node {
@@ -467,7 +487,7 @@ mod seed_reached_late {
     }
 
     /// A seed that answers peer requests with `peers`, and the connection this node dialled to it
-    async fn serving_seed(seed: &NodeIdentity, peers: &[Peer]) -> (tari_comms::PeerConnection, impl Sized) {
+    async fn serving_seed(seed: &NodeIdentity, peers: &[Peer]) -> (tari_comms::PeerConnection, impl Sized + use<>) {
         let seed_peers = build_peer_manager();
         for peer in peers {
             seed_peers.add_or_update_peer(peer.clone()).await.unwrap();
@@ -546,5 +566,40 @@ mod seed_reached_late {
                 .clone();
             3
         ]);
+    }
+
+    /// Two seeds: the dial of one hangs, and the other is reached only after its own dial failed. Returns the node,
+    /// the connection to the reached seed, the peer that seed knows and what keeps the seed serving.
+    async fn reached_while_another_dial_hangs() -> (Node, Peer, impl Sized) {
+        let hanging = make_node_identity();
+        let node = start_with(Some(hanging.clone())).await;
+        let known = make_node_identity().to_peer();
+        let (conn, server) = serving_seed(&node.seed, std::slice::from_ref(&known)).await;
+        node.connectivity.add_active_connection(conn).await;
+        (node, known, server)
+    }
+
+    /// Promise: a seed reached while SeedStrap is still waiting for another one is asked for peers
+    #[tokio::test(start_paused = true)]
+    async fn story_27_3_a_seed_reached_while_seed_strap_waits_for_another_is_asked() {
+        let (node, known, _server) = reached_while_another_dial_hangs().await;
+        time::sleep(Duration::from_secs(120)).await;
+        assert!(node.knows(&known).await);
+    }
+
+    /// Promise: a seed reached is noticed although the event that told of it was lost
+    #[tokio::test(start_paused = true)]
+    async fn story_27_3_a_seed_reached_is_noticed_although_its_event_was_lost() {
+        let node = start().await;
+        let known = make_node_identity().to_peer();
+        let (conn, _server) = serving_seed(&node.seed, std::slice::from_ref(&known)).await;
+        node.connectivity.add_active_connection(conn).await;
+        // More events than the channel keeps, none of them the one
+        for _ in 0..64 {
+            node.connectivity
+                .publish_event(ConnectivityEvent::ConnectivityStateOnline(1));
+        }
+        time::sleep(Duration::from_secs(60)).await;
+        assert!(node.knows(&known).await);
     }
 }
