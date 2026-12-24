@@ -1,0 +1,523 @@
+//! Story 26.1 (D-919, D-925): no constant of a consensus directory is without a home.
+//!
+//! [`scan`] reads every non-test `const` and `static` (private ones included, and `hash_domain!` labels) of every source file under the
+//! directories of `docs/consensus-paths.txt`. Each must have exactly one of: a register section 2 row of its name, a line of
+//! `inventory.txt` (an exemption, a derived value, or a rule an existing genesis line carries), or a line of `owed_carrier.txt` (a rule
+//! still owed a carrier). A literal with no name is listed as `inline:<source text>`.
+//!
+//! ⚠️ **What the scan cannot see:** a limit or a label written as a literal in a function (only the ones listed are held); a constant a
+//! macro builds from its arguments (a `const` written inside a `macro_rules!` body is seen, under its `$` name, the expansion is not);
+//! `include!` and build-script output; a rule that is an enum discriminant, a struct default or a `const fn` body; a constant of a crate
+//! or a file outside the directories; `bin` and test files. Two `cfg` variants of one name in one module share one entry. It reads no
+//! value, so a changed value is the register's business, not this test's.
+
+use super::*;
+
+const INVENTORY: &str = include_str!("inventory.txt");
+const OWED: &str = include_str!("owed_carrier.txt");
+const MANIFEST_CODE: &str = include_str!("../../../../base_layer/core/src/blocks/genesis_manifest.rs");
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Item {
+    file: String,
+    name: String,
+    line: usize,
+    /// The source lines of the item, line comments cut.
+    def: String,
+}
+
+/// What [`scan`] finds in one file: its constants, and the modules it declares for tests only (`#[cfg(test)] mod x;`).
+#[derive(Debug, Default)]
+struct Scanned {
+    items: Vec<Item>,
+    test_modules: Vec<String>,
+}
+
+/// Identifiers (a macro's `$name` included), `::`, `->`, `=>` and single characters, each with its line. Comments and literals are gone.
+fn tokens(src: &str) -> Vec<(String, usize)> {
+    let mut out = Vec::new();
+    for (n, line) in strip_source(src).iter().enumerate() {
+        let c: Vec<char> = line.chars().collect();
+        let mut i = 0;
+        while i < c.len() {
+            let start = i;
+            if is_word(c[i]) || c[i] == '$' {
+                i += 1;
+                while i < c.len() && is_word(c[i]) {
+                    i += 1;
+                }
+            } else if matches!((c[i], c.get(i + 1)), (':', Some(':')) | ('-' | '=', Some('>'))) {
+                i += 2;
+            } else {
+                i += 1;
+                if c[start].is_whitespace() {
+                    continue;
+                }
+            }
+            out.push((c[start..i].iter().collect(), n + 1));
+        }
+    }
+    out
+}
+
+fn scan(file: &str, src: &str) -> Scanned {
+    let toks = tokens(src);
+    let t = |k: usize| toks.get(k).map_or("", |x| x.0.as_str());
+    let lines: Vec<&str> = src.lines().collect();
+    let def = |from: usize, to: usize| {
+        let (a, b) = (toks[from].1, toks[to.min(toks.len() - 1)].1);
+        lines[a - 1..b].iter().map(|l| l.split("//").next().unwrap_or("").trim()).collect::<Vec<_>>().join(" ")
+    };
+    // The index of the token that ends the item starting at `from`: its `;`, or the `}` that closes its body.
+    let item_end = |from: usize, body_ends_it: bool| {
+        let mut depth = 0i64;
+        let mut k = from;
+        while k < toks.len() {
+            match t(k) {
+                "(" | "[" | "{" => depth += 1,
+                ")" | "]" | "}" => {
+                    depth -= 1;
+                    if depth < 0 {
+                        return k.saturating_sub(1);
+                    }
+                    if body_ends_it && depth == 0 && t(k) == "}" {
+                        return k;
+                    }
+                },
+                ";" if depth == 0 => return k,
+                _ => {},
+            }
+            k += 1;
+        }
+        k
+    };
+    let close_bracket = |from: usize| {
+        let mut depth = 0i64;
+        let mut k = from;
+        while k < toks.len() {
+            if t(k) == "[" {
+                depth += 1;
+            } else if t(k) == "]" {
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+            }
+            k += 1;
+        }
+        k
+    };
+
+    let mut out = Scanned::default();
+    let mut scopes: Vec<Option<String>> = Vec::new();
+    let mut pending: Option<String> = None;
+    // Open `(` and `[`: the `;` of an array type in a signature does not end the item being named.
+    let mut nest = 0i64;
+    let mut i = 0;
+    while i < toks.len() {
+        let word = t(i);
+        let prev = if i == 0 { "" } else { t(i - 1) };
+        if word == "#" {
+            let inner = t(i + 1) == "!";
+            let open = i + 1 + usize::from(inner);
+            let end = close_bracket(open);
+            let attr: Vec<&str> = (open + 1..end).map(t).collect();
+            i = end + 1;
+            if attr.starts_with(&["cfg", "(", "test", ")"]) || attr.starts_with(&["cfg", "(", "all", "(", "test"]) {
+                if inner {
+                    return Scanned::default();
+                }
+                while t(i) == "#" {
+                    i = close_bracket(i + 1) + 1;
+                }
+                let end = item_end(i, true);
+                if let Some(m) = (i..end).find(|k| t(*k) == "mod") {
+                    if t(m + 2) == ";" {
+                        out.test_modules.push(t(m + 1).to_string());
+                    }
+                }
+                i = end + 1;
+            }
+            continue;
+        }
+        let starts_a_name = |s: &str| s.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_' || c == '$');
+        if matches!(word, "mod" | "fn" | "trait") && starts_a_name(t(i + 1)) {
+            pending = Some(t(i + 1).to_string());
+            i += 2;
+            continue;
+        }
+        if word == "impl" && matches!(prev, "" | "}" | ";" | "]" | "{" | "unsafe") {
+            // The implementing type: the last name outside angle brackets, after `for` if there is one.
+            let (mut k, mut angle, mut name) = (i + 1, 0i64, "impl");
+            while k < toks.len() && t(k) != "{" && t(k) != "where" {
+                match t(k) {
+                    "<" => angle += 1,
+                    ">" => angle -= 1,
+                    "for" if angle == 0 => name = "impl",
+                    w if angle == 0 && starts_a_name(w) => name = w,
+                    _ => {},
+                }
+                k += 1;
+            }
+            pending = Some(name.to_string());
+            while k < toks.len() && t(k) != "{" {
+                k += 1;
+            }
+            i = k;
+            continue;
+        }
+        let qualified = |scopes: &[Option<String>], name: &str| {
+            scopes.iter().flatten().map(String::as_str).chain([name]).collect::<Vec<_>>().join("::")
+        };
+        match word {
+            "{" => scopes.push(pending.take()),
+            "}" => {
+                scopes.pop();
+            },
+            "(" | "[" => nest += 1,
+            ")" | "]" => nest -= 1,
+            ";" if nest == 0 => pending = None,
+            // Not `*const T`, not a const generic, not the lifetime `'static`.
+            "const" | "static" if !matches!(prev, "*" | "<" | "," | "'") => {
+                let mut k = i + 1;
+                while matches!(t(k), "mut" | "ref") {
+                    k += 1;
+                }
+                let name = t(k);
+                if starts_a_name(name) && !matches!(name, "fn" | "unsafe" | "extern" | "async" | "_") && matches!(t(k + 1), ":" | "=") {
+                    let end = item_end(i, false);
+                    // A trait's declaration with no value holds nothing.
+                    if (k..end).any(|x| t(x) == "=") {
+                        out.items.push(Item { file: file.to_string(), name: qualified(&scopes, name), line: toks[i].1, def: def(i, end) });
+                    }
+                    // Walk on into the initialiser, so a `const` inside it is seen too.
+                    i = k + 1;
+                    continue;
+                }
+            },
+            "hash_domain" if t(i + 1) == "!" => {
+                let end = item_end(i, false);
+                out.items.push(Item { file: file.to_string(), name: t(i + 3).to_string(), line: toks[i].1, def: def(i, end) });
+                i = end + 1;
+                continue;
+            },
+            _ => {},
+        }
+        i += 1;
+    }
+    out
+}
+
+/// Every constant of the consensus directories, the files of test-only modules left out.
+fn scan_tree() -> Vec<Item> {
+    let root = repo_root();
+    let (mut items, mut skipped) = (Vec::new(), Vec::new());
+    for d in path_list() {
+        let mut files = Vec::new();
+        rust_files(&root.join(&d), &mut files);
+        for f in files {
+            let rel = f.strip_prefix(&root).expect("under root").to_string_lossy().into_owned();
+            let found = scan(&rel, &fs::read_to_string(&f).expect("readable"));
+            items.extend(found.items);
+            let (dir, base) = rel.rsplit_once('/').expect("a file in a folder");
+            let stem = base.trim_end_matches(".rs");
+            let home = if matches!(stem, "mod" | "lib") { dir.to_string() } else { format!("{dir}/{stem}") };
+            skipped.extend(found.test_modules.into_iter().map(|m| format!("{home}/{m}")));
+        }
+    }
+    items.retain(|i| !skipped.iter().any(|s| i.file == format!("{s}.rs") || i.file.starts_with(&format!("{s}/"))));
+    items
+}
+
+#[derive(Debug)]
+struct Entry {
+    class: String,
+    file: String,
+    name: String,
+    link: String,
+    reason: String,
+}
+
+fn lines_of(text: &str) -> impl Iterator<Item = &str> {
+    text.lines().filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+}
+
+/// The entries of both lists. An owed entry reads as class `consensus` with the link `owed`.
+fn entries(inventory: &str, owed: &str, problems: &mut Vec<String>) -> Vec<Entry> {
+    let mut out = Vec::new();
+    for l in lines_of(inventory) {
+        match l.split(" | ").collect::<Vec<_>>()[..] {
+            [class, file, name, link, reason] => out.push(Entry {
+                class: class.into(),
+                file: file.into(),
+                name: name.into(),
+                link: link.into(),
+                reason: reason.into(),
+            }),
+            _ => problems.push(format!("inventory.txt: not five cells: {l}")),
+        }
+    }
+    for l in lines_of(owed) {
+        match l.split(" | ").collect::<Vec<_>>()[..] {
+            [file, name, reason] => out.push(Entry {
+                class: "consensus".into(),
+                file: file.into(),
+                name: name.into(),
+                link: "owed".into(),
+                reason: reason.into(),
+            }),
+            _ => problems.push(format!("owed_carrier.txt: not three cells: {l}")),
+        }
+    }
+    out
+}
+
+/// Register section 2: name to (class, value).
+fn register_rows() -> BTreeMap<String, (String, String)> {
+    rows(REGISTER, "2. ").iter().map(|r| (untick(&r[0]), (untick(&r[1]), untick(&r[2])))).collect()
+}
+
+/// Constants with no home, with two, and entries that name nothing.
+fn home_problems(
+    items: &[Item],
+    entries: &[Entry],
+    rows: &BTreeMap<String, (String, String)>,
+    source: &dyn Fn(&str) -> String,
+) -> Vec<String> {
+    let mut problems = Vec::new();
+    let mut listed = BTreeSet::new();
+    for e in entries {
+        if !listed.insert((e.file.as_str(), e.name.as_str())) {
+            problems.push(format!("`{}` of {} is listed twice", e.name, e.file));
+        }
+        match e.name.strip_prefix("inline:") {
+            Some(text) => {
+                if !source(&e.file).lines().any(|l| !l.trim_start().starts_with("//") && l.contains(text)) {
+                    problems.push(format!("{}: the listed literal `{text}` is not there", e.file));
+                }
+            },
+            None => {
+                if !items.iter().any(|i| i.file == e.file && i.name == e.name) {
+                    problems.push(format!("`{}` is listed for {} and is not a constant of it", e.name, e.file));
+                }
+            },
+        }
+        if e.link == "owed" && rows.contains_key(&e.name) {
+            problems.push(format!("`{}` is owed a carrier and has a register row: remove the owed entry", e.name));
+        }
+    }
+    // A row is the home of one constant of its name, the one that no list names.
+    let mut by_row: BTreeMap<&str, &str> = BTreeMap::new();
+    for i in items {
+        if listed.contains(&(i.file.as_str(), i.name.as_str())) {
+            continue;
+        }
+        if !rows.contains_key(&i.name) {
+            problems.push(format!(
+                "{}:{}: `{}` has no register row, no line of inventory.txt and no line of owed_carrier.txt",
+                i.file, i.line, i.name
+            ));
+        } else if let Some(other) = by_row.insert(&i.name, &i.file) {
+            problems.push(format!("`{}` is in {other} and in {}: one register row holds one of them", i.name, i.file));
+        }
+    }
+    problems
+}
+
+/// The right-hand side of a definition, without spaces or digit separators.
+fn value_of(def: &str) -> String {
+    let rhs = def.split_once('=').map_or("", |x| x.1);
+    rhs.trim().trim_end_matches(';').chars().filter(|c| !c.is_whitespace() && *c != '_').collect()
+}
+
+/// D-925: an entry has one of the register's classes and a one-sentence reason, and its link holds what its class claims.
+fn entry_problems(
+    items: &[Item],
+    entries: &[Entry],
+    rows: &BTreeMap<String, (String, String)>,
+    source: &dyn Fn(&str) -> String,
+    manifests: &[(Network, Inputs)],
+) -> Vec<String> {
+    let mut problems = Vec::new();
+    let item = |file: &str, name: &str| items.iter().find(|i| i.file == file && i.name == name);
+    let in_manifests = |line: &str| manifests.iter().all(|(_, m)| m.get(line).is_some());
+    for e in entries {
+        let who = format!("`{}` of {}", e.name, e.file);
+        if !CLASSES.contains(&e.class.as_str()) {
+            problems.push(format!("{who}: `{}` is not one of the classes {CLASSES:?}", e.class));
+        }
+        if !e.reason.ends_with('.') || e.reason.contains(". ") || e.reason.len() < 20 {
+            problems.push(format!("{who}: the reason must be one sentence"));
+        }
+        if let Some(row) = e.link.strip_prefix("row:").filter(|l| !l.contains(' ')) {
+            if rows.get(row).is_none_or(|r| r.0 != e.class) {
+                problems.push(format!("{who}: no register row `{row}` of class `{}`", e.class));
+            }
+            continue;
+        }
+        match e.class.as_str() {
+            "consensus" if e.link == "owed" => {},
+            "consensus" => match e.link.strip_prefix("line:") {
+                Some(link) => {
+                    let (line, word) = link.split_once('@').unwrap_or((link, ""));
+                    if !in_manifests(line) {
+                        problems.push(format!("{who}: a genesis manifest has no line `{line}`"));
+                    }
+                    if word.is_empty() || !has_word(MANIFEST_CODE, word) {
+                        problems.push(format!("{who}: genesis_manifest.rs does not use `{word}`"));
+                    }
+                },
+                None => problems.push(format!("{who}: a rule is carried by a line or a row, or belongs in owed_carrier.txt")),
+            },
+            "derived" => {
+                let Some((from, proof)) = e.link.split_once(' ') else {
+                    problems.push(format!("{who}: a derived link is `<source> <proof>`"));
+                    continue;
+                };
+                let Some(me) = item(&e.file, &e.name) else {
+                    // A literal with no name: only the text proof applies to it.
+                    if !proof.strip_prefix("text:").is_some_and(|needle| source(&e.file).contains(needle)) {
+                        problems.push(format!("{who}: proof `{proof}` does not hold"));
+                    }
+                    continue;
+                };
+                let (kind, name) = from.split_once(':').unwrap_or((from, ""));
+                // The source is a rule with a home: a register row, a manifest line, or a constant listed or rowed as consensus.
+                let has_home = match kind {
+                    "row" => rows.contains_key(name),
+                    "line" => in_manifests(name),
+                    "item" => {
+                        rows.get(name).is_some_and(|r| r.0 == "consensus" || r.0 == "circuit") ||
+                            entries.iter().any(|x| x.name == name && matches!(x.class.as_str(), "consensus" | "circuit"))
+                    },
+                    _ => false,
+                };
+                if !has_home {
+                    problems.push(format!("{who}: its source `{from}` is no rule with a home"));
+                }
+                let holds = if let Some(needle) = proof.strip_prefix("text:") {
+                    source(&e.file).contains(needle)
+                } else if let Some((file, needle)) = proof.strip_prefix("textin:").and_then(|p| p.split_once('#')) {
+                    source(file).contains(needle)
+                } else if let Some((file, other)) = proof.strip_prefix("equals-item:").and_then(|p| p.split_once('#')) {
+                    item(file, other).is_some_and(|o| value_of(&o.def) == value_of(&me.def))
+                } else if proof == "equals" {
+                    rows.get(name).is_some_and(|r| r.1.replace('_', "") == value_of(&me.def))
+                } else if proof == "names" {
+                    has_word(&me.def, name)
+                } else {
+                    false
+                };
+                if !holds {
+                    problems.push(format!("{who}: proof `{proof}` of `{from}` does not hold"));
+                }
+            },
+            _ => {
+                if e.link != "-" {
+                    problems.push(format!("{who}: an exemption of class `{}` has the link `-`", e.class));
+                }
+            },
+        }
+    }
+    problems
+}
+
+fn read(file: &str) -> String {
+    fs::read_to_string(repo_root().join(file)).unwrap_or_else(|e| panic!("{file}: {e}"))
+}
+
+#[test]
+fn story_1_27_every_pub_const_under_the_consensus_directories_has_a_register_row_or_a_reasoned_exemption() {
+    let items = scan_tree();
+    assert!(items.len() > 400, "the scan read the sources: {} constants", items.len());
+    let mut problems = Vec::new();
+    let entries = entries(INVENTORY, OWED, &mut problems);
+    problems.extend(home_problems(&items, &entries, &register_rows(), &read));
+    assert!(problems.is_empty(), "the inventory and the code part:\n  {}", problems.join("\n  "));
+}
+
+#[test]
+fn story_1_27_every_exemption_names_a_reason_and_a_class() {
+    let items = scan_tree();
+    let manifests: Vec<(Network, Inputs)> = NETS.iter().map(|(_, n)| (*n, Inputs::for_network(*n))).collect();
+    let rows = register_rows();
+    let mut problems = Vec::new();
+    let listed = entries(INVENTORY, OWED, &mut problems);
+    problems.extend(entry_problems(&items, &listed, &rows, &read, &manifests));
+    assert!(problems.is_empty(), "an entry does not hold:\n  {}", problems.join("\n  "));
+
+    // Each way an entry can be hollow is seen to fail.
+    let bad = "trusted | a.rs | A | - | A reason long enough to be read.\n\
+               inert | a.rs | B | - | \n\
+               local-policy | a.rs | C | owed | A reason long enough to be read.\n\
+               consensus | a.rs | D | - | A reason long enough to be read.\n\
+               consensus | a.rs | E | line:no.such.line@x | A reason long enough to be read.\n\
+               derived | a.rs | F | item:NOTHING names | A reason long enough to be read.\n";
+    let mut problems = Vec::new();
+    let listed = entries(bad, "", &mut problems);
+    let fixture = scan("a.rs", "const F: u8 = 1;\n").items;
+    problems.extend(entry_problems(&fixture, &listed, &rows, &|_| String::new(), &manifests));
+    for name in ["A", "B", "C", "D", "E", "F"] {
+        assert!(problems.iter().any(|p| p.starts_with(&format!("`{name}` of a.rs"))), "{name}: {problems:?}");
+    }
+}
+
+#[test]
+fn story_1_27_a_new_consensus_constant_with_no_row_fails_the_inventory() {
+    let source = r##"
+        // pub const IN_A_COMMENT: u8 = 1;
+        /* const IN_A_BLOCK_COMMENT: u8 = 1; */
+        const TEXT: &str = "pub const IN_A_STRING: u8 = 1; {";
+        const RAW: &str = r#"const IN_A_RAW_STRING: u8 = 1; "}"#;
+        #[cfg(test)]
+        mod tests {
+            const IN_A_TEST_MODULE: [u8; 2] = [1, 2];
+        }
+        #[cfg(test)]
+        const TEST_ONLY: [u8; 2] = [1, 2];
+        #[cfg(test)]
+        mod story;
+        pub const NEW_RULE: u64 = 7;
+        pub(crate) static NEW_STATIC: [u8; 2] = [b'{', b'}'];
+        const fn not_an_item<const N: usize>(p: *const u8, s: &'static str, a: [u8; 2]) -> usize {
+            static CACHE: OnceLock<Result<u8, u8>> = OnceLock::new();
+            const IN_A_FUNCTION: usize = 1;
+            N
+        }
+        impl<T: Into<u8>> Wire for Item<T> {
+            const IN_AN_IMPL: Option<(u8, u8)> = None;
+        }
+        trait Wire {
+            const DECLARED_ONLY: usize;
+        }
+        macro_rules! tag {
+            ($name:ident) => {
+                const $name: u8 = 1;
+            };
+        }
+        hash_domain!(NewDomain, "a.label", 1);
+    "##;
+    let found = scan("x.rs", source);
+    let names: Vec<&str> = found.items.iter().map(|i| i.name.as_str()).collect();
+    assert_eq!(names, [
+        "TEXT",
+        "RAW",
+        "NEW_RULE",
+        "NEW_STATIC",
+        "not_an_item::CACHE",
+        "not_an_item::IN_A_FUNCTION",
+        "Item::IN_AN_IMPL",
+        "$name",
+        "NewDomain",
+    ]);
+    assert_eq!(found.test_modules, ["story"]);
+
+    let problems = home_problems(&found.items, &[], &register_rows(), &|_| String::new());
+    assert_eq!(problems.len(), names.len(), "{problems:?}");
+    assert!(problems.iter().any(|p| p.starts_with("x.rs:14: `NEW_RULE` has no register row")), "{problems:?}");
+
+    // A second constant of a row's name is not covered by the row.
+    let twice = [scan("a.rs", "const ROOT_WINDOW_LEN: u64 = 200;").items, scan("b.rs", "const ROOT_WINDOW_LEN: u64 = 1;").items].concat();
+    let problems = home_problems(&twice, &[], &register_rows(), &|_| String::new());
+    assert!(problems.len() == 1 && problems[0].contains("one register row holds one of them"), "{problems:?}");
+}

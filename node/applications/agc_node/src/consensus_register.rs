@@ -49,6 +49,9 @@ use tari_transaction_components::{
     tari_proof_of_work::PowAlgorithm,
 };
 
+// Story 26.1: every constant of the consensus directories has a row here, or an entry that says why not.
+mod inventory;
+
 const REGISTER: &str = include_str!("../../../../docs/consensus-register.md");
 const PATHS: &str = include_str!("../../../../docs/consensus-paths.txt");
 const MECHANISMS: &str = include_str!("../../../../docs/mechanisms.md");

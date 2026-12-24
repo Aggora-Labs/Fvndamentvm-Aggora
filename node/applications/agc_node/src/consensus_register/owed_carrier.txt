@@ -1,0 +1,144 @@
+# Rules of the chain still owed a carrier (Story 26.1, D-919, D-925): class `consensus`, with no register row and no genesis manifest
+# line yet. The next story empties this list: each entry gets a row in docs/consensus-register.md and a line in the manifests, or a
+# better founded class in inventory.txt. A new rule belongs in the register with its carrier, not here. `[CANDIDATE]`.
+#
+# One line each: file | name | why it is a rule, with what reads it (one sentence)
+
+node/base_layer/core/src/blocks/agc_block/codec.rs | TWO_INPUT_COUNT_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+node/base_layer/core/src/blocks/agc_block/codec.rs | AGC_HEADER_FIXED_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+node/base_layer/core/src/blocks/agc_block/codec.rs | MONERO_BLOCK_HEADER_MAX_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+node/base_layer/core/src/blocks/agc_block/codec.rs | RANDOMX_KEY_MAX_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+node/base_layer/core/src/blocks/agc_block/codec.rs | MONERO_COUNT_AND_ROOT_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+node/base_layer/core/src/blocks/agc_block/codec.rs | MONERO_MERKLE_PROOF_MAX_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+node/base_layer/core/src/blocks/agc_block/codec.rs | AGC_MAX_COINBASE_EXTRA_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+node/base_layer/core/src/blocks/agc_block/codec.rs | MAX_AGC_POW_DATA_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+node/base_layer/core/src/blocks/agc_block/codec.rs | MAX_AGC_HEADER_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+node/base_layer/core/src/blocks/agc_block/codec.rs | EMPTY_BODY_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+
+node/base_layer/core/src/blocks/agc_block/items.rs | LABEL_AWARDS | It is the label of a list root inside `body_root`.
+node/base_layer/core/src/blocks/agc_block/items.rs | LABEL_STAGE_ACTIONS | It is the label of a list root inside `body_root`.
+node/base_layer/core/src/blocks/agc_block/items.rs | LABEL_CANCELS | It is the label of a list root inside `body_root`.
+node/base_layer/core/src/blocks/agc_block/items.rs | LABEL_FOUNDATION | It is the label of a list root inside `body_root`.
+node/base_layer/core/src/blocks/agc_block/items.rs | LABEL_TERM | It is the label of a list root inside `body_root`.
+node/base_layer/core/src/blocks/agc_block/items.rs | SignedAward::MIN_WIRE | The block parser bounds an item count with this smallest item width.
+node/base_layer/core/src/blocks/agc_block/items.rs | SignedCancel::MIN_WIRE | The block parser bounds an item count with this smallest item width.
+node/base_layer/core/src/blocks/agc_block/items.rs | FoundationPayment::MIN_WIRE | The block parser bounds an item count with this smallest item width.
+node/base_layer/core/src/blocks/agc_block/items.rs | TermItem::MIN_WIRE | The block parser bounds an item count with this smallest item width.
+node/base_layer/core/src/blocks/agc_block/items.rs | StageAction::MIN_WIRE | The block parser bounds an item count with this smallest item width.
+node/base_layer/core/src/blocks/agc_block/items.rs | TAG_SYNC | The stage action parser reads this byte as the kind of the action.
+node/base_layer/core/src/blocks/agc_block/items.rs | TAG_RELEASE | The stage action parser reads this byte as the kind of the action.
+node/base_layer/core/src/blocks/agc_block/items.rs | EMPTY_LISTS_WIRE_BYTES | It is part of the empty body size the block size rule counts.
+
+node/base_layer/core/src/blocks/agc_block/lists.rs | ALL_LISTS | It decides which body lists a block of a version carries and commits to.
+node/base_layer/core/src/blocks/agc_block/lists.rs | GENESIS_VERSION | It decides which body lists a block of a version carries and commits to.
+node/base_layer/core/src/blocks/agc_block/lists.rs | VERSION_0 | It decides which body lists a block of a version carries and commits to.
+node/base_layer/core/src/blocks/agc_block/lists.rs | LIST_SETS | It decides which body lists a block of a version carries and commits to.
+
+node/base_layer/core/src/blocks/agc_block/mod.rs | LABEL_HEADER | It is a label of a block header hash preimage.
+node/base_layer/core/src/blocks/agc_block/mod.rs | LABEL_MINING | It is a label of a block header hash preimage.
+node/base_layer/core/src/blocks/agc_block/mod.rs | LABEL_POW_DATA | It is a label of a block header hash preimage.
+node/base_layer/core/src/blocks/agc_block/mod.rs | LABEL_BODY | It is a label of the body root preimage.
+node/base_layer/core/src/blocks/agc_block/mod.rs | LABEL_TWO_INPUT | It is a label of the body root preimage.
+
+node/base_layer/core/src/blocks/agc_block/notes.rs | EMPTY_NOTE_ROOT_DEPTH_40 | It is the root the node takes for an empty note tree, a literal no other value derives at run time.
+
+node/base_layer/core/src/blocks/agc_block/pruned.rs | PRUNED_MAGIC | The parser of a pruned block body received from a peer reads with it.
+node/base_layer/core/src/blocks/agc_block/pruned.rs | PRUNED_HEADER_BYTES | The parser of a pruned block body received from a peer reads with it.
+
+node/base_layer/core/src/chain_storage/agc_state/retirement.rs | MEDIAN_EPOCHS | The checkpoint retirement rule computes its median with it, which decides whether a reorg is refused.
+node/base_layer/core/src/chain_storage/agc_state/retirement.rs | UPPER_MEDIAN_INDEX | The checkpoint retirement rule computes its median with it, which decides whether a reorg is refused.
+node/base_layer/core/src/chain_storage/agc_state/retirement.rs | inline:generated.saturating_mul(10) >= AGC_MAIN_CURVE_TOTAL.saturating_mul(9) | The literals 10 and 9 are the 90 percent fraction of the checkpoint retirement rule.
+
+node/base_layer/core/src/chain_storage/awards.rs | AWARD_DIGEST_TAG | It is the domain of the message a city signature is verified over.
+node/base_layer/core/src/chain_storage/awards.rs | CANCEL_DIGEST_TAG | It is the domain of the message a city signature is verified over.
+node/base_layer/core/src/chain_storage/awards.rs | AWARD_TABLE_DIGEST_TAG | `public_table` hashes it into the award table digest that nodes report and compare.
+
+node/base_layer/core/src/chain_storage/city_counters.rs | GENESIS_ADMISSION_EPOCH | Accrual reads the admission epoch of every genesis city, which is set from it.
+
+node/base_layer/core/src/chain_storage/foundation.rs | FOUNDATION_SIGNATURE_WIRE_BYTES | The Foundation item parser reads a signature of this width.
+node/base_layer/core/src/chain_storage/foundation.rs | FOUNDATION_PAYMENT_DOMAIN | It is the domain of the message a Foundation payment signature is verified over.
+
+node/base_layer/core/src/chain_storage/foundation/rekey.rs | REKEY_FOUNDATION_DOMAIN | It is the domain of a message a re-key signature is verified over.
+node/base_layer/core/src/chain_storage/foundation/rekey.rs | REKEY_FOUNDER_DOMAIN | It is the domain of a message a re-key signature is verified over.
+node/base_layer/core/src/chain_storage/foundation/rekey.rs | TAG_REKEY | The term item parser reads this byte as the kind of the item.
+node/base_layer/core/src/chain_storage/foundation/rekey.rs | REKEY_ENTRY_WIRE | The re-key item parser reads with this width.
+node/base_layer/core/src/chain_storage/foundation/rekey.rs | REKEY_FIXED_WIRE | The re-key item parser reads with this width.
+node/base_layer/core/src/chain_storage/foundation/rekey.rs | FOUNDER_SIGNATURE_WIRE_BYTES | The re-key item parser reads with this width.
+
+node/base_layer/core/src/chain_storage/foundation/term.rs | TERM_SEAL_DOMAIN | It is a domain of the term decision signature or Merkle preimages the node verifies.
+node/base_layer/core/src/chain_storage/foundation/term.rs | TERM_LEAF_DOMAIN | It is a domain of the term decision signature or Merkle preimages the node verifies.
+node/base_layer/core/src/chain_storage/foundation/term.rs | TERM_NODE_DOMAIN | It is a domain of the term decision signature or Merkle preimages the node verifies.
+node/base_layer/core/src/chain_storage/foundation/term.rs | TERM_EMPTY_DOMAIN | It is a domain of the term decision signature or Merkle preimages the node verifies.
+node/base_layer/core/src/chain_storage/foundation/term.rs | TAG_SEAL | The term item parser reads this byte as a kind.
+node/base_layer/core/src/chain_storage/foundation/term.rs | TAG_CHUNK | The term item parser reads this byte as a kind.
+node/base_layer/core/src/chain_storage/foundation/term.rs | ENTRY_RATE | The term item parser reads this byte as a kind.
+node/base_layer/core/src/chain_storage/foundation/term.rs | ENTRY_ADD | The term item parser reads this byte as a kind.
+node/base_layer/core/src/chain_storage/foundation/term.rs | RATE_ENTRY_WIRE | The term item parser reads with it or refuses past it.
+node/base_layer/core/src/chain_storage/foundation/term.rs | ADD_ENTRY_WIRE | The term item parser reads with it or refuses past it.
+node/base_layer/core/src/chain_storage/foundation/term.rs | CHUNK_FIXED_WIRE | The term item parser reads with it or refuses past it.
+node/base_layer/core/src/chain_storage/foundation/term.rs | TERM_ITEM_MIN_WIRE | The term item parser reads with it or refuses past it.
+node/base_layer/core/src/chain_storage/foundation/term.rs | SEAL_FIXED_WIRE | The term item parser reads with it or refuses past it.
+node/base_layer/core/src/chain_storage/foundation/term.rs | MAX_PATH_LEN | The term item parser reads with it or refuses past it.
+node/base_layer/core/src/chain_storage/foundation/term.rs | MAX_ENTRIES_PER_CHUNK | The term item parser reads with it or refuses past it.
+node/base_layer/core/src/chain_storage/foundation/term.rs | REMOVAL_FIXED_WIRE | The term item parser reads with it or refuses past it.
+
+node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_NODE_ASCII | The node recomputes the note tree with it.
+node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_NOTE_ASCII | The node recomputes a note commitment with it.
+node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_FOUNDATION_NOTE_ASCII | The node derives a minted note with it.
+node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_RELEASE_NOTE_ASCII | The node derives a minted note with it.
+node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_NETWORK_LEAF_ASCII | The node computes the first leaf of the note tree with it.
+
+node/base_layer/core/src/proof_of_work/lwma_diff.rs | LWMA_MAX_BLOCK_TIME_RATIO | The difficulty calculation that header validation checks against clips each solve time with it.
+
+node/base_layer/core/src/proof_of_work/monero_rx/fixed_array.rs | MAX_ARR_SIZE | The merge-mining data parser refuses a RandomX key longer than it.
+
+node/base_layer/core/src/proof_of_work/monero_rx/merkle_tree.rs | MAX_MERKLE_TREE_PROOF_SIZE | The merge-mining Merkle proof parser refuses a longer branch.
+
+node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | MONERO_OUTPUT_TAG_TO_KEY | The Monero coinbase parser accepts or refuses a header by this tag, a value fixed by Monero format.
+node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | MONERO_OUTPUT_TAG_TO_TAGGED_KEY | The Monero coinbase parser accepts or refuses a header by this tag, a value fixed by Monero format.
+node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | MONERO_COINBASE_INPUT_TAG | The Monero coinbase parser accepts or refuses a header by this tag, a value fixed by Monero format.
+
+node/base_layer/core/src/proof_of_work/pow_backoff.rs | MAX_POW_BACKOFF_MODIFIER | The difficulty window that header validation reads is bounded by it.
+
+node/base_layer/core/src/validation/payment/wire_pair.rs | CARRIED_LEN | The payment parser reads the carried fields and the flag byte at this position.
+node/base_layer/core/src/validation/payment/wire_pair.rs | FLAG_AT_ONE | The payment parser reads the carried fields and the flag byte at this position.
+node/base_layer/core/src/validation/payment/wire_pair.rs | FLAG_AT_TWO | The payment parser reads the carried fields and the flag byte at this position.
+node/base_layer/core/src/validation/payment/wire_pair.rs | inline:id_of_parts("agc_transaction", network | It is the label of the one-input transaction id, which `body_root` covers.
+
+plonk-verifier/src/codec.rs | POINT_LEN | The strict proof parser reads it, so it decides which proof bytes are accepted.
+plonk-verifier/src/codec.rs | SCALAR_LEN | The strict proof parser reads it, so it decides which proof bytes are accepted.
+plonk-verifier/src/codec.rs | FLAG_MASK | The strict proof parser reads it, so it decides which proof bytes are accepted.
+plonk-verifier/src/codec.rs | FLAG_UNCOMPRESSED | The strict proof parser reads it, so it decides which proof bytes are accepted.
+plonk-verifier/src/codec.rs | FLAG_SMALLEST | The strict proof parser reads it, so it decides which proof bytes are accepted.
+plonk-verifier/src/codec.rs | FLAG_LARGEST | The strict proof parser reads it, so it decides which proof bytes are accepted.
+plonk-verifier/src/codec.rs | FLAG_INFINITY | The strict proof parser reads it, so it decides which proof bytes are accepted.
+plonk-verifier/src/codec.rs | POINT_OFFSETS | The strict proof parser reads it, so it decides which proof bytes are accepted.
+plonk-verifier/src/codec.rs | SCALAR_OFFSETS | The strict proof parser reads it, so it decides which proof bytes are accepted.
+
+plonk-verifier/src/verify.rs | inline:b"AGC-PLONK-BATCH-V1" | It is the domain of the batching challenge inside proof verification.
+
+poseidon2/src/lib.rs | DEFAULT_MDS | Every Poseidon2 hash the node recomputes multiplies by this matrix, and no manifest line carries it.
+poseidon2/src/lib.rs | TAG_CIPHERTEXT | `framed` hashes it into the ciphertext or trailer hash that payment validation recomputes.
+poseidon2/src/lib.rs | TAG_TRAILER | `framed` hashes it into the ciphertext or trailer hash that payment validation recomputes.
+poseidon2/src/lib.rs | EPK_LEN | It fixes the layout of the handshake trailer the payment parser reads.
+poseidon2/src/lib.rs | inline:b"AGC/v1/node" | The start-up self-check writes the node tag a second time as a literal.
+
+reference/phase1-math/src/k_tree.rs | TAG_K_LEAF | It is a domain of the k tree hashes, which D-925 item 4 lists among the tags owed a row.
+reference/phase1-math/src/k_tree.rs | TAG_K_NODE | It is a domain of the k tree hashes, which D-925 item 4 lists among the tags owed a row.
+
+reference/phase1-math/src/lib.rs | FEE_PRICE_PER_BYTE | The fee floor that block and payment validation apply is priced with it.
+reference/phase1-math/src/lib.rs | MEDIAN_FLOOR_BYTES | `effective_median` reads it in the block width and fee rule that block acceptance applies.
+reference/phase1-math/src/lib.rs | SHORT_WINDOW_BLOCKS | It sets a median window of the block width rule that block acceptance applies.
+reference/phase1-math/src/lib.rs | LONG_WINDOW_BLOCKS | It sets a median window of the block width rule that block acceptance applies.
+reference/phase1-math/src/lib.rs | SURGE_FACTOR | `effective_median` caps the median with it, so it bounds the width of an accepted block.
+reference/phase1-math/src/lib.rs | BLOCK_CEILING_BYTES | `max_block_bytes` and the node byte ceiling refuse a block with it.
+reference/phase1-math/src/lib.rs | TAG_AWARD_COMMIT | It is the domain of the award commitment preimage the node recomputes.
+reference/phase1-math/src/lib.rs | TAG_SYNC_SIGNATURE | It is the domain of the message the node verifies for a first sync signature.
+reference/phase1-math/src/lib.rs | TAG_PROGRESS_LINK | It is the domain of the progress link preimage the node recomputes for a release.
+reference/phase1-math/src/lib.rs | CHAIN_PREFIX_BYTES | It fixes the layout of the chain prefix inside a signed message the node verifies.
+reference/phase1-math/src/lib.rs | CHAIN_TAG_MAX_BYTES | It fixes the layout of the chain prefix inside a signed message the node verifies.
+reference/phase1-math/src/lib.rs | FULL_BPS | Award validation requires a payment schedule to end at it.
+reference/phase1-math/src/lib.rs | HYBRID_MESSAGE_BYTES | It is the width of the digest an authority signature is verified over.
+reference/phase1-math/src/lib.rs | inline:let lower = ml * 10 / 17; | The literals 10 and 17 are the downward clamp of the long-term block weight.
+reference/phase1-math/src/lib.rs | inline:let upper = ml + ml * 7 / 10; | The literals 7 and 10 are the upward clamp of the long-term block weight.
+reference/phase1-math/src/lib.rs | inline:(2 * m).min(BLOCK_CEILING_BYTES) | The literal 2 is the most a block may weigh as a multiple of the median.
