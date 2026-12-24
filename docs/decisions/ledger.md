@@ -1696,7 +1696,7 @@
 | DW-1989 | medium | Partly open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1990 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1991 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
-| DW-1992 | low | Open |  | ban_box_lines counts any line with banned or boxed, including the standing restored line itself and bans too recent to have been saved. |
+| DW-1992 | low | Resolved |  | ban_box_lines counts any line with banned or boxed, including the standing restored line itself and bans too recent to have been saved. |
 | DW-1993 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1994 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1995 | low | Open |  | The eclipse-passive leg joins the manual legs of this driver only; nothing is added to a tier in toolchain/ci_local.py. |
