@@ -74,6 +74,9 @@ const LOG_TARGET: &str = "comms::connectivity::manager";
 // Maximum time allowed for refreshing the connection pool
 const POOL_REFRESH_TIMEOUT: Duration = Duration::from_millis(2500);
 
+/// Story 27.3: the part of `POOL_REFRESH_TIMEOUT` that reaping and minimising may use between them
+const POOL_CLOSING_BUDGET: Duration = Duration::from_secs(1);
+
 /// How many times a failed ban-persistence write (see `ConnectivityManagerActor::ban_peer`) is retried in the
 /// background before giving up and logging loudly. Bounded so a peer database that stays unavailable does not
 /// accumulate retry tasks forever - three attempts, doubling from `BAN_PERSIST_RETRY_INITIAL_DELAY`, is enough
@@ -644,12 +647,24 @@ impl ConnectivityManagerActor {
         self.redial_seeds(self.pool.count_connected_outbound_nodes(), task_id)
             .await;
 
-        if self.config.is_connection_reaping_enabled {
-            self.reap_inactive_connections(task_id).await;
+        // Story 27.3: closing has its own share of the refresh, so that peers that are slow to close leave time for the
+        // proactive dialer below. What is not closed now is closed by a later refresh.
+        let started = tokio::time::Instant::now();
+        let closing_deadline = started.checked_add(POOL_CLOSING_BUDGET).unwrap_or(started);
+        if self.config.is_connection_reaping_enabled &&
+            time::timeout_at(closing_deadline, self.reap_inactive_connections(task_id))
+                .await
+                .is_err()
+        {
+            debug!(target: LOG_TARGET, "({task_id}) Reaping ran out of time");
         }
         self.maybe_collect_peer_garbage();
-        if let Some(threshold) = self.config.maintain_n_closest_connections_only {
-            self.maintain_n_closest_peer_connections_only(threshold, task_id).await;
+        if let Some(threshold) = self.config.maintain_n_closest_connections_only &&
+            time::timeout_at(closing_deadline, self.maintain_n_closest_peer_connections_only(threshold, task_id))
+                .await
+                .is_err()
+        {
+            debug!(target: LOG_TARGET, "({task_id}) Minimising connections ran out of time");
         }
 
         // The DHT pool size this node was wired for. Both comms-side ceilings are set from
@@ -2863,7 +2878,8 @@ mod story_27_3_tests {
             inbound.push(requests);
         }
 
-        let refreshed = time::timeout(POOL_REFRESH_TIMEOUT, actor.refresh_connection_pool(0)).await;
+        // Cut off before the first close gives up
+        let refreshed = time::timeout(PEER_DISCONNECT_TIMEOUT / 2, actor.refresh_connection_pool(0)).await;
 
         assert!(refreshed.is_err(), "test setup is wrong: the refresh was not cut off");
         let mut dialled = Vec::new();
@@ -2873,6 +2889,36 @@ mod story_27_3_tests {
             }
         }
         assert_eq!(dialled, vec![seed]);
+    }
+
+    /// Promise: connections that are slow to close do not keep the refresh from dialling other peers, whether the reaper
+    /// or the minimiser is the one closing them
+    #[tokio::test(start_paused = true)]
+    async fn story_27_3_peers_that_are_slow_to_close_leave_time_for_the_proactive_dialer() {
+        for reaping in [true, false] {
+            let peer_manager = peer_manager();
+            let other = add_peer(&peer_manager, "/ip4/45.0.1.1/tcp/18189".to_string(), false).await;
+            let (mut actor, mut cm_rx, _shutdown) = setup(peer_manager);
+            actor.config.reaper_min_inactive_age = Duration::ZERO;
+            actor.config.is_connection_reaping_enabled = reaping;
+            actor.config.maintain_n_closest_connections_only = (!reaping).then_some(0);
+            let mut inbound = Vec::new();
+            for _ in 0..actor.config.reaper_inbound_soft_limit + 12 {
+                let (_, requests) = connect(&mut actor, random_node_id(), ConnectionDirection::Inbound).await;
+                inbound.push(requests);
+            }
+
+            let refreshed = time::timeout(POOL_REFRESH_TIMEOUT, actor.refresh_connection_pool(0)).await;
+
+            assert!(refreshed.is_ok(), "reaping {reaping}: the refresh was cut off");
+            let mut dialled = Vec::new();
+            while let Ok(request) = cm_rx.try_recv() {
+                if let ConnectionManagerRequest::DialPeer { node_id, .. } = request {
+                    dialled.push(node_id);
+                }
+            }
+            assert_eq!(dialled, vec![other], "reaping {reaping}");
+        }
     }
 
     /// Promise: only a connection this node dialled to a seed counts as having reached it. Inbound connections and a
