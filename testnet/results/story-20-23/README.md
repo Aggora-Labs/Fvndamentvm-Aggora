@@ -32,10 +32,10 @@ Down block: 3.0 to 35.0 s. Next block: 1.0 to 8.1 s.
 
 ### Read with care: three attack tools did not pass
 
-The verdict above judges only the restart. Each leg also runs the attack tool of Stories 20.22a and 20.22b, whose own result is in `underlying/`. The driver keeps it as `tool_verdict` and does not use it, because the kill breaks the tool's own honest link. Three did not read pass. Why was not established.
+The verdict above judges only the restart. Each leg also runs the attack tool of Stories 20.22a and 20.22b, whose own result is in `underlying/`. The driver keeps it as `tool_verdict` and does not use it, because the kill breaks the tool's own honest link. Three did not read pass. For the first two the likely cause is the restart itself [by reading the result files]; only a run without a restart can show it, and Story 27.5 makes that run.
 
-- `stream-pin`: **fail**. A stranger was not served a stream by 120 s. In an earlier run without a restart, on older code, it was served at 75 s (`testnet/results/story-20-22/RESULTS.md`).
-- `serve-drain`: **fail**. A fresh stranger probe was still refused after the places should have been free. The run of 23 December without a restart read invalid (`testnet/results/story-20-22/2026-12-23/`).
+- `stream-pin`: **fail**. A stranger should be served again once the unread streams have been idle for 60 s. The deciding probe, at 75 s, met a node that was switched off for the restart: its answer is `Identity protocol failed: early eof`, not a refusal. In an earlier run without a restart, on older code, the stranger was served at 75 s (`testnet/results/story-20-22/RESULTS.md`).
+- `serve-drain`: **fail**. In the round with the restart, the probe at 150 s was refused, with 12 streams open: the attack had been started again after the kill, so its streams were new. In the second round of the same run, without a restart, a stranger was served at 174.6 s. The run of 23 December without a restart read invalid (`testnet/results/story-20-22/2026-12-23/`).
 - `junk-pieces`: **invalid**. The honest block took 36.0 s under the attack and 1.8 s with no attack. The run meant to read worse (the same honest peer as a stranger) took 36.0 s too, so the leg cannot show that it could fail. It read invalid without a restart as well. The block arrived inside the tool's bound. The no-attack time comes from `underlying/honest-alone-loopback.json`, an earlier run (commit `f84b0a8e`, the same `agc_node` binary by its sha256).
 
 ## The four poisoned-start legs: earlier runs
