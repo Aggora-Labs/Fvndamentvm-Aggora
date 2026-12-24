@@ -64,7 +64,7 @@ use crate::{
         ConnectionManagerRequester,
         our_dial_wins,
     },
-    peer_manager::{NodeId, PEER_LOOKUP_TIMEOUT, PeerManagerError},
+    peer_manager::{NodeId, PEER_LOOKUP_TIMEOUT, Peer, PeerManagerError},
     utils::datetime::format_duration,
 };
 
@@ -96,6 +96,9 @@ const PEER_DISCONNECT_TIMEOUT: Duration = Duration::from_millis(250);
 const ACCEPTABLE_CONNECTIVITY_REQUEST_PROCESSING_TIME: Duration = Duration::from_millis(500);
 // Warning threshold for event processing time
 const ACCEPTABLE_EVENT_PROCESSING_TIME: Duration = Duration::from_millis(500);
+/// Story 27.3: the longest the node waits between two recovery dials of one seed. The wait is counted in pool
+/// refreshes, so it is this duration rounded up to a whole number of them.
+const SEED_REDIAL_MAX_GAP: Duration = Duration::from_secs(10 * 60);
 /// How often the peer database is garbage collected (on the first pool refresh, then at most this often).
 const PEER_GARBAGE_COLLECTION_INTERVAL: Duration = Duration::from_secs(10 * 60);
 
@@ -137,6 +140,8 @@ impl ConnectivityManager {
             allow_list: vec![],
             proactive_dialer,
             seeds: vec![],
+            seed_reached: false,
+            seed_redials: HashMap::new(),
             ban_persist_retry_permits: Arc::new(Semaphore::new(MAX_CONCURRENT_BAN_PERSIST_RETRIES)),
             last_peer_garbage_collection: None,
             peer_garbage_collection_running: Arc::new(AtomicBool::new(false)),
@@ -200,6 +205,11 @@ struct ConnectivityManagerActor {
     allow_list: Vec<NodeId>,
     proactive_dialer: ProactiveDialer,
     seeds: Vec<NodeId>,
+    /// Story 27.3: whether this node has a connection it dialled to one of its seeds, or had one and has had an
+    /// outbound connection ever since. An inbound connection never sets it. See [`Self::redial_seeds`].
+    seed_reached: bool,
+    /// Story 27.3: the dial schedule of each seed. Only this node's own dials move it.
+    seed_redials: HashMap<NodeId, SeedRedial>,
     /// Bounds concurrent `retry_ban_persistence` tasks - see `MAX_CONCURRENT_BAN_PERSIST_RETRIES`.
     ban_persist_retry_permits: Arc<Semaphore>,
     /// When peer database garbage collection last started - see `maybe_collect_peer_garbage`.
@@ -209,6 +219,15 @@ struct ConnectivityManagerActor {
     /// Bans made by this actor, held in memory so that dials and new connections can be checked against them
     /// without the peer database. See [`RecentBan`].
     recent_bans: HashMap<NodeId, RecentBan>,
+}
+
+/// Story 27.3: where one seed is in its redial schedule, counted in pool refreshes.
+#[derive(Debug, Default, Clone, Copy)]
+struct SeedRedial {
+    /// Dials since this node last saw its own connection to the seed up
+    dials: u32,
+    /// Refreshes still to pass before the next dial
+    ticks_to_wait: u32,
 }
 
 /// A ban this actor made, until it expires or is lifted. A dial to a peer we are already connected to is answered
@@ -611,8 +630,8 @@ impl ConnectivityManagerActor {
 
     async fn refresh_connection_pool(&mut self, task_id: u64) -> Result<(), ConnectivityError> {
         self.clean_connection_pool();
-        // Deliberately outside the proactive-dialing gate below: aging seed connections out is unconditional,
-        // only the seed *re-dial* path (inside `execute_proactive_dialing`) is gated on the floor.
+        // Deliberately outside the dialing gates below: aging seed connections out does not depend on them. Seeds are
+        // dialled again by `redial_seeds` only.
         self.disconnect_seed_peers(task_id).await;
 
         if self.config.is_connection_reaping_enabled {
@@ -668,6 +687,9 @@ impl ConnectivityManagerActor {
             dialer_state,
             floor,
         );
+
+        // Story 27.3: before the proactive dialer, so that its dials cannot crowd a seed out of the request channel
+        self.redial_seeds(num_outbound_nodes, task_id).await;
 
         // Proactive dialing is a *recovery* mechanism, not a steady-state connection-count controller - the DHT
         // peer pool owns that. Gate it here, at the call site, rather than relying on the dialer's own early
@@ -858,14 +880,83 @@ impl ConnectivityManagerActor {
         }
     }
 
-    async fn refresh_seeds_list(&mut self) {
+    /// Reads the seed peers, keeps their ids in `self.seeds` and returns them. On an error the ids are left as they
+    /// were and nothing is returned.
+    async fn refresh_seeds_list(&mut self) -> Vec<Peer> {
         match self.peer_manager.get_seed_peers().await {
             Ok(seeds) => {
-                self.seeds = seeds.into_iter().map(|p| p.node_id).collect();
+                self.seeds = seeds.iter().map(|p| p.node_id.clone()).collect();
+                seeds
             },
             Err(err) => {
                 error!(target: LOG_TARGET, "Failed to fetch seed peers: {}", err);
+                vec![]
             },
+        }
+    }
+
+    /// Story 27.3 (DW-1316): the only recovery dial of a seed. It runs while this node has not reached a seed by a
+    /// connection it dialled, or is below the proactive dialing floor. Inbound connections count for neither, and they
+    /// do not touch the schedule: one dial, then 1, 2, 4, ... pool refreshes apart, never further apart than
+    /// [`SEED_REDIAL_MAX_GAP`]. The schedule of a seed starts again only when this node sees its own connection to it
+    /// up at a refresh. The reach is forgotten when the node has no outbound connection left.
+    async fn redial_seeds(&mut self, num_outbound_nodes: usize, task_id: u64) {
+        if !self.config.proactive_dialing_enabled {
+            return;
+        }
+        let seeds = self.refresh_seeds_list().await;
+        for seed in &seeds {
+            if self
+                .pool
+                .get_connection(&seed.node_id)
+                .is_some_and(|c| c.is_connected() && c.direction() == ConnectionDirection::Outbound)
+            {
+                self.seed_reached = true;
+                self.seed_redials.remove(&seed.node_id);
+            }
+        }
+        if num_outbound_nodes == 0 {
+            self.seed_reached = false;
+        }
+        if self.seed_reached && num_outbound_nodes >= self.config.proactive_dialing_floor {
+            return;
+        }
+
+        let interval = self.config.connection_pool_refresh_interval.as_millis().max(1);
+        let max_gap = u32::try_from(SEED_REDIAL_MAX_GAP.as_millis().div_ceil(interval))
+            .unwrap_or(u32::MAX)
+            .max(1);
+        for seed in seeds {
+            // A seed that is connected, in either direction, is not dialled again
+            if seed.is_banned() ||
+                seed.deleted_at.is_some() ||
+                self.peer_manager.connect_only_refuses(&seed.node_id) ||
+                self.pool
+                    .get_connection(&seed.node_id)
+                    .is_some_and(|c| c.is_connected())
+            {
+                continue;
+            }
+            let redial = self.seed_redials.entry(seed.node_id.clone()).or_default();
+            if redial.ticks_to_wait > 0 {
+                redial.ticks_to_wait = redial.ticks_to_wait.saturating_sub(1);
+                continue;
+            }
+            debug!(target: LOG_TARGET, "({task_id}) Dialling seed peer '{}'", seed.node_id.short_str());
+            // A request that is shed is tried again at the next refresh
+            match self.connection_manager.try_send_dial_peer(seed.node_id.clone(), None) {
+                Ok(()) => {
+                    redial.dials = redial.dials.saturating_add(1);
+                    let gap = 1u32
+                        .checked_shl(redial.dials.saturating_sub(1))
+                        .unwrap_or(u32::MAX)
+                        .min(max_gap);
+                    redial.ticks_to_wait = gap.saturating_sub(1);
+                },
+                Err(err) => {
+                    warn!(target: LOG_TARGET, "({task_id}) Failed to send dial request for a seed peer: {err}");
+                },
+            }
         }
     }
 
@@ -897,6 +988,13 @@ impl ConnectivityManagerActor {
         );
 
         for mut conn in seeds_to_disconnect {
+            // Story 27.3: a connection this node dialled to a seed stays while it is all the outbound connectivity
+            // there is, however many peers have connected in
+            if conn.direction() == ConnectionDirection::Outbound &&
+                self.pool.count_connected_outbound_nodes() <= self.config.min_connectivity
+            {
+                continue;
+            }
             if self.pool.count_connected_nodes() <= self.config.min_connectivity {
                 debug!(
                     target: LOG_TARGET,
@@ -1730,19 +1828,9 @@ impl ConnectivityManagerActor {
         // Update circuit breaker metrics
         self.update_circuit_breaker_metrics();
 
+        // Story 27.3: seeds are dialled by `redial_seeds`, on their own schedule, and never by this dialer
         self.refresh_seeds_list().await;
-
-        // Determine if we should exclude seeds.
-        let excluded_peers = if self.pool.count_connected_nodes() < self.config.min_connectivity {
-            debug!(target: LOG_TARGET, "({}) Critical connectivity level ({} < {}). Allowing proactive dialer to retry Seed Nodes.",
-                task_id,
-                self.pool.count_connected_nodes(),
-                self.config.min_connectivity
-            );
-            vec![]
-        } else {
-            self.seeds.clone()
-        };
+        let excluded_peers = self.seeds.clone();
 
         // Execute proactive dialing logic
         match self
@@ -2178,6 +2266,8 @@ mod speculative_dial_circuit_breaker_tests {
             allow_list: vec![],
             proactive_dialer,
             seeds: vec![],
+            seed_reached: false,
+            seed_redials: HashMap::new(),
             ban_persist_retry_permits: Arc::new(Semaphore::new(MAX_CONCURRENT_BAN_PERSIST_RETRIES)),
             last_peer_garbage_collection: None,
             peer_garbage_collection_running: Arc::new(AtomicBool::new(false)),
@@ -2552,5 +2642,212 @@ mod peer_garbage_collection_tests {
         // Not due again until the interval has passed
         actor.maybe_collect_peer_garbage();
         assert!(!actor.peer_garbage_collection_running.load(Ordering::Acquire));
+    }
+}
+
+#[cfg(test)]
+mod story_27_3_tests {
+    use super::{speculative_dial_circuit_breaker_tests::setup, *};
+    use crate::{
+        connection_manager::ConnectionManagerRequest,
+        net_address::{MultiaddressesWithStats, PeerAddressSource},
+        peer_manager::{PeerFeatures, PeerFlags, create_test_peer},
+        test_utils::{
+            mocks::create_dummy_peer_connection_with_direction,
+            node_identity::build_node_identity,
+            peer_manager::build_peer_manager,
+        },
+    };
+
+    type Requests = mpsc::Receiver<crate::connection_manager::PeerConnectionRequest>;
+
+    async fn add_peer(peer_manager: &PeerManager, address: String, seed: bool) -> NodeId {
+        let mut peer = build_node_identity(PeerFeatures::COMMUNICATION_NODE).to_peer();
+        peer.addresses = MultiaddressesWithStats::from_addresses_with_source(
+            vec![address.parse().unwrap()],
+            &PeerAddressSource::Config,
+        );
+        if seed {
+            peer.add_flags(PeerFlags::SEED);
+        }
+        let node_id = peer.node_id.clone();
+        peer_manager.add_or_update_peer(peer).await.unwrap();
+        node_id
+    }
+
+    fn peer_manager() -> Arc<PeerManager> {
+        build_peer_manager(&create_test_peer(false, PeerFeatures::COMMUNICATION_NODE)).unwrap()
+    }
+
+    fn random_node_id() -> NodeId {
+        build_node_identity(PeerFeatures::COMMUNICATION_NODE).node_id().clone()
+    }
+
+    async fn connect(
+        actor: &mut ConnectivityManagerActor,
+        node_id: NodeId,
+        direction: ConnectionDirection,
+    ) -> (PeerConnection, Requests) {
+        let (conn, requests) = create_dummy_peer_connection_with_direction(node_id, direction);
+        actor
+            .handle_connection_manager_event(&ConnectionManagerEvent::PeerConnected(conn.clone().into()))
+            .await
+            .unwrap();
+        (conn, requests)
+    }
+
+    async fn disconnect(actor: &mut ConnectivityManagerActor, conn: &PeerConnection) {
+        actor
+            .handle_connection_manager_event(&ConnectionManagerEvent::PeerDisconnected(
+                conn.id(),
+                conn.peer_node_id().clone(),
+                Minimized::No,
+            ))
+            .await
+            .unwrap();
+    }
+
+    /// One pool refresh, returning the seeds it asked the connection manager to dial (once per request)
+    async fn refresh(
+        actor: &mut ConnectivityManagerActor,
+        cm_rx: &mut mpsc::Receiver<ConnectionManagerRequest>,
+        seeds: &[NodeId],
+    ) -> Vec<NodeId> {
+        actor.refresh_connection_pool(0).await.unwrap();
+        let mut dialled = Vec::new();
+        while let Ok(request) = cm_rx.try_recv() {
+            if let ConnectionManagerRequest::DialPeer { node_id, .. } = request &&
+                seeds.contains(&node_id)
+            {
+                dialled.push(node_id);
+            }
+        }
+        dialled
+    }
+
+    /// Promise: however many strangers connected in first, one or as many as are kept, the node dials its seed.
+    #[tokio::test]
+    async fn story_27_3_a_node_that_strangers_called_still_dials_its_seed() {
+        for strangers in [1, ConnectivityConfig::default().reaper_inbound_soft_limit] {
+            let peer_manager = peer_manager();
+            // More other peers than one candidate selection asks for
+            for i in 0..100 {
+                add_peer(&peer_manager, format!("/ip4/45.{i}.1.1/tcp/18189"), false).await;
+            }
+            let seed = add_peer(&peer_manager, "/ip4/46.0.1.1/tcp/18189".to_string(), true).await;
+            let (mut actor, mut cm_rx, _shutdown) = setup(peer_manager);
+            let mut inbound = Vec::new();
+            for _ in 0..strangers {
+                inbound.push(connect(&mut actor, random_node_id(), ConnectionDirection::Inbound).await);
+            }
+
+            let seeds = vec![seed];
+            assert_eq!(
+                refresh(&mut actor, &mut cm_rx, &seeds).await,
+                seeds,
+                "{strangers} strangers"
+            );
+        }
+    }
+
+    /// Promise: a seed that is down is dialled at refreshes 1, 2, 4, 8 and then every ten minutes, at most 8 times in
+    /// the first hour and 6 an hour after it (two-minute refreshes), whatever strangers connect in meanwhile.
+    #[tokio::test]
+    async fn story_27_3_a_seed_that_is_down_is_dialled_on_a_schedule_strangers_cannot_move() {
+        let peer_manager = peer_manager();
+        let mut seeds = Vec::new();
+        for i in 0..3 {
+            seeds.push(add_peer(&peer_manager, format!("/ip4/46.{i}.1.1/tcp/18189"), true).await);
+        }
+        let (mut actor, mut cm_rx, _shutdown) = setup(peer_manager);
+        actor.config.connection_pool_refresh_interval = Duration::from_secs(120);
+
+        let mut inbound = Vec::new();
+        let mut ticks: HashMap<NodeId, Vec<u32>> = HashMap::new();
+        // Three hours
+        for tick in 1..=90 {
+            inbound.push(connect(&mut actor, random_node_id(), ConnectionDirection::Inbound).await);
+            for seed in refresh(&mut actor, &mut cm_rx, &seeds).await {
+                ticks.entry(seed.clone()).or_default().push(tick);
+                actor
+                    .handle_connection_manager_event(&ConnectionManagerEvent::PeerConnectFailed(
+                        seed,
+                        ConnectionManagerError::ConnectFailedMaximumAttemptsReached,
+                    ))
+                    .await
+                    .unwrap();
+            }
+        }
+
+        let mut expected = vec![1, 2, 4];
+        expected.extend((8..=90).step_by(5));
+        for seed in &seeds {
+            let dials = &ticks[seed];
+            assert_eq!(dials, &expected);
+            assert_eq!(dials.iter().filter(|t| **t <= 30).count(), 8);
+            assert_eq!(dials.iter().filter(|t| **t > 30 && **t <= 60).count(), 6);
+            assert_eq!(dials.iter().filter(|t| **t > 60).count(), 6);
+        }
+    }
+
+    /// Promise: only a connection this node dialled to a seed counts as having reached it. Inbound connections and a
+    /// full set of other outbound ones do not; once reached, the seed is left alone until no outbound connection is
+    /// left.
+    #[tokio::test]
+    async fn story_27_3_the_seed_is_dialled_until_this_node_has_reached_it_itself() {
+        let peer_manager = peer_manager();
+        let seed = add_peer(&peer_manager, "/ip4/46.0.1.1/tcp/18189".to_string(), true).await;
+        let seeds = vec![seed.clone()];
+        let (mut actor, mut cm_rx, _shutdown) = setup(peer_manager);
+
+        let mut others = Vec::new();
+        for _ in 0..actor.config.proactive_dialing_floor {
+            others.push(connect(&mut actor, random_node_id(), ConnectionDirection::Outbound).await);
+        }
+        let _inbound = connect(&mut actor, random_node_id(), ConnectionDirection::Inbound).await;
+        assert_eq!(refresh(&mut actor, &mut cm_rx, &seeds).await, seeds);
+
+        let (seed_conn, _seed_requests) = connect(&mut actor, seed, ConnectionDirection::Outbound).await;
+        assert!(refresh(&mut actor, &mut cm_rx, &seeds).await.is_empty());
+        disconnect(&mut actor, &seed_conn).await;
+        for _ in 0..5 {
+            assert!(refresh(&mut actor, &mut cm_rx, &seeds).await.is_empty());
+        }
+
+        for (conn, _) in &others {
+            disconnect(&mut actor, conn).await;
+        }
+        assert_eq!(
+            refresh(&mut actor, &mut cm_rx, &seeds).await,
+            seeds,
+            "recovery starts at once"
+        );
+    }
+
+    /// Promise: an old seed connection this node dialled is not closed while it is the only outbound one, though
+    /// strangers are connected in. With another outbound connection it is closed as before.
+    #[tokio::test(start_paused = true)]
+    async fn story_27_3_the_only_outbound_connection_to_a_seed_is_not_aged_out_for_a_stranger() {
+        let peer_manager = peer_manager();
+        let seed = add_peer(&peer_manager, "/ip4/46.0.1.1/tcp/18189".to_string(), true).await;
+        let seeds = vec![seed.clone()];
+        let (mut actor, mut cm_rx, _shutdown) = setup(peer_manager);
+        actor.config.max_seed_peer_age = Duration::ZERO;
+
+        let (_seed_conn, mut seed_requests) = connect(&mut actor, seed.clone(), ConnectionDirection::Outbound).await;
+        let _inbound = connect(&mut actor, random_node_id(), ConnectionDirection::Inbound).await;
+        refresh(&mut actor, &mut cm_rx, &seeds).await;
+        assert!(
+            seed_requests.try_recv().is_err(),
+            "the seed connection was asked to close"
+        );
+        assert!(actor.pool.get_connection(&seed).is_some());
+
+        let _other = connect(&mut actor, random_node_id(), ConnectionDirection::Outbound).await;
+        refresh(&mut actor, &mut cm_rx, &seeds).await;
+        assert!(
+            seed_requests.try_recv().is_ok(),
+            "the seed connection was not asked to close"
+        );
     }
 }
