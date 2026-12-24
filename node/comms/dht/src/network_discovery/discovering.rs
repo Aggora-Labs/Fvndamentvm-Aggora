@@ -553,6 +553,15 @@ mod test {
         assert!(matches!(offence_severity(&status), Some(OffenceSeverity::Low)));
     }
 
+    /// Seen on a starting network: the connection closed between the handshake and the first request, and the honest
+    /// peer was banned for ten minutes.
+    #[test]
+    fn a_connection_that_broke_under_our_request_is_no_offence() {
+        let broken = std::io::Error::new(std::io::ErrorKind::BrokenPipe, "connection is closed");
+        let err = NetworkDiscoveryError::from_stream_error(RpcError::Io(broken));
+        assert!(offence_severity(&err).is_none(), "{err}");
+    }
+
     #[test]
     fn a_relayed_claim_that_fails_validation_does_not_end_the_round() {
         // A peer behind NAT, or one we simply cannot use, is skipped for free.

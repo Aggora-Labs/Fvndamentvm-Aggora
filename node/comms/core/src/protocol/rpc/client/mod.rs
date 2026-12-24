@@ -217,7 +217,7 @@ impl RpcClient {
     async fn call_inner(
         &mut self,
         request: BaseRequest<Bytes>,
-    ) -> Result<mpsc::Receiver<Result<Response<Bytes>, RpcStatus>>, RpcError> {
+    ) -> Result<mpsc::Receiver<Result<Response<Bytes>, RpcError>>, RpcError> {
         let svc = self.connector.ready().await?;
         let resp = svc.call(request).await?;
         Ok(resp)
@@ -457,7 +457,7 @@ impl fmt::Debug for ClientConnector {
 impl Service<BaseRequest<Bytes>> for ClientConnector {
     type Error = RpcError;
     type Future = BoxFuture<'static, Result<Self::Response, Self::Error>>;
-    type Response = mpsc::Receiver<Result<Response<Bytes>, RpcStatus>>;
+    type Response = mpsc::Receiver<Result<Response<Bytes>, RpcError>>;
 
     fn poll_ready(&mut self, _: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
         Poll::Ready(Ok(()))
@@ -739,7 +739,7 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
     async fn do_request_response(
         &mut self,
         request: BaseRequest<Bytes>,
-        reply: oneshot::Sender<mpsc::Receiver<Result<Response<Bytes>, RpcStatus>>>,
+        reply: oneshot::Sender<mpsc::Receiver<Result<Response<Bytes>, RpcError>>>,
         terminate_signal: Option<OneshotSignal<NodeId>>,
     ) -> Result<(), RpcError> {
         #[cfg(feature = "metrics")]
@@ -786,7 +786,10 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
             warn!(target: LOG_TARGET, "{err}");
             #[cfg(feature = "metrics")]
             metrics::client_errors(&self.protocol_id).inc();
-            let _result = response_tx.send(Err(err.into())).await;
+            // Our own error (usually: the connection broke before the request left), given to the caller as it is. As an
+            // [RpcStatus] it would read as the peer's answer, and a caller that bans for a bad answer would ban an honest
+            // peer because a connection closed.
+            let _result = response_tx.send(Err(err)).await;
             return Ok(());
         }
         let partial_latency = timer.elapsed();
@@ -907,7 +910,7 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
                     if response_tx.is_closed() {
                         self.premature_close(request_id, method).await?;
                     } else {
-                        let _result = response_tx.send(Err(RpcStatus::timed_out("Response timed out"))).await;
+                        let _result = response_tx.send(Err(RpcStatus::timed_out("Response timed out").into())).await;
                     }
                     break;
                 },
@@ -944,7 +947,7 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
                     err
                 );
                 if !response_tx.is_closed() {
-                    let _result = response_tx.send(Err(RpcStatus::protocol_error(&err.to_string()))).await;
+                    let _result = response_tx.send(Err(RpcStatus::protocol_error(&err.to_string()).into())).await;
                 }
                 // The rest of the stream is still on its way, so end the session rather than leave those frames to be
                 // read as responses to the next request
@@ -972,7 +975,7 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
                 Ok(Err(err)) => {
                     debug!(target: LOG_TARGET, "Remote service returned error: {err}");
                     if !response_tx.is_closed() {
-                        let _result = response_tx.send(Err(err)).await;
+                        let _result = response_tx.send(Err(err.into())).await;
                     }
                     break;
                 },
@@ -1107,7 +1110,7 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
 pub enum ClientRequest {
     SendRequest {
         request: BaseRequest<Bytes>,
-        reply: oneshot::Sender<mpsc::Receiver<Result<Response<Bytes>, RpcStatus>>>,
+        reply: oneshot::Sender<mpsc::Receiver<Result<Response<Bytes>, RpcError>>>,
     },
     SendPing(oneshot::Sender<Result<Duration, RpcStatus>>),
 }

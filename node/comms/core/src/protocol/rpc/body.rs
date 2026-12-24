@@ -266,17 +266,18 @@ impl<T: prost::Message + 'static> IntoBody for Streaming<T> {
 /// [crate::decode_budget]) before it is decoded.
 ///
 /// Errors are [RpcError]s: an error status sent by the server is [RpcError::RequestFailed], an item that fails to
-/// decode is [RpcError::DecodeError] and an item over the decode budget is [RpcError::DecodeBudgetExceeded].
+/// decode is [RpcError::DecodeError] and an item over the decode budget is [RpcError::DecodeBudgetExceeded]. A request
+/// this node could not send is its own error (for a broken connection [RpcError::Io]), never a status.
 #[derive(Debug)]
 pub struct ClientStreaming<T> {
-    inner: mpsc::Receiver<Result<Response<Bytes>, RpcStatus>>,
+    inner: mpsc::Receiver<Result<Response<Bytes>, RpcError>>,
     max_items: usize,
     _out: PhantomData<T>,
 }
 
 impl<T> ClientStreaming<T> {
     /// Creates a client stream that rejects any item carrying more than `max_items` embedded message instances.
-    pub fn new(inner: mpsc::Receiver<Result<Response<Bytes>, RpcStatus>>, max_items: usize) -> Self {
+    pub fn new(inner: mpsc::Receiver<Result<Response<Bytes>, RpcError>>, max_items: usize) -> Self {
         Self {
             inner,
             max_items,
@@ -302,7 +303,7 @@ impl<T: prost::Message + Default + DecodeBudget + Unpin> Stream for ClientStream
                     .and_then(|_| T::decode(bytes).map_err(RpcError::from));
                 Poll::Ready(Some(result))
             },
-            Some(Err(status)) => Poll::Ready(Some(Err(RpcError::RequestFailed(status)))),
+            Some(Err(err)) => Poll::Ready(Some(Err(err))),
             None => Poll::Ready(None),
         }
     }
