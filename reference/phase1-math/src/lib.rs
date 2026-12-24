@@ -389,7 +389,7 @@ pub fn deposit_in(annual_rate: u128, epoch_now: u32, admission_epoch: u32) -> Re
     // A city cannot accrue before it was admitted.
     let epochs = epoch_now.saturating_sub(admission_epoch) as u128;
     let numerator = epochs.checked_mul(annual_rate).ok_or("deposit_in: epochs * annual_rate overflows u128")?;
-    Ok(numerator / 12)
+    Ok(numerator / u128::from(foundation::EPOCHS_PER_YEAR))
 }
 
 /// One city's Foundation decisions across terms (D-208, Story 10.1): **sparse**, so a term with no entry accrues at the city's own
@@ -494,7 +494,7 @@ pub fn entitlement(
             .and_then(|added| numerator.checked_sub(overlap * genesis)?.checked_add(added))
             .ok_or("entitlement: term numerator overflows u128")?;
     }
-    Ok(numerator / 12)
+    Ok(numerator / u128::from(foundation::EPOCHS_PER_YEAR))
 }
 
 /// A city and the annual amount a decision gives it. ⛔ `amount` is `i128` on purpose: this is an untrusted wire value, and a negative
@@ -1158,9 +1158,9 @@ impl Award {
     pub fn advance(&mut self, bps: u16, epoch_now: u32) -> Result<u128, &'static str> {
         if self.settled { return Err("award is settled"); }
         if epoch_now > self.expiry_epoch { return Err("award has expired"); }
-        if bps > 10_000 { return Err("bps exceeds 100%"); }
+        if bps > FULL_BPS { return Err("bps exceeds 100%"); }
         if bps <= self.progress_bps { return Err("progress must strictly increase"); }
-        let cumulative = self.total * bps as u128 / 10_000;
+        let cumulative = self.total * bps as u128 / u128::from(FULL_BPS);
         let due = cumulative - self.released;
         self.released += due;
         self.progress_bps = bps;

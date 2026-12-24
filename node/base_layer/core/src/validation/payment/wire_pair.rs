@@ -741,6 +741,9 @@ pub fn proof_digest(proof: &[u8]) -> [u8; 32] {
     Blake2b::<U32>::digest(proof).into()
 }
 
+/// The label of a one-input payment's transaction id.
+const TRANSACTION_LABEL: &str = "agc_transaction";
+
 fn id_of_parts(label: &'static str, network: Network, statement: &[u8], proof_digest: &[u8; 32]) -> FixedHash {
     let statement_digest: [u8; 32] = Blake2b::<U32>::digest(statement).into();
     DomainSeparatedConsensusHasher::<BlocksHashDomain, Blake2b<U32>>::new_with_network(label, network)
@@ -753,7 +756,7 @@ fn id_of_parts(label: &'static str, network: Network, statement: &[u8], proof_di
 /// The id from its two inputs: the statement bytes (trailer included) and `H(proof)`: `H(domain ‖ H(statement) ‖ H(proof))` (Story 13.9, D-225), under the
 /// label `agc_transaction` and the network's byte. This and [`transaction_id_of_wire_bytes`] are the ONLY places a one-input id is computed.
 pub fn transaction_id_of_parts(network: Network, statement: &[u8], proof_digest: &[u8; 32]) -> FixedHash {
-    id_of_parts("agc_transaction", network, statement, proof_digest)
+    id_of_parts(TRANSACTION_LABEL, network, statement, proof_digest)
 }
 
 /// The two-input id from its two inputs, under its own label `agc_transaction.two_input` (a new list has its own label, D-222 item 1).

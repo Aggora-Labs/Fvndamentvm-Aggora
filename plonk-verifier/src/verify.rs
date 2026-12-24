@@ -256,13 +256,16 @@ fn msm(bases: &[G1Affine], scalars: &[Fr]) -> Result<G1Projective, Error> {
     G1Projective::msm(bases, scalars).map_err(|_| Error::Internal)
 }
 
+/// The domain of the batching challenge.
+const BATCH_CHALLENGE_DOMAIN: &[u8] = b"AGC-PLONK-BATCH-V1";
+
 /// gnark's `BatchVerifyMultiPoints` combines the two openings with a RANDOM `lambda` (`SetRandom`). A consensus rule cannot be random: this
 /// port derives `lambda` by hashing everything the two openings consist of, after all of it is fixed (the folding challenge, which binds
 /// zeta, the five folded digests, the claimed values and Z(w zeta), and the two KZG quotients and Z). In the random-oracle model that is as
 /// unpredictable to a prover as a fresh random value, and the two versions give the same verdict except with probability about 2^-254.
 fn batching_challenge(fold_raw: &[u8; 32], zeta: &Fr, h1: &G1Affine, h2: &G1Affine, z: &G1Affine) -> Fr {
     let mut h = Sha256::new();
-    h.update(b"AGC-PLONK-BATCH-V1");
+    h.update(BATCH_CHALLENGE_DOMAIN);
     h.update(fold_raw);
     h.update(fr_to_be(zeta));
     h.update(g1_raw(h1));

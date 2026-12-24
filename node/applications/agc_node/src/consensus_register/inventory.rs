@@ -31,6 +31,8 @@ struct Item {
 struct Scanned {
     items: Vec<Item>,
     test_modules: Vec<String>,
+    /// Every function outside test code, qualified as the items are.
+    functions: Vec<String>,
 }
 
 /// Identifiers (a macro's `$name` included), `::`, `->`, `=>` and single characters, each with its line. Comments and literals are gone.
@@ -142,6 +144,9 @@ fn scan(file: &str, src: &str) -> Scanned {
         }
         let starts_a_name = |s: &str| s.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_' || c == '$');
         if matches!(word, "mod" | "fn" | "trait") && starts_a_name(t(i + 1)) {
+            if word == "fn" {
+                out.functions.push(scopes.iter().flatten().map(String::as_str).chain([t(i + 1)]).collect::<Vec<_>>().join("::"));
+            }
             pending = Some(t(i + 1).to_string());
             i += 2;
             continue;
@@ -210,6 +215,12 @@ fn scan(file: &str, src: &str) -> Scanned {
 
 /// Every constant of the consensus directories, the files of test-only modules left out.
 fn scan_tree() -> Vec<Item> {
+    scan_all().0
+}
+
+/// The constants and the functions (file, qualified name) of the consensus directories.
+fn scan_all() -> (Vec<Item>, BTreeSet<(String, String)>) {
+    let mut functions = BTreeSet::new();
     let root = repo_root();
     let (mut items, mut skipped) = (Vec::new(), Vec::new());
     for d in path_list() {
@@ -219,6 +230,7 @@ fn scan_tree() -> Vec<Item> {
             let rel = f.strip_prefix(&root).expect("under root").to_string_lossy().into_owned();
             let found = scan(&rel, &fs::read_to_string(&f).expect("readable"));
             items.extend(found.items);
+            functions.extend(found.functions.into_iter().map(|name| (rel.clone(), name)));
             let (dir, base) = rel.rsplit_once('/').expect("a file in a folder");
             let stem = base.trim_end_matches(".rs");
             let home = if matches!(stem, "mod" | "lib") { dir.to_string() } else { format!("{dir}/{stem}") };
@@ -226,7 +238,8 @@ fn scan_tree() -> Vec<Item> {
         }
     }
     items.retain(|i| !skipped.iter().any(|s| i.file == format!("{s}.rs") || i.file.starts_with(&format!("{s}/"))));
-    items
+    functions.retain(|(file, _)| !skipped.iter().any(|s| *file == format!("{s}.rs") || file.starts_with(&format!("{s}/"))));
+    (items, functions)
 }
 
 #[derive(Debug)]
@@ -235,6 +248,8 @@ struct Entry {
     file: String,
     name: String,
     link: String,
+    /// The manifest line an owed entry is to be carried by; empty for the others.
+    carrier: String,
     reason: String,
 }
 
@@ -252,6 +267,7 @@ fn entries(inventory: &str, owed: &str, problems: &mut Vec<String>) -> Vec<Entry
                 file: file.into(),
                 name: name.into(),
                 link: link.into(),
+                carrier: String::new(),
                 reason: reason.into(),
             }),
             _ => problems.push(format!("inventory.txt: not five cells: {l}")),
@@ -259,19 +275,27 @@ fn entries(inventory: &str, owed: &str, problems: &mut Vec<String>) -> Vec<Entry
     }
     for l in lines_of(owed) {
         match l.split(" | ").collect::<Vec<_>>()[..] {
-            [file, name, form, reason] => {
-                if !(form == "kat" || form == "line" && !name.starts_with("inline:")) {
-                    problems.push(format!("owed_carrier.txt: the form is `line` or `kat`, and `kat` for a literal with no name: {l}"));
+            [file, name, form, carrier, reason] => {
+                // A function is carried by a known answer and a constant by a line with its value.
+                let function = name.starts_with("fn:");
+                let fits = match form {
+                    "kat" => function && carrier.starts_with("kat."),
+                    "line" => !function && !name.starts_with("inline:") && carrier.starts_with("constant."),
+                    _ => false,
+                };
+                if !fits {
+                    problems.push(format!("owed_carrier.txt: `kat` is a `fn:` name with a `kat.` line, `line` a constant with a `constant.` line: {l}"));
                 }
                 out.push(Entry {
                     class: "consensus".into(),
                     file: file.into(),
                     name: name.into(),
                     link: "owed".into(),
+                    carrier: carrier.into(),
                     reason: reason.into(),
                 });
             },
-            _ => problems.push(format!("owed_carrier.txt: not four cells: {l}")),
+            _ => problems.push(format!("owed_carrier.txt: not five cells: file, name, form, line, reason: {l}")),
         }
     }
     out
@@ -283,8 +307,12 @@ fn register_rows() -> BTreeMap<String, (String, String)> {
 }
 
 /// Constants with no home, with two, and entries that name nothing.
+/// Register rows of another class that the reads found to be rules (Story 26.1): their class moves when the manifest line is added.
+const RECLASS_OWED: &[&str] = &["MAX_BRANCH_BYTES"];
+
 fn home_problems(
     items: &[Item],
+    functions: &BTreeSet<(String, String)>,
     entries: &[Entry],
     rows: &BTreeMap<String, (String, String)>,
     source: &dyn Fn(&str) -> String,
@@ -294,6 +322,12 @@ fn home_problems(
     for e in entries {
         if !listed.insert((e.file.as_str(), e.name.as_str())) {
             problems.push(format!("`{}` of {} is listed twice", e.name, e.file));
+        }
+        if let Some(function) = e.name.strip_prefix("fn:") {
+            if !functions.contains(&(e.file.clone(), function.to_string())) {
+                problems.push(format!("`{}` is listed for {} and is not a function of it", e.name, e.file));
+            }
+            continue;
         }
         match e.name.strip_prefix("inline:") {
             Some(text) => {
@@ -307,7 +341,9 @@ fn home_problems(
                 }
             },
         }
-        if e.link == "owed" && rows.contains_key(&e.name) {
+        // A row whose class is wrong stays until its line exists: it is owed by name, and no row of class `consensus` is.
+        let reclassed = RECLASS_OWED.contains(&e.name.as_str()) && rows.get(&e.name).is_some_and(|r| r.0 != "consensus");
+        if e.link == "owed" && rows.contains_key(&e.name) && !reclassed {
             problems.push(format!("`{}` is owed a carrier and has a register row: remove the owed entry", e.name));
         }
     }
@@ -439,11 +475,11 @@ fn read(file: &str) -> String {
 
 #[test]
 fn story_1_27_every_pub_const_under_the_consensus_directories_has_a_register_row_or_a_reasoned_exemption() {
-    let items = scan_tree();
+    let (items, functions) = scan_all();
     assert!(items.len() > 400, "the scan read the sources: {} constants", items.len());
     let mut problems = Vec::new();
     let entries = entries(INVENTORY, OWED, &mut problems);
-    problems.extend(home_problems(&items, &entries, &register_rows(), &read));
+    problems.extend(home_problems(&items, &functions, &entries, &register_rows(), &read));
     assert!(problems.is_empty(), "the inventory and the code part:\n  {}", problems.join("\n  "));
 }
 
@@ -471,8 +507,15 @@ fn story_1_27_every_exemption_names_a_reason_and_a_class() {
     for name in ["A", "B", "C", "D", "E", "F"] {
         assert!(problems.iter().any(|p| p.starts_with(&format!("`{name}` of a.rs"))), "{name}: {problems:?}");
     }
-    // The form of an owed entry: one of two words, and a literal with no name has only `kat`.
-    for bad in ["a.rs | A | digest | A reason long enough to be read.", "a.rs | inline:x | line | A reason long enough to be read."] {
+    // The form of an owed entry, its name and its line go together.
+    for bad in [
+        "a.rs | A | digest | constant.A | A reason long enough to be read.",
+        "a.rs | inline:x | line | constant.x | A reason long enough to be read.",
+        "a.rs | A | kat | kat.a | A reason long enough to be read.",
+        "a.rs | fn:a | line | constant.a | A reason long enough to be read.",
+        "a.rs | fn:a | kat | constant.a | A reason long enough to be read.",
+        "a.rs | fn:a | kat | A reason long enough to be read.",
+    ] {
         let mut problems = Vec::new();
         entries("", bad, &mut problems);
         assert_eq!(problems.len(), 1, "{bad}: {problems:?}");
@@ -557,12 +600,44 @@ fn story_1_27_a_new_consensus_constant_with_no_row_fails_the_inventory() {
     ]);
     assert_eq!(found.test_modules, ["story"]);
 
-    let problems = home_problems(&found.items, &[], &register_rows(), &|_| String::new());
+    let problems = home_problems(&found.items, &BTreeSet::new(), &[], &register_rows(), &|_| String::new());
     assert_eq!(problems.len(), names.len(), "{problems:?}");
     assert!(problems.iter().any(|p| p.starts_with("x.rs:14: `NEW_RULE` has no register row")), "{problems:?}");
 
     // A second constant of a row's name is not covered by the row.
     let twice = [scan("a.rs", "const ROOT_WINDOW_LEN: u64 = 200;").items, scan("b.rs", "const ROOT_WINDOW_LEN: u64 = 1;").items].concat();
-    let problems = home_problems(&twice, &[], &register_rows(), &|_| String::new());
+    let problems = home_problems(&twice, &BTreeSet::new(), &[], &register_rows(), &|_| String::new());
     assert!(problems.len() == 1 && problems[0].contains("one register row holds one of them"), "{problems:?}");
+}
+
+#[test]
+fn story_1_27_a_kat_entry_whose_function_is_gone_fails_the_inventory() {
+    let source = "
+        fn kept() {}
+        impl Wire for Item { fn write_wire(&self) {} }
+        #[cfg(test)]
+        mod tests { fn tested() {} }
+    ";
+    let functions: BTreeSet<(String, String)> = scan("x.rs", source).functions.into_iter().map(|f| ("x.rs".to_string(), f)).collect();
+    let owed: String = ["kept", "Item::write_wire", "write_wire", "gone", "tests::tested"]
+        .iter()
+        .map(|f| format!("x.rs | fn:{f} | kat | kat.x | A reason long enough to be read.\n"))
+        .collect();
+    let mut problems = Vec::new();
+    let listed = entries("", &owed, &mut problems);
+    problems.extend(home_problems(&[], &functions, &listed, &register_rows(), &|_| String::new()));
+    let refused: Vec<&str> = problems.iter().filter_map(|p| p.split('`').nth(1)).collect();
+    assert_eq!(refused, ["fn:write_wire", "fn:gone", "fn:tests::tested"], "{problems:?}");
+
+    // Every listed function of the tree is one the scan finds, and each is seen to be missed.
+    let (_, functions) = scan_all();
+    let listed = entries(INVENTORY, OWED, &mut Vec::new());
+    let kats: Vec<&Entry> = listed.iter().filter(|e| e.name.starts_with("fn:")).collect();
+    assert!(kats.len() >= 100, "the behaviour entries were read: {}", kats.len());
+    for e in kats {
+        let mut without = functions.clone();
+        assert!(without.remove(&(e.file.clone(), e.name[3..].to_string())), "{} of {}", e.name, e.file);
+        let found = home_problems(&[], &without, std::slice::from_ref(e), &register_rows(), &read);
+        assert!(found.iter().any(|p| p.starts_with(&format!("`{}` is listed for", e.name))), "{}: {found:?}", e.name);
+    }
 }
