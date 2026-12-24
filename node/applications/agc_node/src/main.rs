@@ -185,6 +185,10 @@ fn main_inner() -> Result<(), ExitError> {
     #[cfg(feature = "localnet-lying-node")]
     agc_node::lying_node::check_start_env(config.base_node.network).map_err(|e| ExitError::new(ExitCode::ConfigError, e))?;
 
+    // DW-1072: one process at a time holds the data directory, the repair command included. Held until this function returns.
+    let _data_dir = agc_node::data_dir_lock::take(&config.base_node.data_dir)
+        .map_err(|e| ExitError::new(ExitCode::DatabaseError, e))?;
+
     // Story 2.6d (DW-165, DW-167): the operator's repair of the AGC chain state. It needs no identity and no network.
     if let Some(height) = cli.repair_agc_state {
         let dir = agc_node::agc_state_ops::agc_state_dir(&config.base_node);

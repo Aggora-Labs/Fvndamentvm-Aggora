@@ -477,6 +477,38 @@ fn scan_a_reorg_that_drops_my_block_removes_the_note() {
     assert!(rep.messages()[0].contains("reorganised"));
 }
 
+/// DW-2262: pairs forgotten over the bound do not come back when the blocks that pushed them out are undone, so the scan that undid blocks says what brings them
+/// back. A scan that undid nothing, and a wallet that has forgotten nobody, say nothing of it.
+#[test]
+fn dw_2262_undone_blocks_after_a_forgotten_pair_say_that_a_rescan_finds_it() {
+    for forgotten in [2u64, 0] {
+        let mut f = fixture(&format!("reorg-forgotten-{forgotten}"));
+        let mut a = Mock::default();
+        for _ in 1..=5u64 {
+            let o = others_outputs(&mut f, 2, 0);
+            a.push("A", o);
+        }
+        sync(&mut f.store, &f.key, &mut a, &mut f.h).unwrap();
+        f.store.stage_pair_state(None, Some(serde_json::from_str(&format!("{{\"forgotten\":{forgotten}}}")).unwrap()));
+        let o = others_outputs(&mut f, 2, 0);
+        a.push("A", o);
+        let quiet = sync(&mut f.store, &f.key, &mut a, &mut f.h).unwrap();
+        assert_eq!((quiet.rolled_back_to, quiet.forgotten_before_undone_blocks), (None, 0), "nothing was undone");
+        let mut b = a.truncated(4);
+        for _ in 5..=8u64 {
+            let o = others_outputs(&mut f, 2, 0);
+            b.push("B", o);
+        }
+        let rep = sync(&mut f.store, &f.key, &mut b, &mut f.h).unwrap();
+        assert_eq!((rep.rolled_back_to, rep.forgotten_before_undone_blocks), (Some(4), forgotten));
+        assert_eq!(rep.messages().iter().any(|m| m.contains("agc-wallet rescan") && m.contains("2 person(s)")), forgotten > 0, "{:?}", rep.messages());
+        assert_eq!(rep.pairs_forgotten, 0, "this scan forgot nobody");
+    }
+    // The sentence said when a pair is forgotten no longer promises that a scan from the start could never find it.
+    let said = wallet::words::pairs_forgotten(3);
+    assert!(said.contains("while the chain is the same") && said.contains("agc-wallet rescan"), "{said}");
+}
+
 #[test]
 fn scan_a_note_reincluded_at_a_new_height_survives_with_its_new_position() {
     let mut f = fixture("reorg-reinclude");

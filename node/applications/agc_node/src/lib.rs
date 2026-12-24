@@ -65,6 +65,7 @@ mod time_budgets;
 pub mod print_constants;
 mod agc_relay;
 pub mod critical_tasks;
+pub mod data_dir_lock;
 pub mod alerts;
 pub mod drop_counters;
 #[cfg(test)]

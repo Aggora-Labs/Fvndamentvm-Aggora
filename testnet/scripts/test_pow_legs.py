@@ -419,6 +419,35 @@ class Story1917LegBReorgs(unittest.TestCase):
         self.assertEqual(exp, {0: 3})
         self.assertEqual(P.reorg_record_verdict(exp, others, {i: [] for i in nodes}, 50)["verdict"], "red")
 
+    def test_dw_2362_a_reorg_whose_summary_line_was_lost_is_read_from_the_switch_itself(self):
+        w, l = (1682, "9" * 64), (1677, "2" * 64)
+        line = "11:17:15 [agc::tip] INFO  AGC_BLOCK_TIP height={} hash={} bytes=520 payments=0 source={} // x\n"
+        self.assertEqual(P.tip_switches(line.format(*w, "reorg") + line.format(*w, "peer") + line.format(*w, "local")), [w])
+        exp, others = {0: 1420, 1: 1420}, [5]
+        cut = {0: l, 1: l, 5: w}
+        forks = {0: [222], 1: [222, 257], 5: [222]}
+        judge = lambda sw, f=forks, c=cut: P.reorg_record_verdict(exp, others, P.with_witnessed_switch(f, sw, 257, w, l, c), 257)["verdict"]
+        ok = {0: [w], 1: [w], 5: []}
+        self.assertEqual(judge(ok), "green")
+        self.assertEqual(judge({**ok, 0: []}), "red", "no switch and no line: no reorg")
+        self.assertEqual(judge({**ok, 0: [(1682, "8" * 64)]}), "red", "a switch to another block of that height")
+        self.assertEqual(judge({**ok, 0: [w, l]}), "red", "more than one switch: the depth is not known")
+        self.assertEqual(judge(ok, c={**cut, 0: (300, "7" * 64)}), "red", "it was not on the losing tip at the cut, so the depth is not known")
+        self.assertEqual(judge({**ok, 5: [w]}), "red", "a winner that switched")
+        self.assertEqual(judge({**ok, 0: None}), "invalid", "a log not read")
+        self.assertEqual(judge(ok, f={**forks, 0: None}), "invalid")
+
+    def test_dw_2362_the_from_scratch_text_must_name_the_peers_to_sync_from(self):
+        old = "THE FORK POINT 1802 IS BELOW WHAT THIS NODE CAN REWIND TO (1902), so the repair command cannot help: stop the node, delete the `agc_state`\n"
+        new = old.rstrip("\n") + ", name peers on the chain you want in `force_sync_peers`, and start it\n"
+        self.assertFalse(AT.from_scratch_names_peers(old))
+        self.assertTrue(AT.from_scratch_names_peers(old + new))
+        self.assertFalse(AT.from_scratch_names_peers(new + old), "the LAST text is the one the operator reads")
+        self.assertFalse(AT.from_scratch_names_peers("force_sync_peers names 2 peers\n"))
+        node = (P.REPO / "node/base_layer/core/src/chain_storage/agc_state/mod.rs").read_text()
+        text = node.split("pub const RESYNC_FROM_SCRATCH", 1)[1].split('";', 1)[0]
+        self.assertIn("force_sync_peers", text, "the node's own text")
+
     def test_story_19_17_the_control_k_0_records_no_reorg(self):
         exp, others = P.leg_b_reorgs_expected("honest", 0, 0, list(range(10)))
         self.assertEqual(exp, {})
@@ -476,6 +505,12 @@ class Story1917Robustness(unittest.TestCase):
     def test_story_19_17_legs_are_upper_cased_and_an_unknown_letter_is_refused(self):
         self.assertEqual(P.parse_legs("a, b,e"), ["A", "B", "E"])
         self.assertEqual(P.parse_legs(None), ["A", "B", "C", "D", "E"])
+        self.assertEqual(P.parse_legs("e-genesis,E-REORG"), ["E-genesis", "E-reorg"])      # DW-2362: a part of E by its name
+        self.assertEqual([n for n in P.LEG_ORDER if P.leg_asked(n, ["E-genesis", "E-reorg"])], ["E-genesis", "E-reorg"])
+        self.assertEqual([n for n in P.LEG_ORDER if P.leg_asked(n, ["E", "A"])], ["E-genesis", "A", "E-reorg", "E-stay", "E-stamps"])
+        with self.assertRaises(ValueError):
+            P.parse_legs("E-stamps")      # it starts from the target E-stay leaves
+        self.assertEqual(P.parse_legs("E-stay,E-stamps"), ["E-stay", "E-stamps"])
         for bad in ("A,F", "x", ","):
             with self.assertRaises(ValueError):
                 P.parse_legs(bad)
@@ -975,6 +1010,27 @@ class Story1917ReviewPatches(unittest.TestCase):
             self.assertEqual((cfgdir / "config.toml").read_text(), preset, "the original config is back")
             self.assertEqual(len(starts), 2, "and the node started again on it")
             self.assertEqual(starts[1], preset)
+
+    def test_dw_2362_the_console_is_typed_into_only_after_its_status_line(self):
+        import tempfile
+        import types
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            cfgdir = Path(d) / "localnet" / "config"
+            cfgdir.mkdir(parents=True)
+            preset = (P.REPO / "node" / "common" / "config" / "presets" / "c_base_node_b_mining_allow_methods.toml").read_text()
+            (cfgdir / "config.toml").write_text(preset)
+            net = _Net()
+            net.nodes = [{"p2p": 1, "dir": d}]
+            c = _fake_ctx(net=net)
+            typed = []
+            c.L = types.SimpleNamespace(Fail=_Fail, A=types.SimpleNamespace(start_node=lambda *a, **k: None, connections=lambda *a: typed.append(1) or [1]))
+            with mock.patch.object(AT, "stop_node", lambda net, i: {}), mock.patch.object(AT, "wait_node_tip", lambda *a: 1.0), \
+                    mock.patch.object(AT, "wait_first_answer", lambda *a, **k: None):
+                with self.assertRaises(_Fail) as e:
+                    P.allow_block_range(c, 0, "h")
+            self.assertIn("never showed its status line", str(e.exception))
+            self.assertEqual(typed, [], "nothing was asked of a console that is not up")
 
     def test_story_19_17_a_failed_route_makes_leg_a_invalid_and_the_other_legs_run(self):
         src = (HERE / "pow_legs.py").read_text()

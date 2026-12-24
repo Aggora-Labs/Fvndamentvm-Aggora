@@ -48,6 +48,11 @@ const STALE_PRUNE_INTERVAL: Duration = Duration::from_secs(10 * 60);
 /// timespan is longer, that timespan is used instead, so samples inside the flood-ban window are never pruned.
 const STALE_ENTRY_AGE: Duration = Duration::from_secs(60 * 60);
 
+/// DW-2268: the most entries kept for signers that have delivered nothing themselves. A signer is any identity that signed a message a peer passed on, so
+/// one relay can name a new one with every message; the entries of delivering peers are bounded by the connections. Twice the default 500 inbound places.
+/// At the bound the signer heard from longest ago makes room, so one that is flooding now keeps its count.
+const MAX_SIGNER_ENTRIES: usize = 1_000;
+
 #[derive(Debug)]
 enum MetricOp {
     Write(MetricWrite),
@@ -78,6 +83,9 @@ pub enum MetricRead {
 #[derive(Debug)]
 struct MetricsState {
     messages_recv: HashMap<NodeId, TimeSeries<()>>,
+    /// DW-2268: the entries of `messages_recv` that exist only because a peer passed on a message they signed, with the time of the last one. At most
+    /// [`MAX_SIGNER_ENTRIES`]; a signer that delivers a message itself leaves it.
+    signers: HashMap<NodeId, Instant>,
     /// Story 20.17: per delivering peer, the messages it passed on that other peers had signed in its current window:
     /// `(window start, count)`. A counter, not a series: two words a peer, however many it relays.
     relayed_recv: HashMap<NodeId, (Instant, usize)>,
@@ -92,6 +100,7 @@ impl MetricsState {
     fn new(per_peer_capacity: usize) -> Self {
         Self {
             messages_recv: HashMap::new(),
+            signers: HashMap::new(),
             relayed_recv: HashMap::new(),
             relayed_window: Duration::from_secs(60),
             all_messages_recv: TimeSeries::new(ALL_MESSAGES_RECV_CAPACITY),
@@ -100,6 +109,7 @@ impl MetricsState {
     }
 
     pub fn add_message_received(&mut self, node_id: NodeId) {
+        self.signers.remove(&node_id);
         match self.messages_recv.entry(node_id) {
             Entry::Occupied(mut entry) => {
                 let node_id = entry.key();
@@ -139,6 +149,12 @@ impl MetricsState {
         }
         entry.1 = entry.1.saturating_add(1);
         let Some(to) = to else { return };
+        if let Some(last) = self.signers.get_mut(&to) {
+            *last = now;
+        } else if !self.messages_recv.contains_key(&to) {
+            self.make_room_for_a_signer();
+            self.signers.insert(to.clone(), now);
+        }
         match self.messages_recv.entry(to) {
             Entry::Occupied(mut entry) => entry.get_mut().inc(),
             Entry::Vacant(entry) => {
@@ -146,6 +162,17 @@ impl MetricsState {
                 t.inc();
                 entry.insert(t);
             },
+        }
+    }
+
+    /// DW-2268: at the bound, the signer heard from longest ago goes.
+    fn make_room_for_a_signer(&mut self) {
+        while self.signers.len() >= MAX_SIGNER_ENTRIES {
+            let Some(quietest) = self.signers.iter().min_by_key(|(_, last)| **last).map(|(id, _)| id.clone()) else {
+                return;
+            };
+            self.signers.remove(&quietest);
+            self.messages_recv.remove(&quietest);
         }
     }
 
@@ -160,12 +187,14 @@ impl MetricsState {
     }
     pub fn drop_metrics(&mut self, node_id: &NodeId) {
         self.messages_recv.remove(node_id);
+        self.signers.remove(node_id);
         self.relayed_recv.remove(node_id);
     }
 
     pub fn retain_only(&mut self, node_ids: &HashSet<NodeId>) {
         let num_before = self.messages_recv.len();
         self.messages_recv.retain(|node_id, _| node_ids.contains(node_id));
+        self.signers.retain(|node_id, _| node_ids.contains(node_id));
         self.relayed_recv.retain(|node_id, _| node_ids.contains(node_id));
         debug!(
             target: LOG_TARGET,
@@ -182,6 +211,7 @@ impl MetricsState {
             Some(newest) => now.saturating_duration_since(newest) <= max_age,
             None => false,
         });
+        self.signers.retain(|node_id, _| self.messages_recv.contains_key(node_id));
         self.relayed_recv
             .retain(|_, (start, _)| now.saturating_duration_since(*start) <= max_age);
         let num_pruned = num_before.saturating_sub(self.messages_recv.len());
@@ -532,6 +562,72 @@ mod test {
 
     fn node_id(byte: u8) -> NodeId {
         NodeId::from_canonical_bytes(&[byte; NodeId::byte_size()]).unwrap()
+    }
+
+    fn numbered(n: u64) -> NodeId {
+        let mut bytes = [0u8; NodeId::byte_size()];
+        bytes[..8].copy_from_slice(&n.to_be_bytes());
+        NodeId::from_canonical_bytes(&bytes).unwrap()
+    }
+
+    /// V20.6-2 (DW-2268): one relay, under its relayed limit, passes on first sightings signed by fresh identities. Every signer got its own entry, kept
+    /// for an hour, so the table grew with the attacker's signing keys, not with connections.
+    #[tokio::test(start_paused = true)]
+    async fn v20_6_2_signers_relayed_by_one_peer_do_not_grow_the_table_without_bound() {
+        const RELAYED_PER_WINDOW: u64 = 11_999; // the relayed limit is 1,000 x 12 = 12,000 a window
+        const WINDOWS: u64 = 10;
+        let mut state = MetricsState::new(PER_PEER_CAPACITY);
+        state.relayed_window = FLOOD_BAN_TIMESPAN;
+        let relay = node_id(1);
+        let mut n: u64 = 0;
+        for _ in 0..WINDOWS {
+            for _ in 0..RELAYED_PER_WINDOW {
+                n += 1;
+                state.add_message_received(relay.clone());
+                state.move_message_received(&relay, Some(numbered(n)));
+            }
+            // The relay is never banned: it stays under its relayed limit
+            assert!(state.relayed_get_nodes_exceeding(FLOOD_BAN_MAX_MSG_COUNT * 12).is_empty());
+            time::advance(FLOOD_BAN_TIMESPAN).await;
+            state.prune_stale(STALE_ENTRY_AGE);
+        }
+        // The relay's own entry, and at most the bound of signers
+        assert!(
+            state.messages_recv.len() <= MAX_SIGNER_ENTRIES + 1 && state.signers.len() <= MAX_SIGNER_ENTRIES,
+            "{} per-signer entries from ONE relay in {} s",
+            state.messages_recv.len(),
+            WINDOWS * FLOOD_BAN_TIMESPAN.as_secs()
+        );
+    }
+
+    /// DW-2268, the other side: the bound does not hide a flood. A signer that floods through a relay is still caught among thousands of fresh ones, and a
+    /// peer that delivers its own messages is never pushed out by signers.
+    #[tokio::test(start_paused = true)]
+    async fn dw_2268_a_flooding_signer_and_a_delivering_peer_keep_their_counts_among_fresh_signers() {
+        let mut state = MetricsState::new(PER_PEER_CAPACITY);
+        let (relay, flooder, peer) = (node_id(1), node_id(2), node_id(3));
+        state.add_message_received(peer.clone());
+        // One that was only a signer and then delivers a message itself is a delivering peer from then on.
+        let joined = node_id(4);
+        state.add_message_received(relay.clone());
+        state.move_message_received(&relay, Some(joined.clone()));
+        state.add_message_received(joined.clone());
+        for n in 0..(FLOOD_BAN_MAX_MSG_COUNT as u64 + 1) {
+            for fresh in 0..3 {
+                state.move_message_received(&relay, Some(numbered(1_000_000 + n * 3 + fresh)));
+            }
+            state.move_message_received(&relay, Some(flooder.clone()));
+            time::advance(Duration::from_millis(50)).await;
+        }
+        let over: Vec<NodeId> = state
+            .message_received_get_nodes_exceeding(FLOOD_BAN_MAX_MSG_COUNT, FLOOD_BAN_TIMESPAN)
+            .into_iter()
+            .map(|(id, _)| id)
+            .collect();
+        assert_eq!(over, vec![flooder]);
+        assert_eq!(state.message_received_get_timeseries(&peer).count(), 1);
+        assert_eq!(state.message_received_get_timeseries(&joined).count(), 2);
+        assert!(state.signers.len() <= MAX_SIGNER_ENTRIES);
     }
 
     #[test]

@@ -463,12 +463,22 @@ def stay_schedule(blocks: int, majority: list[int], honest: list[int], share: tu
 
 
 def parse_legs(text: str | None) -> list[str]:
-    """PURE. `--legs` as letters: case-insensitive, comma-separated, each one of A to E; an unknown letter is a ValueError naming it."""
-    wanted = [x.strip().upper() for x in (text or "A,B,C,D,E").split(",") if x.strip()]
-    bad = [x for x in wanted if x not in TIER_OF]
-    if bad or not wanted:
-        raise ValueError(f"--legs: unknown leg(s) {bad or [text]}; the legs are {', '.join(TIER_OF)}")
+    """PURE. `--legs`: case-insensitive, comma-separated, each a letter of A to E (E is all of its parts) or one leg of `LEG_ORDER` by name (`E-reorg`, DW-2362:
+    a part of E without the five hours of E-stay); anything else is a ValueError naming it, and so is E-stamps without E-stay, whose end is the target it starts from."""
+    names = {n.upper(): n for n in (*TIER_OF, *LEG_ORDER)}
+    asked = [x.strip().upper() for x in (text or "A,B,C,D,E").split(",") if x.strip()]
+    bad = [x for x in asked if x not in names]
+    if bad or not asked:
+        raise ValueError(f"--legs: unknown leg(s) {bad or [text]}; the legs are {', '.join(TIER_OF)}, or by name {', '.join(LEG_ORDER)}")
+    wanted = [names[x] for x in asked]
+    if "E-stamps" in wanted and not {"E", "E-stay"} & set(wanted):
+        raise ValueError("--legs: E-stamps starts from the target E-stay leaves: ask for E-stay too")
     return list(dict.fromkeys(wanted))
+
+
+def leg_asked(name: str, asked: list[str]) -> bool:
+    """PURE. Is the leg `name` of `LEG_ORDER` among the legs asked for, by its letter or by its own name?"""
+    return name in asked or name[0] in asked
 
 
 def block_timeout(target: int, blocks: int, permille: int | None, hashrate: float, pause_s: float = 0.0) -> float:
@@ -685,7 +695,7 @@ def plan(hashrate: float | None = None, consts: dict | None = None, manifest: di
     ready = bool(genesis_stamp and rewind and root and ftl)
     legs = leg_arithmetic(hr, permille, rewind, root, genesis_stamp, now, ftl, k) if ready else []
     asked = list(legs_asked or TIER_OF)
-    legs = [x for x in legs if x["leg"][0] in asked]      # a --legs subset is priced and budgeted as itself (each leg is priced from the one before it in the full order)
+    legs = [x for x in legs if leg_asked(x["leg"], asked)]      # a --legs subset is priced and budgeted as itself (each leg is priced from the one before it in the full order)
     total_min = round(sum(x["minutes"] for x in legs), 1)
     notes = [NOT_RUN_NO_CAP] if not permille else []
     e_stamps = next((x for x in legs if x["leg"] == "E-stamps"), {})
@@ -696,7 +706,7 @@ def plan(hashrate: float | None = None, consts: dict | None = None, manifest: di
             "genesis_stamp": genesis_stamp, "future_time_limit": ftl, "lwma_figures": k, "notes": notes,
             "constants": {"MAX_REWIND_DEPTH": rewind, "ROOT_WINDOW_LEN": root,
                           "source": "agc_node --print-constants" if consts.get("MAX_REWIND_DEPTH") else "the genesis manifest (MAX_BRANCH_LEN = MAX_REWIND_DEPTH); the run reads --print-constants"},
-            "order": [x for x in LEG_ORDER if x[0] in asked], "legs_asked": asked, "tier": dict(TIER_OF), "legs": legs, "total_minutes": total_min, "budget_hours": CFG["budget_hours"], "command": COMMAND, "up_environment": UP_ENV,
+            "order": [x for x in LEG_ORDER if leg_asked(x, asked)], "legs_asked": asked, "tier": dict(TIER_OF), "legs": legs, "total_minutes": total_min, "budget_hours": CFG["budget_hours"], "command": COMMAND, "up_environment": UP_ENV,
             "results_dir": "testnet/results/story-19-17/", "result": RESULT_FILE, "estimate": "[ESTIMATE] every figure until the run measures it", "scope": SCOPE}
 
 
@@ -902,6 +912,29 @@ def reorg_record_verdict(expected: dict[int, int], others: list[int], reorgs: di
     if unread:
         return {"verdict": "invalid", "reasons": [f"the logs of nodes {unread} were not read"], "depths": {str(i): d for i, d in expected.items()}}
     return {"verdict": "green", "reasons": [], "depths": {str(i): d for i, d in expected.items()}}
+
+
+def tip_switches(log_text: str) -> list[tuple[int, str]]:
+    """PURE. The (height, hash) of each tip a node's log says it reached by a reorg (`AGC_BLOCK_TIP ... source=reorg`, written as the switch is applied)."""
+    return [(int(h), x) for h, x in re.findall(r"AGC_BLOCK_TIP height=(\d+) hash=([0-9a-f]{64}) [^\n]*source=reorg\b", log_text)]
+
+
+def with_witnessed_switch(reorgs: dict[int, list[int] | None], switches: dict[int, list[tuple[int, str]] | None], fork_height: int, winner: tuple[int, str],
+                          loser_tip: tuple[int, str], cut: dict[int, tuple[int, str] | None]) -> dict[int, list[int] | None]:
+    """PURE. DW-2362: `applied N block(s) in a reorg from height H` is the line of a sync that ENDED well, and a peer that hangs up right after a long reorg cost the
+    node that line, not the reorg. So the fork is also read from the switch itself, only when all of it holds: the node was seen on the losing tip at the cut
+    (`cut`), above the fork, and its log since then holds EXACTLY ONE switch, to the winning tip by height and hash. A node with a switch and no such history keeps
+    the list its log gave; one whose log was not read stays None. The judge (`reorg_record_verdict`) is unchanged: a winner with a switch to this tip is still red."""
+    out: dict[int, list[int] | None] = {}
+    for i, forks in reorgs.items():
+        seen = switches.get(i)
+        if forks is None or seen is None:
+            out[i] = None
+        elif fork_height not in forks and list(seen) == [winner] and (cut.get(i) == loser_tip or cut.get(i) == winner) and loser_tip[0] > fork_height:
+            out[i] = [*forks, fork_height]
+        else:
+            out[i] = list(forks)
+    return out
 
 
 def leg_b_reorgs_expected(predicted: str, k: int, isolated: int, nodes: list[int]) -> tuple[dict[int, int], list[int]]:
@@ -1148,7 +1181,7 @@ def write_progress(path: Path, doc: dict) -> None:
 
 
 def run_legs(order, wanted: list[str], legs: dict, parts: dict, say, write, begin=None, fold=None, after_failure=None, skip=None, clock=time.monotonic) -> str | None:
-    """The leg loop, with its effects passed in (so a test drives it with fake legs): for each leg of `order` whose letter is `wanted`, `begin(name)`, the leg, `fold`
+    """The leg loop, with its effects passed in (so a test drives it with fake legs): for each leg of `order` that is `wanted` (`leg_asked`), `begin(name)`, the leg, `fold`
     (its samples) and, on ANY exception, that leg's `invalid` with the exception named and `after_failure(rec)` (True while the network still reaches one tip; False
     makes every later leg `not run`, by name); `begin` runs inside the leg's try, so its failure is that leg's `invalid`. A leg that returns without a verdict
     is `invalid` ("the leg set no verdict"). Before a leg runs it is recorded `running` and written; after EVERY leg (run, failed, skipped or not run) its
@@ -1156,7 +1189,7 @@ def run_legs(order, wanted: list[str], legs: dict, parts: dict, say, write, begi
     or None."""
     unusable = None
     for name in order:
-        if name[0] not in wanted:
+        if not leg_asked(name, wanted):
             continue
         rec: dict = {}
         parts[name] = rec
@@ -1608,19 +1641,23 @@ def restart_one(c: Ctx, node: int, want: str) -> dict:
     return {"node": node, "pid": pid, "back_s": s}
 
 
-def log_forks(c: Ctx, nodes: list[int]) -> dict[int, list[int] | None]:
-    """Each node's reorg fork heights from its own log since the leg began (`c.log_offsets`, taken by `run` before each leg; a rotated, shorter log is read whole),
-    None when the log is not there."""
-    out: dict[int, list[int] | None] = {}
+def logs_since(c: Ctx, nodes: list[int], offsets: dict[int, int]) -> dict[int, str | None]:
+    """Each node's own log since `offsets` (a rotated, shorter log is read whole), None when the log is not there."""
+    out: dict[int, str | None] = {}
     for i in nodes:
         p = c.L.node_log(c.net, i)
         if not p.exists():
             out[i] = None
             continue
         data = p.read_bytes()
-        start = c.log_offsets.get(i, 0)
-        out[i] = reorg_forks(data[start if start <= len(data) else 0:].decode(errors="replace"))
+        start = offsets.get(i, 0)
+        out[i] = data[start if start <= len(data) else 0:].decode(errors="replace")
     return out
+
+
+def log_forks(c: Ctx, nodes: list[int]) -> dict[int, list[int] | None]:
+    """Each node's reorg fork heights from its own log since the leg began (`c.log_offsets`, taken by `run` before each leg), None when the log is not there."""
+    return {i: None if t is None else reorg_forks(t) for i, t in logs_since(c, nodes, c.log_offsets).items()}
 
 
 def log_sizes(c: Ctx) -> dict[int, int]:
@@ -1661,6 +1698,7 @@ def leg_e_reorg(c: Ctx, rec: dict, label: str, loser_blocks: int, winner_blocks:
         tb = settle_half(c, side_b, out["b"][-1]["hash"], f"{label}: half B")
         rec["halves"] = {"a": {"nodes": side_a, "tip": ta, "sample": sample(c, side_a, f"{label}: half A cut")},
                          "b": {"nodes": side_b, "tip": tb, "sample": sample(c, side_b, f"{label}: half B cut")}}
+        at_cut = log_sizes(c)
         rec["heal"] = heal(c, rest, out["b"][-1]["hash"], label)
         rec["control_sync"] = control_resync(c, control, side_b, out["b"][-1]["hash"])
         control_normal = True
@@ -1676,6 +1714,11 @@ def leg_e_reorg(c: Ctx, rec: dict, label: str, loser_blocks: int, winner_blocks:
                 rec["cleanup_control"] = {"error": f"{type(e).__name__}: {e}"}
     forks = log_forks(c, side_a + side_b)
     rec["reorg_forks_in_logs"] = {str(i): f for i, f in forks.items()}
+    switches = {i: None if t is None else tip_switches(t) for i, t in logs_since(c, side_a + side_b, at_cut).items()}
+    rec["tip_switches_in_logs"] = {str(i): f for i, f in switches.items()}
+    lost, won = (ta["height"], ta["hash"]), (tb["height"], tb["hash"])
+    # `settle_half` returned only once every node of its half was on that half's tip: that is each node's place at the cut
+    forks = with_witnessed_switch(forks, switches, base["height"], won, lost, {**{i: lost for i in side_a}, **{i: won for i in side_b}})
     rr = reorg_record_verdict({i: (ta["height"] - base["height"]) for i in side_a}, side_b, forks, base["height"])
     rec["reorg_record"] = rr
     samples = [rec["halves"]["a"]["sample"], rec["halves"]["b"]["sample"], rec["after_heal"], rec["after_restart"]]
@@ -1983,6 +2026,9 @@ def allow_block_range(c: Ctx, node: int, want: str) -> dict:
     try:
         cfg.write_text(text)
         c.L.A.start_node(c.net, node)
+        # DW-2362: a tip over gRPC comes before the console's status line, and a command typed before that line is refused (`ensure_shell`)
+        if AT.wait_first_answer(c.net, node) is None:
+            raise c.L.Fail(f"node {node}, restarted with get_agc_block_range allowed, never showed its status line")
         back = AT.wait_node_tip(c.net, node, want, CFG["sync_timeout_s"])
         if back is None:
             raise c.L.Fail(f"node {node}, restarted with get_agc_block_range allowed, did not come back to the tip {want[:10]}")
@@ -2043,7 +2089,7 @@ def run(a, net, res: dict, L) -> None:
     gstamp = (first.get("parent_stamps") or [None])[0] if tip["height"] == 0 else None
     res["genesis"] = {"tip": tip, "first_probe": first, "genesis_stamp_read": gstamp,
                       "stamp_room_60s_blocks": stamp_room_blocks(int(gstamp), int(time.time()), int(first["future_time_limit"]), CFG["target_time_s"]) if gstamp else None}
-    if "E" in wanted and permille and tip["height"] != 0:
+    if leg_asked("E-genesis", wanted) and permille and tip["height"] != 0:
         raise Fail(f"leg E replaces block 1 first: it needs a FRESH network at height 0, not {tip['height']}")
     L.require_healthy(net)
     block_range_error = None
@@ -2178,7 +2224,7 @@ def partial_summary(doc: dict, legs_asked: list[str]) -> str | None:
         return None
     legs = (doc.get("pow_legs") or {}).get("legs") or {}
     red = [n for n, r in legs.items() if (r or {}).get("verdict") == "red"]
-    missing = [n for n in LEG_ORDER if n[0] in legs_asked and (legs.get(n) or {}).get("verdict") in (None, "running")]
+    missing = [n for n in LEG_ORDER if leg_asked(n, legs_asked) and (legs.get(n) or {}).get("verdict") in (None, "running")]
     return (f"a PARTIAL record (the run was stopped): red legs {red or 'none'}; legs with no finished verdict: {missing or 'none'}; "
             + str(doc.get("why") or ""))
 
@@ -2269,7 +2315,7 @@ def main() -> int:
     ap.add_argument("--json", action="store_true", help="with --plan: one JSON document")
     ap.add_argument("--hashrate", type=float, default=None, help="with --plan: the hashrate to plan on (H/s), e.g. one measured by agc_miner --hashrate-seconds")
     ap.add_argument("--allow-long", action="store_true", help="run even when the plan's estimate is over the budget")
-    ap.add_argument("--legs", default="A,B,C,D,E", help="the run: the legs to run, by letter, case-insensitive (E needs a fresh network and runs its block-1 replacement first)")
+    ap.add_argument("--legs", default="A,B,C,D,E", help="the run: the legs to run, by letter or by name (E-reorg), case-insensitive (E needs a fresh network and runs its block-1 replacement first)")
     ap.add_argument("--threads", type=int, default=0, help="the run: solver threads per miner (default: half the logical CPUs)")
     ap.add_argument("--no-build", action="store_true", help="the run: build nothing (neither the nodes nor the forge); use the binaries already built (they must carry "
                     "the free-difficulty feature: up.sh refuses one without its marker, and the run refuses a missing forge)")

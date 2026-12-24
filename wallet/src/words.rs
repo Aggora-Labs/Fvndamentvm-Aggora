@@ -184,12 +184,23 @@ and visible as a first payment), and no tag of this wallet's own pairs is used a
 other copy, and scan before you pay from this one.";
 
 /// **Story 24.7b: idle payment pairs this wallet forgot over its bound in THIS scan** (`pair_state::MAX_IDLE_PAIRS`). A later payment under such a pair is not found by a
-/// scan, and scanning again from the start does not change that: it reads the same chain in the same order under the same bound.
+/// scan, and scanning again from the start does not change that while the chain is the same: it reads the same blocks in the same order under the same bound. Blocks that are
+/// later undone are the exception (DW-2262, [`pairs_forgotten_before_undone_blocks`]).
 pub fn pairs_forgotten(n: u64) -> String {
     format!(
         "In this scan, {n} person(s) who had paid you once and not since were forgotten, because this wallet keeps at most {} of them, the least valuable first. The payment that started \
-each is still yours and is kept. A LATER payment from one of them would not be found by a scan, and scanning again from the start would not find it either: it reads the same chain under \
-the same limit.",
+each is still yours and is kept. A LATER payment from one of them would not be found by a scan, and scanning again from the start would not find it either while the chain is the same: it \
+reads the same blocks under the same limit. If blocks are undone later, this wallet says so, and then a scan from the start (`agc-wallet rescan`) can find them again.",
+        crate::pair_state::MAX_IDLE_PAIRS
+    )
+}
+
+/// **DW-2262: blocks were undone, and this wallet had forgotten payers over its bound.** What pushed them out may have been in the undone blocks (one node can serve an invented
+/// branch full of first payments), and undoing a block does not bring a forgotten pair back; reading the chain again from the start does. `n` is the file's running total.
+pub fn pairs_forgotten_before_undone_blocks(n: u64) -> String {
+    format!(
+        "Blocks this wallet had read are no longer in the chain, and it has forgotten {n} person(s) who had paid you, over its limit of {}. If the undone blocks are what pushed them out, a \
+later payment from them is not found until you run `agc-wallet rescan`, which reads the chain again from the start.",
         crate::pair_state::MAX_IDLE_PAIRS
     )
 }
@@ -1900,7 +1911,7 @@ mod tests {
 // ---- Story 21.26b (D-835, E-2): a receipt ----------------------------------------------------------------------------------------------------------
 
 /// What a receipt proves, and what it does not. Written in the command's output and in `wallet/README.md`.
-pub const RECEIPT_PROVES: &str = "What this receipt shows: a payment of the amount to the address's first key (`pk`, the key the commitment covers) sits in the block. The address's second key (`pk_d`) is carried in the file but is NOT covered by the commitment and is NOT checked. It does NOT show who paid: the payer and the recipient both hold the opening, so either can make this file (showing who paid needs a signature construction, which is out of scope).";
+pub const RECEIPT_PROVES: &str = "What this receipt shows: a payment of the amount to the address's first key (`pk`, the key the commitment covers) sits in the block. The address's second key (`pk_d`) is carried in the file but is NOT covered by the commitment and is NOT checked. It does NOT show who paid: the payer and the recipient both hold the opening, so either can make this file (showing who paid needs a signature construction, which is out of scope). It does NOT show that the coin can be spent: a dishonest payer can pay the same output twice, and the two are ONE coin, so two receipts can stand for one payment, and a coin already spent still has its receipt. If you are the one being paid, do not hand anything over on a receipt: scan with your own wallet and look at your balance.";
 
 /// What a receipt reveals, and what it leaves alone.
 pub const RECEIPT_REVEALS: &str = "What this receipt reveals to whoever holds it: the link between one leaf of the block and the address's first key and the amount (and the second key the file carries, unchecked). Later spends of that coin stay unlinkable, since a nullifier needs the spending key, which no receipt holds. The file is not secret, but hand it only to the people the question is for.";
