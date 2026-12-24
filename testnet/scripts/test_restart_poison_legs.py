@@ -69,6 +69,15 @@ class Story2023Judges(unittest.TestCase):
         for bad in (("", True, "aa"), (no_anchor, False, "aa"), (no_anchor, True, "bb")):
             self.assertEqual(RP.restart_verdict(0, *bad, "aa", anchors_due=False)[0], "fail", bad)
 
+    def test_a_node_that_only_kept_its_old_tip_on_disk_fails(self):
+        late = RP.CFG["block_s"] + 0.1
+        self.assertEqual(RP.restart_verdict(0, GOOD_POST, True, "aa", "aa", new_blocks=(3.0, 1.0)), ("pass", []))
+        for blocks, words in (((None, 1.0), "mined while it was down"), ((3.0, None), "mined after its restart"), ((late, 1.0), "mined while it was down"),
+                              ((3.0, late), "mined after its restart")):
+            verdict, why = RP.restart_verdict(0, GOOD_POST, True, "aa", "aa", new_blocks=blocks)
+            self.assertEqual((verdict, len(why)), ("fail", 1), blocks)
+            self.assertIn(words, why[0])
+
     def test_story_20_23_bans_logged_before_the_kill_must_be_restored(self):
         none_banned = GOOD_POST.replace("2 banned, 1 boxed", "0 banned, 0 boxed")
         self.assertEqual(RP.restart_verdict(0, none_banned, True, "aa", "aa")[0], "pass")

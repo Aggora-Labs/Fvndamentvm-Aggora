@@ -17,15 +17,16 @@ THE LEGS (each: a name, the processes, the ports, the steps, the pass condition 
      saved, which is the file's own stated cost and not the question) later, and once it has saved a proven peer, the VICTIM is killed with SIGKILL and started again on its OWN data directory
      while the attack goes on: on loopback the tool goes on after its report and its identities dial the restarted node again (`--keep-attacking`); on the
      address network an attack that ended is started again with the same words. The restarted node is watched for at least `watch_s` (60; `attack_keeper.py`). One that cannot be kept up makes the leg `not_run`. PASS (every clause read from the node's own log and the network, never from this script's belief):
-       A. anchors: the restarted node's log says `N anchor peer(s) read from ...` with N >= 1 (Story 20.15a), and within `reconnect_s` (240) it holds a connection
-          to the honest peer it held before the kill. A node saves an anchor only after it has held the connection for 10 minutes, and a proven peer only after
+       A. anchors: the restarted node's log says `N anchor peer(s) read from ...` with N >= 1 (Story 20.15a), and it holds a connection
+          again (any peer's: that the honest one serves it is what G shows). A node saves an anchor only after it has held the connection for 10 minutes, and a proven peer only after
           a sync from it, so on the address network the setup gives the victim both BEFORE the attack (`history_s`, `hold_network.py`); a victim that saved
           neither is `not_run`, never a fail. In the loopback legs the honest node closes the target's link within seconds and the leg dials it again, so no
           connection there lives 10 minutes: the first half of A is not judged, and the result says so;
        S. standing: its log says `standing restored from ...` with `proven` >= 1, never `the standing file was REFUSED`; and if the log before the kill showed at
           least one ban or box of AGC's own, older than the save interval and still in force at the restart, the restored `banned` + `boxed` is >= 1 (Story 20.14);
-       G. the gate is not handed to strangers: at the end of the leg the victim's tip is the honest node's tip (never a hostile chain's) within `settle_s` (240) of
-          the attack ending.
+       G. the gate is not handed to strangers: the honest node mines one block while the victim is down and a second `second_block_after_s` (30) after the victim
+          was started again. The victim holds each within `block_s` (295, the largest bound the serving legs state), both times are in the result, and at the end
+          its tip is the honest node's tip. Without new blocks a node that only kept its old tip on disk would pass (it did, in the runs before 2026-12-24 10:00 UTC).
      The underlying tool's own verdict is kept in the result as `tool_verdict` and is NOT the verdict: the kill breaks the tool's honest link by design.
  (2) A FRESH node among enemies (the 20.27a network: ten honest containers, three hostile ones, a new node):
      (a) poisoned-seed: the seed list is three hostile identities and the honest node, whose container is STOPPED until `honest_up_after_s` (120) and then started.
@@ -75,9 +76,10 @@ sys.path.insert(0, str(HERE))
 
 RESULTS = REPO / "testnet" / "results" / "story-20-23"
 # This driver's own numbers (a dict, as in the other tools: a module-level integer would read as a node constant to test_liveness.Guard).
-CFG = {"restart_after_s": 75, "reconnect_s": 240, "settle_s": 240, "honest_up_after_s": 120, "prime_s": 150, "to_honest_s": 300, "tell_operator_s": 60,
+CFG = {"restart_after_s": 75, "honest_up_after_s": 120, "prime_s": 150, "to_honest_s": 300, "tell_operator_s": 60,
        "far_behind_blocks": 1500, "archives": 8, "poll_s": 3, "min_free_mb": 6000, "save_interval_s": 60, "attack_wait_s": 3000, "hold_margin_s": 60, "history_s": 1200, "proven_wait_s": 600,
-       "attack_settle_s": 10, "watch_s": 60, "attack_share": 0.5}
+       "attack_settle_s": 10, "watch_s": 60, "attack_share": 0.5,
+       "block_s": 295, "second_block_after_s": 30, "look_s": 1}      # block_s: the largest bound the serving legs state for an honest block (`honest_block.bound_s`)
 
 # Ports and memory by family. Legs of one family share the network and run one after the other; two families may run at once only if their ports are disjoint.
 FAMILIES = {
@@ -113,9 +115,11 @@ def restart_leg(row: dict) -> dict:
                         if family == "addr" else []),
                       f"once a hostile process is up, wait restart_after_s={CFG['restart_after_s']} s and until the victim has saved a proven peer (at most {CFG['proven_wait_s']} s, else `not_run`), read the pre-kill log, SIGKILL the victim",
                       f"start the victim again on its own data directory, the attack running (one that ended is started again) and kept up for at least watch_s={CFG['watch_s']} s",
+                      f"the honest node mines one block while the victim is down, and one {CFG['second_block_after_s']} s after it was started again: a node that only kept its old tip on disk fails",
                       "read the restarted node's own log and the network: clauses A, S and G"],
-            "pass_condition": ("A: `anchor peer(s) read` with N>=1 (address network only: a loopback link never lives the 10 minutes an anchor takes) and a connection to the honest peer within reconnect_s; S: `standing restored` with proven>=1, never REFUSED, "
-                               "and banned+boxed>=1 if a ban or box of AGC's own was saved before the kill and is still in force at the restart; G: the victim's tip is the honest tip within settle_s of the attack ending"),
+            "pass_condition": ("A: `anchor peer(s) read` with N>=1 (address network only: a loopback link never lives the 10 minutes an anchor takes) and a connection; S: `standing restored` with proven>=1, never REFUSED, "
+                               "and banned+boxed>=1 if a ban or box of AGC's own was saved before the kill and is still in force at the restart; G: the honest node mines one block while the victim is down and one second_block_after_s after it was started again, the victim holds each within "
+                               f"block_s={CFG['block_s']} s, and at the end its tip is the honest tip"),
             "result": f"restart-{row['name']}.json"}
 
 
@@ -233,14 +237,15 @@ def parse_standing(text: str) -> dict | None:
     return {"proven": p, "banned": b, "boxed": x, "ranges": r}
 
 
-def restart_verdict(pre_bans_logged: int, post_text: str, reconnected: bool, final_tip: str | None, honest_tip: str | None, anchors_due: bool = True) -> tuple[str, list[str]]:
-    """PURE. `anchors_due`: the victim had held a connection long enough to have an anchor (never on loopback). `pre_bans_logged`: bans and boxes the file must hold (`ban_box_lines`). Clauses A, S, G of the restart legs."""
+def restart_verdict(pre_bans_logged: int, post_text: str, reconnected: bool, final_tip: str | None, honest_tip: str | None, anchors_due: bool = True,
+                    new_blocks: tuple[float | None, float | None] = (0.0, 0.0)) -> tuple[str, list[str]]:
+    """PURE. `new_blocks`: the seconds until the victim held each block mined after the kill (None: not yet). `anchors_due`: the victim had held a connection long enough to have an anchor (never on loopback). `pre_bans_logged`: bans and boxes the file must hold (`ban_box_lines`). Clauses A, S, G of the restart legs."""
     why = []
     n = parse_anchors(post_text)
     if anchors_due and not n:
         why.append("A: the restarted node's log has no `anchor peer(s) read` with N >= 1")
     if not reconnected:
-        why.append("A: the restarted node did not hold a connection to the honest peer it held before the kill within reconnect_s")
+        why.append("A: the restarted node held no connection")
     st = parse_standing(post_text)
     if REFUSED in post_text:
         why.append("S: the standing file was REFUSED whole")
@@ -253,6 +258,9 @@ def restart_verdict(pre_bans_logged: int, post_text: str, reconnected: bool, fin
             why.append(f"S: {pre_bans_logged} ban(s) or box(es) still in force, none restored")
     if honest_tip is None or final_tip != honest_tip:
         why.append("G: the victim's tip is not the honest node's tip at the end")
+    for which, took in zip(("the block mined while it was down", "the block mined after its restart"), new_blocks, strict=True):
+        if took is None or took > CFG["block_s"]:
+            why.append(f"G: {which} was not held within {CFG['block_s']} s ({took})")
     return ("pass" if not why else "fail"), why
 
 
@@ -362,7 +370,7 @@ def restored_at(post_text: str) -> float | None:
 def judge_restart(box: dict) -> tuple[str, list[str]]:
     """PURE. The verdict on one reading of the restarted node."""
     return restart_verdict(ban_box_lines(box["pre_text"], restored_at(box["post_text"])), box["post_text"], "PeerConnected(" in box["post_text"], box["final_tip"], box["honest_tip"],
-                           box["anchors_due"])
+                           box["anchors_due"], (box["caught_up_s"], box["next_block_s"]))
 
 
 def run_restart_leg(leg: dict) -> dict:
@@ -380,7 +388,7 @@ def run_restart_leg(leg: dict) -> dict:
     # The tool stops its network the moment it ends, and most attacks end before the restarted node has been read. While this file exists, no teardown starts
     # (`hold_network.py`): the watcher makes it when the attack is up, and removes it when it has read the node.
     hold = RESULTS / "hold-network"
-    hold_s = CFG["restart_after_s"] + CFG["proven_wait_s"] + CFG["reconnect_s"] + CFG["hold_margin_s"]
+    hold_s = CFG["restart_after_s"] + CFG["proven_wait_s"] + 2 * CFG["block_s"] + CFG["second_block_after_s"] + CFG["hold_margin_s"]
     hold.unlink(missing_ok=True)
     os.environ[HN.HOLD_ENV] = str(hold)
     timeout_before = AM.CFG["loopback_timeout_s"]
@@ -398,6 +406,20 @@ def run_restart_leg(leg: dict) -> dict:
 
     def victim_data_dir() -> Path:
         return victim_log_dir().parent / "data" / "base_node"
+
+    def tip_of(who: str) -> dict:
+        """The tip `honest` or `victim` reports now ({}: no answer)."""
+        if is_addr:
+            return AN.http_tip(AN.read_record()["node"][0 if who == "honest" else -1]["v4"]) or {}
+        return HS.tip(HS.HONEST if who == "honest" else HS.TARGET) or {}
+
+    def mine_one() -> None:
+        """One block on the honest node."""
+        before = tip_of("honest")["height"]
+        AN.mine(AN.read_record()["node"][0], 1) if is_addr else HS.mine(HS.HONEST, 1)
+        after = tip_of("honest")["height"]
+        if after <= before:
+            raise RuntimeError(f"the honest node's height is {after} after a block was mined at {before}")
 
     def kill_and_restart() -> None:
         try:
@@ -432,30 +454,34 @@ def run_restart_leg(leg: dict) -> dict:
                 victim = AN.read_record()["node"][-1]
                 box["victim"] = victim["name"]
                 AN.docker("kill", "--signal", "KILL", victim["name"])
-                time.sleep(2)
-                AN.docker("start", victim["name"])
             else:
                 subprocess.run(["pkill", "-KILL", "-f", "agc_node.*" + re.escape(str(HS.node_dir(HS.TARGET)))], check=False)
-                time.sleep(2)
-                HS.start_node(HS.TARGET)
-            box["killed_at"] = time.monotonic()
+            time.sleep(2)
+            if tip_of("victim"):
+                raise RuntimeError("the victim still answers after the SIGKILL")
+            mine_one()
+            mined_at = None                      # of the second block
+            box["caught_up_s"] = box["next_block_s"] = None
+            AN.docker("start", victim["name"]) if is_addr else HS.start_node(HS.TARGET)
+            back = time.monotonic()
             # judge inputs are read HERE, inside the attack window: the tool tears the network down when it returns
-            end = box["killed_at"] + CFG["reconnect_s"]
+            end = back + 2 * CFG["block_s"] + CFG["second_block_after_s"]
             while True:      # until every clause holds, or the time is up: what is judged is the last reading
                 keeper.keep()
-                time.sleep(CFG["poll_s"])
+                time.sleep(CFG["look_s"])
                 box["post_text"] = logs_since(victim_log_dir(), marks)
-                if is_addr:
-                    box["honest_tip"] = (AN.http_tip(AN.read_record()["node"][0]["v4"]) or {}).get("hash")
-                    box["final_tip"] = (AN.http_tip(AN.read_record()["node"][-1]["v4"]) or {}).get("hash")
-                else:
-                    box["honest_tip"] = (HS.tip(HS.HONEST) or {}).get("hash")
-                    box["final_tip"] = (HS.tip(HS.TARGET) or {}).get("hash")
-                box["read_after_s"] = round(time.monotonic() - box["killed_at"], 1)
-                good = judge_restart(box)[0] == "pass"
-                if good:
-                    box.setdefault("all_clauses_held_after_s", box["read_after_s"])      # the first reading that was good, from the start of the restarted node
-                if (box["read_after_s"] >= CFG["watch_s"] and good) or time.monotonic() > end:
+                box["honest_tip"], box["final_tip"] = tip_of("honest").get("hash"), tip_of("victim").get("hash")
+                now = time.monotonic()
+                holds = box["honest_tip"] is not None and box["final_tip"] == box["honest_tip"]      # by hash: a hostile chain can be as high
+                if box["caught_up_s"] is None and holds:
+                    box["caught_up_s"] = round(now - back, 1)
+                if mined_at is None and now - back >= CFG["second_block_after_s"]:
+                    mine_one()
+                    mined_at = time.monotonic()
+                elif mined_at is not None and box["next_block_s"] is None and holds:
+                    box["next_block_s"] = round(now - mined_at, 1)
+                box["read_after_s"] = round(now - back, 1)
+                if (box["read_after_s"] >= CFG["watch_s"] and judge_restart(box)[0] == "pass") or now > end:
                     break
             box["attack_share"] = keeper.share_up()
             if box["attack_share"] < CFG["attack_share"]:
@@ -501,7 +527,7 @@ def run_restart_leg(leg: dict) -> dict:
     post_new, pre = box["post_text"], box["pre_text"]          # `post_new`: the lines written after the kill
     verdict, why = judge_restart(box)
     out.update({"attack_started_again": keeper.started_again, "attack_had_ended_before_the_kill": box["attack_had_ended"], "attack_up_share_after_the_restart": box["attack_share"], "attackers_that_dialled_again": box.get("attackers"), "proven_saved_before_the_kill": box["proven_saved_before_the_kill"], "read_after_the_restart_s": box["read_after_s"],
-                "all_clauses_held_after_s": box.get("all_clauses_held_after_s")})
+                "seconds_to_the_block_mined_while_it_was_down": box["caught_up_s"], "seconds_to_the_block_mined_after_its_restart": box["next_block_s"]})
     out.update({"verdict": verdict, "reasons": why, "anchors": parse_anchors(post_new), "anchors_judged": box["anchors_due"], "standing": parse_standing(post_new), "pre_kill_ban_box_lines": ban_box_lines(pre, restored_at(post_new)),
                 "words_the_node_said_after_restart": [ln[:300] for ln in post_new.splitlines() if re.search(r"anchor|standing|REFUSED|warn|stuck", ln, re.I)][:40]})
     return out
