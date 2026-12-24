@@ -24,7 +24,18 @@
 #      inputs file edited but NOT re-pinned is refused too, by its hash.
 #   7. Story 23.3 (D-844): the three city key files (MainNet's placeholder, TestNet's copy of it since Story 6.7a, LocalNet's; 28,414 hybrid rows of 64 bytes each): their sha256 pins, each generator's --verify, and the throwaway-table refuse-list.
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")"
+# `--throwaway-step <dir>` (Story 26.4, DW-2337) runs step 7's refusal alone, on <dir>'s list and two tables: what the self-test drives on copies.
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# throwaway_step <dir>: MainNet's and TestNet's tables against <dir>/throwaway-city-tables.sha256. LocalNet's own table is published on purpose and is never checked.
+throwaway_step() {
+  python3 -I "$here/../toolchain/refuse_throwaway_tables.py" "$1/throwaway-city-tables.sha256" "$1/city-signing-keys.bin" "$1/city-signing-keys-testnet.bin"
+}
+if [ "${1:-}" = --throwaway-step ]; then
+  [ "$#" = 2 ] || { echo "usage: $0 --throwaway-step <dir>" >&2; exit 2; }
+  throwaway_step "$2"
+  exit 0
+fi
+cd "$here"
 
 echo "== 1/7  sha256sum -c city-zone-roster.csv.sha256 =="
 sha256sum -c city-zone-roster.csv.sha256
@@ -206,17 +217,8 @@ if [ -x "$agc_sign_bin" ]; then
 else
   echo "   (no built agc_sign at $agc_sign_bin: the node's parser is not run on the TestNet table here; set AGC_SIGN to run it)"
 fi
-# Story 6.7a (D-921 (b), layer 4): no committed table is one made from a throwaway seed.
-# The list must be readable: `grep` exits 2 on a missing file, which `if` would read as "not listed", so a missing list is a failure of its own.
-[ -r throwaway-city-tables.sha256 ] || { echo "FAILED: throwaway-city-tables.sha256 is missing or unreadable: the throwaway-table refuse-list cannot be checked" >&2; exit 1; }
-for f in city-signing-keys.bin city-signing-keys-testnet.bin; do
-  h="$(sha256sum "$f" | cut -d' ' -f1)"
-  # MainNet's and TestNet's tables are the genesis inputs: a listed hash in either is refused. LocalNet's own table is published on purpose and is never listed or checked here.
-  if grep -Eiq "^$h( |\$)" throwaway-city-tables.sha256; then
-    echo "FAILED: $f is a table made from a throwaway seed (listed in throwaway-city-tables.sha256): never a genesis input" >&2
-    exit 1
-  fi
-done
+# Story 6.7a (D-921 (b), layer 4): no committed table is one made from a throwaway seed, nor holds one of its keys.
+throwaway_step .
 python3 build_placeholder_city_keys.py --verify
 python3 build_localnet_city_keys.py --verify
 echo "OK: the key files (MainNet's, TestNet's copy and LocalNet's) match their pins and every Ed25519 half (and the placeholder's SLH-DSA halves) rebuilds;" \

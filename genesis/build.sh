@@ -344,10 +344,21 @@ freeze_gate() {
   return "$rc"
 }
 
+# throwaway_step <dir> (Story 26.4, DW-2337): MainNet's and TestNet's city tables in <dir> against <dir>/throwaway-city-tables.sha256. Exit non-zero if a
+# table, or one of its rows, is listed, or the list cannot be judged. `--throwaway-step <dir>` runs it alone: what the self-test drives on copies.
+throwaway_step() {
+  python3 -I "$root/toolchain/refuse_throwaway_tables.py" "$1/throwaway-city-tables.sha256" "$1/city-signing-keys.bin" "$1/city-signing-keys-testnet.bin"
+}
+
 freeze_network_ok() { case "${1:-}" in mainnet|testnet|localnet) return 0 ;; *) return 1 ;; esac; }
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 self="$root/genesis/build.sh"
+if [ "${1:-}" = --throwaway-step ]; then
+  [ "$#" = 2 ] || { echo "usage: $0 --throwaway-step <dir>" >&2; exit 2; }
+  throwaway_step "$2" || exit 1
+  exit 0
+fi
 if [ "${1:-}" = --anchor-check ]; then
   [ "$#" = 3 ] || { echo "usage: $0 --anchor-check <network> <file>" >&2; exit 2; }
   anchor_check "$2" "$3"
@@ -481,10 +492,7 @@ echo "   city-signing-keys.bin: PLACEHOLDER (no secret keys held), verified, sha
 # table made from a throwaway seed (Resources/throwaway-city-tables.sha256) is a genesis input.
 (cd Resources && sha256sum -c city-signing-keys-testnet.bin.sha256 > /dev/null) || die "city-signing-keys-testnet.bin does not match its .sha256"
 [ "$(wc -c < Resources/city-signing-keys-testnet.bin)" = 1818496 ] || die "city-signing-keys-testnet.bin is not 28,414 rows of 64 bytes (1,818,496 bytes)"
-[ -r Resources/throwaway-city-tables.sha256 ] || die "Resources/throwaway-city-tables.sha256 is missing or unreadable: the throwaway-table refuse-list cannot be checked"
-for f in Resources/city-signing-keys.bin Resources/city-signing-keys-testnet.bin; do
-  grep -Eiq "^$(sha "$f")( |\$)" Resources/throwaway-city-tables.sha256 && die "$f is a table made from a throwaway seed (listed in Resources/throwaway-city-tables.sha256): never a genesis input"
-done
+throwaway_step Resources || die "a city key table is made from a throwaway seed (Resources/throwaway-city-tables.sha256), or that list cannot be checked: never a genesis input"
 echo "   city-signing-keys-testnet.bin: PLACEHOLDER (no secret keys held; a byte copy of the MainNet table until Story 6.7), verified, sha256 $(sha Resources/city-signing-keys-testnet.bin)"
 (cd Resources && quiet "build_localnet_city_keys.py --verify" python3 build_localnet_city_keys.py --verify)
 (cd Resources && sha256sum -c city-signing-keys-localnet.bin.sha256 > /dev/null) || die "city-signing-keys-localnet.bin does not match its .sha256"
