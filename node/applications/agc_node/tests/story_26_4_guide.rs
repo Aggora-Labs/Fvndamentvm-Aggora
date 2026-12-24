@@ -79,6 +79,40 @@ fn story_26_4_every_command_and_flag_of_the_founders_guide_exists() {
     assert!(commands.iter().all(|(_, flags)| flags.iter().all(|f| f != "--i-am-offline-anyway" && f != "--passphrase-fd")));
 }
 
+/// The shell lines of the guide that start with one of the comparison's three assignments or its test, in the page's order.
+fn comparison_lines() -> Vec<&'static str> {
+    GUIDE
+        .split('`')
+        .enumerate()
+        .filter(|(i, span)| i % 2 == 1 && ["D=$ORIG", "P=$(", "S=$(", "[ ${#P}"].iter().any(|start| span.starts_with(start)))
+        .map(|(_, span)| span)
+        .collect()
+}
+
+fn bash(script: &str) -> String {
+    let o = Command::new("bash").args(["-c", script]).stdin(Stdio::null()).output().expect("bash runs");
+    String::from_utf8_lossy(&o.stdout).into_owned()
+}
+
+/// **No comparison of the guide says MATCH on two empty values** (two missing files give an empty string on both sides). The guide's own lines are run
+/// with `ORIG` an empty directory; the test line is also run on two equal keys, so that a test that could never say MATCH does not pass.
+#[test]
+fn story_26_4_no_comparison_of_the_guide_matches_two_missing_files() {
+    let lines = comparison_lines();
+    assert_eq!(GUIDE.matches("echo MATCH").count(), 2, "one comparison a key sitting");
+    assert_eq!(lines.len(), 8, "D, P, S and the test, for two sittings: {lines:?}");
+    let dir = tempfile::tempdir().expect("a temp dir");
+    for sitting in lines.chunks(4) {
+        let script = format!("ORIG='{}'\n{}", dir.path().display(), sitting.join("\n").replace("~/agc_sign", BIN));
+        let said = bash(&script);
+        assert!(said.ends_with("MISMATCH\n") && !said.lines().any(|l| l == "MATCH"), "{script}\n{said}");
+        let test = sitting[3];
+        let key = "a".repeat(128);
+        assert_eq!(bash(&format!("P={key}; S={key}; {test}")), "MATCH\n");
+        assert_eq!(bash(&format!("P=; S=; {test}")), "MISMATCH\n");
+    }
+}
+
 fn path(dir: &Path, name: &str) -> String {
     dir.join(name).to_string_lossy().into_owned()
 }

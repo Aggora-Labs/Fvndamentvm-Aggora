@@ -104,7 +104,7 @@ For a seed that is in a file, do **not** type a one-line version of the §12.3 b
 
 **What it is for.** A genesis key that is lost, substituted or swapped between `keygen` and the freeze cannot be repaired after genesis. This is the procedure for the **four keys** Story 23.8 compiles in: the Foundation key and the founder key, each for MainNet and for TestNet. The 28,414 city keys are not covered (§2.2: their ceremony is not written). Do the steps in order. A step that fails stops the ceremony.
 
-**For the TestNet keys and seed the founder follows [`operations/testnet-key-sittings.md`](operations/testnet-key-sittings.md)**, which turns the steps below into commands to type. It differs in one place: where a laptop's radios cannot be removed, they are switched off with `sudo rfkill block all`.
+**For the TestNet keys and seed the founder follows [`operations/testnet-key-sittings.md`](operations/testnet-key-sittings.md)**, which turns the steps below into commands to type. It differs in one place: where a laptop's radios cannot be removed, they are switched off with `sudo rfkill block all`. This is accepted for TestNet only. For a MainNet key the radios are removed or disabled in firmware.
 
 ### Step 1. The equipment
 

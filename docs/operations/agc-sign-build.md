@@ -29,6 +29,6 @@ The script clones that commit into `/tmp/agc-build/src`, builds there with an em
 
 ## Not proven
 
-Nobody has yet built it twice and compared. Not excluded: a build script or a macro that writes its output in a varying order, and a C library build that looks at the processor it runs on. If the hashes differ on two machines that agree on every printed line, the difference is a defect to find, not to wave through.
+**Two builds with one hash are a GATE before the first real key: no sitting 2, 3 or 4 is held until two machines have printed the same `sha256`.** Nobody has yet built it twice and compared. Not excluded: a build script or a macro that writes its output in a varying order, and a C library build that looks at the processor it runs on. If the hashes differ on two machines that agree on every printed line, the difference is a defect to find, not to wave through.
 
 The binary links system libraries at run time, so the live system must be the same Ubuntu release; the sittings' START step 11 (`ldd`) shows a missing one. Its hash says nothing about those libraries.

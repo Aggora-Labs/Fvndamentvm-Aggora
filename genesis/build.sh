@@ -493,7 +493,11 @@ echo "   city-signing-keys.bin: PLACEHOLDER (no secret keys held), verified, sha
 (cd Resources && sha256sum -c city-signing-keys-testnet.bin.sha256 > /dev/null) || die "city-signing-keys-testnet.bin does not match its .sha256"
 [ "$(wc -c < Resources/city-signing-keys-testnet.bin)" = 1818496 ] || die "city-signing-keys-testnet.bin is not 28,414 rows of 64 bytes (1,818,496 bytes)"
 throwaway_step Resources || die "a city key table is made from a throwaway seed (Resources/throwaway-city-tables.sha256), or that list cannot be checked: never a genesis input"
-echo "   city-signing-keys-testnet.bin: PLACEHOLDER (no secret keys held; a byte copy of the MainNet table until Story 6.7), verified, sha256 $(sha Resources/city-signing-keys-testnet.bin)"
+if cmp -s Resources/city-signing-keys.bin Resources/city-signing-keys-testnet.bin; then
+  echo "   city-signing-keys-testnet.bin: PLACEHOLDER (no secret keys held; a byte copy of the MainNet table until Story 6.7), verified, sha256 $(sha Resources/city-signing-keys-testnet.bin)"
+else
+  echo "   city-signing-keys-testnet.bin: TestNet's own table, not a byte copy of MainNet's (step 5c, the freeze gate, says whether it is a placeholder), verified, sha256 $(sha Resources/city-signing-keys-testnet.bin)"
+fi
 (cd Resources && quiet "build_localnet_city_keys.py --verify" python3 build_localnet_city_keys.py --verify)
 (cd Resources && sha256sum -c city-signing-keys-localnet.bin.sha256 > /dev/null) || die "city-signing-keys-localnet.bin does not match its .sha256"
 echo "   city-signing-keys-localnet.bin: LocalNet only, verified, sha256 $(sha Resources/city-signing-keys-localnet.bin)"
