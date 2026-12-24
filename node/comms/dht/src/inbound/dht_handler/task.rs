@@ -20,13 +20,18 @@
 // WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
 // USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-use std::{convert::TryInto, sync::Arc};
+use std::{
+    convert::TryInto,
+    sync::{Arc, Mutex},
+    time::Instant,
+};
 
 use log::*;
 use tari_comms::{
     Bytes,
     BytesMut,
     OrNotFound,
+    net_address::PeerAddressSource,
     peer_manager::{NodeId, NodeIdentity, PeerManager},
     pipeline::PipelineError,
     types::CommsPublicKey,
@@ -34,6 +39,7 @@ use tari_comms::{
 use tari_utilities::{ByteArray, hex::Hex};
 use tower::{Service, ServiceExt};
 
+use super::gates::GossipGates;
 use crate::{
     DhtConfig,
     DhtRequester,
@@ -53,6 +59,14 @@ use crate::{
 
 const LOG_TARGET: &str = "comms::dht::dht_handler";
 
+fn drop_over_budget(source: &NodeId) {
+    debug!(
+        target: LOG_TARGET,
+        "Peer '{}' has delivered its share of new peers. Dropping the message.",
+        source.short_str()
+    );
+}
+
 pub struct ProcessDhtMessage<S> {
     next_service: S,
     peer_manager: Arc<PeerManager>,
@@ -62,6 +76,7 @@ pub struct ProcessDhtMessage<S> {
     message: Option<DecryptedDhtMessage>,
     discovery_requester: DhtDiscoveryRequester,
     config: Arc<DhtConfig>,
+    gates: Arc<Mutex<GossipGates>>,
 }
 
 impl<S> ProcessDhtMessage<S>
@@ -86,7 +101,28 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
             discovery_requester,
             message: Some(message),
             config,
+            gates: Default::default(),
         }
+    }
+
+    /// Shares the gates between the tasks of one node. A task built without this has its own.
+    pub fn with_gates(mut self, gates: Arc<Mutex<GossipGates>>) -> Self {
+        self.gates = gates;
+        self
+    }
+
+    /// True if `source` may still have a peer this node does not know stored. Asked before the claim is verified, so
+    /// that a source over its share costs no signature check.
+    fn has_budget_for_new_peer(&self, source: &NodeId) -> bool {
+        self.gates
+            .lock()
+            .is_ok_and(|gates| gates.budget.has_headroom(source, Instant::now()))
+    }
+
+    fn charge_new_peer(&self, source: &NodeId, peer: &NodeId) -> bool {
+        self.gates
+            .lock()
+            .is_ok_and(|mut gates| gates.budget.try_charge(source, peer, Instant::now()))
     }
 
     pub async fn run(mut self) -> Result<(), PipelineError> {
@@ -232,7 +268,7 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
             "Received join Message from '{authenticated_pk}' {join_msg}"
         );
 
-        let Some(new_peer) = self
+        let Some(new_peer): Option<UnvalidatedPeerInfo> = self
             .ban_on_offence(
                 &authenticated_pk,
                 join_msg.try_into().map_err(DhtInboundError::InvalidDiscoveryMessage),
@@ -243,6 +279,22 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
         };
         let validator = PeerValidator::new(&self.config);
         let maybe_existing = self.peer_manager.find_by_public_key(&authenticated_pk).await?;
+        let is_new_peer = maybe_existing.is_none();
+        if is_new_peer && !self.has_budget_for_new_peer(&source_peer.node_id) {
+            drop_over_budget(&source_peer.node_id);
+            return Ok(());
+        }
+        // A direct neighbour already holds the claim from its handshake, which is the very claim the Join carries:
+        // counting that one would stop every Join at the first hop
+        let stored_newest = maybe_existing.as_ref().and_then(|peer| {
+            peer.addresses
+                .iter()
+                .filter(|address| !matches!(address.source(), PeerAddressSource::FromPeerConnection { .. }))
+                .filter_map(|address| address.source().peer_identity_claim())
+                .map(|claim| claim.signature.updated_at())
+                .max()
+        });
+        let incoming_newest = new_peer.claims.iter().map(|claim| claim.signature.updated_at()).max();
         let Some(valid_peer) = self
             .ban_on_offence(
                 &authenticated_pk,
@@ -252,6 +304,10 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
         else {
             return Ok(());
         };
+        if is_new_peer && !self.charge_new_peer(&source_peer.node_id, &valid_peer.node_id) {
+            drop_over_budget(&source_peer.node_id);
+            return Ok(());
+        }
 
         let is_banned = valid_peer.is_banned();
         let valid_peer_node_id = valid_peer.node_id.clone();
@@ -283,6 +339,25 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
         // operator asks for it (`propagate_joins`).
         if !self.config.propagate_joins {
             debug!(target: LOG_TARGET, "Not propagating a Join message (propagate_joins is off)");
+            return Ok(());
+        }
+
+        let interval = self.config.join_cooldown_interval;
+        let is_due = self.gates.lock().is_ok_and(|mut gates| {
+            gates.joins.admit(
+                &authenticated_pk,
+                incoming_newest,
+                stored_newest,
+                Instant::now(),
+                interval,
+            )
+        });
+        if !is_due {
+            debug!(
+                target: LOG_TARGET,
+                "Not propagating the Join from '{authenticated_pk}': no newer claim, or one was carried on less than \
+                 {interval:.0?} ago"
+            );
             return Ok(());
         }
 
@@ -500,6 +575,12 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
 
         let peer_validator = PeerValidator::new(&self.config);
         let maybe_existing_peer = self.peer_manager.find_by_public_key(&new_peer.public_key).await?;
+        let is_new_peer = maybe_existing_peer.is_none();
+        // Over its share, a source gets neither a row nor an answer, and nobody is banned
+        if is_new_peer && !self.has_budget_for_new_peer(&message.source_peer.node_id) {
+            drop_over_budget(&message.source_peer.node_id);
+            return Ok(());
+        }
         let Some(peer) = self
             .ban_on_offence(
                 authenticated_pk,
@@ -511,6 +592,10 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
         else {
             return Ok(());
         };
+        if is_new_peer && !self.charge_new_peer(&message.source_peer.node_id, &node_id) {
+            drop_over_budget(&message.source_peer.node_id);
+            return Ok(());
+        }
         self.peer_manager
             .add_or_update_peer_relayed_by(peer, &message.source_peer.node_id)
             .await?;
@@ -642,6 +727,8 @@ mod test {
         test_utils::{build_peer_manager, make_node_identity, service_spy},
         version::DhtProtocolVersion,
     };
+
+    use super::super::gates::MAX_NEW_PEERS_PER_SOURCE;
 
     struct Received {
         result: Result<(), PipelineError>,
@@ -1046,5 +1133,119 @@ mod test {
         let received = process(DhtConfig::default_local_test(), message).await;
         assert!(received.bans.is_empty());
         assert_eq!(received.outbound_sends, 0);
+    }
+
+    /// Sends one message of `message_type` from a new identity through `source`, with shared gates
+    async fn deliver(
+        peer_manager: &Arc<PeerManager>,
+        gates: &Arc<Mutex<GossipGates>>,
+        source: &NodeIdentity,
+        signer: &Arc<NodeIdentity>,
+        message_type: DhtMessageType,
+    ) -> usize {
+        let message = if message_type == DhtMessageType::Join {
+            make_message(source, signer, message_type, JoinMessage::from(signer))
+        } else {
+            make_message(source, signer, message_type, discovery_from(signer))
+        };
+        let (dht_tx, _dht_rx) = mpsc::unbounded_channel();
+        let (outbound_tx, mut outbound_rx) = mpsc::unbounded_channel();
+        let (discovery_tx, _discovery_rx) = mpsc::channel(10);
+        ProcessDhtMessage::new(
+            service_spy().to_service::<PipelineError>(),
+            peer_manager.clone(),
+            OutboundMessageRequester::new(outbound_tx),
+            make_node_identity(),
+            DhtRequester::new(dht_tx),
+            DhtDiscoveryRequester::new(discovery_tx, Duration::from_secs(10)),
+            message,
+            Arc::new(discovery_enabled()),
+        )
+        .with_gates(gates.clone())
+        .run()
+        .await
+        .unwrap();
+        let mut sends = 0usize;
+        while outbound_rx.try_recv().is_ok() {
+            sends += 1;
+        }
+        sends
+    }
+
+    #[tokio::test]
+    async fn story_20_29_joins_and_discoveries_from_one_source_stop_adding_peers_at_its_budget() {
+        let peer_manager = build_peer_manager();
+        let gates = Arc::new(Mutex::new(GossipGates::default()));
+        let source = make_node_identity();
+        // Every place but none is used by other peers of this source
+        {
+            let mut gates = gates.lock().unwrap();
+            for _ in 1..MAX_NEW_PEERS_PER_SOURCE {
+                let peer = NodeId::from_public_key(make_node_identity().public_key());
+                assert!(gates.budget.try_charge(&source.to_peer().node_id, &peer, Instant::now()));
+            }
+        }
+        let last = identity_with_addresses(&["/ip4/23.1.1.1/tcp/18189"]);
+        deliver(&peer_manager, &gates, &source, &last, DhtMessageType::Join).await;
+        assert!(peer_manager.find_by_public_key(last.public_key()).await.unwrap().is_some());
+
+        for message_type in [DhtMessageType::Join, DhtMessageType::Discovery] {
+            let over = identity_with_addresses(&["/ip4/23.2.1.1/tcp/18189"]);
+            let sends = deliver(&peer_manager, &gates, &source, &over, message_type).await;
+            assert!(peer_manager.find_by_public_key(over.public_key()).await.unwrap().is_none());
+            assert_eq!(sends, 0);
+        }
+        // A peer already known is still answered, and another source has its own share
+        assert_eq!(
+            deliver(&peer_manager, &gates, &source, &last, DhtMessageType::Discovery).await,
+            1
+        );
+        let other = identity_with_addresses(&["/ip4/23.3.1.1/tcp/18189"]);
+        let sends = deliver(
+            &peer_manager,
+            &gates,
+            &make_node_identity(),
+            &other,
+            DhtMessageType::Discovery,
+        )
+        .await;
+        assert_eq!(sends, 1);
+    }
+
+    #[tokio::test]
+    async fn story_20_29_a_replayed_join_is_not_carried_on_again() {
+        let peer_manager = build_peer_manager();
+        let gates = Arc::new(Mutex::new(GossipGates::default()));
+        let (relay, signer) = (
+            make_node_identity(),
+            identity_with_addresses(&["/ip4/23.1.1.1/tcp/18189"]),
+        );
+        let run = |join: DecryptedDhtMessage| {
+            let (dht_tx, _dht_rx) = mpsc::unbounded_channel();
+            let (outbound_tx, mut outbound_rx) = mpsc::unbounded_channel();
+            let (discovery_tx, _discovery_rx) = mpsc::channel(10);
+            let task = ProcessDhtMessage::new(
+                service_spy().to_service::<PipelineError>(),
+                peer_manager.clone(),
+                OutboundMessageRequester::new(outbound_tx),
+                make_node_identity(),
+                DhtRequester::new(dht_tx),
+                DhtDiscoveryRequester::new(discovery_tx, Duration::from_secs(10)),
+                join,
+                Arc::new(joins_propagated()),
+            )
+            .with_gates(gates.clone());
+            async move {
+                task.run().await.unwrap();
+                let mut sends = 0usize;
+                while outbound_rx.try_recv().is_ok() {
+                    sends += 1;
+                }
+                sends
+            }
+        };
+        let join = make_message(&relay, &signer, DhtMessageType::Join, JoinMessage::from(&signer));
+        assert_eq!(run(join.clone()).await, 1);
+        assert_eq!(run(join).await, 0);
     }
 }

@@ -20,7 +20,7 @@
 //  WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
 //  USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-use std::convert::TryInto;
+use std::{convert::TryInto, time::Duration};
 
 use futures::{Stream, StreamExt};
 use log::*;
@@ -31,7 +31,7 @@ use tari_comms::{
     peer_manager::{NodeId, peer_source_key},
     protocol::rpc::RpcError,
 };
-use tokio::sync::broadcast;
+use tokio::{sync::broadcast, time};
 
 use crate::{
     DhtConfig,
@@ -60,6 +60,9 @@ pub const FIRST_CONTACT_PEER_ROWS: u32 = 24;
 /// the listener's default limit of 500 inbound connections, so every peer connected at one time is remembered. A
 /// forgotten peer is only asked again when it next connects, and what it sends is bound by its source's quota.
 pub(super) const MAX_PREV_SYNCED_PEERS: usize = 1_000;
+/// The longest one first-contact sync may take, however its peer paces the reply (upstream Tari #8266). Peers are synced
+/// from one at a time, so a peer that drips its rows would hold up every one that connects after it.
+const FIRST_CONTACT_SYNC_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Debug)]
 pub(super) struct OnConnect {
@@ -145,9 +148,19 @@ impl OnConnect {
 
     async fn sync_peers(&mut self, mut conn: PeerConnection) -> Result<(), NetworkDiscoveryError> {
         let source = peer_source_key(conn.address(), conn.peer_node_id());
-        let mut client = conn.connect_rpc::<rpc::DhtClient>().await?;
-        let peer_stream = client
-            .get_peers(GetPeersRequest {
+        let deadline = time::Instant::now()
+            .checked_add(FIRST_CONTACT_SYNC_TIMEOUT)
+            .unwrap_or_else(time::Instant::now);
+        let timed_out = |peer: &NodeId| NetworkDiscoveryError::Timeout {
+            operation: "on_connect_sync".to_string(),
+            peer: peer.to_string(),
+            duration: format!("{FIRST_CONTACT_SYNC_TIMEOUT:.0?}"),
+        };
+        let sync_peer = conn.peer_node_id().clone();
+        let mut client = time::timeout_at(deadline, conn.connect_rpc::<rpc::DhtClient>())
+            .await
+            .map_err(|_| timed_out(&sync_peer))??;
+        let request = client.get_peers(GetPeersRequest {
                 n: FIRST_CONTACT_PEER_ROWS,
                 include_clients: false,
                 max_claims: self.config().max_permitted_peer_claims.try_into().unwrap_or_else(|_| {
@@ -163,16 +176,17 @@ impl OnConnect {
                         error!(target: LOG_TARGET, "Node configured to accept more than u32::MAX addresses per claim");
                         u32::MAX
                     }),
-            })
-            .await?;
+            });
+        let peer_stream = time::timeout_at(deadline, request)
+            .await
+            .map_err(|_| timed_out(&sync_peer))??;
 
-        let sync_peer = conn.peer_node_id();
         let num_added = absorb_first_contact_rows(
             &self.context.peer_manager,
             self.config(),
             &source,
-            sync_peer,
-            Box::pin(peer_stream),
+            &sync_peer,
+            until(Box::pin(peer_stream), deadline),
         )
         .await;
 
@@ -186,7 +200,7 @@ impl OnConnect {
                     num_new_peers: num_added,
                     num_duplicate_peers: 0,
                     num_succeeded: num_added,
-                    sync_peers: vec![conn.peer_node_id().clone()],
+                    sync_peers: vec![sync_peer.clone()],
                     phase: DiscoveryPhase::General, // This is regular peer connection, not seed bootstrap
                 }));
         }
@@ -270,4 +284,27 @@ where
         }
     }
     num_added
+}
+
+/// Ends `peer_stream` at `deadline`, whether or not it has more to give.
+fn until<S>(peer_stream: S, deadline: time::Instant) -> impl Stream<Item = S::Item> + Unpin
+where S: Stream + Unpin {
+    peer_stream.take_until(Box::pin(time::sleep_until(deadline)))
+}
+
+#[cfg(test)]
+mod test {
+    use futures::stream;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn story_20_29_a_first_contact_reply_that_never_ends_is_left_at_the_deadline() {
+        let reply = stream::iter([1u8]).chain(stream::pending());
+        let deadline = time::Instant::now() + Duration::from_millis(100);
+        let rows = time::timeout(Duration::from_secs(30), until(reply, deadline).collect::<Vec<_>>())
+            .await
+            .expect("the reply was not left at its deadline");
+        assert_eq!(rows, vec![1u8]);
+    }
 }
