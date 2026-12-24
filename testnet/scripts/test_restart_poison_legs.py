@@ -188,6 +188,14 @@ class History(unittest.TestCase):
         self.write(0, 1); t = time.monotonic(); self.assertIsNone(HN.wait_for_a_history(self.d, 60, 0.01, still=lambda: next(looks)))
         self.assertLess(time.monotonic() - t, 30)
 
+    def test_a_proven_peer_is_waited_for_and_an_anchor_is_not_one(self):
+        self.write(1, 0); self.assertEqual(HN.wait_for_a_proven_peer(self.d, 0.05, 0.01), 0)
+        threading.Timer(0.2, self.write, (0, 3)).start(); self.assertEqual(HN.wait_for_a_proven_peer(self.d, 10, 0.01), 3)
+
+    def test_the_victim_is_killed_only_after_it_saved_a_proven_peer(self):
+        src = (RP.HERE / "restart_poison_legs.py").read_text(); body = src[src.index("def kill_and_restart("):]
+        self.assertLess(body.index("HN.wait_for_a_proven_peer("), body.index('"KILL"')); self.assertLess(body.index("HN.wait_for_a_proven_peer("), body.index('"-KILL"'))
+
     def test_no_history_is_waited_for_unless_a_leg_asks(self):
         self.addCleanup(os.environ.pop, HN.HISTORY_ENV, None)
         self.assertEqual(HN.history_wanted_s(), 0); os.environ[HN.HISTORY_ENV] = "1200"; self.assertEqual(HN.history_wanted_s(), 1200)

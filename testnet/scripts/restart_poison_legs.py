@@ -14,7 +14,7 @@ THE LEGS (each: a name, the processes, the ports, the steps, the pass condition 
 
  (1) restart-<leg>, one for EVERY leg of Stories 20.22a and 20.22b (the 15 of `agc_attack.ATTACK_MATRIX_TIER`). The leg runs as its own tool runs it; once a
      hostile process is up, and at least `restart_after_s` (75: the standing file is written every 60 s, so a SIGKILL earlier would lose what the node had not yet
-     saved, which is the file's own stated cost and not the question) later, the VICTIM is killed with SIGKILL and started again on its OWN data directory
+     saved, which is the file's own stated cost and not the question) later, and once it has saved a proven peer, the VICTIM is killed with SIGKILL and started again on its OWN data directory
      while the attack goes on. PASS (every clause read from the node's own log and the network, never from this script's belief):
        A. anchors: the restarted node's log says `N anchor peer(s) read from ...` with N >= 1 (Story 20.15a), and within `reconnect_s` (240) it holds a connection
           to the honest peer it held before the kill. A node saves an anchor only after it has held the connection for 10 minutes, and a proven peer only after
@@ -75,7 +75,7 @@ sys.path.insert(0, str(HERE))
 RESULTS = REPO / "testnet" / "results" / "story-20-23"
 # This driver's own numbers (a dict, as in the other tools: a module-level integer would read as a node constant to test_liveness.Guard).
 CFG = {"restart_after_s": 75, "reconnect_s": 240, "settle_s": 240, "honest_up_after_s": 120, "prime_s": 150, "to_honest_s": 300, "tell_operator_s": 60,
-       "far_behind_blocks": 1500, "archives": 8, "poll_s": 3, "min_free_mb": 6000, "save_interval_s": 60, "attack_wait_s": 3000, "hold_margin_s": 60, "history_s": 1200}
+       "far_behind_blocks": 1500, "archives": 8, "poll_s": 3, "min_free_mb": 6000, "save_interval_s": 60, "attack_wait_s": 3000, "hold_margin_s": 60, "history_s": 1200, "proven_wait_s": 600}
 
 # Ports and memory by family. Legs of one family share the network and run one after the other; two families may run at once only if their ports are disjoint.
 FAMILIES = {
@@ -109,7 +109,7 @@ def restart_leg(row: dict) -> dict:
             "steps": [f"run the leg `{row['name']}` as `attack_matrix.run_leg` runs it, its results redirected to {RESULTS.name}/underlying/",
                       *([f"before the attack the victim syncs a few blocks from its honest peer and keeps the connection until it has saved it (at most {CFG['history_s']} s)"]
                         if family == "addr" else []),
-                      f"once a hostile process is up, wait restart_after_s={CFG['restart_after_s']} s, read the pre-kill log, SIGKILL the victim",
+                      f"once a hostile process is up, wait restart_after_s={CFG['restart_after_s']} s and until the victim has saved a proven peer (at most {CFG['proven_wait_s']} s, else `not_run`), read the pre-kill log, SIGKILL the victim",
                       "start the victim again on its own data directory, the attack still running",
                       "read the restarted node's own log and the network: clauses A, S and G"],
             "pass_condition": ("A: `anchor peer(s) read` with N>=1 (address network only: a loopback link never lives the 10 minutes an anchor takes) and a connection to the honest peer within reconnect_s; S: `standing restored` with proven>=1, never REFUSED, "
@@ -367,7 +367,7 @@ def run_restart_leg(leg: dict) -> dict:
     # The tool stops its network the moment it ends, and most attacks end before the restarted node has been read. While this file exists, no teardown starts
     # (`hold_network.py`): the watcher makes it when the attack is up, and removes it when it has read the node.
     hold = RESULTS / "hold-network"
-    hold_s = CFG["restart_after_s"] + CFG["reconnect_s"] + CFG["hold_margin_s"]
+    hold_s = CFG["restart_after_s"] + CFG["proven_wait_s"] + CFG["reconnect_s"] + CFG["hold_margin_s"]
     hold.unlink(missing_ok=True)
     os.environ[HN.HOLD_ENV] = str(hold)
     timeout_before = AM.CFG["loopback_timeout_s"]
@@ -386,6 +386,9 @@ def run_restart_leg(leg: dict) -> dict:
             return Path(AN.read_record()["node"][-1]["dir"]) / "localnet" / "log"
         return HS.node_dir(HS.TARGET) / "localnet" / "log"
 
+    def victim_data_dir() -> Path:
+        return victim_log_dir().parent / "data" / "base_node"
+
     def kill_and_restart() -> None:
         try:
             end = time.monotonic() + CFG["attack_wait_s"]
@@ -396,6 +399,11 @@ def run_restart_leg(leg: dict) -> dict:
                 time.sleep(CFG["poll_s"])
             hold.write_text(str(hold_s))
             time.sleep(CFG["restart_after_s"])
+            # Some attacks let the honest peer in only after minutes. A victim that has saved no proven peer has nothing to restore, and says nothing then
+            box["proven_saved_before_the_kill"] = HN.wait_for_a_proven_peer(victim_data_dir(), CFG["proven_wait_s"], CFG["poll_s"])
+            if not box["proven_saved_before_the_kill"]:
+                box["error"] = f"the victim saved no proven peer within {CFG['proven_wait_s']} s of the attack: there is no standing to restart with"
+                return
             box["attack_running_at_the_kill"] = attack_up()
             box["pre_text"], marks = snapshot_logs(victim_log_dir())
             if is_addr:
@@ -456,7 +464,7 @@ def run_restart_leg(leg: dict) -> dict:
         return out
     post_new, pre = box["post_text"], box["pre_text"]          # `post_new`: the lines written after the kill
     verdict, why = judge_restart(box)
-    out.update({"attack_running_at_the_kill": box["attack_running_at_the_kill"], "read_after_the_restart_s": box["read_after_s"]})
+    out.update({"attack_running_at_the_kill": box["attack_running_at_the_kill"], "proven_saved_before_the_kill": box["proven_saved_before_the_kill"], "read_after_the_restart_s": box["read_after_s"]})
     out.update({"verdict": verdict, "reasons": why, "anchors": parse_anchors(post_new), "anchors_judged": box["anchors_due"], "standing": parse_standing(post_new), "pre_kill_ban_box_lines": ban_box_lines(pre),
                 "words_the_node_said_after_restart": [ln[:300] for ln in post_new.splitlines() if re.search(r"anchor|standing|REFUSED|warn|stuck", ln, re.I)][:40]})
     return out
