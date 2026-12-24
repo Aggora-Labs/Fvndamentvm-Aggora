@@ -37,6 +37,8 @@ These documents grew with the project and contain dated notes. The text marked a
 
 | Document | Covers |
 |---|---|
+| [`operations/testnet-key-sittings.md`](operations/testnet-key-sittings.md) | The founder's four sittings that make the testnet keys, step by step |
+| [`operations/agc-sign-build.md`](operations/agc-sign-build.md) | Building the signing tool so that two machines can compare it |
 | [`operations/private-testnet.md`](operations/private-testnet.md) | The ten-node private network, with measured results |
 | [`operations/mvp-acceptance.md`](operations/mvp-acceptance.md) | The end-to-end acceptance test, and what it does not prove |
 | [`operations/incident-runbook.md`](operations/incident-runbook.md) | What to do when something goes wrong |
