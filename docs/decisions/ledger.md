@@ -1,13 +1,14 @@
 # Known-issue ledger (index)
 
-`DW-nnn` ("deferred work") ids are cited throughout the code. Each names a gap, a finding or a piece of owed work recorded during development. This is the index at source commit `b112ac868ad5`: 1926 entries, 1417 of them not closed.
+`DW-nnn` ("deferred work") ids are cited throughout the code. Each names a gap, a finding or a piece of owed work recorded during development. This is the index at source commit `b112ac868ad5`: 1944 entries, 1428 of them not closed.
 
 - New issues are **not** added here. Use the issue tracker, or [`SECURITY.md`](../../SECURITY.md) for anything exploitable.
-- The summaries of 535 open entries rated medium or above, or unrated, are withheld until the maintainers have decided how each is disclosed. If your work touches one, ask a maintainer.
+- The summaries of 536 open entries rated medium or above, or unrated, are withheld until the maintainers have decided how each is disclosed. If your work touches one, ask a maintainer.
 - "Resolved by" lists the story or decision the record names, where it names one.
 
 | Id | Severity | Status | Resolved by / see | Summary |
 |---|---|---|---|---|
+| DW-1 | low | Open |  | Treasury::inflow/available panic via .expect() on an out-of-range zone instead of propagating an error, unlike deposit_in's own Result-based rejection. |
 | DW-2 | medium | Resolved |  | Treasury.zone: usize derives Default, silently defaulting to 0 (Z1, the largest annual rate) for any Treasury built without explicitly setting zone. |
 | DW-3 | low | Open |  | Three planning-artifact docs still describe the pre-D-9 contradiction this story fixed. |
 | DW-4 | low | Open |  | The R-14 random-walk test only exercises zone 0 (Z1); the other four zones never get a long random walk at their own magnitudes. |
@@ -873,7 +874,23 @@
 | DW-1039 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1040 | low | Open |  | The node refuses an offered payment with "already checking 4 payments" at 386/s |
 | DW-971 | low | Open |  | The drop counters are process-wide, so the exact-delta tests of Story 16.30 need `--test-threads=1` |
+| DW-972 | low | Open |  | AGENTS.md and the ledger still say --enforce-retired-checkpoints refuses to start; the env var AGC_NODE_ENFORCE_RETIRED_CHECKPOINTS and the config key are now silently ignored; tip None is read as 0 |
+| DW-973 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
+| DW-974 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
+| DW-975 | low | Open |  | the worst-case block is slow beyond its budgets on THIN: a block at BLOCK_CEILING_BYTES takes about 57 s to fetch and apply against PER_BLOCK_BUDGET 5 s, and a FULL 18 MB block push takes about 72 s of 2 Mbit upload against SEND_DEADLINE 10 s |
+| DW-976 | low | Open |  | two time-budget relations rest on unmeasured inputs: `t_send` (R1) and the rewind of REAL blocks (S5) |
+| DW-977 | medium | Resolved | `ITEM_RESERVED`, 2026-12-24; a peer's first item still competes with strangers | The city-item lane's check budget had no reserved share: many senders, each inside its own quota, could empty it and an honest sender was refused. |
+| DW-978 | low | Resolved | Story 18.8, D-828 | the sync gate's full waiter table refuses a dialed or proven peer before the class order is consulted: with `MAX_WAITERS` + 1 inbound strangers polling every tick a dialed peer waits 40 s against a bound of 19 s |
+| DW-979 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
+| DW-980 | low | Resolved |  | a red leg and its bisect spend the quick run's whole wall-time cap, so the remaining legs never run |
+| DW-981 | medium | Resolved | Story 17.2 | the `mechanism4` leg needs about 91 minutes at ten nodes (its per-city counter sweeps), so the tier's 1,800 s leg cap kills it at epoch 46 and a red follows |
+| DW-982 | medium | Resolved | Story 17.2 | the `young-city-cap` leg is red at 08e76f0c3c: at epoch 7 (height 71) the node's award table has 6 rows and 0 tombstones where the replay model expects 7 |
+| DW-983 | medium | Resolved | Story 17.2 | the `term-boundary` leg is red on every run at 08e76f0c3c: liveness L4 after the restart finds node 9's `sync.no_work_box` ("no verified progress in 15s") |
 | DW-1041 | low | Open |  | `AGC_COMPACT_RELAY` log lines appear twice on some nodes |
+| DW-1042 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
+| DW-1043 | medium | Resolved | Story 17.16, D-829 | a re-key batch may be crowded out of a block by awards from many city keys (16.19 finding F1) |
+| DW-1044 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
+| DW-1045 | low | Open |  | Story 6.8's spec says the stub publishes every removal reason it signs; the Foundation signs removals, not the social layer (16.19 premise gap) |
 | DW-1046 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1047 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1048 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
@@ -900,7 +917,7 @@
 | DW-1069 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1070 | medium | Resolved | Story 19.21 | no written procedure for a change in Monero or P2Pool: who watches, the lead time, and the activation path |
 | DW-1071 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
-| DW-1072 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
+| DW-1072 | medium | Resolved | `data_dir_lock.rs`, 2026-12-24 | Nothing locked a node's data directory: a second node, or the offline repair command beside a running node, could open the same chain state. |
 | DW-1073 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1074 | medium | Open | Story 22.12, D-836, Story 22.13 | *Summary withheld pending a disclosure decision.* |
 | DW-1075 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
@@ -959,6 +976,7 @@
 | DW-1092 | low | Open |  | The 17.8 and 16.5 differentials put the squat at a HIGHER city id than the genuine award, so `resolve`'s `prefer` is dead weight to every heavy test (Jean F1). |
 | DW-1093 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1094 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
+| DW-1095 | high | Resolved | Story 18.13 | Item 2 of the intent is unmet as worded: at LocalNet's constant difficulty a split past the cap never makes the losing nodes report stuck, so the documented --repair-agc-state refuses (NOT STUCK); |
 | DW-1136 | low | Resolved | Story 20.20 | no decoder fuzz target yet for the peer-reachable DHT envelope, the Join, Discovery and DiscoveryResponse bodies, the DomainMessage envelope and the liveness PingPong (Story 18.16 T3) |
 | DW-1137 | low | Open |  | Tari's premine schedule generator, with floats, is still compiled in `blocks/pre_mine/mod.rs`, inside a consensus directory, with no non-test caller. |
 | DW-1138 | low | Open |  | 25 `mechanisms.md` section 2 symbols have no row in the Story 16.5 pin table, so a one-unit change to them is red only where another test happens to pin it. |
@@ -1783,8 +1801,8 @@
 | DW-2028 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-2029 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-2030 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
-| DW-2262 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
-| DW-2263 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
+| DW-2262 | medium | Resolved | `words::pairs_forgotten_before_undone_blocks`, 2026-12-24 | A payer the wallet forgot over its idle bound because of blocks later undone was not restored, and the wallet had said that a scan from the start would not find them either. |
+| DW-2263 | medium | Partly open | `words::RECEIPT_PROVES`, 2026-12-24: the words say it; the check still cannot see it | A receipt check accepts a payment whose output repeats an earlier one, though the two are one coin: a merchant relies on their own scan, never on a receipt. |
 | DW-2264 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-2265 | low | Open |  | With a certificate pin, the second node must present the same certificate, so a pinned wallet cannot have two independent nodes; the words offer the pin as an answer to one operator. |
 | DW-2266 | low | Open |  | An `orphaned` mark on a sent payment is permanent: a fake reorganisation below its anchor holds one coin and stops `send` until `abandon`, even after the honest chain brings the anchor back. |
@@ -1826,7 +1844,7 @@
 | DW-2043 | medium | Resolved | Story 20.18, D-834, D-839 | Above 400 inbound, the reaper removed honest idle peers first (AGC-09 report E13) |
 | DW-2044 | low | Open |  | V12.5e-1: `is_signed` is free, so a signed flood that crosses the dedup ceiling evicts every unexpired unsigned entry, which can then be replayed as new |
 | DW-2045 | medium | Resolved |  | Unfinished handshakes of strangers could take every handshake slot of the peer request server. A quarter is now kept for peers the node chose, and one network holds at most a quarter of the rest. |
-| DW-2268 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
+| DW-2268 | medium | Resolved | `MAX_SIGNER_ENTRIES`, 2026-12-24 | The flood metrics kept one entry for every signer a peer relayed, for an hour, so the table grew with an attacker's keys and not with connections. |
 | DW-2269 | low | Open |  | V20.6-3: a length header that arrives with the end of the previous frame holds a messaging session for ever and makes the codec reserve the declared size |
 | DW-2031 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-2046 | medium | Open |  | *Summary withheld pending a disclosure decision.* |

@@ -441,8 +441,12 @@ pub struct ScanReport {
     /// another copy of it is in use), so it discarded the payment keys it kept for paying: the next payment to each person is a first payment again.
     pub pairs_discarded: bool,
     /// ⭐ Story 24.7b: how many idle pairs THIS scan forgot over the bound (`pair_state::MAX_IDLE_PAIRS`), not the file's running total; 0 means none. A later payment under
-    /// a forgotten pair is not found by a scan, and a `rescan` does not find it either: it reads the same chain in the same order under the same bound.
+    /// a forgotten pair is not found by a scan, and a `rescan` does not find it either while the chain is the same: it reads the same blocks in the same order under the same
+    /// bound.
     pub pairs_forgotten: u64,
+    /// DW-2262: blocks were undone in this scan and the file had forgotten pairs before it: how many (the running total); 0 means none. What pushed them out may have been in
+    /// the undone blocks, and only a scan from the start brings them back.
+    pub forgotten_before_undone_blocks: u64,
     /// ⭐ Story 21.20 (D-835, T15): the node's own word on its sync state in the last answer this scan read (`NodeSync::UNKNOWN` from a source that has none).
     /// A node that is not synced is said so in the report, because everything this scan read is an older chain's.
     pub node_sync: crate::node_sync::NodeSync,
@@ -536,6 +540,9 @@ impl ScanReport {
         }
         if self.pairs_forgotten > 0 {
             m.push(crate::words::pairs_forgotten(self.pairs_forgotten));
+        }
+        if self.forgotten_before_undone_blocks > 0 {
+            m.push(crate::words::pairs_forgotten_before_undone_blocks(self.forgotten_before_undone_blocks));
         }
         // Story 21.31: the founder checkpoint's sentences (`founder.rs`).
         m.extend(self.founder.iter().cloned());
@@ -1219,6 +1226,10 @@ fn sync_into<S: ChainSource>(
         // branch is forgotten, so a block that brings it in again is read afresh; a handshake above it is no longer a pair, DW-1866; what the payer saw above it is no
         // longer confirmed). Where the restart is a look-back's own re-read, every pair is kept.
         pairs.rewind(store.last_scanned_height());
+        // DW-2262: a pair pushed out over the bound does not come back with the blocks that pushed it out undone, so a scan that undid any says what does bring it back.
+        if report.rolled_back_to.is_some() {
+            report.forgotten_before_undone_blocks = pairs.payee.forgotten_pairs();
+        }
         let mut restart = false;
         let mut h = store.last_scanned_height() + 1;
         // Story 21.18: the last block this pass held to its header's note root.

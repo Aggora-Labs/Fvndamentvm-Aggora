@@ -14,6 +14,10 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Node: unfinished session handshakes from strangers can no longer shut out the peers a node chose. A quarter of the slots is kept for those peers, and one network holds at most a quarter of the rest (DW-2045).
 - Node: when two nodes dial each other at once, a message is no longer lost because the older of two streams was taken for the newer.
 - Node: a peer that quickly answers "retry later" is asked again after 30 s, not 240 s (DW-1770).
+- Node: a data directory is held by one process at a time. A second node, or the repair command beside a running node, is refused by name (DW-1072).
 
 ### Fixed
+- Node: a flood of city items from strangers can no longer use up the budget of a peer that has brought valid ones: half of it is kept for those peers (DW-977).
+- Node: one peer that relays messages signed by ever new identities can no longer make the flood counters grow without bound (DW-2268).
+- Wallet: a receipt says that it does not show the coin can be spent (DW-2263), and a scan that finds blocks undone says when a scan from the start may find forgotten payers again (DW-2262).
 - Wallet: a payment that was refused or never answered is let go about an hour later than before (260 blocks after its root is replaced, not 200), so a short reorganisation can no longer mine it after its coin has paid again (DW-1508, D-919).
