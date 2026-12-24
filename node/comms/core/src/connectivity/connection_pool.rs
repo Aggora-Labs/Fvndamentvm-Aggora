@@ -175,7 +175,8 @@ impl ConnectionPool {
     /// A connection is inactive if it is older than `min_age` and looks idle, or if it is write stalled whatever its
     /// age and use (a stalled connection's substream and handle counts say nothing about whether it is useful, and
     /// the data yamux holds for it is not freed until it closes). Write-stalled connections go first, then the
-    /// oldest idle ones. Connections pinned by a strong handle are never returned.
+    /// oldest idle ones. Connections pinned by a strong handle, and those of the peers in `keep` (the allow list), are
+    /// never returned.
     ///
     /// Story 20.18 (E13): ABOVE the inbound soft limit, inbound connections are chosen by SOURCE SHARE before age. A
     /// source is the listener's per-source key (an IPv4 address or an IPv6 /64); its share is the number of connected
@@ -193,6 +194,7 @@ impl ConnectionPool {
         outbound_threshold: usize,
         inbound_soft_limit: usize,
         min_age: Duration,
+        keep: &[NodeId],
     ) -> Vec<&mut PeerConnection> {
         let excess_outbound = self.count_connected_outbound().saturating_sub(outbound_threshold);
         let excess_inbound = self.count_connected_inbound().saturating_sub(inbound_soft_limit);
@@ -212,7 +214,7 @@ impl ConnectionPool {
                 let share: &mut usize = shares.entry(source).or_default();
                 *share = share.saturating_add(1);
             }
-            if conn.is_strongly_held() {
+            if conn.is_strongly_held() || keep.contains(conn.peer_node_id()) {
                 continue;
             }
             match conn.direction() {
@@ -474,7 +476,7 @@ mod test {
         inbound_soft_limit: usize,
         min_age: Duration,
     ) -> Vec<NodeId> {
-        pool.get_reapable_connections_mut(outbound_threshold, inbound_soft_limit, min_age)
+        pool.get_reapable_connections_mut(outbound_threshold, inbound_soft_limit, min_age, &[])
             .into_iter()
             .map(|conn| conn.peer_node_id().clone())
             .collect()
