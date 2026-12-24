@@ -1,9 +1,19 @@
-# Story 6.7a (D-921 (b), layer 4): the sha256 of every joined city key table made from a THROWAWAY seed, one `<64 hex>  <label>` line each.
-# `Resources/verify.sh` (step 7) and `genesis/build.sh` (step 2) refuse any `Resources/city-signing-keys*.bin` whose sha256 is listed here: a table a
-# rehearsal made, whose secrets are published or deleted, can never be a genesis input by being copied in.
+# Story 6.7a (D-921 (b), layer 4) and Story 26.4 (DW-2337): the REFUSE-LIST of city keys and city key tables made from a THROWAWAY seed, one `<64 hex>  <label>` line each.
+# `Resources/verify.sh` (step 7) and `genesis/build.sh` (step 2) refuse MainNet's or TestNet's `Resources/city-signing-keys*.bin` if the SHA-256 of the whole
+# file, OR of any one of its 64-byte rows, is listed here (`toolchain/refuse_throwaway_tables.py`): a table a rehearsal made, whose secrets are published or
+# deleted, can never be a genesis input by being copied in. `toolchain/test_throwaway_tables.py` shows both refusals.
 #
-# The lines are pinned from the owed server run of `testnet/scripts/city_ceremony_rehearsal.sh` and of `agc_sign city-table` over the PUBLISHED throwaway
-# master (0x11 repeated 32 times; both networks, the whole roster), whose hashes that run prints into `testnet/results/story-6-7a/rehearsal.md`. Until
-# then the list is empty and this layer refuses nothing: the other three layers (the `.rehearsal` name, the `Resources/` and `Public_keys/` refusal in
-# the tool, the release-binary grep) stand. A random rehearsal seed's table is NOT listed (nobody keeps its hash); that case is caught by the custody
-# record and the founder's paper hashes (Story 23.9 B3).
+# 1. ROW lines: the public keys of the PUBLISHED practice master (`testnet/scripts/lib.sh`, `CITY_THROWAWAY_MASTER_RAW`) for the cities the known answers pin,
+#    both networks. SHA-256 of `ed25519 (32) || slh-dsa (32)`, taken from the literals of `node/applications/agc_node/src/city_ceremony/tests.rs` (`KNOWN`).
+#    One row is enough to refuse the whole table, because every whole table made from that master holds them.
+# 2. WHOLE-TABLE lines of that master: OWED. Printed by `cargo run --release --locked -p agc_node --example throwaway_city_table_hashes` (both networks, the
+#    whole roster); append its lines below. They add the case of a table from which the four pinned rows were edited out.
+# A random rehearsal seed's table is NOT listed (nobody keeps its hash); that case is caught by the custody record and the founder's paper hashes (Story 23.9 B3).
+bd2774d94b094a0b62b14ad417bd9df1dd389f5f29ce0234e90f9076400df7c1  row: published practice master, testnet, city 0
+f7498bf526cbb66085b0950c9384502951e7b7c92b121333c543d925450b43ed  row: published practice master, testnet, city 1
+0b7e57da0184a419bacfc8ab890d62ab08151c79b6abeef8292e5788acc9b64a  row: published practice master, testnet, city 7103
+5a8d29b50deda5ed4a60910b5a26aa336797e03aa0c507d21136fdab8627b979  row: published practice master, testnet, city 28413
+de9ec1cfc7aad2b0ac3033768f2112f2c0783f7cb3a6b8f0f02527b17d2c6329  row: published practice master, mainnet, city 0
+876fc932b34be72b0261c2cdaa65b1f781cc7bcfaa0968d519147689a0f1c428  row: published practice master, mainnet, city 1
+4c01182fbec303e40e1fb33dc1a0e9e661acd457489cdbe720722034c7c8e966  row: published practice master, mainnet, city 7103
+f3f592546585da678c7c671ec8890440cb67f0d94f85c0dd6696e5af80c06970  row: published practice master, mainnet, city 28413
