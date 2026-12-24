@@ -71,6 +71,7 @@ pub mod drop_counters;
 mod drop_table;
 mod eclipse_view;
 mod bootstrap;
+mod bounded_listener;
 mod builder;
 pub mod authority_sign;
 pub mod checkpoint_tool;
@@ -620,6 +621,12 @@ async fn run_grpc<T: tari_rpc::base_node_server::BaseNode>(
         .max_encoding_message_size(MAX_GRPC_MESSAGE_SIZE);
     let service = InterceptedService::new(sized_server, auth);
 
+    let listener = tokio::net::TcpListener::bind(grpc_address).await.map_err(|err| {
+        error!(target: LOG_TARGET, "GRPC cannot listen on {grpc_address}: {err}");
+        err
+    })?;
+    let incoming = bounded_listener::BoundedListener::new(listener, "gRPC", None).into_stream();
+
     let mut server_builder = if let Some(identity) = tls_identity {
         Server::builder().tls_config(ServerTlsConfig::new().identity(identity))?
     } else {
@@ -636,12 +643,12 @@ async fn run_grpc<T: tari_rpc::base_node_server::BaseNode>(
         server_builder
             .add_service(service)
             .add_service(health_service)
-            .serve_with_shutdown(grpc_address, interrupt_signal.map(|_| ()))
+            .serve_with_incoming_shutdown(incoming, interrupt_signal.map(|_| ()))
             .await
     } else {
         server_builder
             .add_service(service)
-            .serve_with_shutdown(grpc_address, interrupt_signal.map(|_| ()))
+            .serve_with_incoming_shutdown(incoming, interrupt_signal.map(|_| ()))
             .await
     }
     .map_err(|err| {

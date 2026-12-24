@@ -458,6 +458,7 @@ excluded_dial_addresses = []
 # Wallet Query HTTP service details
 # `external_address` is optional, but if not set, then wallet wont be able to call our endpoint.
 # To serve wallets beyond this machine, set `listen_ip` to a reachable address (the default is loopback only) and make `external_address` reachable by them.
+# The service holds at most 64 connections at once, and closes one that asks for nothing for 10 seconds.
 [base_node.http_wallet_query_service]
 #port = 9000
 # Story 12.6: binds 127.0.0.1 unless set; "0.0.0.0" (every interface) is an explicit opt-in.
