@@ -439,3 +439,73 @@ mod buffered_response_bytes {
         assert!(items.iter().all(|r| r.is_ok()));
     }
 }
+
+mod a_request_that_never_left {
+    use tokio::sync::oneshot;
+
+    use super::*;
+    use crate::{
+        framing,
+        memsocket::MemorySocket,
+        protocol::rpc::{
+            self,
+            Handshake,
+            RpcError,
+            client::RpcClientBuilder,
+            test::greeting_service::SayHelloRequest,
+        },
+        stream_id::{self, StreamId},
+    };
+
+    impl StreamId for MemorySocket {
+        fn stream_id(&self) -> stream_id::Id {
+            stream_id::Id::new(1)
+        }
+    }
+
+    /// A client whose peer closed the substream right after the handshake: the next request cannot be sent.
+    async fn client_on_a_broken_substream() -> GreetingClient {
+        let (client, server) = MemorySocket::new_pair();
+        let (closed_tx, closed_rx) = oneshot::channel();
+        tokio::spawn(async move {
+            let mut framed = framing::canonical(server, rpc::RPC_MAX_FRAME_SIZE);
+            Handshake::new(&mut framed).perform_server_handshake().await.unwrap();
+            drop(framed);
+            closed_tx.send(()).unwrap();
+        });
+        let client = RpcClientBuilder::<GreetingClient>::new()
+            .connect(framing::canonical(client, rpc::RPC_MAX_FRAME_SIZE))
+            .await
+            .unwrap();
+        closed_rx.await.unwrap();
+        client
+    }
+
+    /// `RequestFailed` means "the peer answered with an error", and peer discovery bans for it. A connection that broke
+    /// before the request left is no answer.
+    #[tokio::test]
+    async fn is_our_own_io_error_and_not_an_answer_of_the_peer() {
+        let mut client = client_on_a_broken_substream().await;
+        let mut stream = client
+            .slow_stream(SlowStreamRequest {
+                num_items: 1,
+                item_size: 1,
+                delay_ms: 0,
+            })
+            .await
+            .unwrap();
+        let err = stream.next().await.unwrap().unwrap_err();
+        assert!(matches!(err, RpcError::Io(_)), "streaming: {err:?}");
+        assert!(!err.is_caused_by_server());
+
+        let mut client = client_on_a_broken_substream().await;
+        let err = client
+            .say_hello(SayHelloRequest {
+                name: "Ruby".to_string(),
+                language: 0,
+            })
+            .await
+            .unwrap_err();
+        assert!(matches!(err, RpcError::Io(_)), "single: {err:?}");
+    }
+}
