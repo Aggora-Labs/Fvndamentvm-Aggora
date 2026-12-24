@@ -69,13 +69,11 @@ pub fn setup_node_identity<P: AsRef<Path>>(
             id.set_peer_features(peer_features);
             // Filter addresses based on transport type
             let filtered_addresses = filter_addresses_for_transport(public_addresses, transport_type);
-            for public_address in filtered_addresses {
-                id.add_public_address(public_address.clone());
-                debug!(
-                    target: LOG_TARGET,
-                    "Added address: {}",
-                    public_address
-                );
+            // What the operator configured replaces what the file holds: an address that was once configured would
+            // otherwise be advertised for ever (upstream Tari #8414). With none configured, the file's stand.
+            if !filtered_addresses.is_empty() {
+                debug!(target: LOG_TARGET, "Public addresses as configured: {filtered_addresses:?}");
+                id.set_public_addresses(filtered_addresses);
             }
             Ok(Arc::new(id))
         },
@@ -655,6 +653,34 @@ mod test {
             .collect();
         v.sort();
         v
+    }
+
+    #[test]
+    fn story_27_2_configured_public_addresses_replace_those_in_the_identity_file() {
+        let path = temp_path("story_27_2_addresses");
+        write_0600(&path, GOLDEN);
+        let in_file = setup(&path, false).unwrap().public_addresses();
+        let configured: Multiaddr = "/ip4/10.9.9.9/tcp/18189".parse().unwrap();
+        assert!(!in_file.contains(&configured));
+
+        let id = setup_node_identity(
+            &path,
+            vec![configured.clone()],
+            false,
+            PeerFeatures::COMMUNICATION_NODE,
+            TransportType::Tcp,
+        )
+        .unwrap();
+
+        assert_eq!(id.public_addresses(), vec![configured]);
+        let signature = id.identity_signature_read().clone().unwrap();
+        assert!(
+            signature
+                .verify(id.public_key(), id.features(), &id.public_addresses())
+                .is_ok()
+        );
+        // An empty list changes nothing
+        assert_eq!(setup(&path, false).unwrap().public_addresses(), in_file);
     }
 
     #[test]
