@@ -84,7 +84,7 @@ use crate::{
     },
     stream_id,
     stream_id::StreamId,
-    utils::mpsc::ChannelByteBudget,
+    utils::{atomic_ref_counter::AtomicRefCounter, mpsc::ChannelByteBudget},
 };
 
 const LOG_TARGET: &str = "comms::rpc::client";
@@ -118,6 +118,31 @@ impl RpcClient {
     where
         TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId + 'static,
     {
+        Self::connect_counted(
+            config,
+            node_id,
+            framed,
+            protocol_name,
+            terminate_signal,
+            session_state,
+            AtomicRefCounter::new(),
+        )
+        .await
+    }
+
+    /// [`connect`](Self::connect), with each request in progress counted on `busy` (the connection's counter)
+    async fn connect_counted<TSubstream>(
+        config: RpcClientConfig,
+        node_id: NodeId,
+        framed: CanonicalFraming<TSubstream>,
+        protocol_name: ProtocolId,
+        terminate_signal: Option<OneshotSignal<NodeId>>,
+        session_state: Arc<AtomicBool>,
+        busy: AtomicRefCounter,
+    ) -> Result<Self, RpcError>
+    where
+        TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId + 'static,
+    {
         trace!(target: LOG_TARGET,"connect to {node_id:?} with {config:?}");
         let (request_tx, request_rx) = mpsc::channel(1);
         let shutdown = Shutdown::new();
@@ -131,7 +156,7 @@ impl RpcClient {
             let span = span!(Level::TRACE, "start_rpc_worker");
             span.follows_from(tracing_id);
 
-            RpcClientWorker::new(
+            let mut worker = RpcClientWorker::new(
                 config,
                 node_id,
                 request_rx,
@@ -142,9 +167,9 @@ impl RpcClient {
                 shutdown_signal,
                 terminate_signal,
                 session_state,
-            )
-            .run()
-            .instrument(span)
+            );
+            worker.busy = busy;
+            worker.run().instrument(span)
         });
         ready_rx
             .await
@@ -237,6 +262,7 @@ pub struct RpcClientBuilder<TClient> {
     node_id: Option<NodeId>,
     terminate_signal: Option<OneshotSignal<NodeId>>,
     session_state: Option<Arc<AtomicBool>>,
+    busy: Option<AtomicRefCounter>,
     _client: PhantomData<TClient>,
 }
 
@@ -248,6 +274,7 @@ impl<TClient> Default for RpcClientBuilder<TClient> {
             node_id: None,
             terminate_signal: None,
             session_state: None,
+            busy: None,
             _client: PhantomData,
         }
     }
@@ -333,6 +360,12 @@ impl<TClient> RpcClientBuilder<TClient> {
         self
     }
 
+    /// Count each request in progress on the connection's counter
+    pub(crate) fn with_busy_counter(mut self, busy: AtomicRefCounter) -> Self {
+        self.busy = Some(busy);
+        self
+    }
+
     /// Set a bool that can be set to false when this client terminates
     pub fn with_session_state(mut self, session_state: Arc<AtomicBool>) -> Self {
         self.session_state = Some(session_state);
@@ -346,7 +379,7 @@ where TClient: From<RpcClient> + NamedProtocolService
     /// Negotiates and establishes a session to the peer's RPC service
     pub async fn connect<TSubstream>(self, framed: CanonicalFraming<TSubstream>) -> Result<TClient, RpcError>
     where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId + 'static {
-        RpcClient::connect(
+        RpcClient::connect_counted(
             self.config,
             self.node_id.unwrap_or_default(),
             framed,
@@ -356,6 +389,7 @@ where TClient: From<RpcClient> + NamedProtocolService
                 .unwrap_or_else(|| ProtocolId::from_static(TClient::PROTOCOL_NAME)),
             self.terminate_signal,
             self.session_state.unwrap_or(Arc::new(AtomicBool::new(true))),
+            self.busy.unwrap_or_default(),
         )
         .await
         .map(Into::into)
@@ -495,6 +529,7 @@ struct RpcClientWorker<TSubstream> {
     shutdown_signal: ShutdownSignal,
     terminate_signal: Option<OneshotSignal<NodeId>>,
     session_state: Arc<AtomicBool>,
+    busy: AtomicRefCounter,
     /// Looked up once per connector rather than for every received message.
     #[cfg(feature = "metrics")]
     inbound_response_bytes: tari_metrics::Histogram,
@@ -529,6 +564,7 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
             shutdown_signal,
             terminate_signal,
             session_state,
+            busy: AtomicRefCounter::new(),
         }
     }
 
@@ -550,7 +586,22 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
         );
         let start = Instant::now();
         let mut handshake = Handshake::new(&mut self.framed).with_timeout(self.config.handshake_timeout());
-        match handshake.perform_client_handshake().await {
+        let mut closed_fut = self
+            .terminate_signal
+            .clone()
+            .map(|f| f.boxed())
+            .unwrap_or_else(|| future::pending::<Option<NodeId>>().boxed());
+        let handshake_result = tokio::select! {
+            biased;
+            _ = &mut closed_fut => {
+                if let Some(r) = self.ready_tx.take() {
+                    let _result = r.send(Err(RpcError::ServerClosedRequest));
+                }
+                return;
+            },
+            result = handshake.perform_client_handshake() => result,
+        };
+        match handshake_result {
             Ok(_) => {
                 let latency = start.elapsed();
                 debug!(
@@ -766,6 +817,8 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
         }
 
         let (response_tx, response_rx) = mpsc::channel(self.config.stream_buffer_size.max(1));
+        // Declared after `response_tx`, so that it is released before the caller sees the response end
+        let mut _in_progress = Some(self.busy.new_guard());
         if let Err(mut rx) = reply.send(response_rx) {
             warn!(
                 target: LOG_TARGET,
@@ -868,6 +921,11 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
                             node_id.unwrap_or_default(),
                             request_id,
                         );
+                        // Without this a stream cut here would read to its caller as one that ended normally
+                        let response_tx = response_tx.clone();
+                        tokio::spawn(async move {
+                            let _result = response_tx.send(Err(RpcError::ServerClosedRequest)).await;
+                        });
                         return Err(RpcError::ServerClosedRequest);
                     }
                     r = &mut resp_fut => Some(r),
@@ -969,6 +1027,9 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
                         self.premature_close(request_id, method).await?;
                         break;
                     } else {
+                        if is_finished {
+                            _in_progress = None;
+                        }
                         let num_bytes = resp.payload.len();
                         if response_tx.send(Ok(resp)).await.is_ok() {
                             buffered.record_sent(num_bytes);

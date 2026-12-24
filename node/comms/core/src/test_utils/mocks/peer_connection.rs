@@ -115,6 +115,8 @@ pub async fn create_peer_connection_mock_pair(
     let (tx2, rx2) = mpsc::channel(1);
     let (listen_addr, muxer_in, muxer_out) = transport::build_multiplexed_connections().await;
 
+    let (busy_in, busy_out) = (muxer_in.busy_counter(), muxer_out.busy_counter());
+
     // Start both mocks on current handle
     let mock = PeerConnectionMock::new(rx1, muxer_in);
     let mock_state_in = mock.get_shared_state();
@@ -123,29 +125,29 @@ pub async fn create_peer_connection_mock_pair(
     let mock_state_out = mock.get_shared_state();
     rt_handle.spawn(mock.run());
 
-    (
-        PeerConnection::new(
-            // ID must be unique since it is used for connection equivalency, so we re-implement this in the mock
-            ID_COUNTER.fetch_add(1, Ordering::SeqCst),
-            tx1,
-            peer2.node_id,
-            peer2.features,
-            listen_addr.clone(),
-            ConnectionDirection::Inbound,
-            mock_state_in.substream_counter(),
-        ),
-        mock_state_in,
-        PeerConnection::new(
-            ID_COUNTER.fetch_add(1, Ordering::SeqCst),
-            tx2,
-            peer1.node_id,
-            peer1.features,
-            listen_addr,
-            ConnectionDirection::Outbound,
-            mock_state_out.substream_counter(),
-        ),
-        mock_state_out,
-    )
+    // ID must be unique since it is used for connection equivalency, so we re-implement this in the mock
+    let mut conn_in = PeerConnection::new(
+        ID_COUNTER.fetch_add(1, Ordering::SeqCst),
+        tx1,
+        peer2.node_id,
+        peer2.features,
+        listen_addr.clone(),
+        ConnectionDirection::Inbound,
+        mock_state_in.substream_counter(),
+    );
+    conn_in.set_busy_counter(busy_in);
+    let mut conn_out = PeerConnection::new(
+        ID_COUNTER.fetch_add(1, Ordering::SeqCst),
+        tx2,
+        peer1.node_id,
+        peer1.features,
+        listen_addr,
+        ConnectionDirection::Outbound,
+        mock_state_out.substream_counter(),
+    );
+    conn_out.set_busy_counter(busy_out);
+
+    (conn_in, mock_state_in, conn_out, mock_state_out)
 }
 
 pub async fn new_peer_connection_mock_pair() -> (

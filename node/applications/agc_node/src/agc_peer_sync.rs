@@ -468,7 +468,7 @@ pub(crate) async fn reserve_our_slot(
 
 /// One peer, one poll: ask for its tip (own short deadline); only if it claims more work than ours, take the sync gate (or skip until next tick)
 /// and sync from it (own, longer deadline).
-async fn poll_one(
+pub(crate) async fn poll_one(
     mut conn: tari_comms::connection_manager::PeerConnection,
     peer: NodeId,
     outbound: bool,
@@ -483,6 +483,8 @@ async fn poll_one(
     network: tari_common::configuration::Network,
 ) {
     let started = time::Instant::now();
+    // Held for the whole poll: a sync is many requests, and between two of them nothing else would show the connection in use.
+    let _in_use = conn.clone_strong();
     // Story 20.19: what the address range of this connection is, remembered for the ban sink (a peer that sends a fault and hangs up is still read by its range).
     if let Some(range) = crate::agc_range_penalty::penalisable_range(conn.address()) {
         node_range_penalties().observe(peer.as_bytes(), range, started);

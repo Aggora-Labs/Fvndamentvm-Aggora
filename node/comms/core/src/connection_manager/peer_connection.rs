@@ -105,8 +105,10 @@ pub fn create(
         substream_counter,
     );
     peer_conn.write_stall = connection.write_stall();
+    peer_conn.set_busy_counter(connection.busy_counter());
+    let closed_notifier = peer_conn.drop_notifier.clone();
     peer_conn.inbound_source = established_inbound_guard.as_ref().and_then(|guard| guard.reaper_source());
-    let peer_actor = PeerConnectionActor::new(
+    let mut peer_actor = PeerConnectionActor::new(
         id,
         peer_node_id,
         direction,
@@ -117,6 +119,7 @@ pub fn create(
         their_supported_protocols,
         established_inbound_guard,
     );
+    peer_actor.closed_notifier = Some(closed_notifier);
     tokio::spawn(peer_actor.run());
 
     peer_conn
@@ -183,6 +186,8 @@ pub struct PeerConnection {
     substream_counter: AtomicRefCounter,
     handle_counter: Arc<()>,
     drop_notifier: OneshotTrigger<NodeId>,
+    /// Requests and negotiations in progress, either direction, shared by every handle. An idle session does not count.
+    busy: AtomicRefCounter,
     force_disconnect_rpc_clients_when_clone_drops: Arc<AtomicBool>,
     rpc_session_states: Vec<Arc<AtomicBool>>,
     /// Shared across every clone of this connection. Counts only handles whose `is_strong` is
@@ -221,6 +226,7 @@ impl PeerConnection {
             substream_counter,
             handle_counter: Arc::new(()),
             drop_notifier: OneshotTrigger::<NodeId>::new(),
+            busy: AtomicRefCounter::new(),
             force_disconnect_rpc_clients_when_clone_drops: Arc::new(Default::default()),
             rpc_session_states: Vec::new(),
             // Freshly-created connections start as weak. The connection manager / connectivity
@@ -291,6 +297,7 @@ impl PeerConnection {
             substream_counter: self.substream_counter.clone(),
             handle_counter: self.handle_counter.clone(),
             drop_notifier: self.drop_notifier.clone(),
+            busy: self.busy.clone(),
             force_disconnect_rpc_clients_when_clone_drops: self.force_disconnect_rpc_clients_when_clone_drops.clone(),
             rpc_session_states: self.rpc_session_states.clone(),
             strong_counter: self.strong_counter.clone(),
@@ -315,6 +322,7 @@ impl PeerConnection {
             substream_counter: self.substream_counter.clone(),
             handle_counter: self.handle_counter.clone(),
             drop_notifier: self.drop_notifier.clone(),
+            busy: self.busy.clone(),
             force_disconnect_rpc_clients_when_clone_drops: self.force_disconnect_rpc_clients_when_clone_drops.clone(),
             rpc_session_states: self.rpc_session_states.clone(),
             strong_counter: self.strong_counter.clone(),
@@ -459,6 +467,8 @@ impl PeerConnection {
         // Responses are read with the canonical framing, which reserves up to RPC_MAX_FRAME_SIZE from a frame's length
         // prefix; a smaller per-client `max_response_size` is only checked once a response is read, because a final
         // (FIN) response is exempt from it and may be frame-sized (see `RpcClientBuilder::with_max_response_size`)
+        // Held over the negotiation of the substream and of the session
+        let _opening = self.busy.new_guard();
         let framed = self.open_framed_substream(&protocol, RPC_MAX_FRAME_SIZE).await?;
         let rpc_session_state = Arc::new(AtomicBool::new(true));
 
@@ -467,6 +477,7 @@ impl PeerConnection {
             .with_node_id(self.peer_node_id.clone())
             .with_terminate_signal(self.drop_notifier.to_signal())
             .with_session_state(rpc_session_state.clone())
+            .with_busy_counter(self.busy.clone())
             .connect(framed)
             .await?;
         self.rpc_session_states.push(rpc_session_state.clone());
@@ -555,6 +566,30 @@ impl PeerConnection {
         }
     }
 
+    /// The counter of the connection's own muxer (test mocks build a handle by hand)
+    pub(crate) fn set_busy_counter(&mut self, busy: AtomicRefCounter) {
+        self.busy = busy;
+    }
+
+    /// Disconnects only if nothing is using the connection: no handle holds it strongly, and no request or negotiation is in progress
+    /// in either direction. An idle substream (an idle RPC session, messaging) does not keep it: its owner opens a new connection when
+    /// it next needs one. Work that starts between this check and the close fails at once, as for any lost connection. Returns whether
+    /// a disconnect was asked for.
+    pub async fn disconnect_if_idle(&mut self, minimized: Minimized, requester: &str) -> Result<bool, PeerConnectionError> {
+        if self.is_strongly_held() || self.busy.get() > 0 {
+            debug!(
+                target: LOG_TARGET,
+                "Not disconnecting - requester: '{}', peer: `{}`, strongly held: {}, in progress: {}",
+                requester,
+                self.peer_node_id,
+                self.is_strongly_held(),
+                self.busy.get()
+            );
+            return Ok(false);
+        }
+        self.disconnect(minimized, requester).await.map(|_| true)
+    }
+
     pub(crate) async fn disconnect_silent(
         &mut self,
         minimized: Minimized,
@@ -612,6 +647,7 @@ impl Clone for PeerConnection {
             substream_counter: self.substream_counter.clone(),
             handle_counter: self.handle_counter.clone(),
             drop_notifier: self.drop_notifier.clone(),
+            busy: self.busy.clone(),
             force_disconnect_rpc_clients_when_clone_drops: self.force_disconnect_rpc_clients_when_clone_drops.clone(),
             rpc_session_states: self.rpc_session_states.clone(),
             strong_counter: self.strong_counter.clone(),
@@ -695,6 +731,9 @@ struct PeerConnectionActor {
     /// Counts this connection against the listener's inbound connection cap until the actor exits. None for outbound
     /// connections.
     _established_inbound_guard: Option<EstablishedInboundGuard>,
+    /// Fired when this node closes the connection. yamux wakes the readers of its streams when the peer closes or the connection
+    /// errors, but not when we close it ourselves, so without this an RPC request waits for its deadline on a connection that is gone.
+    closed_notifier: Option<OneshotTrigger<NodeId>>,
 }
 
 impl PeerConnectionActor {
@@ -721,6 +760,7 @@ impl PeerConnectionActor {
             inbound_protocol_negotiations: FuturesUnordered::new(),
             their_supported_protocols,
             _established_inbound_guard: established_inbound_guard,
+            closed_notifier: None,
         }
     }
 
@@ -732,6 +772,7 @@ impl PeerConnectionActor {
                         Some(request) => self.handle_request(request).await,
                         None => {
                             debug!(target: LOG_TARGET, "[{self}] All peer connection handles dropped closing the connection");
+                            self.notify_closed_by_us();
                             break;
                         }
                     }
@@ -788,14 +829,23 @@ impl PeerConnectionActor {
                     self.peer_node_id.short_str(),
                     requester,
                 );
+                self.notify_closed_by_us();
                 let _result = reply_tx.send(self.disconnect(silent, minimized, &requester).await);
             },
         }
     }
 
+    fn notify_closed_by_us(&mut self) {
+        if let Some(notifier) = self.closed_notifier.as_mut() {
+            notifier.broadcast(self.peer_node_id.clone());
+        }
+    }
+
     async fn handle_incoming_substream(&mut self, mut stream: Substream) {
         let our_supported_protocols = self.our_supported_protocols.clone();
+        let negotiating = stream.busy_counter().new_guard();
         self.inbound_protocol_negotiations.push(Box::pin(async move {
+            let _negotiating = negotiating;
             let mut protocol_negotiation = ProtocolNegotiation::new(&mut stream);
 
             let selected_protocol = time::timeout(
@@ -1144,5 +1194,91 @@ mod tests {
         assert!(s.is_strong());
         assert!(!w.is_strong());
         assert_eq!(conn.strong_count(), 1);
+    }
+}
+
+#[cfg(all(test, feature = "rpc"))]
+mod rpc_tests {
+    use futures::StreamExt;
+    use tokio::time;
+
+    use super::*;
+    use crate::{
+        framing,
+        protocol::rpc::{ClientStreaming, Handshake, NamedProtocolService, RPC_MAX_FRAME_SIZE, RpcClient, RpcClientBuilder, RpcError},
+    };
+
+    /// Two real connections over memory sockets. The far end answers the session handshake of one RPC substream, reads the request
+    /// and never answers it.
+    async fn connection_with_a_silent_server() -> (PeerConnection, PeerConnection, tokio::task::JoinHandle<()>) {
+        let (addr, muxer_out, muxer_in) = crate::test_utils::transport::build_multiplexed_connections().await;
+        let protocol = ProtocolId::from_static(Silent::PROTOCOL_NAME);
+        let end = |muxer, direction, events, ours: Vec<ProtocolId>, theirs| {
+            create(muxer, addr.clone(), NodeId::default(), PeerFeatures::COMMUNICATION_NODE, direction, events, Arc::new(ours), theirs, None)
+        };
+        let (tx, _events_out) = mpsc::channel(8);
+        let client = end(muxer_out, ConnectionDirection::Outbound, tx, vec![], vec![protocol.clone()]);
+        let (tx, mut events) = mpsc::channel(8);
+        let server = end(muxer_in, ConnectionDirection::Inbound, tx, vec![protocol], vec![]);
+        let serving = tokio::spawn(async move {
+            let _events_out = _events_out;
+            while let Some(event) = events.recv().await {
+                if let ConnectionManagerEvent::NewInboundSubstream(_, _, stream) = event {
+                    let mut framed = framing::canonical(stream, RPC_MAX_FRAME_SIZE);
+                    Handshake::new(&mut framed).perform_server_handshake().await.unwrap();
+                    let _request = framed.next().await;
+                    std::future::pending::<()>().await;
+                }
+            }
+        });
+        (client, server, serving)
+    }
+
+    struct Silent(RpcClient);
+
+    impl NamedProtocolService for Silent {
+        const PROTOCOL_NAME: &'static [u8] = b"t/silent/1";
+    }
+
+    impl From<RpcClient> for Silent {
+        fn from(client: RpcClient) -> Self {
+            Silent(client)
+        }
+    }
+
+    async fn silent_request(conn: &mut PeerConnection) -> (Silent, ClientStreaming<String>) {
+        let builder = RpcClientBuilder::<Silent>::new().with_deadline(Duration::from_secs(120));
+        let mut client = conn.connect_rpc_using_builder(builder).await.unwrap();
+        let stream = client.0.server_streaming(String::new(), 1u32, 1).await.unwrap();
+        (client, stream)
+    }
+
+    #[tokio::test]
+    async fn closing_a_connection_ourselves_fails_a_streaming_request_at_once() {
+        let (mut client_end, _server_end, serving) = connection_with_a_silent_server().await;
+        let (_client, mut stream) = silent_request(&mut client_end).await;
+        client_end.disconnect(Minimized::No, "test").await.unwrap();
+        let item = time::timeout(Duration::from_secs(5), stream.next())
+            .await
+            .expect("the request outlived its connection");
+        // an error, not a stream that looks finished
+        assert!(matches!(item, Some(Err(RpcError::ServerClosedRequest))), "{item:?}");
+        serving.abort();
+    }
+
+    #[tokio::test]
+    async fn disconnect_if_idle_leaves_a_connection_with_a_request_in_flight_or_a_strong_handle() {
+        let (mut client_end, _server_end, serving) = connection_with_a_silent_server().await;
+        let strong = client_end.clone_strong();
+        assert!(!client_end.disconnect_if_idle(Minimized::No, "test").await.unwrap());
+        drop(strong);
+        // the request is made through another handle: the count is the connection's, not the handle's
+        let mut other = client_end.clone();
+        let (client, stream) = silent_request(&mut other).await;
+        assert!(!client_end.disconnect_if_idle(Minimized::No, "test").await.unwrap());
+        assert!(client_end.is_connected());
+        client_end.disconnect(Minimized::No, "test").await.unwrap();
+        drop((client, stream));
+        serving.abort();
     }
 }

@@ -265,8 +265,18 @@ where
     /// Create a PeerConnection that can open a substream to this mock server, notifying the server of the given
     /// protocol_id.
     pub async fn create_connection(&self, peer: Peer, protocol_id: ProtocolId) -> PeerConnection {
+        self.create_connection_pair(peer, protocol_id).await.0
+    }
+
+    /// [`create_connection`](Self::create_connection), with the server's own handle on the same connection
+    pub async fn create_connection_pair(
+        &self,
+        peer: Peer,
+        protocol_id: ProtocolId,
+    ) -> (PeerConnection, PeerConnection) {
         let peer_node_id = peer.node_id.clone();
-        let (_, our_conn_mock, peer_conn, _) = create_peer_connection_mock_pair(peer, self.our_node.to_peer()).await;
+        let (our_conn, our_conn_mock, peer_conn, _) =
+            create_peer_connection_mock_pair(peer, self.our_node.to_peer()).await;
 
         let protocol_tx = self.protocol_tx.clone();
         task::spawn(async move {
@@ -279,7 +289,7 @@ where
             }
         });
 
-        peer_conn
+        (peer_conn, our_conn)
     }
 
     pub fn serve(&mut self) -> task::JoinHandle<Result<(), RpcServerError>> {
