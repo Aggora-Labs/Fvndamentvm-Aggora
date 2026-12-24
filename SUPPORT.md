@@ -3,7 +3,7 @@
 | You have... | Go to |
 |---|---|
 | A question about building or running AGC | [`docs/getting-started.md`](docs/getting-started.md), then a GitHub issue with the *Question* form |
-| A bug | A GitHub issue with the *Bug report* form |
+| A bug | A GitHub issue with the *Bug report* form, with a [problem report](docs/operations/report-a-problem.md) |
 | An idea for the protocol | [`proposals/`](proposals/README.md) |
 | A possible vulnerability | [`SECURITY.md`](SECURITY.md), privately |
 

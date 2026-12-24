@@ -131,6 +131,14 @@ fn main_inner() -> Result<(), ExitError> {
         return Ok(());
     }
 
+    // Story 28.7: read-only, like the flag above.
+    if cli.print_genesis_id {
+        let network = cli.common.network.unwrap_or_default();
+        let id = tari_core::blocks::genesis_block::agc_genesis_id(network);
+        println!("{}", id.iter().map(|b| format!("{b:02x}")).collect::<String>());
+        return Ok(());
+    }
+
     let base_path = cli.common.get_base_path();
     initialize_logging(
         &cli.common.log_config_path("base_node"),
