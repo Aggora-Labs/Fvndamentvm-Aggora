@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The drop counters liveness L6 reads (drop_counts.py): a fake `curl` answers, no node is started."""
 import importlib.util
+import re
 import subprocess
 import types
 import unittest
@@ -84,7 +85,7 @@ class Mark(unittest.TestCase):
     def test_a_restarted_node_counts_the_new_process_and_what_the_old_one_warned(self):
         log = "2026 [agc::drops] WARN relay.queue_full: 4 since the last warning (cumulative 9); last: x"
         moved, restarted = DC.since_mark(reading({"relay.queue_full": 1, "sync.ceiling": 2}, since=2000), reading({"relay.queue_full": 3, "sync.ceiling": 6}), log)
-        self.assertEqual((moved, restarted), ({"relay.queue_full": 6, "sync.ceiling": 2}, True))
+        self.assertEqual((moved, restarted), ({"relay.queue_full": 7, "sync.ceiling": 2}, True))
 
     def test_the_leg_marks_at_its_start_and_reads_the_difference(self):
         answers = iter([reading({"a.b": 5}), reading({"a.b": 6})])
@@ -117,6 +118,64 @@ class Mark(unittest.TestCase):
             L.RUN_LIVENESS.pop("pow-legs", None)
 
 
+def stamp(second):
+    return f"2030-01-02 03:04:{second:02d}.000000"
+
+
+def box(second, peer):
+    return (f"2030-01-02 03:04:{second:02d}.500000000 [agc::drops] [,] WARN  sync.no_work_box: 1 since the last warning (cumulative 1); last: peer {peer}: "
+            "its sync ended with no verified work (claim unmet: true); its claims read NotHeavier for 240s (not a ban) // x.rs:1")
+
+
+STOPPED = [{"leg": "C", "node": 1, "node_id": "ab" * 13, "stop_at": stamp(10), "start_at": stamp(20)}]
+
+
+class Excused(unittest.TestCase):
+    def both(self, log, counted=None):
+        n = log.count("sync.no_work_box") if counted is None else counted
+        return (LV.l4_no_box_or_ban([0], lambda i: log, stops=STOPPED),
+                LV.l6_drops([0], lambda i: {"sync.no_work_box": n}, excused=LV.excused_boxes([0], lambda i: log, STOPPED)))
+
+    def test_a_box_of_the_node_the_leg_stopped_is_excused_and_listed(self):
+        l4, l6 = self.both(box(21, "ab" * 13))
+        self.assertEqual((l4["status"], l6["status"]), (LV.PASS, LV.PASS))
+        self.assertIn("stopped node 1", l4["excused"]["0"][0]["reason"])
+        self.assertEqual(l6["excused_lines"], {"0": 1})
+
+    def test_another_peer_too_early_and_too_late_still_fail(self):
+        for log in (box(15, "cd" * 13), box(9, "ab" * 13), box(22, "ab" * 13)):
+            self.assertEqual([r["status"] for r in self.both(log)], [LV.FAILED, LV.FAILED], log)
+
+    def test_more_counted_than_logged_is_not_excused(self):
+        l4, l6 = self.both(box(15, "ab" * 13), counted=3)
+        self.assertEqual((l4["status"], l6["status"]), (LV.PASS, LV.FAILED))
+        self.assertIn("sync.no_work_box = 2", l6["detail"])
+
+    def test_a_stop_with_no_new_process_excuses_nothing(self):
+        self.assertIsNone(LV.excuse_of(box(15, "ab" * 13), [{**STOPPED[0], "start_at": None}]))
+
+    def test_the_end_of_a_leg_carries_the_stops_and_excuses_with_them(self):
+        readers = {"log": lambda i: box(15, "ab" * 13), "drops": lambda i: {"sync.no_work_box": 1}, "stops": lambda: STOPPED,
+                   "tips": lambda ns: {i: {"hash": "aa", "height": 1} for i in ns}, "foundation": lambda i: {"digest": "d", "tip_height": 1},
+                   "counters": lambda ns: {i: {0: (1, 1)} for i in ns}}
+        b = LV.end_of_leg("restart", {}, readers, want=None, nodes=[0])
+        self.assertEqual((b["checks"]["L4"]["status"], b["checks"]["L6"]["status"], b["stops"]), (LV.PASS, LV.PASS, STOPPED))
+
+    def test_stops_are_recorded_only_inside_the_recording_and_closed_by_the_start(self):
+        net = types.SimpleNamespace(nodes=[{"dir": "/nonexistent"}])
+        saved = list(L.A.STOPS)
+        L.A.STOPS.clear()
+        try:
+            L.A.note_stop(net, 0, stamp(1))
+            self.assertEqual(L.A.STOPS, [])
+            with L.A.recording_stops("C"):
+                L.A.note_stop(net, 0, stamp(2))
+            L.A.note_start(0, stamp(3))
+            self.assertEqual(L.A.STOPS, [{"leg": "C", "node": 0, "node_id": None, "stop_at": stamp(2), "start_at": stamp(3)}])
+        finally:
+            L.A.STOPS[:] = saved
+
+
 class Judge(unittest.TestCase):
     def test_an_attack_leg_may_skip_one_push_per_block_per_peer_and_no_more(self):
         bounds = LV.attack_bounds_for("pow-legs", 10, 4)
@@ -135,10 +194,11 @@ class Judge(unittest.TestCase):
         r = LV.l6_drops([0], lambda i: {"sync.gate_busy": 3})
         self.assertEqual((r["status"], r["measured"]["0"]), (LV.PASS, {"sync.gate_busy": 3}))
 
-    def test_the_names_are_the_nodes(self):
-        src = NAMES_RS.read_text()
-        for name in LV.NOT_DROPS | set(LV.PER_BLOCK_PER_PEER):
-            self.assertIn(f'"{name}"', src)
+    def test_the_not_judged_list_is_the_nodes_own_kind_table(self):
+        table = dict(re.findall(r'=> \("([a-z_]+\.[a-z_]+)", (\w+)\)', NAMES_RS.read_text()))
+        self.assertEqual(LV.NOT_DROPS, {name for name, kind in table.items() if kind != "Drop"})
+        for name in LV.PER_BLOCK_PER_PEER:
+            self.assertEqual(table[name], "Drop")
 
 
 if __name__ == "__main__":

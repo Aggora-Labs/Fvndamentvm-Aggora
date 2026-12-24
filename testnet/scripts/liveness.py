@@ -25,6 +25,7 @@ one. Nothing here clears I-9. [CANDIDATE]
 """
 from __future__ import annotations
 
+import datetime
 import json
 import re
 import subprocess
@@ -274,28 +275,69 @@ def l4_positive_control() -> None:
             raise Fail(f"L4's {name} pattern no longer matches its sample line once: the node's log line moved, and a check that reads logs must not pass vacuously")
 
 
-def l4_no_box_or_ban(nodes: list[int], read_log, drop_counters=None) -> dict:
+# A box of a node the leg itself stopped: the warning's time, and the peer it names. Excused only between the stop and the new process's start plus the grace.
+BOX_LINE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+) .*?\bsync\.no_work_box: .*?last: peer ([0-9a-f]+):")
+STOP_GRACE = datetime.timedelta(seconds=2)
+
+
+def log_time(stamp: str) -> datetime.datetime:
+    head, frac = stamp.split(".")
+    return datetime.datetime.strptime(f"{head}.{frac[:6]}", "%Y-%m-%d %H:%M:%S.%f")
+
+
+def excuse_of(line: str, stops: list[dict]) -> dict | None:
+    """The record of why this log line is excused, or None. A stop with no new process start excuses nothing."""
+    m = BOX_LINE.search(line)
+    if not m:
+        return None
+    at, peer = log_time(m[1]), m[2]
+    for s in stops:
+        if s["node_id"] == peer and s["start_at"] and log_time(s["stop_at"]) <= at <= log_time(s["start_at"]) + STOP_GRACE:
+            return {"line": line[:300], "peer_node": s["node"], "stop_at": s["stop_at"], "start_at": s["start_at"],
+                    "reason": f"leg {s['leg']} stopped node {s['node']}: the peer named went away"}
+    return None
+
+
+def excused_boxes(nodes: list[int], read_log, stops: list[dict]) -> dict[int, list[dict]]:
+    found = {}
+    for i in nodes:
+        hits = [e for line in (read_log(i) or "").splitlines() if (e := excuse_of(line, stops))]
+        if hits:
+            found[i] = hits
+    return found
+
+
+def l4_no_box_or_ban(nodes: list[int], read_log, drop_counters=None, stops: list[dict] | None = None) -> dict:
     """L4: over the leg, boxes, bans and seed refusals against honest peers are 0, T = 0 (no timing). `read_log(node)` returns the text the node logged
     SINCE THE LEG BEGAN, or None when the log file is missing (a missing log is a Fail: the check would pass vacuously). Boxes are in the log only today
     (no counter); `drop_counters`, when the node has them, is not used here. An honest pruning peer's `pruned below F` answer is recorded, not failed."""
     l4_positive_control()
     found: dict[str, dict[int, list[str]]] = {"box": {}, "ban": {}}
+    excused: dict[str, list[dict]] = {}
     refusals = 0
     for i in nodes:
         text = read_log(i)
         if text is None:
             raise Fail(f"L4: node {i}'s log is missing: the check would pass vacuously")
         for name, pat in L4_PATTERNS.items():
-            hits = [h[:200] for h in pat.findall(text)]
+            hits = []
+            for h in pat.findall(text):
+                why = excuse_of(h, stops or []) if name == "box" else None
+                if why:
+                    excused.setdefault(str(i), []).append(why)
+                else:
+                    hits.append(h[:200])
             if hits:
                 found[name][i] = hits[:3]
         refusals += len(L4_SEED_REFUSAL.findall(text))
     measured = {"boxes": sum(len(v) for v in found["box"].values()), "bans": sum(len(v) for v in found["ban"].values()), "pruned_refusals_logged": refusals}
+    if excused:
+        measured["excused_boxes"] = sum(len(v) for v in excused.values())
     if found["box"] or found["ban"]:
         first = next((n, i, h[0]) for n in ("box", "ban") for i, h in found[n].items())
-        return row("L4", FAILED, 0, "0: an honest peer is never boxed or banned (the story's table)", measured, nodes,
+        return row("L4", FAILED, 0, "0: an honest peer is never boxed or banned (the story's table)", measured, nodes, excused=excused,
                    detail=f"node {first[1]} logged a {first[0]}: {first[2]}", examples={n: {str(i): h for i, h in d.items()} for n, d in found.items() if d})
-    return row("L4", PASS, 0, "0: an honest peer is never boxed or banned (the story's table)", measured, nodes, source_of_count="log lines, with a positive control")
+    return row("L4", PASS, 0, "0: an honest peer is never boxed or banned (the story's table)", measured, nodes, source_of_count="log lines, with a positive control", excused=excused)
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -353,23 +395,28 @@ def attack_bounds_for(leg: str, blocks_mined: int, nodes: int) -> dict[str, int]
     return {name: blocks_mined * (nodes - 1) for name in PER_BLOCK_PER_PEER} if leg in ATTACK_LEGS else {}
 
 
-def l6_drops(nodes: list[int], read_drops, attack_bounds: dict | None = None) -> dict:
+def l6_drops(nodes: list[int], read_drops, attack_bounds: dict | None = None, excused: dict[int, list[dict]] | None = None) -> dict:
     """L6: the drop counters of Story 16.30 are zero in an honest leg, or each one is explained: `attack_bounds` is {counter: stated bound} for an attack leg.
     `read_drops(node)` returns {counter: int} or None when the node has no drop counters: then the check reports `not available`, and is never a pass."""
     reads = {i: read_drops(i) for i in nodes}
     if any(r is None for r in reads.values()):
         return row("L6", NOT_AVAILABLE, None, "Story 16.30's drop counters", None, nodes, detail="not available: no drop counters")
     attack_bounds = attack_bounds or {}
+    excused = excused or {}
+    lines = {str(i): len(v) for i, v in sorted(excused.items())}
     over = []
     for i, r in sorted(reads.items()):
         for name, v in sorted(r.items()):
+            if name == "sync.no_work_box":
+                v -= len(excused.get(i, []))         # only what a readable line shows: warnings are rate-limited, and the rest is not excused
             if name not in NOT_DROPS and v > attack_bounds.get(name, 0):
                 over.append((i, name, v, attack_bounds.get(name, 0)))
     measured = {str(i): r for i, r in sorted(reads.items())}
     if over:
         i, name, v, b = over[0]
-        return row("L6", FAILED, 0, "0 in honest legs; a stated bound in attack legs", measured, nodes, detail=f"node {i}: {name} = {v}, bound {b} ({len(over)} counter(s) over)")
-    return row("L6", PASS, 0, "0 in honest legs; a stated bound in attack legs", measured, nodes)
+        return row("L6", FAILED, 0, "0 in honest legs; a stated bound in attack legs", measured, nodes, detail=f"node {i}: {name} = {v}, bound {b} ({len(over)} counter(s) over)",
+                   excused_lines=lines)
+    return row("L6", PASS, 0, "0 in honest legs; a stated bound in attack legs", measured, nodes, excused_lines=lines)
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -430,6 +477,7 @@ def end_of_leg(leg: str, consts: dict[str, int], readers: dict, *, want: str | N
     failed but one was `not available` (it is never counted as a pass), else `pass`. `l3` = {"victim", "synced_s", "reached"} when the leg wiped a node;
     `l2` = {"payments", "refusals"} when it has a quiet window now, or `l2_row` (the row of a checkpoint L2 it already ran in that window). A check whose input the leg did not supply is a Fail of the harness, not a silent skip."""
     plan = plan_for(leg, skips)
+    stops = readers["stops"]() if "stops" in readers else []
     out: dict[str, dict] = {}
     for c in CHECKS:
         if c in plan:
@@ -451,15 +499,15 @@ def end_of_leg(leg: str, consts: dict[str, int], readers: dict, *, want: str | N
             raise Fail(f"{leg}: L3 is not skipped by name and no wiped node was given")
         out["L3"] = l3_wiped_sync(l3["synced_s"], l3["victim"], l3["reached"], l3.get("bounds_path"), l3.get("bound_name", "wiped_sync_s"))
     if "L4" not in out:
-        out["L4"] = l4_no_box_or_ban(nodes, readers["log"])
+        out["L4"] = l4_no_box_or_ban(nodes, readers["log"], stops=stops)
     if "L5" not in out:
         out["L5"] = l5_agreement(nodes, readers["tips"], readers["foundation"], readers["counters"])
     if "L6" not in out:
-        out["L6"] = l6_drops(nodes, readers["drops"], attack_bounds)
+        out["L6"] = l6_drops(nodes, readers["drops"], attack_bounds, excused_boxes(nodes, readers["log"], stops) if stops else None)
     failed = [c for c, r in out.items() if r["status"] == FAILED]
     unavailable = [c for c, r in out.items() if r["status"] == NOT_AVAILABLE]
     verdict = "fail" if failed else ("incomplete" if unavailable else "pass")
-    return {"leg": leg, "checkpoint": checkpoint, "scope": SCOPE, "checks": out,
+    return {"leg": leg, "checkpoint": checkpoint, "scope": SCOPE, "checks": out, "stops": stops,
             "skipped": {c: r["reason"] for c, r in out.items() if r["status"] == SKIPPED}, "not_available": unavailable, "failed": failed, "verdict": verdict}
 
 

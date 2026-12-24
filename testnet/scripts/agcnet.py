@@ -20,6 +20,8 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures as cf
+import contextlib
+import datetime
 import hashlib
 import http.client
 import itertools
@@ -413,11 +415,52 @@ def node_pid(net: Net, i: int) -> int:
     return int(out)
 
 
+# The stops a leg makes itself, recorded only inside `recording_stops`: liveness L4 and L6 excuse the box a peer earns for going away during one.
+STOPS: list[dict] = []
+RECORDING: list[str] = []
+
+
+@contextlib.contextmanager
+def recording_stops(label: str):
+    RECORDING.append(label)
+    try:
+        yield
+    finally:
+        RECORDING.pop()
+
+
+def wall_stamp() -> str:
+    """Now, in the node log's own form (local time)."""
+    return datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")
+
+
+def node_id_of(net: Net, i: int) -> str | None:
+    """Node `i`'s comms node id, the name the logs call it, from its identity file; None when it cannot be read (then nothing is excused for it)."""
+    try:
+        text = (Path(net.nodes[i]["dir"]) / "localnet" / "config" / "base_node_id.json").read_text()
+        return json.loads("\n".join(x for x in text.splitlines() if not x.startswith("//")))["node_id"]
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def note_stop(net: Net, i: int, at: str) -> None:
+    if RECORDING:
+        STOPS.append({"leg": RECORDING[-1], "node": i, "node_id": node_id_of(net, i), "stop_at": at, "start_at": None})
+
+
+def note_start(i: int, at: str) -> None:
+    for s in reversed(STOPS):
+        if s["node"] == i and s["start_at"] is None:
+            s["start_at"] = at
+            return
+
+
 def kill_node(net: Net, i: int) -> int:
     pid = node_pid(net, i)
     comm = Path(f"/proc/{pid}/comm").read_text().strip() if Path(f"/proc/{pid}/comm").exists() else ""
     if not comm.startswith("agc_node"):
         raise Fail(f"node {i}: pane pid {pid} is {comm!r}, not agc_node; refusing to kill it")
+    note_stop(net, i, wall_stamp())
     try:
         os.kill(pid, signal.SIGKILL)
     except ProcessLookupError:
@@ -443,6 +486,7 @@ def _gone(pid: int) -> bool:
 def start_node(net: Net, i: int, env: dict[str, str] | None = None) -> None:
     """(Re)start node i's window. `env` is exported to the node for this start only (Story 2.10: AGC_FAILPOINT)."""
     w = net.nodes[i]["window"]
+    note_start(i, wall_stamp())
     tmux(net, "kill-window", "-t", wtarget(net, w), check=False)
     prefix = "env " + " ".join(shlex.quote(f"{k}={v}") for k, v in env.items()) + " " if env else ""
     tmux(net, "new-window", "-d", "-t", f"={net.session}:", "-n", w, "exec " + prefix + "bash " + shlex.quote(f"{net.nodes[i]['dir']}/start.sh"))

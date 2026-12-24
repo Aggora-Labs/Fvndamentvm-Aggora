@@ -104,6 +104,7 @@ import subprocess
 import sys
 import threading
 import time
+import contextlib
 import functools
 import hashlib
 import urllib.error
@@ -442,6 +443,7 @@ def mark_logs(net: A.Net) -> None:
     MINED_MARK.clear()
     MINED_MARK.update(mined_hashes())
     DROP_MARKS.clear()
+    A.STOPS.clear()
     for i in range(net.n):
         DROP_MARKS[i] = drop_reading(net, i)
         p = node_log(net, i)
@@ -487,7 +489,8 @@ def live_readers(net: A.Net) -> dict:
     return {"tips": lambda nodes: agc_tips(net, list(nodes)), "foundation": lambda i: foundation(net, i),
             "counters": lambda nodes: all_city_counters(net, list(nodes)),
             "status": lambda i, pid: pay("status", "--payment", pid, "--node", grpc_of(net, i)), "miner_active": miner_running,
-            "log": lambda i: log_since_mark(net, i), "drops": lambda i: read_drop_counters(net, i)}
+            "log": lambda i: log_since_mark(net, i), "drops": lambda i: read_drop_counters(net, i),
+            "stops": lambda: list(A.STOPS)}
 
 
 def last_mined() -> str | None:
@@ -535,7 +538,9 @@ def ends_on_liveness(leg: str, checkpoint: str = "end"):
         def run(a, net, res, *rest):
             mark_logs(net)
             LEG_INPUT.pop(leg, None)
-            fn(a, net, res, *rest)
+            # the restart leg's own stops are recorded (L4/L6 excuse the boxes of them); pow-legs records those of C and E-reorg itself
+            with A.recording_stops(leg) if leg == "restart" else contextlib.nullcontext():
+                fn(a, net, res, *rest)
             end_leg(a, net, leg, checkpoint)
         run.liveness_leg = leg
         return run
@@ -823,6 +828,7 @@ KEPT_PROBLEM = re.compile(r"kept block store does not match[^\n]*")
 
 @ends_on_liveness("restart", "after restart")
 def cmd_restart(a: argparse.Namespace, net: A.Net, res: dict) -> None:
+    """This leg's node stops are recorded, and liveness L4/L6 excuse a `sync.no_work_box` naming that node from the stop to 2 s after its new process starts."""
     victim = a.node if a.node is not None else net.n - 1
     if not 0 <= victim < net.n:
         raise Fail(f"--node {victim} is not a node of this {net.n}-node network")

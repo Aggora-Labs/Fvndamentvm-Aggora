@@ -98,13 +98,23 @@ WARNING = re.compile(r"agc::drops[^\n]*?\s([a-z_]+\.[a-z_]+): \d+ since the last
 
 def since_mark(now: dict, mark: dict | None, log: str | None) -> tuple[dict[str, int], bool]:
     """(counter -> how much it moved since the leg's mark, did the node restart). No mark (not answering then): everything since the node's start. A restarted
-    node: its new process's counts, and for what the old process dropped during the leg, the highest `cumulative` its log warned (a lower bound)."""
+    node: its new process's counts, and for what the old process dropped during the leg, what its log warned (a lower bound), added."""
     counts = now["counts"]
     base = (mark or {}).get("counts", {})
     restarted = bool(mark) and (now["since"] != mark["since"] or any(counts.get(k, 0) < v for k, v in base.items()))
     if not restarted:
         return {k: v - base.get(k, 0) for k, v in counts.items()}, False
-    out = dict(counts)
+    warned: dict[str, list[int]] = {}       # per counter, the highest `cumulative` of each process in the log: it starts again when a process does
     for name, total in WARNING.findall(log or ""):
-        out[name] = max(out.get(name, 0), int(total) - base.get(name, 0))
+        seen = warned.setdefault(name, [])
+        if seen and int(total) > seen[-1]:
+            seen[-1] = int(total)
+        else:
+            seen.append(int(total))
+    out = dict(counts)
+    for name, seen in warned.items():
+        now_count = counts.get(name, 0)
+        old = seen[:-1] if now_count and seen[-1] <= now_count else seen       # the last is the new process's, already in `counts`
+        if old:
+            out[name] = now_count + sum(old) - min(base.get(name, 0), old[0])
     return out, True
