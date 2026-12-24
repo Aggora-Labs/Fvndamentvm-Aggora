@@ -228,7 +228,7 @@ struct ConnectivityManagerActor {
 /// Story 27.3: where one seed is in its redial schedule, counted in pool refreshes.
 #[derive(Debug, Default, Clone, Copy)]
 struct SeedRedial {
-    /// Dials since this node last saw its own connection to the seed up
+    /// Dials since this node's own connection to the seed last lasted
     dials: u32,
     /// Refreshes still to pass before the next dial
     ticks_to_wait: u32,
@@ -923,7 +923,8 @@ impl ConnectivityManagerActor {
     /// do not touch the schedule. After a dial a seed waits 1, 2, 4, ... pool refreshes (at most
     /// [`SEED_REDIAL_MAX_GAP`]) plus a random part of up to half as much again, so that nodes started together drift
     /// apart. Until a seed is reached at most one is dialled per refresh, the least tried first, in random order among
-    /// equals. The schedule of a seed starts again only when this node sees its own connection to it up at a refresh.
+    /// equals. The schedule of a seed starts again only when a refresh finds that this node's own connection to it has lasted
+    /// `seed_redial_reset_age`.
     /// The reach is forgotten when the node has no outbound connection left.
     async fn redial_seeds(&mut self, num_outbound_nodes: usize, task_id: u64) {
         if !self.config.proactive_dialing_enabled {
@@ -931,13 +932,15 @@ impl ConnectivityManagerActor {
         }
         let seeds = self.refresh_seeds_list().await;
         for seed in &seeds {
-            if self
+            if let Some(conn) = self
                 .pool
                 .get_connection(&seed.node_id)
-                .is_some_and(|c| c.is_connected() && c.direction() == ConnectionDirection::Outbound)
+                .filter(|c| c.is_connected() && c.direction() == ConnectionDirection::Outbound)
             {
                 self.seed_reached = true;
-                self.seed_redials.remove(&seed.node_id);
+                if conn.age() >= self.config.seed_redial_reset_age {
+                    self.seed_redials.remove(&seed.node_id);
+                }
             }
         }
         if num_outbound_nodes == 0 {
@@ -2930,6 +2933,8 @@ mod story_27_3_tests {
         let seed = add_peer(&peer_manager, "/ip4/46.0.1.1/tcp/18189".to_string(), true).await;
         let seeds = vec![seed.clone()];
         let (mut actor, mut cm_rx, _shutdown) = setup(peer_manager);
+        // The connection to the seed below counts as one that lasted
+        actor.config.seed_redial_reset_age = Duration::ZERO;
 
         let mut others = Vec::new();
         for _ in 0..actor.config.proactive_dialing_floor {
@@ -2953,6 +2958,28 @@ mod story_27_3_tests {
             seeds,
             "recovery starts at once"
         );
+    }
+
+    /// Promise: a seed that accepts a connection and soon drops it is not dialled again at once: its schedule goes on
+    #[tokio::test]
+    async fn story_27_3_a_seed_that_drops_us_soon_keeps_its_backoff() {
+        let peer_manager = peer_manager();
+        let seed = add_peer(&peer_manager, "/ip4/46.0.1.1/tcp/18189".to_string(), true).await;
+        let seeds = vec![seed.clone()];
+        let (mut actor, mut cm_rx, _shutdown) = setup(peer_manager);
+        actor.seed_redials.insert(seed.clone(), SeedRedial {
+            dials: 6,
+            ticks_to_wait: 3,
+        });
+
+        let (seed_conn, _seed_requests) = connect(&mut actor, seed, ConnectionDirection::Outbound).await;
+        assert!(refresh(&mut actor, &mut cm_rx, &seeds).await.is_empty());
+        disconnect(&mut actor, &seed_conn).await;
+
+        for _ in 0..3 {
+            assert!(refresh(&mut actor, &mut cm_rx, &seeds).await.is_empty());
+        }
+        assert_eq!(refresh(&mut actor, &mut cm_rx, &seeds).await, seeds);
     }
 
     /// Promise: an old seed connection this node dialled is not closed while it is the only outbound one, though
