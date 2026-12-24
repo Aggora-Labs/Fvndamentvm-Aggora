@@ -20,7 +20,7 @@
 // WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
 // USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use futures::Future;
 use log::*;
@@ -78,6 +78,33 @@ pub enum DhtInitializationError {
     BuilderNoOutboundMessageSender,
 }
 
+/// What to tell an operator who has this node carry other peers' messages on: the limits that would make that safe
+/// (upstream Tari's forwarding budget, #8322, among them) are not here yet.
+fn relaying_warning(config: &DhtConfig) -> Option<&'static str> {
+    (config.enable_forwarding || config.propagate_joins).then_some(
+        "DHT forwarding (`enable_forwarding`) or Join propagation (`propagate_joins`) is on. Neither is safe to run \
+         yet: what one peer can make this node pass on is not fully limited, and neighbours may ban a node that forwards. \
+         Both are off by default.",
+    )
+}
+
+/// The bounds of the flood-ban settings (upstream Tari #8322): a count of 0 bans every peer that speaks, a huge one is
+/// memory a peer can fill, and a timespan of 0 never catches anything.
+fn bound_flood_ban_settings(config: &mut DhtConfig) {
+    let count = config.flood_ban_max_msg_count.clamp(1, 1_000_000);
+    let timespan = config
+        .flood_ban_timespan
+        .clamp(Duration::from_secs(1), Duration::from_secs(86_400));
+    if count != config.flood_ban_max_msg_count || timespan != config.flood_ban_timespan {
+        warn!(
+            target: LOG_TARGET,
+            "flood_ban_max_msg_count or flood_ban_timespan is out of bounds; using {count} and {timespan:?}"
+        );
+    }
+    config.flood_ban_max_msg_count = count;
+    config.flood_ban_timespan = timespan;
+}
+
 /// Responsible for starting the DHT actor, building the DHT middleware stack and as a factory
 /// for producing DHT requesters.
 #[derive(Clone)]
@@ -114,6 +141,12 @@ impl Dht {
         let (dht_sender, dht_receiver) = mpsc::unbounded_channel();
         let (discovery_sender, discovery_receiver) = mpsc::channel(DHT_DISCOVERY_CHANNEL_SIZE);
         let (event_publisher, _) = broadcast::channel(DHT_EVENT_BROADCAST_CHANNEL_SIZE);
+
+        let mut config = config;
+        bound_flood_ban_settings(&mut config);
+        if let Some(warning) = relaying_warning(&config) {
+            warn!(target: LOG_TARGET, "{warning}");
+        }
 
         // One sample more than the flood-ban count is all the flood-ban check needs to see a flooding peer
         let metrics_collector = MetricsCollector::spawn(
@@ -277,11 +310,14 @@ impl Dht {
             .layer(filter::FilterLayer::new(self.unsupported_saf_messages_filter()))
             .layer(filter::FilterLayer::new(discard_expired_messages))
             .layer(inbound::DecryptionLayer::new(self.node_identity.clone()))
-            .layer(DedupLayer::new(
-                self.dht_requester(),
-                self.config.dedup_allowed_message_occurrences,
-            ))
-            .layer(RelayedMetricsLayer::new(self.metrics_collector.clone()))
+            .layer(
+                DedupLayer::new(self.dht_requester(), self.config.dedup_allowed_message_occurrences)
+                    .with_flood_metrics(self.metrics_collector.clone()),
+            )
+            .layer(
+                RelayedMetricsLayer::new(self.metrics_collector.clone())
+                    .with_relaying(self.config.enable_forwarding, self.config.propagate_joins),
+            )
             .layer(filter::FilterLayer::new(filter_messages_to_rebroadcast))
             .layer(MessageLoggingLayer::new(format!(
                 "Inbound [{}]",
@@ -435,7 +471,7 @@ mod test {
     use tokio::{task, time};
     use tower::service_fn;
 
-    use super::*;
+    use super::{bound_flood_ban_settings, relaying_warning, *};
     use crate::{
         crypt,
         envelope::{DhtEnvelope, DhtMessageFlags, DhtMessageHeader, NodeDestination},
@@ -743,7 +779,14 @@ mod test {
         outbound.call(request).await.unwrap();
 
         // The key recorded is the one the inbound path computes from the decoded body
-        let inbound_key = crate::dedup::create_message_hash(&[], &canonical);
+        let decoded = crate::inbound::decode_envelope_body(&body).unwrap();
+        let inbound_key = crate::dedup::message_key(
+            &[],
+            DhtMessageType::None,
+            DhtMessageFlags::empty(),
+            &body,
+            Some(&decoded),
+        );
         let hit_count = dht
             .dht_requester()
             .get_message_cache_hit_count(inbound_key.to_vec())
@@ -851,7 +894,8 @@ mod test {
         outbound.call(forward).await.unwrap();
 
         // No key was recorded for the ciphertext as an unsigned body
-        let unsigned_key = crate::dedup::create_message_hash(&[], &b_body);
+        let unsigned_key =
+            crate::dedup::message_key(&[], DhtMessageType::None, DhtMessageFlags::empty(), &b_body, None);
         let hit_count = dht
             .dht_requester()
             .get_message_cache_hit_count(unsigned_key.to_vec())
@@ -1088,6 +1132,96 @@ mod test {
         task::spawn(oms_mock.run());
         let dht = build_dht(relay, peers, connectivity, oms_requester.get_mpsc_sender(), shutdown).await;
         (dht, oms_mock_state)
+    }
+
+    /// An unsigned cleartext Discovery or DiscoveryResponse carrying the body of an unsigned domain broadcast is
+    /// dropped at ingress without a ban, and does not stop the genuine broadcast from being delivered
+    #[tokio::test]
+    async fn story_20_29_an_unsigned_discovery_envelope_does_not_shadow_an_unsigned_broadcast() {
+        for dht_type in [DhtMessageType::Discovery, DhtMessageType::DiscoveryResponse] {
+            let origin = make_node_identity();
+            let relay = make_node_identity();
+            let attacker = make_node_identity();
+            let target = make_node_identity();
+            let shutdown = Shutdown::new();
+
+            // The origin's broadcast, as its outbound pipeline puts it on the wire
+            let (connectivity, _) = create_connectivity_mock();
+            let (out_tx, mut out_rx) = mpsc::unbounded_channel();
+            let dht_origin = build_dht(origin.clone(), &[&relay], connectivity, out_tx, &shutdown).await;
+            let (wire_tx, mut wire_rx) = mpsc::channel(10);
+            let mut outbound = dht_origin.outbound_middleware_layer().layer(SinkService::new(wire_tx));
+            dht_origin
+                .outbound_requester()
+                .send_raw_no_wait(
+                    SendMessageParams::new()
+                        .direct_node_id(relay.node_id().clone())
+                        .finish(),
+                    wrap_in_envelope_body!(b"new block".to_vec()).encode_into_bytes_mut(),
+                )
+                .await
+                .unwrap();
+            let request = time::timeout(Duration::from_secs(10), out_rx.recv())
+                .await
+                .unwrap()
+                .unwrap();
+            outbound.call(request).await.unwrap();
+            let wire: OutboundMessage = time::timeout(Duration::from_secs(10), wire_rx.recv())
+                .await
+                .unwrap()
+                .unwrap();
+            let genuine = <DhtEnvelope as prost::Message>::decode(wire.body.clone()).unwrap();
+            let header = genuine.header.as_ref().unwrap();
+            assert!(header.message_signature.is_empty());
+            assert_eq!(header.message_type, DhtMessageType::None as i32);
+
+            let (connectivity, mock) = create_connectivity_mock();
+            let mock_state = mock.spawn();
+            let (out_tx, _out_rx) = mpsc::unbounded_channel();
+            let dht_target = build_dht(target.clone(), &[&attacker, &relay], connectivity, out_tx, &shutdown).await;
+            let spy = service_spy();
+            let mut service = dht_target.inbound_middleware_layer().layer(spy.to_service());
+
+            // The same envelope re-typed as a DHT protocol message is dropped at ingress
+            let mut retyped = genuine.clone();
+            retyped.header.as_mut().unwrap().message_type = dht_type as i32;
+            service
+                .call(make_comms_inbound_message(&attacker, retyped.to_encoded_bytes().into()))
+                .await
+                .unwrap();
+            assert_eq!(spy.call_count(), 0);
+            assert!(banned_peers(&mock_state).await.is_empty());
+            let decoded = crate::inbound::decode_envelope_body(&genuine.body).unwrap();
+            let none_key = crate::dedup::message_key(
+                &[],
+                DhtMessageType::None,
+                DhtMessageFlags::empty(),
+                &genuine.body,
+                Some(&decoded),
+            );
+            let hit_count = dht_target
+                .dht_requester()
+                .get_message_cache_hit_count(none_key.to_vec())
+                .await
+                .unwrap();
+            assert_eq!(hit_count, 0, "{dht_type:?}");
+
+            // An honest relay's copy of the genuine broadcast is delivered
+            service
+                .call(make_comms_inbound_message(&relay, wire.body))
+                .await
+                .unwrap();
+            assert_eq!(spy.call_count(), 1, "{dht_type:?}");
+
+            // Its body re-typed as stored SAF messages, which has its own dedup key, is not delivered again
+            let mut retyped = genuine.clone();
+            retyped.header.as_mut().unwrap().message_type = DhtMessageType::SafStoredMessages as i32;
+            service
+                .call(make_comms_inbound_message(&attacker, retyped.to_encoded_bytes().into()))
+                .await
+                .unwrap();
+            assert_eq!(spy.call_count(), 1, "{dht_type:?}");
+        }
     }
 
     /// An attacker X sends relay H a Join whose signed body carries an unknown field. H propagates the body bytes it
@@ -1510,5 +1644,175 @@ mod test {
         );
         assert!(exceeding.contains(direct.node_id()) && exceeding.contains(flooder.node_id()));
         assert!(!exceeding.contains(deliverer.node_id()) && !exceeding.contains(relay.node_id()));
+    }
+
+    /// Gossip brings the same message from several neighbours. Only the one that brought it first, and a neighbour that
+    /// repeats itself, have it in the count of their own messages.
+    #[tokio::test]
+    async fn story_20_29_a_duplicate_first_delivered_by_another_peer_leaves_the_senders_own_count() {
+        let node = make_node_identity();
+        let (first, second) = (make_node_identity(), make_node_identity());
+        let shutdown = Shutdown::new();
+        let (connectivity, _) = create_connectivity_mock();
+        let (out_tx, _out_rx) = mpsc::unbounded_channel();
+        let dht = build_dht_with_config(
+            DhtConfig {
+                // The test config forwards; this node carries nothing on
+                enable_forwarding: false,
+                ..DhtConfig::default_local_test()
+            },
+            node,
+            &[&first, &second],
+            connectivity,
+            out_tx,
+            &shutdown,
+        )
+        .await;
+        let mut service = dht.inbound_middleware_layer().layer(service_spy().to_service());
+        let mut metrics = dht.metrics_collector.clone();
+        let signer = make_node_identity();
+        let envelope = signed_envelope(
+            &signer,
+            DhtMessageType::Join,
+            signer.public_key().clone().into(),
+            None,
+            wrap_in_envelope_body!(JoinMessage::from(&signer)).to_encoded_bytes(),
+        );
+        for source in [&first, &second, &first] {
+            service
+                .call(make_comms_inbound_message(source, envelope.to_encoded_bytes().into()))
+                .await
+                .unwrap();
+        }
+        let mut own_count = async |id: NodeId| metrics.get_messages_received_timeseries(id).await.unwrap().count();
+        assert_eq!(own_count(second.node_id().clone()).await, 0);
+        // The first delivery and its repeat: this node carries nothing on, so both are the peer's own
+        assert_eq!(own_count(first.node_id().clone()).await, 2);
+    }
+
+    #[test]
+    fn story_20_29_flood_ban_settings_are_held_to_bounds() {
+        let mut config = DhtConfig {
+            flood_ban_max_msg_count: 0,
+            flood_ban_timespan: Duration::ZERO,
+            ..DhtConfig::default_local_test()
+        };
+        bound_flood_ban_settings(&mut config);
+        assert_eq!(config.flood_ban_max_msg_count, 1);
+        assert_eq!(config.flood_ban_timespan, Duration::from_secs(1));
+        config.flood_ban_max_msg_count = usize::MAX;
+        config.flood_ban_timespan = Duration::MAX;
+        bound_flood_ban_settings(&mut config);
+        assert_eq!(config.flood_ban_max_msg_count, 1_000_000);
+        assert_eq!(config.flood_ban_timespan, Duration::from_secs(86_400));
+    }
+
+    #[test]
+    fn story_27_2_a_node_that_carries_messages_on_is_warned_at_start() {
+        for (enable_forwarding, propagate_joins) in [(false, false), (true, false), (false, true), (true, true)] {
+            let config = DhtConfig {
+                enable_forwarding,
+                propagate_joins,
+                ..DhtConfig::default_local_test()
+            };
+            assert_eq!(
+                relaying_warning(&config).is_some(),
+                enable_forwarding || propagate_joins
+            );
+        }
+    }
+
+    /// Delivers `count` messages this node cannot read, addressed to a third party, from one peer. Returns whether that
+    /// peer is over the limit on its own messages, and whether it is over the same number of passed-on ones.
+    async fn deliver_ciphertext(enable_forwarding: bool, count: u32) -> (bool, bool) {
+        let source = make_node_identity();
+        let shutdown = Shutdown::new();
+        let (connectivity, _) = create_connectivity_mock();
+        let (out_tx, _out_rx) = mpsc::unbounded_channel();
+        let config = DhtConfig {
+            enable_forwarding,
+            ..DhtConfig::default_local_test()
+        };
+        let limit = config.flood_ban_max_msg_count;
+        let timespan = config.flood_ban_timespan;
+        let dht = build_dht_with_config(
+            config,
+            make_node_identity(),
+            &[&source],
+            connectivity,
+            out_tx,
+            &shutdown,
+        )
+        .await;
+        let mut service = dht.inbound_middleware_layer().layer(service_spy().to_service());
+        let mut metrics = dht.metrics_collector.clone();
+        let signer = make_node_identity();
+        let destination = make_node_identity();
+        let (_, ephemeral_public_key) = CommsPublicKey::random_keypair(&mut rand::rng());
+        for n in 0..count {
+            let envelope = signed_envelope(
+                &signer,
+                DhtMessageType::None,
+                destination.public_key().clone().into(),
+                Some(ephemeral_public_key.clone()),
+                n.to_le_bytes().repeat(16),
+            );
+            service
+                .call(make_comms_inbound_message(&source, envelope.to_encoded_bytes().into()))
+                .await
+                .unwrap();
+        }
+        let own = metrics.get_message_rates_exceeding(limit, timespan).await.unwrap();
+        let passed_on = metrics.get_relayed_exceeding(limit).await.unwrap();
+        (
+            own.iter().any(|(id, _)| id == source.node_id()),
+            passed_on.contains(source.node_id()),
+        )
+    }
+
+    #[tokio::test]
+    async fn story_20_29_without_forwarding_unreadable_messages_count_as_the_senders_own() {
+        assert_eq!(deliver_ciphertext(false, 1_001).await, (true, false));
+    }
+
+    #[tokio::test]
+    async fn story_20_29_with_forwarding_unreadable_messages_count_as_passed_on() {
+        assert_eq!(deliver_ciphertext(true, 1_001).await, (false, true));
+    }
+
+    #[tokio::test]
+    async fn story_27_2_joins_signed_by_others_count_against_the_peer_on_a_node_that_carries_nothing_on() {
+        let source = make_node_identity();
+        let shutdown = Shutdown::new();
+        let (connectivity, _) = create_connectivity_mock();
+        let (out_tx, _out_rx) = mpsc::unbounded_channel();
+        let config = DhtConfig {
+            enable_forwarding: false,
+            ..DhtConfig::default_local_test()
+        };
+        assert!(!config.propagate_joins);
+        let limit = config.flood_ban_max_msg_count;
+        let timespan = config.flood_ban_timespan;
+        let dht = build_dht_with_config(config, make_node_identity(), &[&source], connectivity, out_tx, &shutdown).await;
+        let mut service = dht.inbound_middleware_layer().layer(service_spy().to_service());
+        let mut metrics = dht.metrics_collector.clone();
+        for _ in 0..=limit {
+            let signer = make_node_identity();
+            let envelope = signed_envelope(
+                &signer,
+                DhtMessageType::Join,
+                signer.public_key().clone().into(),
+                None,
+                wrap_in_envelope_body!(JoinMessage::from(&signer)).to_encoded_bytes(),
+            );
+            service
+                .call(make_comms_inbound_message(&source, envelope.to_encoded_bytes().into()))
+                .await
+                .unwrap();
+        }
+        let over = metrics.get_message_rates_exceeding(limit, timespan).await.unwrap();
+        assert_eq!(over.into_iter().map(|(id, _)| id).collect::<Vec<_>>(), vec![
+            source.node_id().clone()
+        ]);
     }
 }

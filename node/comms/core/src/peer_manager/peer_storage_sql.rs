@@ -95,6 +95,11 @@ impl PeerStorageSql {
         Ok(self.peer_db.add_or_update_peer_relayed_by(peer, relayer)?)
     }
 
+    /// See [`PeerDatabaseSql::connection_source`]
+    pub fn connection_source(&self, node_id: &NodeId) -> Result<String, PeerManagerError> {
+        Ok(self.peer_db.connection_source(node_id)?)
+    }
+
     /// See [`PeerDatabaseSql::add_or_update_dialled_peer`]
     pub fn add_or_update_dialled_peer(&self, peer: Peer, connected_from: &str) -> Result<PeerId, PeerManagerError> {
         Ok(self.peer_db.add_or_update_dialled_peer(peer, connected_from)?)

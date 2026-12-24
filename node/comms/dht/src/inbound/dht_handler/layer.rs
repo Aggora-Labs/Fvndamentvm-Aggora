@@ -20,12 +20,12 @@
 // WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
 // USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use tari_comms::peer_manager::{NodeIdentity, PeerManager};
 use tower::layer::Layer;
 
-use super::middleware::DhtHandlerMiddleware;
+use super::{gates::GossipGates, middleware::DhtHandlerMiddleware};
 use crate::{DhtConfig, DhtRequester, discovery::DhtDiscoveryRequester, outbound::OutboundMessageRequester};
 
 pub struct DhtHandlerLayer {
@@ -35,6 +35,7 @@ pub struct DhtHandlerLayer {
     dht: DhtRequester,
     outbound_service: OutboundMessageRequester,
     discovery_requester: DhtDiscoveryRequester,
+    gates: Arc<Mutex<GossipGates>>,
 }
 
 impl DhtHandlerLayer {
@@ -53,6 +54,7 @@ impl DhtHandlerLayer {
             dht,
             outbound_service,
             discovery_requester,
+            gates: Default::default(),
         }
     }
 }
@@ -70,5 +72,6 @@ impl<S> Layer<S> for DhtHandlerLayer {
             self.discovery_requester.clone(),
             self.config.clone(),
         )
+        .with_gates(self.gates.clone())
     }
 }

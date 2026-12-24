@@ -18,6 +18,18 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Node: a data directory is held by one process at a time. A second node, or the repair command beside a running node, is refused by name (DW-1072).
 
 ### Fixed
+- Node: a warning at start when DHT forwarding or Join propagation is turned on; neither is safe to run yet.
+- Node: a Join, Discovery or DiscoveryResponse message with a body over 32 KiB is dropped.
+- Node: when `public_addresses` is configured, the node now advertises those addresses only, not also the ones its identity file holds from earlier starts. The configured address must therefore be right: a wrong one is no longer covered by an old one in the file.
+- Node: a discovery round spends at most 30 seconds reading peers from any one peer.
+- Node: the hourly budget of new peers from Join and Discovery messages is now shared by all neighbours in one address range (an IPv4 /16, an IPv6 /32). On a local network each neighbour keeps its own.
+- Node: with forwarding and Join propagation off (the default), a message somebody else signed counts towards the flood limit of the peer that delivered it.
+- Node: an identity file whose public key or node id does not match its secret key stops the node at start-up; a stored signature that does not verify is replaced (upstream Tari #8149).
+- Node: what one neighbour can make the node store through Join and Discovery messages is bounded, and a first-contact peer sync ends after 30 seconds (upstream Tari #8266, #8342).
+- Node: an honest neighbour is no longer flood-banned for copies of gossip, reconnecting no longer resets a flood count, a short burst is caught, and out-of-range flood settings are brought into range (upstream Tari #8322).
+- Node: `get_peers` no longer returns wallets, even when asked (upstream Tari #8322).
+- Node: unsigned Join and Discovery messages are refused (upstream Tari #8347).
+- Node: fixes from upstream Tari to discovery requests, repeated identity claims, the RPC read deadline, configuration names and overrides, and peer text in logs (#8225, #8261, #8314, #8316, #8321, #8337, #8339).
 - Testnet: liveness check L6 reads the node's drop counters; it said `not available` in every run, so no leg could be green. Counters are the difference from the leg's start; only the attacking legs have a bound, on two block-push counters (Story 25.4, Story 16.31).
 - Testnet: liveness no longer fails a leg for the sync box a peer earns when the leg itself stops the node it was syncing from (Story 25.4, Story 16.31).
 - Miner: `agc_miner` goes on when the node restarts, refuses a block or is silent, and when the Monero daemon does, with waits of 1 to 30 seconds; it drops its work when the tip moves. It still stops for a wrong network, a bad key or address, or a refused argument. `--fail-fast` stops at the first failure, and the test scripts use it (Story 25.10, DW-1393).
