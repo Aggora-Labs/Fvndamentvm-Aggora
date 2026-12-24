@@ -76,4 +76,11 @@ prove() { # circuit, key stem, pk pin, vk pin, expected reply bytes
 # The reply: two 4-byte counts, a 512-byte proof, 32 bytes for each of the 10 or 13 public inputs.
 prove one agc_payment "$PK1" "$VK1" 840
 prove two agc_payment2 "$PK2" "$VK2" 936
+say "agc-report.sh"
+bin/agc_miner --version
+bin/agc-wallet --version
+./agc-report.sh --network testnet --out /tmp/report.txt >/dev/null
+for wanted in 'agc_node: [0-9]' 'agc_miner: [0-9]' 'agc-wallet: [0-9]' 'genesis id of this program: [0-9a-f]\{64\}' 'source commit (MANIFEST.txt): [0-9a-f]\{40\}'; do
+  grep -q "$wanted" /tmp/report.txt || die "the report does not hold: $wanted"
+done
 say "every program ran"

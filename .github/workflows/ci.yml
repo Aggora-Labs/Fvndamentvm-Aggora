@@ -50,6 +50,8 @@ jobs:
           persist-credentials: false
       - name: The rules keep to the files the tests read
         run: python3 toolchain/test_ci_select.py && python3 toolchain/test_test_shards.py
+      - name: The problem report holds no secret (Story 28.7)
+        run: python3 toolchain/test_agc_report.py
       - name: Joining the parts of the honest corpus refuses anything but the whole
         run: python3 toolchain/test_join_honest_parts.py
       - name: Pick the jobs

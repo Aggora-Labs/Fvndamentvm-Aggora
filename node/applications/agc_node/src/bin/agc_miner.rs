@@ -74,6 +74,7 @@ use tonic::{
 
 #[derive(Parser, Debug)]
 #[clap(about = "Mine AGC blocks against an agc_node whose network runs the AGC note model (Story 2.6h)")]
+#[clap(version = minotari_app_utilities::consts::APP_VERSION)]
 struct Args {
     /// The node's gRPC address, e.g. http://127.0.0.1:28111
     #[clap(long, required_unless_present = "hashrate_seconds")]
