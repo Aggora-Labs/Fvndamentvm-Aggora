@@ -10,15 +10,12 @@ use std::{
 };
 
 use chrono::{DateTime, Utc};
-use tari_comms::{
-    peer_manager::{MAX_UNREACHED_PEERS_PER_SOURCE, NodeId},
-    types::CommsPublicKey,
-};
+use tari_comms::{peer_manager::NodeId, types::CommsPublicKey};
 
 /// The most peers this node did not know that one direct source may have stored within [`SOURCE_BUDGET_WINDOW`], by
 /// Join and Discovery messages together. Identities are free, and the dial quota only holds rows out of dialling, it
-/// does not stop them being written. Twice that quota, so that the quota still decides first who is dialled.
-pub(crate) const MAX_NEW_PEERS_PER_SOURCE: usize = 2 * MAX_UNREACHED_PEERS_PER_SOURCE;
+/// does not stop them being written. Upstream Tari's value.
+pub(crate) const MAX_NEW_PEERS_PER_SOURCE: usize = 50;
 /// The sliding window of [`MAX_NEW_PEERS_PER_SOURCE`].
 pub(crate) const SOURCE_BUDGET_WINDOW: Duration = Duration::from_secs(60 * 60);
 /// The most Join origins remembered for the cooldown. The least recently carried on is forgotten first.

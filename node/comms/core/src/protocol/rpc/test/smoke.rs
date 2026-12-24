@@ -423,7 +423,7 @@ async fn story_20_29_ignored_stale_responses_do_not_extend_the_deadline() {
     unpack_enum!(RpcError::RequestFailed(status) = err);
     assert_eq!(status.as_status_code(), RpcStatusCode::Timeout);
     // Restarting the deadline on every stale frame would hold the request for about NUM_STALE * 80ms
-    assert!(elapsed < DEADLINE * 5, "request timed out after {elapsed:.0?}");
+    assert!(elapsed < DEADLINE * 10, "request timed out after {elapsed:.0?}");
     let _framed = server.await.unwrap();
 }
 

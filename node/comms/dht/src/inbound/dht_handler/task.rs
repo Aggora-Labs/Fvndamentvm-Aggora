@@ -22,7 +22,7 @@
 
 use std::{
     convert::TryInto,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
     time::Instant,
 };
 
@@ -58,6 +58,12 @@ use crate::{
 };
 
 const LOG_TARGET: &str = "comms::dht::dht_handler";
+
+/// A poisoned lock means another task panicked while counting. The counts are only rate limits, so they are used as
+/// they are: refusing every new peer from then on would be worse.
+fn lock_gates(gates: &Mutex<GossipGates>) -> MutexGuard<'_, GossipGates> {
+    gates.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 fn drop_over_budget(source: &NodeId) {
     debug!(
@@ -114,15 +120,11 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
     /// True if `source` may still have a peer this node does not know stored. Asked before the claim is verified, so
     /// that a source over its share costs no signature check.
     fn has_budget_for_new_peer(&self, source: &NodeId) -> bool {
-        self.gates
-            .lock()
-            .is_ok_and(|gates| gates.budget.has_headroom(source, Instant::now()))
+        lock_gates(&self.gates).budget.has_headroom(source, Instant::now())
     }
 
     fn charge_new_peer(&self, source: &NodeId, peer: &NodeId) -> bool {
-        self.gates
-            .lock()
-            .is_ok_and(|mut gates| gates.budget.try_charge(source, peer, Instant::now()))
+        lock_gates(&self.gates).budget.try_charge(source, peer, Instant::now())
     }
 
     pub async fn run(mut self) -> Result<(), PipelineError> {
@@ -343,15 +345,13 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
         }
 
         let interval = self.config.join_cooldown_interval;
-        let is_due = self.gates.lock().is_ok_and(|mut gates| {
-            gates.joins.admit(
-                &authenticated_pk,
-                incoming_newest,
-                stored_newest,
-                Instant::now(),
-                interval,
-            )
-        });
+        let is_due = lock_gates(&self.gates).joins.admit(
+            &authenticated_pk,
+            incoming_newest,
+            stored_newest,
+            Instant::now(),
+            interval,
+        );
         if !is_due {
             debug!(
                 target: LOG_TARGET,
@@ -1247,5 +1247,41 @@ mod test {
         let join = make_message(&relay, &signer, DhtMessageType::Join, JoinMessage::from(&signer));
         assert_eq!(run(join.clone()).await, 1);
         assert_eq!(run(join).await, 0);
+    }
+
+    #[tokio::test]
+    async fn story_20_29_fifty_one_new_joins_from_one_source_store_fifty_rows() {
+        let peer_manager = build_peer_manager();
+        let gates = Arc::new(Mutex::new(GossipGates::default()));
+        let source = make_node_identity();
+        for n in 0..51 {
+            let signer = identity_with_addresses(&[&format!("/ip4/23.{n}.1.1/tcp/18189")]);
+            deliver(&peer_manager, &gates, &source, &signer, DhtMessageType::Join).await;
+        }
+        assert_eq!(peer_manager.count().await, 50);
+    }
+
+    #[tokio::test]
+    async fn story_20_29_a_poisoned_gates_lock_does_not_refuse_new_peers() {
+        let peer_manager = build_peer_manager();
+        let gates = Arc::new(Mutex::new(GossipGates::default()));
+        let poisoner = gates.clone();
+        std::thread::spawn(move || {
+            let _guard = poisoner.lock().unwrap();
+            panic!("poisoning the gates lock");
+        })
+        .join()
+        .unwrap_err();
+        assert!(gates.is_poisoned());
+        let signer = identity_with_addresses(&["/ip4/23.1.1.1/tcp/18189"]);
+        deliver(
+            &peer_manager,
+            &gates,
+            &make_node_identity(),
+            &signer,
+            DhtMessageType::Join,
+        )
+        .await;
+        assert_eq!(peer_manager.count().await, 1);
     }
 }

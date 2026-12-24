@@ -301,7 +301,9 @@ impl Dht {
                 DedupLayer::new(self.dht_requester(), self.config.dedup_allowed_message_occurrences)
                     .with_flood_metrics(self.metrics_collector.clone()),
             )
-            .layer(RelayedMetricsLayer::new(self.metrics_collector.clone()))
+            .layer(
+                RelayedMetricsLayer::new(self.metrics_collector.clone()).with_forwarding(self.config.enable_forwarding),
+            )
             .layer(filter::FilterLayer::new(filter_messages_to_rebroadcast))
             .layer(MessageLoggingLayer::new(format!(
                 "Inbound [{}]",
@@ -1684,5 +1686,63 @@ mod test {
         bound_flood_ban_settings(&mut config);
         assert_eq!(config.flood_ban_max_msg_count, 1_000_000);
         assert_eq!(config.flood_ban_timespan, Duration::from_secs(86_400));
+    }
+
+    /// Delivers `count` messages this node cannot read, addressed to a third party, from one peer. Returns whether that
+    /// peer is over the limit on its own messages, and whether it is over the same number of passed-on ones.
+    async fn deliver_ciphertext(enable_forwarding: bool, count: u32) -> (bool, bool) {
+        let source = make_node_identity();
+        let shutdown = Shutdown::new();
+        let (connectivity, _) = create_connectivity_mock();
+        let (out_tx, _out_rx) = mpsc::unbounded_channel();
+        let config = DhtConfig {
+            enable_forwarding,
+            ..DhtConfig::default_local_test()
+        };
+        let limit = config.flood_ban_max_msg_count;
+        let timespan = config.flood_ban_timespan;
+        let dht = build_dht_with_config(
+            config,
+            make_node_identity(),
+            &[&source],
+            connectivity,
+            out_tx,
+            &shutdown,
+        )
+        .await;
+        let mut service = dht.inbound_middleware_layer().layer(service_spy().to_service());
+        let mut metrics = dht.metrics_collector.clone();
+        let signer = make_node_identity();
+        let destination = make_node_identity();
+        let (_, ephemeral_public_key) = CommsPublicKey::random_keypair(&mut rand::rng());
+        for n in 0..count {
+            let envelope = signed_envelope(
+                &signer,
+                DhtMessageType::None,
+                destination.public_key().clone().into(),
+                Some(ephemeral_public_key.clone()),
+                n.to_le_bytes().repeat(16),
+            );
+            service
+                .call(make_comms_inbound_message(&source, envelope.to_encoded_bytes().into()))
+                .await
+                .unwrap();
+        }
+        let own = metrics.get_message_rates_exceeding(limit, timespan).await.unwrap();
+        let passed_on = metrics.get_relayed_exceeding(limit).await.unwrap();
+        (
+            own.iter().any(|(id, _)| id == source.node_id()),
+            passed_on.contains(source.node_id()),
+        )
+    }
+
+    #[tokio::test]
+    async fn story_20_29_without_forwarding_unreadable_messages_count_as_the_senders_own() {
+        assert_eq!(deliver_ciphertext(false, 1_001).await, (true, false));
+    }
+
+    #[tokio::test]
+    async fn story_20_29_with_forwarding_unreadable_messages_count_as_passed_on() {
+        assert_eq!(deliver_ciphertext(true, 1_001).await, (false, true));
     }
 }

@@ -92,17 +92,18 @@ impl<S> Layer<S> for MetricsLayer {
 /// [`Metrics`] counts every message against the peer that delivered it, before anything is decoded, so junk is counted
 /// too. This layer sits after the decryption and de-duplication layers, where the signature has been checked and a
 /// repeat is known: a message signed by somebody other than the peer that delivered it was relayed, and it leaves the
-/// relay's flood count. If it is the first sighting it is counted against its signer instead (so a signer that floods is
-/// banned itself); a repeat is counted against nobody, because a signature does not make a message fresh and a replay of
-/// one honest signed message must not be a way to ban its signer. Every relayed message, repeat or not, goes into the
-/// relay's separate relayed count, which has a wider limit (see `DhtConnectivity::check_and_ban_flooding_peers`): an
-/// honest relay is not banned for what it passed on, and a peer that passes on a flood of messages signed by fresh
-/// identities is still bounded. An unsigned message, and one a peer signed and delivered itself, stay with the delivering
-/// peer.
+/// relay's flood count. If it is the first sighting it is counted against its signer instead (so a signer that floods
+/// is banned itself); a repeat is counted against nobody, because a signature does not make a message fresh and a
+/// replay of one honest signed message must not be a way to ban its signer. Every relayed message, repeat or not, goes
+/// into the relay's separate relayed count, which has a wider limit (see
+/// `DhtConnectivity::check_and_ban_flooding_peers`): an honest relay is not banned for what it passed on, and a peer
+/// that passes on a flood of messages signed by fresh identities is still bounded. An unsigned message, and one a peer
+/// signed and delivered itself, stay with the delivering peer.
 #[derive(Clone)]
 pub struct RelayedMetrics<S> {
     next_service: S,
     metric_collector: MetricsCollectorHandle,
+    forwarding: bool,
 }
 
 impl<S> RelayedMetrics<S> {
@@ -110,6 +111,7 @@ impl<S> RelayedMetrics<S> {
         Self {
             next_service: service,
             metric_collector,
+            forwarding: false,
         }
     }
 }
@@ -126,12 +128,16 @@ where S: Service<DecryptedDhtMessage>
     }
 
     fn call(&mut self, message: DecryptedDhtMessage) -> Self::Future {
-        if let Some(origin) = message.authenticated_origin.as_ref().filter(|o| **o != message.source_peer.public_key) {
+        if let Some(origin) = message
+            .authenticated_origin
+            .as_ref()
+            .filter(|o| **o != message.source_peer.public_key)
+        {
             let signer = (!message.is_duplicate()).then(|| NodeId::from_public_key(origin));
             let _queued = self
                 .metric_collector
                 .write_metric_message_relayed(message.source_peer.node_id.clone(), signer);
-        } else if is_forwarded_ciphertext(&message) {
+        } else if self.forwarding && is_forwarded_ciphertext(&message) {
             let _queued = self
                 .metric_collector
                 .write_metric_message_relayed(message.source_peer.node_id.clone(), None);
@@ -145,7 +151,8 @@ where S: Service<DecryptedDhtMessage>
 /// True for a message this node cannot read, of a kind that nodes forward for each other, and not addressed to the peer
 /// that delivered it. Its sender cannot be known, so it is taken as passed on: counted against the delivering peer's
 /// wider limit, not the limit on its own messages, or an honest relay would be banned for forwarding (upstream Tari
-/// #8322).
+/// #8322). Only asked when this node forwards (`enable_forwarding`, off in AGC): a node that forwards nothing has no
+/// relays to be fair to, and counts such a message as the delivering peer's own.
 fn is_forwarded_ciphertext(message: &DecryptedDhtMessage) -> bool {
     message.decryption_failed() &&
         message.dht_header.message_type.is_forwardable() &&
@@ -154,11 +161,21 @@ fn is_forwarded_ciphertext(message: &DecryptedDhtMessage) -> bool {
 
 pub struct RelayedMetricsLayer {
     metric_collector: MetricsCollectorHandle,
+    forwarding: bool,
 }
 
 impl RelayedMetricsLayer {
     pub fn new(metric_collector: MetricsCollectorHandle) -> Self {
-        Self { metric_collector }
+        Self {
+            metric_collector,
+            forwarding: false,
+        }
+    }
+
+    /// Says whether this node forwards other peers' messages.
+    pub(crate) fn with_forwarding(mut self, forwarding: bool) -> Self {
+        self.forwarding = forwarding;
+        self
     }
 }
 
@@ -166,7 +183,9 @@ impl<S> Layer<S> for RelayedMetricsLayer {
     type Service = RelayedMetrics<S>;
 
     fn layer(&self, service: S) -> Self::Service {
-        RelayedMetrics::new(service, self.metric_collector.clone())
+        let mut middleware = RelayedMetrics::new(service, self.metric_collector.clone());
+        middleware.forwarding = self.forwarding;
+        middleware
     }
 }
 
@@ -191,7 +210,9 @@ mod test {
         let source = make_node_identity();
         let node_id = source.node_id().clone();
         let spy = service_spy();
-        let mut service = RelayedMetricsLayer::new(collector.clone()).layer(spy.to_service::<PipelineError>());
+        let mut service = RelayedMetricsLayer::new(collector.clone())
+            .with_forwarding(true)
+            .layer(spy.to_service::<PipelineError>());
         assert!(collector.write_metric_message_received(node_id.clone()));
         let mut inbound = make_dht_inbound_message(&source, &vec![], DhtMessageFlags::ENCRYPTED, false, false).unwrap();
         inbound.dht_header.message_type = DhtMessageType::None;
