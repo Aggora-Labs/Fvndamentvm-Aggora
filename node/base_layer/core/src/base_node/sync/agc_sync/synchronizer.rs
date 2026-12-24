@@ -1019,7 +1019,17 @@ impl AgcSynchronizer {
             }
             self.set(AgcSyncState::FindingSplit);
             lanes.begin_round(progress);
-            let Some(AgcTipClaim { height: peer_height, hash: peer_hash, work: claimed, pruned_below, .. }) = peer.tip_claim().await? else {
+            let answer = match peer.tip_claim().await {
+                Ok(claim) => claim,
+                // DW-2362: a long reorg leaves the peer unasked for minutes, and it closes the idle session. What this sync already applied is
+                // done, and is reported as done, when the peer owes nothing: a peer that hangs up while it owes work is still an error.
+                Err(AgcSyncError::Transport(why)) if applied > 0 && self.unmet(owed.get()).await.is_none() => {
+                    log::debug!(target: "agc::sync", "the peer could not be asked again after {applied} applied block(s) ({why}); the sync ends here");
+                    break;
+                },
+                Err(e) => return Err(e),
+            };
+            let Some(AgcTipClaim { height: peer_height, hash: peer_hash, work: claimed, pruned_below, .. }) = answer else {
                 // Story 12.14: a missing claim is judged against what the peer already owes.
                 if let Some(e) = self.unmet(owed.get()).await {
                     return Err(e);

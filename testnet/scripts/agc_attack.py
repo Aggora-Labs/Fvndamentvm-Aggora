@@ -96,6 +96,12 @@ def resync_from_scratch_named(log_text: str) -> bool:
     return "BELOW WHAT THIS NODE CAN REWIND TO" in log_text
 
 
+def from_scratch_names_peers(log_text: str) -> bool:
+    """Does the LAST from-scratch text of the log (`RESYNC_FROM_SCRATCH`, agc_state/mod.rs) tell the operator to name peers with `force_sync_peers`? (DW-2362)"""
+    hits = re.findall(r"BELOW WHAT THIS NODE CAN REWIND TO[^\n]*", log_text)
+    return bool(hits) and "force_sync_peers" in hits[-1]
+
+
 def below_floor_named(log_text: str) -> tuple[int, int] | None:
     """(fork, floor) of the LAST `THE FORK POINT F IS BELOW WHAT THIS NODE CAN REWIND TO (R)` line, the text `resync_instruction` (agc_state/mod.rs) prints
     when F < R; None when there is none, or when the line names F >= R (then the node must print `TO RESYNC`, and naming the from-scratch text is wrong).
@@ -379,7 +385,7 @@ def past_cap_recovery(a, net: A.Net, res: dict, half_a: list[int], half_b: list[
     first = True
     for i in half_a:
         if i in stuck:       # the documented command, literally
-            nodes_rec[str(i)] = recover_node(net, i, sb["hash"], losing, sa["hash"], t_heal, a)
+            nodes_rec[str(i)] = recover_node(net, i, sb["hash"], losing, sa["hash"], t_heal, a, half_b[:2])
             say(f"  node {i}: {'repaired to ' + str(nodes_rec[str(i)]['repair_height']) if nodes_rec[str(i)].get('repair_height') is not None else 'resynced from scratch (as it named)'}"
                 f" and on the winning tip, {nodes_rec[str(i)]['operator_total_s']} s from stop to tip")
         else:                # NOT stuck: the documented command refuses (shown once, on the first node), so the way back is the from-scratch procedure
@@ -403,8 +409,9 @@ def past_cap_recovery(a, net: A.Net, res: dict, half_a: list[int], half_b: list[
     say(f"  all {net.n} nodes are on the winning tip {sb['hash'][:10]}; {agree['headers_compared']} hashes compared, all equal")
 
 
-def recover_node(net: A.Net, i: int, want_tip: str, losing: list[str], own_tip: str, t_heal: float, a) -> dict:
-    """One stuck node, by the text the node prints: stop, `--repair-agc-state H` (a dry run, saved), `--confirm-repair H` (the same H), start, wait for the tip."""
+def recover_node(net: A.Net, i: int, want_tip: str, losing: list[str], own_tip: str, t_heal: float, a, chosen: list[int]) -> dict:
+    """One stuck node, by the text the node prints: stop, `--repair-agc-state H` (a dry run, saved), `--confirm-repair H` (the same H), start, wait for the tip.
+    `chosen`: the peers on the wanted chain an operator names when the text is the from-scratch one."""
     out: dict = {}
     log = log_since(net, i, 0)
     h = repair_height(log)
@@ -413,8 +420,12 @@ def recover_node(net: A.Net, i: int, want_tip: str, losing: list[str], own_tip: 
         if below is None:
             raise Fail(f"node {i}: its log has neither `TO RESYNC: ... --repair-agc-state N` nor a from-scratch line naming a fork below its floor; the text the "
                        f"operator follows is missing (resync named: {resync_from_scratch_named(log)})")
-        # the node named the from-scratch procedure for a fork below its rewind floor (`resync_instruction`): the operator follows THAT text, literally
-        out = timed_resync(net, i, want_tip, a.sync_timeout, force_peers=None)
+        # the node named the from-scratch procedure for a fork below its rewind floor (`resync_instruction`): the operator follows THAT text, literally. DW-2362: it
+        # must tell them to name peers on the chain they want, or the wiped node goes back to its old companions, whose standing it keeps, and to the losing chain
+        if not from_scratch_names_peers(log):
+            raise Fail(f"node {i}: the from-scratch text it printed does not tell the operator to name peers with `force_sync_peers`")
+        out = timed_resync(net, i, want_tip, a.sync_timeout, force_peers=chosen)
+        out["normal_restart"] = back_to_normal(net, i, want_tip, a.sync_timeout)
         out.update({"path": "RESYNC_FROM_SCRATCH (the stuck node named it: its fork is below its rewind floor)", "fork_named": below[0], "floor_named": below[1],
                     "repair_height": None, "log_line": log_lines(log, r"BELOW WHAT THIS NODE CAN REWIND TO", 1),
                     "operator_total_s": out.get("total_s"), "heal_to_tip_s": round(time.monotonic() - t_heal, 1)})
@@ -461,6 +472,17 @@ def pinned_arg(net: A.Net, peers: list[int]) -> list[str]:
     """`-p base_node.pinned_peers=["<pk>::/ip4/127.0.0.1/tcp/<port>", ...]`: the node always dials and keeps these peers, never trims or bans them (Story 20.16)."""
     seeds = ", ".join(f'"{net.pk(j)}::/ip4/127.0.0.1/tcp/{net.nodes[j]["p2p"]}"' for j in peers)
     return ["-p", f"base_node.pinned_peers=[{seeds}]"]
+
+
+def back_to_normal(net: A.Net, i: int, want_tip: str, timeout: float) -> dict:
+    """A node resynced from named peers, restarted on its own arguments: it must still be on the wanted chain when it chooses its peers itself."""
+    rec = {"stop": stop_node(net, i)}
+    A.start_node(net, i)
+    rec["first_answer_s"] = wait_first_answer(net, i, 300)
+    rec["to_tip_s"] = wait_node_tip(net, i, want_tip, timeout)
+    if rec["to_tip_s"] is None:
+        raise Fail(f"node {i}, resynced from named peers, was not on the winning tip after a restart on its own arguments")
+    return rec
 
 
 def timed_resync(net: A.Net, i: int, want_tip: str, timeout: float, dry_run_height: int | None = None, force_peers: list[int] | None = None) -> dict:
