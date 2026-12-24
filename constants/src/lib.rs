@@ -68,9 +68,9 @@ pub const fn agc_first_release_depth(network: Network) -> u64 {
 /// it. A literal here, as the epoch lengths are, because this crate has no dependencies; the node's test is what fails if the two ever differ.
 pub const fn agc_network_leaf(network: Network) -> [u8; 32] {
     match network {
-        Network::MainNet => hex32(b"29d9417c369020f03baa176ac3993002bb3d31b56a9cc1fe8b7cbb7489faf00d"),
-        Network::TestNet => hex32(b"0370f61bee3bed048a916d0ef0c74893e98d320920bd34229ee36491ab036ffb"),
-        Network::LocalNet => hex32(b"0617a43c23d4f56a6f579088d5505cd0881f0ddbe60352d4cf6c3a1b089beef9"),
+        Network::MainNet => hex32(b"0d74cb39b836e52b923d19aeb2089e7792458cae3151e39c6018175b0b0cb27c"),
+        Network::TestNet => hex32(b"0fad53a7aa6ed916b7e0f8c026994c8009569d60e08fe01c4cf5442523db3d99"),
+        Network::LocalNet => hex32(b"1531c859d66a74017a7c92165ee794eaa9ee5fbea859007e9b7ac3a576b162c5"),
     }
 }
 

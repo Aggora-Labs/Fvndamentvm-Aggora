@@ -143,9 +143,9 @@ Known answers (re-derived by Story 19.3, whose one genesis move carried Story 19
 
 | network | net byte | `G0` | `L` | genesis `note_root` | `G` |
 |---|---|---|---|---|---|
-| MainNet | `MainNet.as_byte()` | `bbcf3a4eb7a8` | `29d9417c3690` | `051123ecbc93` | `e77a8bb11d35` |
-| TestNet | `TestNet.as_byte()` | `fa9f676e9f9a` | `0370f61bee3b` | `0bb7ee7f3a8c` | `c01d46b188fc` |
-| LocalNet | `LocalNet.as_byte()` | `9883493e3bf9` | `0617a43c23d4` | `03c25eacedb6` | `0a0618226c78` |
+| MainNet | `MainNet.as_byte()` | `bc9d39f5ae6b` | `0d74cb39b836` | `22008ad072ff` | `81c9eab9b843` |
+| TestNet | `TestNet.as_byte()` | `ea77ae73f71b` | `0fad53a7aa6e` | `18ab80aec85c` | `3482b537ac74` |
+| LocalNet | `LocalNet.as_byte()` | `54aff4c74870` | `1531c859d66a` | `19aeb8a0462d` | `37b60970e598` |
 
 Tested: `first_leaf_is_per_network_nonzero_and_derived_from_g0` (by hand, from the tag), `agc_block_genesis_note_root_is_the_one_leaf_tree_of_an_independently_built_note_tree` (a `NoteTree` and a naive fold), `story_16_37_*` (six directed pairs refused), and the wallet's `a_wallet_that_counts_the_networks_first_leaf_*`.
 
