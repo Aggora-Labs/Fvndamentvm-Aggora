@@ -376,7 +376,7 @@ def mine(net: A.Net, node: int, blocks: int, pause_ms: int = 0, check: bool = Tr
     (Story 19.17b) raises the time limit of one miner call for blocks of real work (a block costs about its target in hashes); it never lowers the default."""
     if not MINER.exists():
         raise Fail(f"{MINER} is missing: build it (cd node && cargo build --release -p agc_node --bins)")
-    cmd = [str(MINER), "--grpc", f"http://127.0.0.1:{net.nodes[node]['grpc']}", "--network", "localnet", "--miner-index", str(node % 250),
+    cmd = [str(MINER), "--fail-fast", "--grpc", f"http://127.0.0.1:{net.nodes[node]['grpc']}", "--network", "localnet", "--miner-index", str(node % 250),
            "--blocks", str(blocks), "--monerod", net.monerod, "--xmr-addr", net.xmr_addr, "--pause-ms", str(pause_ms)]
     coinbase = coinbase or MVP_MINE_COINBASE
     if coinbase:
@@ -4942,7 +4942,7 @@ def mine_one_block(net: A.Net, node: int) -> dict:
     """One `agc_miner --blocks 1` against `node`, no retry: the row it printed, or {"error": ...}."""
     if not MINER.exists():
         raise Fail(f"{MINER} is missing: build it (cd node && cargo build --release -p agc_node --bins)")
-    cmd = [str(MINER), "--grpc", f"http://127.0.0.1:{net.nodes[node]['grpc']}", "--network", "localnet", "--miner-index", str(node % 250),
+    cmd = [str(MINER), "--fail-fast", "--grpc", f"http://127.0.0.1:{net.nodes[node]['grpc']}", "--network", "localnet", "--miner-index", str(node % 250),
            "--blocks", "1", "--monerod", net.monerod, "--xmr-addr", net.xmr_addr]
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)

@@ -228,7 +228,7 @@ def mine(i: int, blocks: int) -> None:
     mined = 0
     end = time.monotonic() + 90 + 20 * blocks
     while mined < blocks:
-        r = subprocess.run([str(BIN / "agc_miner"), "--grpc", f"http://127.0.0.1:{p2p(i) + 1}", "--network", "localnet", "--miner-index", str(i),
+        r = subprocess.run([str(BIN / "agc_miner"), "--fail-fast", "--grpc", f"http://127.0.0.1:{p2p(i) + 1}", "--network", "localnet", "--miner-index", str(i),
                             "--blocks", str(blocks - mined), "--pause-ms", "50"], capture_output=True, text=True, timeout=60 + 20 * blocks)
         mined += sum(1 for line in r.stdout.splitlines() if line.startswith("{"))
         if mined < blocks:

@@ -1,0 +1,308 @@
+// Copyright 2026. The AggoraCoin Project
+//
+// Story 25.10 (DW-1393): a test for each fault. The node is the real engine behind the real `GetAgcBlockTemplate` and
+// `SubmitAgcBlock` handlers, with failures put in front of it; the Monero daemon is a few lines of HTTP on the loopback. Waits are
+// milliseconds.
+use std::{
+    collections::VecDeque,
+    sync::{Mutex, atomic::AtomicUsize},
+};
+
+use tari_core::chain_storage::{agc_selector::ChainModelHost, chain_model_driver::ChainModelDriver};
+use tari_storage::lmdb_store::LMDBConfig;
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::TcpListener,
+};
+
+use super::*;
+use crate::{
+    grpc::agc_blocks::{ProtoCoinbase, submit, template},
+    miner_solve::SolveMode,
+};
+
+const NET: Network = Network::LocalNet;
+const MS: Duration = Duration::from_millis(1);
+
+/// What the fake node does to one request, before it lets the real handler answer.
+#[derive(Default)]
+struct Script {
+    template: VecDeque<Status>,
+    submit: VecDeque<Status>,
+    /// The target of the next templates.
+    targets: VecDeque<u64>,
+    /// What the tip is said to be; empty: it does not say.
+    tip: Option<Vec<u8>>,
+    wrong_network: bool,
+}
+
+struct FakeNode {
+    driver: Arc<dyn ChainModelDriver>,
+    script: Script,
+    templates: usize,
+}
+
+struct FakeTip(Option<Vec<u8>>);
+
+impl TipSource for FakeTip {
+    async fn tip_hash(&mut self) -> Option<Vec<u8>> {
+        self.0.clone()
+    }
+}
+
+impl MinerNode for FakeNode {
+    type Tip = FakeTip;
+
+    async fn template(&mut self, had_template: bool) -> Result<ProtoTemplate, Fault> {
+        self.templates += 1;
+        if let Some(status) = self.script.template.pop_front() {
+            return Err(template_fault(&status, had_template));
+        }
+        let mut pk = vec![0u8; 32];
+        pk[31] = 1;
+        let mut answer = template(Some(self.driver.clone()), ProtoCoinbase { pk, tag_field: vec![1; 32] })
+            .await
+            .map_err(|e| template_fault(&e, had_template))?;
+        assert_eq!(
+            answer.block.as_ref().and_then(|b| b.header.as_ref()).map(|h| h.prev_hash.clone()),
+            Some(self.driver.tip().unwrap().unwrap().hash.to_vec()),
+            "the parent a template names is the hash the tip watcher compares"
+        );
+        if let Some(target) = self.script.targets.pop_front() {
+            answer.target_difficulty = target;
+        }
+        if self.script.wrong_network {
+            answer.merge_mining_hash = vec![7; 32];
+        }
+        Ok(answer)
+    }
+
+    async fn parent_stamps(&mut self, _: u64, _: &[u8], _: usize) -> Result<Vec<u64>, String> {
+        Err("not asked in these tests".into())
+    }
+
+    async fn submit(&mut self, block: ProtoBlock) -> Result<tari_rpc::AgcSubmitResponse, Status> {
+        match self.script.submit.pop_front() {
+            Some(status) => Err(status),
+            None => submit(Some(self.driver.clone()), block).await,
+        }
+    }
+
+    fn tip_source(&self) -> FakeTip {
+        // Another block is the tip while the first template is worked on, and only then: the second solve must not be dropped.
+        FakeTip(self.script.tip.clone().filter(|_| self.templates == 1))
+    }
+}
+
+struct Run {
+    result: Result<(), String>,
+    lines: Vec<Value>,
+    said: Vec<String>,
+    templates: usize,
+}
+
+impl Run {
+    fn count(&self, words: &str) -> usize {
+        self.said.iter().filter(|s| s.contains(words)).count()
+    }
+}
+
+fn config(blocks: u32) -> LoopConfig {
+    LoopConfig {
+        network: NET,
+        blocks,
+        difficulty: 1,
+        stamp: StampMode::Template,
+        pause: Duration::ZERO,
+        fail_fast: false,
+        backoff_first: MS,
+        backoff_max: 4 * MS,
+        tip_poll: 5 * MS,
+    }
+}
+
+fn canned_daemon() -> Monerod {
+    Monerod::new(None, None, MS).unwrap()
+}
+
+async fn run(config: LoopConfig, script: Script, monerod: Monerod, solver: Option<&mut Solver>) -> Run {
+    let rules = BaseNodeConsensusManager::builder(NET).build().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let host = ChainModelHost::start(
+        NET,
+        rules.clone(),
+        dir.path(),
+        LMDBConfig::default(),
+        tari_core::proof_of_work::randomx_factory::RandomXFactory::default(),
+    )
+    .unwrap();
+    ChainModelDriver::apply_genesis(&host).unwrap();
+    let mut node = FakeNode { driver: Arc::new(host), script, templates: 0 };
+    let (mut lines, said) = (Vec::new(), Mutex::new(Vec::new()));
+    let result = tokio::time::timeout(
+        Duration::from_secs(120),
+        mine_blocks(&config, &rules, &mut node, &monerod, solver, |l| lines.push(l), |w| said.lock().unwrap().push(w)),
+    )
+    .await
+    .expect("the miner did not finish");
+    Run { result, lines, said: said.into_inner().unwrap(), templates: node.templates }
+}
+
+/// One answer of the fake Monero daemon.
+#[derive(Clone, Copy)]
+enum Answer {
+    Good,
+    Silent,
+    Slow(Duration),
+    RpcError(i64),
+    HttpError,
+    Garbage,
+}
+
+/// A Monero daemon that answers its `get_block_template` calls as scripted, then well for ever.
+async fn daemon(script: Vec<Answer>) -> (Monerod, Arc<AtomicUsize>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let canned = MoneroTemplate::canned().unwrap();
+    let good = json!({"result": {"blocktemplate_blob": serialize_monero_block_to_hex(&canned.block).unwrap(), "seed_hash": canned.seed_hex}}).to_string();
+    let asked = Arc::new(AtomicUsize::new(0));
+    let count = asked.clone();
+    let script = Arc::new(Mutex::new(VecDeque::from(script)));
+    tokio::spawn(async move {
+        loop {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let (good, count, script) = (good.clone(), count.clone(), script.clone());
+            tokio::spawn(async move {
+                let mut request = Vec::new();
+                let mut buf = [0u8; 4096];
+                // One request a connection: read to the end of its body.
+                loop {
+                    let n = socket.read(&mut buf).await.unwrap_or(0);
+                    if n == 0 {
+                        return;
+                    }
+                    request.extend_from_slice(&buf[..n]);
+                    if request.ends_with(b"}") {
+                        break;
+                    }
+                }
+                let is_template = String::from_utf8_lossy(&request).contains("get_block_template");
+                let answer = if is_template {
+                    count.fetch_add(1, Ordering::SeqCst);
+                    script.lock().unwrap().pop_front().unwrap_or(Answer::Good)
+                } else {
+                    Answer::Good
+                };
+                let (status, body) = match answer {
+                    Answer::Silent => {
+                        tokio::time::sleep(Duration::from_secs(3600)).await;
+                        return;
+                    },
+                    Answer::Slow(wait) => {
+                        tokio::time::sleep(wait).await;
+                        ("200 OK", good)
+                    },
+                    Answer::Good if is_template => ("200 OK", good),
+                    Answer::Good => ("200 OK", json!({"result": {}}).to_string()),
+                    Answer::RpcError(code) => ("200 OK", json!({"error": {"code": code, "message": "scripted"}}).to_string()),
+                    Answer::HttpError => ("500 Internal Server Error", String::new()),
+                    Answer::Garbage => ("200 OK", "not json".to_string()),
+                };
+                let reply = format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                let _ignored = socket.write_all(reply.as_bytes()).await;
+            });
+        }
+    });
+    (Monerod::new(Some(&url), Some("regtest-address"), Duration::from_millis(500)).unwrap(), asked)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn story_25_10_a_refused_block_is_said_once_and_the_miner_goes_on() {
+    let script = Script { submit: (0..3).map(|_| Status::invalid_argument("AchievedDifficultyTooLow")).collect(), ..Script::default() };
+    let r = run(config(2), script, canned_daemon(), None).await;
+    assert_eq!(r.result, Ok(()));
+    assert_eq!(r.lines.len(), 2, "{:?}", r.said);
+    assert_eq!((r.count("the node refused the block"), r.count("mining again, after 3")), (1, 1), "{:?}", r.said);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn story_25_10_a_node_that_restarts_is_waited_for() {
+    let script = Script {
+        template: (0..5).map(|_| Status::unavailable("Node is not available. Initializing...")).collect(),
+        submit: VecDeque::from([Status::unavailable("connection reset"), Status::internal("store"), Status::cancelled("timeout")]),
+        ..Script::default()
+    };
+    let r = run(config(2), script, canned_daemon(), None).await;
+    assert_eq!(r.result, Ok(()));
+    assert_eq!(r.lines.len(), 2);
+    assert_eq!((r.count("the node does not answer"), r.count("mining again")), (1, 1), "{:?}", r.said);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn story_25_10_a_block_built_on_an_old_tip_is_replaced_at_once() {
+    let script = Script { submit: VecDeque::from([Status::invalid_argument("a block at height 1 cannot follow the tip at 1")]), ..Script::default() };
+    let r = run(config(1), script, canned_daemon(), None).await;
+    assert_eq!((r.result.clone(), r.lines.len(), r.templates), (Ok(()), 1, 2), "{:?}", r.said);
+    assert_eq!(r.count("does not answer") + r.count("refused the block"), 0, "an ordinary race is no fault: {:?}", r.said);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn story_25_10_a_new_tip_drops_the_work_in_hand() {
+    // The first target is out of reach and the tip is somebody else's block: only dropping the work ends this.
+    let script = Script { targets: VecDeque::from([u64::MAX, 1]), tip: Some(vec![9; 32]), ..Script::default() };
+    let mut solver = Solver::new(SolveMode::Light, 1).unwrap();
+    let r = run(config(1), script, canned_daemon(), Some(&mut solver)).await;
+    assert_eq!((r.result.clone(), r.lines.len(), r.templates), (Ok(()), 1, 2), "{:?}", r.said);
+    assert_eq!(r.count("the work in hand is dropped"), 1, "{:?}", r.said);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn story_25_10_a_monero_daemon_that_is_silent_slow_or_in_error_is_waited_for() {
+    let (monerod, asked) =
+        daemon(vec![Answer::Silent, Answer::RpcError(-9), Answer::HttpError, Answer::Garbage, Answer::Slow(50 * MS)]).await;
+    let r = run(config(2), Script::default(), monerod, None).await;
+    assert_eq!(r.result, Ok(()), "{:?}", r.said);
+    assert_eq!(r.lines.len(), 2);
+    assert_eq!(r.lines[0]["monerod"], "accepted", "the slow answer is used");
+    assert_eq!(asked.load(Ordering::SeqCst), 6);
+    assert_eq!((r.count("the Monero daemon"), r.count("mining again, after 4")), (1, 1), "{:?}", r.said);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn story_25_10_what_waiting_cannot_repair_stops_the_miner() {
+    for code in [-4, -12] {
+        let (monerod, _) = daemon(vec![Answer::RpcError(code)]).await;
+        let r = run(config(1), Script::default(), monerod, None).await;
+        assert!(r.result.clone().unwrap_err().contains("--xmr-addr is refused"), "{:?}", r.result);
+    }
+    let r = run(config(1), Script { wrong_network: true, ..Script::default() }, canned_daemon(), None).await;
+    assert!(r.result.clone().unwrap_err().contains("disagree on the network"), "{:?}", r.result);
+    for status in [Status::unimplemented("no AGC methods"), Status::permission_denied("not allowed"), Status::invalid_argument("bad coinbase")] {
+        let words = status.message().to_string();
+        let r = run(config(1), Script { template: VecDeque::from([status]), ..Script::default() }, canned_daemon(), None).await;
+        assert!(r.result.clone().unwrap_err().contains(&words), "{:?}", r.result);
+        assert_eq!(r.templates, 1);
+    }
+    // Once a template was served, the coinbase is known good: the same code is waited out.
+    assert!(matches!(template_fault(&Status::invalid_argument("x"), true), Fault::Retry(Trouble::Node, _)));
+    assert!(Monerod::new(Some("127.0.0.1:1"), Some("a"), MS).is_err());
+    assert!(Monerod::new(Some("http://127.0.0.1:1"), None, MS).err().unwrap().contains("--xmr-addr"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn story_25_10_fail_fast_stops_at_the_first_failure_with_the_nodes_words() {
+    let script = Script { submit: VecDeque::from([Status::invalid_argument("a block at height 1 cannot follow the tip at 1")]), ..Script::default() };
+    let r = run(LoopConfig { fail_fast: true, ..config(3) }, script, canned_daemon(), None).await;
+    let e = r.result.clone().unwrap_err();
+    assert!(e.starts_with("submit at height 1: ") && e.contains("cannot follow the tip"), "{e}");
+    assert_eq!((r.templates, r.lines.len()), (1, 0));
+}
+
+#[test]
+fn story_25_10_the_wait_doubles_to_its_bound_and_starts_again_after_a_block() {
+    let mut b = Backoff::new(BACKOFF_FIRST, BACKOFF_MAX);
+    let waits: Vec<u64> = (0..8).map(|_| b.next_wait().as_secs()).collect();
+    assert_eq!(waits, [1, 2, 4, 8, 16, 30, 30, 30]);
+    b.reset();
+    assert_eq!(b.next_wait(), BACKOFF_FIRST);
+}
