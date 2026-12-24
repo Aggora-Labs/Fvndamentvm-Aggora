@@ -344,9 +344,10 @@ def actual_addresses() -> dict[str, dict]:
     return out
 
 
-def ss_of(name: str) -> list[tuple[str, int, str, int]]:
+def ss_of(name: str, established: bool = False) -> list[tuple[str, int, str, int]]:
+    """The container's TCP connections. With `established`, not the ones that are being closed or opened: a closed one can stay listed for a minute."""
     refuse_foreign(name)
-    r = docker("exec", name, "ss", "-tnH", check=False, timeout=30)
+    r = docker("exec", name, "ss", "-tnH", *(["state", "established"] if established else []), check=False, timeout=30)
     if r.returncode != 0:
         raise Fail(f"docker exec {name} ss failed (a dead container is not 'no connection'): {r.stderr.strip()[-300:]}")
     return parse_ss(r.stdout)
@@ -482,12 +483,16 @@ def cmd_up(a) -> int:
         end = time.time() + PLAN["peers_wait_s"]
         while True:
             have = {n["name"]: ss_of(n["name"]) for n in nodes}
-            if all(p2p_connections(c, PORTS["p2p"]) for c in have.values()):
-                break
-            if time.time() > end:
-                break      # the check below names the node that has none
+            late = time.time() > end
+            if late or all(p2p_connections(c, PORTS["p2p"]) for c in have.values()):
+                # a starting node's first calls are short: one seen a moment ago may be gone when the checks look, so they look again until the time is up
+                try:
+                    checks = run_checks(plan)
+                    break
+                except Fail:
+                    if late:
+                        raise
             time.sleep(3)
-        checks = run_checks(plan)
         rec = {"mode": "addr", "run_dir": str(RUN), "network": NET, "supernets": {"v4": SUPERNET_V4, "v6": SUPERNET_V6}, "ports": PORTS, "image": IMAGE,
                "v4_ranges": sorted({n["v4_range"] for n in plan}), "v6_ranges": sorted({n["v6_range"] for n in plan}), "started": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
                "checks": checks, "node": [{**n, "http": f"http://{n['v4']}:{PORTS['http']}", "grpc": f"127.0.0.1:{n['host_grpc']}"} for n in nodes]}

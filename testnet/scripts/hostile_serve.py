@@ -375,8 +375,15 @@ def link_share(changes: list[tuple[float, bool]], since: float, until: float) ->
     return {"connected_share": round(up / span, 3), "drops": drops, "measured_s": round(span, 1)}
 
 
+KEEPS_ON = {"push-squat", "tip-flood", "gate-chain", "junk-pieces", "header-replay"}      # what `--keep-attacking` does something for
+
+
 def run_tool(net: Net, argv: list[str], timeout: float, link: HonestLink) -> tuple[list[dict], float | None]:
-    """The tool's JSON lines. On its `armed` line the target is told to dial the honest node (and kept dialling it), nothing else."""
+    """The tool's JSON lines. On its `armed` line the target is told to dial the honest node (and kept dialling it), nothing else. When another process holds the
+    network (`hold_network.py`) the tool goes on attacking after its report: it is left running, and `hold_network` ends it before the teardown."""
+    keep = HN.wanted() and KEEPS_ON & set(argv)
+    if keep:
+        argv = [argv[0], "--keep-attacking", *argv[1:]]
     errlog = open(RUN / "logs" / "tool.stderr.log", "w")
     proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=errlog, text=True)
     lines, dialled_in = [], None
@@ -395,12 +402,15 @@ def run_tool(net: Net, argv: list[str], timeout: float, link: HonestLink) -> tup
                 t0 = time.monotonic()
                 link.start()
                 dialled_in = round(time.monotonic() - t0, 2)
+            if keep and "verdict" in js:
+                HN.KEPT.append(proc)
+                return lines, dialled_in
         proc.wait(timeout=30)
     finally:
         link.stop()
         if killer:
             killer.cancel()
-        if proc.poll() is None:
+        if proc.poll() is None and proc not in HN.KEPT:
             proc.kill()
         errlog.close()
     if proc.returncode != 0:

@@ -53,9 +53,9 @@ WHY_LOOPBACK = ("the launcher needs three processes: a donor whose chain prefix 
                 "is told to `dial-peer` the honest node only once the attack is armed; the address network's containers take no console command, and one tool "
                 "process has one listen address")
 # This tool's own numbers (test_liveness.Guard reads module-level integer literals as node-owned: they live in dicts).
-CFG = {"nodes": 10, "chain": 1500, "hostile_addresses": 4, "streams_per_address": 4, "sample_every_s": 3, "setup_wait_s": 240, "probe_early_s": 2,
+CFG = {"nodes": 10, "chain": 1500, "hostile_addresses": 4, "streams_per_address": 4, "sample_every_s": 3, "setup_wait_s": 240, "dial_lasts_s": 10, "probe_early_s": 2,
        "probe_mid_s": 40, "probe_late_s": 75, "drip_last_probe_s": 175, "drip_period_s": 59, "never_read_period_s": 100000, "after_probe_s": 20,
-       "gate_blocks": 5, "stream_blocks": 1, "loopback_timeout_s": 1500, "rpc_client_deadline_s": 120, "probe_slack_s": 5}
+       "gate_blocks": 5, "stream_blocks": 1, "history_blocks": 5, "loopback_timeout_s": 1500, "rpc_client_deadline_s": 120, "probe_slack_s": 5}
 
 SOURCES = {"gate": REPO / "node" / "applications" / "agc_node" / "src" / "agc_sync_gate.rs",
            "poll": REPO / "node" / "applications" / "agc_node" / "src" / "agc_peer_sync.rs",
@@ -359,22 +359,47 @@ def log_the_status_line(victim: dict) -> None:
         cfg.write_text(text.replace("loggers:\n", "loggers:\n  base_node::app::status:\n    level: info\n    appenders:\n      - other\n    additive: false\n", 1))
 
 
+def outbound_ports(victim: dict, honest: dict) -> set[int]:
+    """The victim's own ports of its connections to the honest node's listener."""
+    return {lp for _lh, lp, ph, pp in AN.ss_of(victim["name"], established=True) if ph == honest["v4"] and pp == AN.PORTS["p2p"]}
+
+
 def outbound_to(victim: dict, honest: dict) -> bool:
-    return any(ph == honest["v4"] and pp == AN.PORTS["p2p"] for _lh, _lp, ph, pp in AN.ss_of(victim["name"]))
+    return bool(outbound_ports(victim, honest))
+
+
+def lasting_outbound(victim: dict, honest: dict) -> bool:
+    """The victim dialled the honest node and the connection stays. A node that starts calls its seeds first and hangs up at once: that call is not it."""
+    before = outbound_ports(victim, honest)
+    if not before:
+        return False
+    time.sleep(CFG["dial_lasts_s"])
+    return bool(before & outbound_ports(victim, honest))
 
 
 def recreate_until_it_dials(victim: dict, honest: dict, extra: list[str]) -> int:
     """Recreate the victim until the connection to its one honest peer is one it DIALLED. The honest node calls back first when it still redials the
     victim it just lost, and then the victim never dials: the two are connected already. So the victim stays away longer each time, until the honest
-    node's redials are far enough apart. Returns the number of tries."""
-    end = time.monotonic() + CFG["setup_wait_s"] * 2
+    node's redials are far enough apart. Returns the number of tries.
+    When a history is wanted (`hold_network.py`) the honest node mines while the victim is away, so that the victim has a sync to be served, and the victim
+    then keeps the connection until it has saved the honest peer."""
+    history_s = HN.history_wanted_s()
+    end = time.monotonic() + CFG["setup_wait_s"] * 2 + history_s
     for n in range(100):
         AN.rm_container(victim["name"])
         time.sleep(20 * n)
+        if history_s:
+            AN.mine(honest, CFG["history_blocks"])
         AN.run_node_container(victim, AN.node_args(victim, honest) + extra)
         while time.monotonic() < end:
             conns = AN.ss_of(victim["name"])
-            if outbound_to(victim, honest) and AN.http_tip(victim["v4"]):
+            if AN.http_tip(victim["v4"]) and lasting_outbound(victim, honest):
+                if history_s:
+                    saved = HN.wait_for_a_history(Path(victim["dir"]) / "localnet" / "data" / "base_node", history_s, still=lambda: outbound_to(victim, honest))
+                    if not outbound_to(victim, honest):
+                        break      # it lost the connection that earns the history: start again
+                    if saved is None:
+                        raise AN.Fail(f"the victim saved no anchor and proven peer within {history_s:.0f} s: there is no history to restart with")
                 return n + 1
             if any(lp == AN.PORTS["p2p"] and ph == honest["v4"] for _lh, lp, ph, _pp in conns):
                 break      # the honest node was first

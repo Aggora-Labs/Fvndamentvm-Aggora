@@ -21,6 +21,7 @@ Each component is its own cargo workspace, so run cargo inside its directory.
 
 **Notes**
 
+- The network suites open many files: `tari_comms_dht` needs about 1,500 with eight test threads, and most systems allow 1,024. If a test says "unable to open database file" or "Too many open files", run `ulimit -n 8192` first in the same shell.
 - The genesis and roster checks need Python's `cryptography` package: `python3 -m pip install cryptography==46.0.5`.
 - The node's tests share fixtures, so they need `--test-threads=1`. To run a whole crate faster, `python3 toolchain/test_shards.py <output dir>` splits it into four processes.
 - Tests that make proofs need the prover and its setup files. In CI they run in the `prover` job.
