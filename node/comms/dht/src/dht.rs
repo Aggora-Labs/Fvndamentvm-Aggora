@@ -83,7 +83,8 @@ pub enum DhtInitializationError {
 fn relaying_warning(config: &DhtConfig) -> Option<&'static str> {
     (config.enable_forwarding || config.propagate_joins).then_some(
         "DHT forwarding (`enable_forwarding`) or Join propagation (`propagate_joins`) is on. Neither is safe to run \
-         yet: what one peer can make this node pass on is not fully limited. Both are off by default.",
+         yet: what one peer can make this node pass on is not fully limited, and neighbours may ban a node that forwards. \
+         Both are off by default.",
     )
 }
 
@@ -1480,8 +1481,6 @@ mod test {
         let config = DhtConfig {
             flood_ban_max_msg_count: LIMIT,
             flood_ban_timespan: Duration::from_secs(60),
-            // Passed-on messages are counted apart only on a node that carries them on
-            propagate_joins: true,
             ..DhtConfig::default_local_test()
         };
         // The peers that deliver messages are connected ones, so this node knows them
@@ -1657,7 +1656,11 @@ mod test {
         let (connectivity, _) = create_connectivity_mock();
         let (out_tx, _out_rx) = mpsc::unbounded_channel();
         let dht = build_dht_with_config(
-            DhtConfig::default_local_test(),
+            DhtConfig {
+                // The test config forwards; this node carries nothing on
+                enable_forwarding: false,
+                ..DhtConfig::default_local_test()
+            },
             node,
             &[&first, &second],
             connectivity,
@@ -1783,8 +1786,11 @@ mod test {
         let shutdown = Shutdown::new();
         let (connectivity, _) = create_connectivity_mock();
         let (out_tx, _out_rx) = mpsc::unbounded_channel();
-        let config = DhtConfig::default_local_test();
-        assert!(!config.enable_forwarding && !config.propagate_joins);
+        let config = DhtConfig {
+            enable_forwarding: false,
+            ..DhtConfig::default_local_test()
+        };
+        assert!(!config.propagate_joins);
         let limit = config.flood_ban_max_msg_count;
         let timespan = config.flood_ban_timespan;
         let dht = build_dht_with_config(config, make_node_identity(), &[&source], connectivity, out_tx, &shutdown).await;

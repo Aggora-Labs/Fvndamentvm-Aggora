@@ -684,6 +684,22 @@ mod test {
     }
 
     #[test]
+    fn story_27_2_an_address_configured_twice_does_not_keep_an_old_one() {
+        let path = temp_path("story_27_2_repeated_address");
+        write_0600(&path, GOLDEN);
+        let (first, second): (Multiaddr, Multiaddr) = (
+            "/ip4/10.9.9.9/tcp/18189".parse().unwrap(),
+            "/ip4/10.8.8.8/tcp/18189".parse().unwrap(),
+        );
+        let id = setup(&path, false).unwrap();
+        id.set_public_addresses(vec![first.clone(), second]);
+
+        id.set_public_addresses(vec![first.clone(), first.clone()]);
+
+        assert_eq!(id.public_addresses(), vec![first]);
+    }
+
+    #[test]
     fn it_creates_the_identity_file_with_the_required_permissions() {
         let path = temp_path("create");
 

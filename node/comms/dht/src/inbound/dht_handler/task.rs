@@ -283,8 +283,14 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
         let maybe_existing = self.peer_manager.find_by_public_key(&authenticated_pk).await?;
         let is_new_peer = maybe_existing.is_none();
         // The budget is the source's address range's, because a node id costs nothing to change
-        let source = self.peer_manager.connection_source(&source_peer.node_id).await?;
-        if is_new_peer && !self.has_budget_for_new_peer(&source) {
+        let source = match is_new_peer {
+            true => Some(self.peer_manager.connection_source(&source_peer.node_id).await?),
+            false => None,
+        };
+        if source
+            .as_ref()
+            .is_some_and(|source| !self.has_budget_for_new_peer(source))
+        {
             drop_over_budget(&source_peer.node_id);
             return Ok(());
         }
@@ -308,7 +314,10 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
         else {
             return Ok(());
         };
-        if is_new_peer && !self.charge_new_peer(&source, &valid_peer.node_id) {
+        if source
+            .as_ref()
+            .is_some_and(|source| !self.charge_new_peer(source, &valid_peer.node_id))
+        {
             drop_over_budget(&source_peer.node_id);
             return Ok(());
         }
@@ -579,8 +588,14 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
         let maybe_existing_peer = self.peer_manager.find_by_public_key(&new_peer.public_key).await?;
         let is_new_peer = maybe_existing_peer.is_none();
         // Over its share, a source gets neither a row nor an answer, and nobody is banned
-        let source = self.peer_manager.connection_source(&message.source_peer.node_id).await?;
-        if is_new_peer && !self.has_budget_for_new_peer(&source) {
+        let source = match is_new_peer {
+            true => Some(self.peer_manager.connection_source(&message.source_peer.node_id).await?),
+            false => None,
+        };
+        if source
+            .as_ref()
+            .is_some_and(|source| !self.has_budget_for_new_peer(source))
+        {
             drop_over_budget(&message.source_peer.node_id);
             return Ok(());
         }
@@ -595,7 +610,10 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
         else {
             return Ok(());
         };
-        if is_new_peer && !self.charge_new_peer(&source, &node_id) {
+        if source
+            .as_ref()
+            .is_some_and(|source| !self.charge_new_peer(source, &node_id))
+        {
             drop_over_budget(&message.source_peer.node_id);
             return Ok(());
         }

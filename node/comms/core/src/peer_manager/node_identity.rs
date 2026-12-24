@@ -143,7 +143,16 @@ impl NodeIdentity {
     }
 
     /// Set the available addresses. If none of the addresses have changed, the identity signature remains unchanged.
-    pub fn set_public_addresses(&self, addresses: Vec<Multiaddr>) {
+    pub fn set_public_addresses(&self, mut addresses: Vec<Multiaddr>) {
+        // Repeats are dropped first: the comparison below would take [A, A] to be the same as [A, B]
+        let mut seen = Vec::with_capacity(addresses.len());
+        addresses.retain(|address| {
+            let is_new = !seen.contains(address);
+            if is_new {
+                seen.push(address.clone());
+            }
+            is_new
+        });
         let mut must_sign = false;
         {
             let mut lock = acquire_write_lock!(self.public_addresses);
