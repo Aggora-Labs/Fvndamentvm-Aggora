@@ -26,7 +26,7 @@ use std::{
 
 use log::*;
 use serde::{Deserialize, Serialize};
-use tari_core::{blocks::agc_block::AgcBlockHeader, chain_storage::chain_model_driver::ChainModelDriver};
+use tari_core::chain_storage::chain_model_driver::ChainModelDriver;
 use tari_shutdown::ShutdownSignal;
 use tari_transaction_components::consensus::consensus_constants::AGC_TARGET_BLOCK_TIME;
 
@@ -741,7 +741,7 @@ pub fn spawn_sampler(
             let read = tokio::task::spawn_blocking(move || {
                 let tip = crate::http::handler::get_agc_tip::read_tip(Some(d.as_ref()));
                 let new = tip.as_ref().ok().filter(|t| t.has_tip && t.height > 0 && t.hash != seen);
-                let stamp = new.and_then(|t| tip_stamp(d.as_ref(), t.height));
+                let stamp = new.and_then(|t| crate::grpc::agc_blocks::timestamp_at(d.as_ref(), t.height));
                 (tip, stamp)
             })
             .await;
@@ -761,13 +761,6 @@ pub fn spawn_sampler(
             node_clock::publish(global().clock());
         }
     })
-}
-
-/// The stamp of the block at `height`, if the model can give its header.
-fn tip_stamp(driver: &dyn ChainModelDriver, height: u64) -> Option<u64> {
-    let (bytes, _) = driver.header_bytes_at(height).ok().flatten()?;
-    let header: AgcBlockHeader = borsh::from_slice(&bytes).ok()?;
-    Some(header.timestamp.as_u64())
 }
 
 #[cfg(test)]
@@ -1032,7 +1025,7 @@ mod tests {
         let names: Vec<_> = Alert::ALL.iter().map(|a| a.name()).collect();
         assert_eq!(
             names,
-            ["no_peers", "stale", "cannot_follow", "pruned_history", "verifier_fault", "no_outbound", "range_concentrated", "work_not_arriving", "gate_held", "other_history"]
+            ["no_peers", "stale", "cannot_follow", "pruned_history", "verifier_fault", "no_outbound", "range_concentrated", "work_not_arriving", "gate_held", "other_history", "clock_wrong"]
         );
     }
 

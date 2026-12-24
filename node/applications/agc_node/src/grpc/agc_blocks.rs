@@ -522,7 +522,7 @@ pub fn hashrate_from(blocks: u64, work: u128, span_secs: u64) -> u64 {
 }
 
 /// The header timestamp of the block at `height`, from the driver's kept header bytes; `None` if it is not held or not a header.
-fn timestamp_at(driver: &dyn ChainModelDriver, height: u64) -> Option<u64> {
+pub(crate) fn timestamp_at(driver: &dyn ChainModelDriver, height: u64) -> Option<u64> {
     let (bytes, _) = driver.header_bytes_at(height).ok()??;
     let (header, _) = AgcBlock::decode_header(&bytes).ok()?;
     Some(header.timestamp.as_u64())
