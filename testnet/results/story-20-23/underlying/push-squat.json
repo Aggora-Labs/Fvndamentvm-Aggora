@@ -1,0 +1,241 @@
+{
+ "leg": "push-squat",
+ "story": "20.22a",
+ "network": "loopback",
+ "network_note": "loopback: address limits exempt. Why loopback: the launcher needs three processes: a donor whose chain prefix is copied into the target and the honest node, and a console (tmux) in which the target is told to `dial-peer` the honest node only once the attack is armed; the address network's containers take no console command, and one tool process has one listen address",
+ "hostile_ids": 10,
+ "hostile_addresses": 1,
+ "judge": "push_squat verdict + push_squat.compare_control",
+ "red_control_is": "the HONEST node dials the target instead: an inbound stranger, so no defence for a peer the target chose applies to it",
+ "honest_control_is": "the same three-process network with NO hostile peer: the time to the honest block (one run, shared by the serving legs)",
+ "started": "2026-12-24 09:14:08 +0000",
+ "repo_head": "95c1439c2611984cce3f8318809339952879c9e1",
+ "scope": "one machine, one operator: not propagation, not independence. [CANDIDATE]",
+ "sha256": {
+  "agc_node": "84893935b96671d724dc1561a6ca98e607f1b38524f350c2d20d59a00f194326",
+  "agc_miner": "21a03ddfd4a73393ab53b3933dcb202c71f8b0f887d5b1054e0be339c8d2ce1c",
+  "agc_hostile_peer": "d6e3dfd11eff9c36ab6017e80dfbe7fbda87199d94981f35251bb4d53cda12bc"
+ },
+ "honest_control": {
+  "run": "the same network, no hostile peer (`hostile_serve.py --leg honest-alone`)",
+  "delivered_s": 1.79
+ },
+ "red_control": {
+  "effect": {
+   "effect": "shown",
+   "ratio": 2.26,
+   "reasons": [
+    "chosen peer 1.7007410520000001 s, stranger 3.846855349 s (None: not delivered within the bound), 2.26x against a factor of 2.0"
+   ]
+  },
+  "delivered_s": 3.846855349,
+  "read_red": true
+ },
+ "honest_block": {
+  "seconds": 1.7007410520000001,
+  "control_seconds": 1.79,
+  "stranger_seconds": 3.846855349,
+  "tool_bound_s": 65.0,
+  "tool_bound_from": "TIP_TIMEOUT + sync_ceiling(honest blocks); the push path holds no gate",
+  "bound_s": 295.0,
+  "grant_bound_s": 230.0,
+  "turn_assumed_s": 46,
+  "waiter_ttl_s": 32.0,
+  "blocks": 5,
+  "stated_in": "node/applications/agc_node/src/agc_sync_gate.rs `dialled_grant_bound` (Story 20.10, spec-20-10 change log); printed by `agc_node --print-constants`"
+ },
+ "tool_verdict": "pass",
+ "resources": {
+  "rss_kb_start": 30728,
+  "rss_kb_end": 317116,
+  "rss_kb_peak_sampled": 318796,
+  "vmhwm_kb": 318796,
+  "cpu_s_start": 0.43,
+  "cpu_s_end": 5.2,
+  "cpu_s_used": 4.77,
+  "cpu_percent_of_one_core_peak": 23.9,
+  "window_s": 144.5,
+  "samples": 48
+ },
+ "tables": {
+  "status_line": {
+   "tip": "47",
+   "connections": "1|11",
+   "peer_table": "in 12 out 0 addr 1 ranges 0 seen 1 unseen 0",
+   "banned": "0",
+   "rpc_sessions": "12/100",
+   "drops": "block_relay.send_failed=20"
+  }
+ },
+ "verdict": "pass",
+ "reasons": [
+  "the tool's verdict: pass",
+  "the honest block arrived in 1.7 s (bound 295 s)"
+ ],
+ "run": {
+  "command": [
+   "push_squat.py",
+   "--variant",
+   "defended",
+   "--ids",
+   "10"
+  ],
+  "exit": 0,
+  "report": {
+   "bound_from": "TIP_TIMEOUT + sync_ceiling(honest blocks); the push path holds no gate",
+   "delivery": {
+    "bound_s": 65.0,
+    "delivered_s": 1.7007410520000001,
+    "observed_s": 1.7130082089999998
+   },
+   "needs_sync_during_hold": 135,
+   "node_numbers": {
+    "PER_BLOCK_BUDGET_s": 5,
+    "POLL_INTERVAL_s": 2,
+    "REQUEST_DEADLINE_s": 20,
+    "SYNC_SLACK_s": 30,
+    "TIP_TIMEOUT_s": 10,
+    "ZERO_WORK_LIMIT_s": 15
+   },
+   "outcomes": {
+    "added": 1,
+    "already_known": 46,
+    "needs_sync": 143,
+    "refused_or_error": 0
+   },
+   "reasons": [],
+   "rounds": 1,
+   "script": "push-squat",
+   "squatters": 10,
+   "verdict": "pass",
+   "honest_link": {
+    "connected_share": 0.874,
+    "drops": 0,
+    "measured_s": 1.7,
+    "directions": [
+     "Outbound"
+    ],
+    "dial_commands": 1,
+    "dial_command_errors": []
+   },
+   "reverse": false,
+   "dial_command_took_s": 0.14,
+   "scope": "LocalNet, loopback, three processes of one operator: dial direction (chosen vs stranger), not an address range, is what this script turns on."
+  },
+  "leg_error": null,
+  "honest_link": {
+   "connected_share": 0.874,
+   "drops": 0,
+   "measured_s": 1.7,
+   "directions": [
+    "Outbound"
+   ],
+   "dial_commands": 1,
+   "dial_command_errors": []
+  },
+  "target_dialled_hostile": null,
+  "resources": {
+   "rss_kb_start": 30728,
+   "rss_kb_end": 317116,
+   "rss_kb_peak_sampled": 318796,
+   "vmhwm_kb": 318796,
+   "cpu_s_start": 0.43,
+   "cpu_s_end": 5.2,
+   "cpu_s_used": 4.77,
+   "cpu_percent_of_one_core_peak": 23.9,
+   "window_s": 144.5,
+   "samples": 48
+  },
+  "status_line": {
+   "tip": "47",
+   "connections": "1|11",
+   "peer_table": "in 12 out 0 addr 1 ranges 0 seen 1 unseen 0",
+   "banned": "0",
+   "rpc_sessions": "12/100",
+   "drops": "block_relay.send_failed=20"
+  }
+ },
+ "red_control_run": {
+  "command": [
+   "push_squat.py",
+   "--variant",
+   "control",
+   "--ids",
+   "10"
+  ],
+  "exit": 0,
+  "report": {
+   "bound_from": "TIP_TIMEOUT + sync_ceiling(honest blocks); the push path holds no gate",
+   "delivery": {
+    "bound_s": 65.0,
+    "delivered_s": 3.846855349,
+    "observed_s": 3.926310284
+   },
+   "needs_sync_during_hold": 330,
+   "node_numbers": {
+    "PER_BLOCK_BUDGET_s": 5,
+    "POLL_INTERVAL_s": 2,
+    "REQUEST_DEADLINE_s": 20,
+    "SYNC_SLACK_s": 30,
+    "TIP_TIMEOUT_s": 10,
+    "ZERO_WORK_LIMIT_s": 15
+   },
+   "outcomes": {
+    "added": 1,
+    "already_known": 100,
+    "needs_sync": 339,
+    "refused_or_error": 0
+   },
+   "reasons": [],
+   "rounds": 1,
+   "script": "push-squat-control",
+   "squatters": 10,
+   "verdict": "pass",
+   "honest_link": {
+    "connected_share": 0.955,
+    "drops": 0,
+    "measured_s": 3.9,
+    "directions": [
+     "Inbound"
+    ],
+    "dial_commands": 2,
+    "dial_command_errors": []
+   },
+   "reverse": true,
+   "dial_command_took_s": 0.15,
+   "scope": "LocalNet, loopback, three processes of one operator: dial direction (chosen vs stranger), not an address range, is what this script turns on."
+  },
+  "leg_error": null,
+  "honest_link": {
+   "connected_share": 0.955,
+   "drops": 0,
+   "measured_s": 3.9,
+   "directions": [
+    "Inbound"
+   ],
+   "dial_commands": 2,
+   "dial_command_errors": []
+  },
+  "target_dialled_hostile": null,
+  "resources": {
+   "rss_kb_start": 31036,
+   "rss_kb_end": 317668,
+   "rss_kb_peak_sampled": 317668,
+   "vmhwm_kb": 317668,
+   "cpu_s_start": 0.26,
+   "cpu_s_end": 2.87,
+   "cpu_s_used": 2.61,
+   "cpu_percent_of_one_core_peak": 28.8,
+   "window_s": 27.1,
+   "samples": 10
+  },
+  "status_line": {
+   "tip": "45",
+   "connections": "0|11",
+   "peer_table": "in 11 out 0 addr 1 ranges 0 seen 0 unseen 1",
+   "banned": "0",
+   "rpc_sessions": "12/100",
+   "drops": "block_relay.send_failed=21 sync.gate_busy=1"
+  }
+ }
+}

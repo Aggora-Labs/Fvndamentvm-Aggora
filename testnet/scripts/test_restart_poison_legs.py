@@ -1,4 +1,4 @@
-"""Story 20.23 (D-834): the planner and the pure judges of `restart_poison_legs.py`. OWED in the no-test window (written, never run). Starts nothing."""
+"""Story 20.23 (D-834): the planner and the pure judges of `restart_poison_legs.py`. Starts nothing."""
 import os
 import re
 import sys

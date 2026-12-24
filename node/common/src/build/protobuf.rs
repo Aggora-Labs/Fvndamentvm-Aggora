@@ -56,6 +56,9 @@ fn walk_files<P: AsRef<Path>>(search_path: P, search_ext: &str) -> Vec<PathBuf> 
         }
     }
 
+    // Story 28.1: `read_dir` gives the filesystem's own order, which differs between machines. The order of the files is the order of
+    // the generated code and so of the bytes of the program, so it is fixed here.
+    protos.sort();
     protos
 }
 

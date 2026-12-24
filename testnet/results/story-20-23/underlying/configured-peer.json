@@ -1,0 +1,264 @@
+{
+ "leg": "configured-peer",
+ "story": "20.22a",
+ "network": "addr",
+ "network_note": "",
+ "hostile_ids": 16,
+ "hostile_addresses": 4,
+ "judge": "agc_attack.stream_release_verdict + honest_block_verdict",
+ "red_control_is": "the same judge, given the probe taken INSIDE the idle limit as its late probe, must read fail",
+ "honest_control_is": "the stream-pin leg (same attack, no setting) and the block with no attack",
+ "started": "2026-12-24 10:24:03 +0000",
+ "repo_head": "95c1439c2611984cce3f8318809339952879c9e1",
+ "scope": "one machine, one operator: not propagation, not independence. [CANDIDATE]",
+ "sha256": {
+  "agc_node": "84893935b96671d724dc1561a6ca98e607f1b38524f350c2d20d59a00f194326",
+  "agc_miner": "21a03ddfd4a73393ab53b3933dcb202c71f8b0f887d5b1054e0be339c8d2ce1c",
+  "agc_hostile_peer": "d6e3dfd11eff9c36ab6017e80dfbe7fbda87199d94981f35251bb4d53cda12bc"
+ },
+ "setup": {
+  "nodes_up": 10,
+  "stopped_for_one_honest_peer": [
+   "agc-addr-node1",
+   "agc-addr-node2",
+   "agc-addr-node3",
+   "agc-addr-node4",
+   "agc-addr-node5",
+   "agc-addr-node6",
+   "agc-addr-node7",
+   "agc-addr-node8"
+  ],
+  "chain_height": 1500,
+  "setting": "force_sync_peers",
+  "setting_took_effect": "2026-12-24 10:28:14.609062399 [c::bn::initialization] [,] INFO  force_sync_peers names 1 peer(s) that are now also PINNED (always dialled, never trimmed, never banned): the old key still works; name them in pinned_peers to say so yourself // applications/agc_node/src/bootstrap.rs:118",
+  "victim_dialled_the_honest_peer": true,
+  "tries_until_it_dialled": 1
+ },
+ "resources": {
+  "rss_kb_start": 325548,
+  "rss_kb_end": 322664,
+  "rss_kb_peak_sampled": 328668,
+  "vmhwm_kb": 328668,
+  "cpu_s_start": 9.54,
+  "cpu_s_end": 2.05,
+  "cpu_s_used": -7.49,
+  "cpu_percent_of_one_core_peak": 35.4,
+  "window_s": 98.3,
+  "samples": 32
+ },
+ "honest_control": {
+  "baseline_probe": {
+   "first_item": "an item",
+   "first_item_within_5s": true,
+   "open_ms": 82.85830399999999,
+   "opened": true
+  },
+  "block_s_no_attack": 0.34
+ },
+ "red_control": {
+  "read_red": true,
+  "verdict": "fail",
+  "reasons": [
+   "a stranger was not served a stream by 120 s although the hostile peers read nothing useful: the places were not freed"
+  ]
+ },
+ "honest_block": {
+  "seconds": 0.34,
+  "control_seconds": 0.34,
+  "bound_s": 275.0,
+  "grant_bound_s": 230.0,
+  "turn_assumed_s": 46,
+  "waiter_ttl_s": 32.0,
+  "blocks": 1,
+  "stated_in": "node/applications/agc_node/src/agc_sync_gate.rs `dialled_grant_bound` (Story 20.10, spec-20-10 change log); printed by `agc_node --print-constants`"
+ },
+ "streams": {
+  "asked": 16,
+  "client_said_opened": 16,
+  "stranger_places": 12,
+  "period_s": 100000,
+  "server_lines": [
+   {
+    "why": "streams full",
+    "refusals": 1,
+    "bytes_left": 1073741824,
+    "streams_open": 12
+   }
+  ],
+  "probes": [
+   {
+    "at_s": 2.0,
+    "first_item": "refused: Request failed: General: this node's serving budget is spent; retry later",
+    "first_item_within_5s": false,
+    "open_ms": 83.178,
+    "opened": true
+   },
+   {
+    "at_s": 40.0,
+    "first_item": "refused: Request failed: General: this node's serving budget is spent; retry later",
+    "first_item_within_5s": false,
+    "open_ms": 83.150245,
+    "opened": true
+   },
+   {
+    "at_s": 75.0,
+    "first_item": "an item",
+    "first_item_within_5s": true,
+    "open_ms": 83.014735,
+    "opened": true
+   }
+  ],
+  "release": {
+   "server_reading": {
+    "why": "streams full",
+    "refusals": 1,
+    "bytes_left": 1073741824,
+    "streams_open": 12
+   },
+   "probes": [
+    [
+     2.0,
+     false
+    ],
+    [
+     40.0,
+     false
+    ],
+    [
+     75.0,
+     true
+    ]
+   ],
+   "idle_limit_s": 60,
+   "release_by_s": 120,
+   "verdict": "pass",
+   "served_at_s": 75.0,
+   "reasons": [
+    "refused inside 60 s while the node said 12 streams open and 1073741824 bytes left; served at 75 s: no line says the bytes were spent (the node writes it at most once a minute), so freed places are the inference"
+   ]
+  },
+  "hostile_reports": [
+   {
+    "ended": [
+     null,
+     null,
+     null,
+     null
+    ],
+    "held_s": 95,
+    "own_address_probe": {
+     "first_item": "an item",
+     "first_item_within_5s": true,
+     "open_ms": 82.076514,
+     "opened": true
+    },
+    "phase": "done",
+    "reads_per_stream": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "script": "stream-drip",
+    "streams_opened": 4,
+    "streams_still_held": 4
+   },
+   {
+    "ended": [
+     null,
+     null,
+     null,
+     null
+    ],
+    "held_s": 95,
+    "own_address_probe": {
+     "first_item": "an item",
+     "first_item_within_5s": true,
+     "open_ms": 82.65178800000001,
+     "opened": true
+    },
+    "phase": "done",
+    "reads_per_stream": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "script": "stream-drip",
+    "streams_opened": 4,
+    "streams_still_held": 4
+   },
+   {
+    "ended": [
+     null,
+     null,
+     null,
+     null
+    ],
+    "held_s": 95,
+    "own_address_probe": {
+     "first_item": "an item",
+     "first_item_within_5s": true,
+     "open_ms": 83.019894,
+     "opened": true
+    },
+    "phase": "done",
+    "reads_per_stream": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "script": "stream-drip",
+    "streams_opened": 4,
+    "streams_still_held": 4
+   },
+   {
+    "ended": [
+     null,
+     null,
+     null,
+     null
+    ],
+    "held_s": 95,
+    "own_address_probe": {
+     "first_item": "an item",
+     "first_item_within_5s": true,
+     "open_ms": 81.527341,
+     "opened": true
+    },
+    "phase": "done",
+    "reads_per_stream": [
+     0,
+     0,
+     0,
+     0
+    ],
+    "script": "stream-drip",
+    "streams_opened": 4,
+    "streams_still_held": 4
+   }
+  ]
+ },
+ "tables": {
+  "status_line": {
+   "tip": "1508",
+   "connections": "1|0",
+   "peer_table": "in 0 out 1 addr 1 ranges 1 seen 7 unseen 2",
+   "banned": "0",
+   "rpc_sessions": "2/100"
+  },
+  "server_streams_open_at_refusal": [
+   12
+  ]
+ },
+ "victim_ban_lines": [
+  "2026-12-24 10:40:40.598973001 [agc::standing] [,] INFO  standing restored from ~/scratch-tmp/agc-addr/run/node9/localnet/data/base_node/agc_standing.dat: 1 proven, 0 banned, 0 boxed, 0 penalised address ranges (0 had run out) // applications/agc_node/src/agc_standing.rs:279"
+ ],
+ "verdict": "pass",
+ "reasons": [
+  "refused inside 60 s while the node said 12 streams open and 1073741824 bytes left; served at 75 s: no line says the bytes were spent (the node writes it at most once a minute), so freed places are the inference",
+  "the honest block arrived in 0.3 s (bound 275 s)",
+  "the honest block arrived in 0.3 s (bound 275 s)"
+ ]
+}

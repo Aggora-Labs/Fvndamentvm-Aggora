@@ -160,7 +160,7 @@ def mine(net: A.Net, blocks: int, coinbase_pk: str | None = None) -> list[dict]:
     rows: list[dict] = []
     end = time.monotonic() + 180 + blocks
     while len(rows) < blocks:
-        cmd = [str(BIN / "agc_miner"), "--grpc", f"http://127.0.0.1:{net.nodes[0]['grpc']}", "--network", "localnet", "--miner-index", "0",
+        cmd = [str(BIN / "agc_miner"), "--fail-fast", "--grpc", f"http://127.0.0.1:{net.nodes[0]['grpc']}", "--network", "localnet", "--miner-index", "0",
                "--blocks", str(blocks - len(rows)), "--pause-ms", "0"]
         if coinbase_pk:
             cmd += ["--coinbase-pk", coinbase_pk, "--coinbase-tag", TAG]

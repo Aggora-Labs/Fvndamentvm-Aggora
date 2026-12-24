@@ -168,7 +168,7 @@ def graph_failures(with_the_spy: dict) -> list[str]:
 
 def mine_addr(net, node: int, blocks: int, coinbase: tuple[str, str] | None = None) -> list[dict]:
     """agc_miner against one node of the address network (no monerod there: the miner uses its canned Monero template, as `addr_net.mine` does)."""
-    argv = [str(AN.BIN / "agc_miner"), "--grpc", f"http://127.0.0.1:{net.nodes[node]['grpc']}", "--network", "localnet", "--miner-index", str(node),
+    argv = [str(AN.BIN / "agc_miner"), "--fail-fast", "--grpc", f"http://127.0.0.1:{net.nodes[node]['grpc']}", "--network", "localnet", "--miner-index", str(node),
             "--blocks", str(blocks)]
     if coinbase:
         argv += ["--coinbase-pk", coinbase[0], "--coinbase-tag", coinbase[1]]

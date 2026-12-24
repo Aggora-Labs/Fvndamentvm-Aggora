@@ -2,7 +2,7 @@
 """Story 20.23 (D-834): THE RESTART AND POISONED-START LEGS. A node that restarts, or starts for the first time among enemies, attacked.
 
 One driver. It runs the earlier tools and adds none (`attack_matrix.py` and through it `hostile_serve.py` and `connection_legs.py`, `seed_leg.py`'s helpers,
-`addr_net.py`, `agc_live.py eclipse`); it WRITES the legs so that they run once, unattended, after the no-test window. Nothing in this file has run.
+`addr_net.py`, `agc_live.py eclipse`); it runs the legs unattended. It ran in December 2026: results in `testnet/results/story-20-23/`. The manual leg `eclipse-passive` has not run.
 
   python3 testnet/scripts/restart_poison_legs.py --plan            starts NOTHING: no process, no port, no write: prints every leg (processes, ports, memory, command, pass condition)
   python3 testnet/scripts/restart_poison_legs.py --plan --json     the same as one JSON document
@@ -49,7 +49,7 @@ THE LEGS (each: a name, the processes, the ports, the steps, the pass condition 
      is the one place that runs it, and `--leg all` never does. PASS: the victim reaches the honest tip in each of a1..a4 (a1: 8.1 s, a2: 8.2 s, a3: 3.5 s are the
      numbers it left in `testnet/results/story-16-17/`; a number more than 5 x those is a regression to read).
 
-CHECKS WITHOUT RUNNING: `--plan`; `python3 -m py_compile`; `test_restart_poison_legs.py` (cases named `story_20_23_`; OWED, never run in the no-test window).
+CHECKS WITHOUT RUNNING: `--plan`; `python3 -m py_compile`; `test_restart_poison_legs.py` (cases named `story_20_23_`).
 
 Loopback, one operator, LocalNet only: nothing here shows propagation or independence. LocalNet test tooling. `[CANDIDATE]`; nothing clears I-9.
 """
@@ -285,7 +285,7 @@ def eclipse_verdict(seconds: dict[str, float | None], reference: dict[str, float
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
-# running (OWED: nothing below has run)
+# running
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 def say(msg: str) -> None:
     print(f"[restart_poison_legs] {msg}", flush=True)

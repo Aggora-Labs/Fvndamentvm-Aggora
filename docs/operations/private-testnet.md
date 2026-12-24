@@ -629,7 +629,7 @@ Tests: `cd node && cargo test --release --no-default-features --features localne
 
 ## 7h. Restart and poisoned-start legs (Story 20.23, D-834) `[CANDIDATE]`
 
-`testnet/scripts/restart_poison_legs.py` writes the legs that attack the moments a node is weakest: the restart, the first start among enemies, and the catch-up through archives that are mostly hostile. **Written in the no-test window, not run: every result below is OWED** (an internal planning record (not published)). `--plan` lists every leg (processes, ports, memory, command, pass condition) and starts nothing; `test_restart_poison_legs.py` (`story_20_23_`) checks the planner and the judges.
+`testnet/scripts/restart_poison_legs.py` writes the legs that attack the moments a node is weakest: the restart, the first start among enemies, and the catch-up through archives that are mostly hostile. Results are in `testnet/results/story-20-23/`: the 15 restart legs passed on 2026-12-24 (three attack tools inside them did not: its `README.md`); `poisoned-seed`, `poisoned-peer-db` and `one-honest-archive` passed; `hostile-chain-genesis` failed as expected; `eclipse-passive` was not run. `--plan` lists every leg (processes, ports, memory, command, pass condition) and starts nothing; `test_restart_poison_legs.py` (`story_20_23_`) checks the planner and the judges.
 
 | leg | what it shows | pass (stated before the run) |
 |---|---|---|
