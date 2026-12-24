@@ -62,6 +62,7 @@ use crate::{
         ConnectionManagerError,
         ConnectionManagerEvent,
         ConnectionManagerRequester,
+        our_dial_wins,
     },
     peer_manager::{NodeId, PEER_LOOKUP_TIMEOUT, PeerManagerError},
     utils::datetime::format_duration,
@@ -1138,13 +1139,13 @@ impl ConnectivityManagerActor {
                 (node_id, ConnectionStatus::Failed, None)
             },
             PeerConnectFailed(node_id, ConnectionManagerError::DialCancelled) => {
+                // One that this node dialled is no less alive: the cancelled dial was a second one to the same peer
                 if let Some(conn) = self.pool.get_connection(node_id) &&
-                    conn.is_connected() &&
-                    conn.direction().is_inbound()
+                    conn.is_connected()
                 {
                     debug!(
                         target: LOG_TARGET,
-                        "Ignoring DialCancelled({node_id}) event because an inbound connection already exists"
+                        "Ignoring DialCancelled({node_id}) event because a connection already exists"
                     );
 
                     return Ok(());
@@ -1276,6 +1277,18 @@ impl ConnectivityManagerActor {
                 self.pool.remove(existing_state.node_id());
                 TieBreak::UseNew
             },
+            // The peer closed the new connection before this event was handled (its disconnect can come first). Taking it
+            // would close the live one for a dead one.
+            Some(_) if !new_conn.is_connected() => {
+                debug!(
+                    target: LOG_TARGET,
+                    "Tie break: New connection (id: {}, peer: {}, direction: {}) is already closed, keeping the existing one",
+                    new_conn.id(),
+                    new_conn.peer_node_id(),
+                    new_conn.direction(),
+                );
+                TieBreak::KeepExisting
+            },
             Some(mut existing_state) => {
                 let Some(existing_conn) = existing_state.connection_mut() else {
                     error!(
@@ -1362,9 +1375,9 @@ impl ConnectivityManagerActor {
             // They connected to us twice for some reason. Drop the older connection
             (Inbound, Inbound) => true,
             // They connected to us at the same time we connected to them
-            (Inbound, Outbound) => peer_node_id > our_node_id,
+            (Inbound, Outbound) => our_dial_wins(our_node_id, peer_node_id),
             // We connected to them at the same time as they connected to us
-            (Outbound, Inbound) => our_node_id > peer_node_id,
+            (Outbound, Inbound) => !our_dial_wins(our_node_id, peer_node_id),
             // We connected to them twice for some reason. Drop the older connection.
             (Outbound, Outbound) => true,
         }

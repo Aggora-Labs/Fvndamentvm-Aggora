@@ -22,6 +22,8 @@
 
 use std::fmt;
 
+use crate::peer_manager::NodeId;
+
 /// Direction of the connection relative to this node
 #[derive(Clone, Copy, Eq, PartialEq, Debug)]
 pub enum ConnectionDirection {
@@ -43,6 +45,12 @@ impl ConnectionDirection {
             Outbound => "outbound",
         }
     }
+}
+
+/// Which connection stays when two nodes have dialled each other: the one dialled by the node with the lower id. Both
+/// nodes must come to the same answer, or each closes the connection the other keeps and none is left.
+pub(crate) fn our_dial_wins(our_node_id: &NodeId, peer_node_id: &NodeId) -> bool {
+    our_node_id < peer_node_id
 }
 
 impl fmt::Display for ConnectionDirection {

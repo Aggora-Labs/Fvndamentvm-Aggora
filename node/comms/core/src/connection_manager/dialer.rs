@@ -22,7 +22,10 @@
 
 use std::{
     collections::HashMap,
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -48,7 +51,7 @@ use tracing::{Instrument, Level, span};
 use super::{
     DialledEndpoint,
     PeerConnectionInfo,
-    direction::ConnectionDirection,
+    direction::{ConnectionDirection, our_dial_wins},
     error::ConnectionManagerError,
     peer_connection::PeerConnection,
 };
@@ -98,6 +101,28 @@ fn record_upgrade_outcome<T>(
         Err(err) => {
             addresses.mark_failed_connection_attempt(addr, err.to_string());
         },
+    }
+}
+
+/// Cancels a pending dial.
+struct DialCancel {
+    cancel: Shutdown,
+    keep_if_established: Arc<AtomicBool>,
+}
+
+/// The dial's side of [`DialCancel`], read once the peer may count the connection as open.
+#[derive(Clone)]
+struct UpgradeCancel {
+    signal: ShutdownSignal,
+    keep_if_established: Arc<AtomicBool>,
+}
+
+impl UpgradeCancel {
+    /// Whether to close a connection whose identity exchange is done. The peer may have it in use by then. If it was only
+    /// cancelled for a connection the peer dialled, and ours is the one that both nodes keep, closing it here would leave
+    /// none: the peer closes its own for it.
+    fn is_cancelled(&self) -> bool {
+        self.signal.is_triggered() && !self.keep_if_established.load(Ordering::SeqCst)
     }
 }
 
@@ -153,7 +178,7 @@ pub struct Dialer<TTransport, TBackoff> {
     noise_config: NoiseConfig,
     backoff: Arc<TBackoff>,
     request_rx: mpsc::Receiver<DialerRequest>,
-    cancel_signals: HashMap<NodeId, Shutdown>,
+    cancel_signals: HashMap<NodeId, DialCancel>,
     conn_man_notifier: mpsc::Sender<ConnectionManagerEvent>,
     shutdown: Option<ShutdownSignal>,
     pending_dial_requests: HashMap<NodeId, Vec<oneshot::Sender<Result<PeerConnection, ConnectionManagerError>>>>,
@@ -251,13 +276,18 @@ where
 
     fn cancel_dial(&mut self, peer_id: &NodeId) {
         if let Some(s) = self.cancel_signals.remove(peer_id) {
-            s.trigger();
+            s.cancel.trigger();
         }
     }
 
     fn resolve_pending_dials(&mut self, conn: PeerConnection) {
         let peer = conn.peer_node_id().clone();
         self.reply_to_pending_requests(&peer, Ok(conn));
+        if our_dial_wins(self.node_identity.node_id(), &peer) &&
+            let Some(pending) = self.cancel_signals.get(&peer)
+        {
+            pending.keep_if_established.store(true, Ordering::SeqCst);
+        }
         self.cancel_dial(&peer);
     }
 
@@ -271,8 +301,8 @@ where
             "Cancelling {} pending dial(s)",
             self.cancel_signals.len()
         );
-        self.cancel_signals.drain().for_each(|(_, signal)| {
-            signal.trigger();
+        self.cancel_signals.drain().for_each(|(_, pending)| {
+            pending.cancel.trigger();
         })
     }
 
@@ -451,7 +481,11 @@ where
         let transport = self.transport.clone();
         let dial_cancel = Shutdown::new();
         let cancel_signal = dial_cancel.to_signal();
-        self.cancel_signals.insert(peer.node_id.clone(), dial_cancel);
+        let keep_if_established = Arc::new(AtomicBool::new(false));
+        self.cancel_signals.insert(peer.node_id.clone(), DialCancel {
+            cancel: dial_cancel,
+            keep_if_established: keep_if_established.clone(),
+        });
 
         let backoff = Arc::clone(&self.backoff);
 
@@ -468,7 +502,10 @@ where
             let (dial_state, dial_result) =
                 Self::dial_peer_with_retry(dial_state, noise_config, transport, backoff, &config).await;
 
-            let cancel_signal = dial_state.get_cancel_signal();
+            let cancel = UpgradeCancel {
+                signal: dial_state.get_cancel_signal(),
+                keep_if_established,
+            };
 
             match dial_result {
                 Ok((socket, addr, endpoint, timings)) => {
@@ -483,7 +520,7 @@ where
                         conn_man_notifier,
                         supported_protocols,
                         &config,
-                        cancel_signal,
+                        cancel,
                     )
                     .await
                     .map(|(mut conn, peer_identity)| {
@@ -531,7 +568,7 @@ where
         conn_man_notifier: mpsc::Sender<ConnectionManagerEvent>,
         our_supported_protocols: Arc<Vec<ProtocolId>>,
         config: &ConnectionManagerConfig,
-        cancel_signal: ShutdownSignal,
+        cancel: UpgradeCancel,
     ) -> Result<(PeerConnection, ValidatedPeerIdentityExchange), ConnectionManagerError> {
         static CONNECTION_DIRECTION: ConnectionDirection = ConnectionDirection::Outbound;
         debug!(
@@ -555,7 +592,7 @@ where
             result => common::ban_on_offence(peer_manager, &authenticated_public_key, result).await?,
         };
 
-        if cancel_signal.is_triggered() {
+        if cancel.is_cancelled() {
             return Err(ConnectionManagerError::DialCancelled);
         }
 
@@ -567,7 +604,7 @@ where
         let peer_identity =
             common::ban_on_offence(peer_manager, &authenticated_public_key, peer_identity_result).await?;
 
-        if cancel_signal.is_triggered() {
+        if cancel.is_cancelled() {
             return Err(ConnectionManagerError::DialCancelled);
         }
 
@@ -581,7 +618,7 @@ where
             Yamux::upgrade_connection_with_write_stall(socket, CONNECTION_DIRECTION, peer_connection_info, write_stall)
                 .map_err(|err| ConnectionManagerError::YamuxUpgradeFailure(err.to_string()))?;
 
-        if cancel_signal.is_triggered() {
+        if cancel.is_cancelled() {
             muxer.get_yamux_control().close().await?;
             return Err(ConnectionManagerError::DialCancelled);
         }
