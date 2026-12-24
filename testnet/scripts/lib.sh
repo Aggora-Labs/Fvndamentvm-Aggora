@@ -105,7 +105,8 @@ cargo_env() {
 inhibit_sleep() {
   [ -z "${AGC_SLEEP_INHIBITED:-}" ] || return 0
   command -v systemd-inhibit >/dev/null || return 0
-  systemd-inhibit --what=sleep:idle --who=agc-testnet --why="private network" true >/dev/null 2>&1 || return 0
+  # `setsid`: with a terminal, a session without that permission is asked for a password here, and the run stops
+  setsid -w systemd-inhibit --what=sleep:idle --who=agc-testnet --why="private network" true >/dev/null 2>&1 </dev/null || return 0
   export AGC_SLEEP_INHIBITED=1
   exec systemd-inhibit --what=sleep:idle --who=agc-testnet --why="AGC private network: $(basename "$0")" "$0" "$@"
 }

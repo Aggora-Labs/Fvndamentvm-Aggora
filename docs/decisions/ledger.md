@@ -3,7 +3,7 @@
 `DW-nnn` ("deferred work") ids are cited throughout the code. Each names a gap, a finding or a piece of owed work recorded during development. This is the index at source commit `b112ac868ad5`: 1926 entries, 1417 of them not closed.
 
 - New issues are **not** added here. Use the issue tracker, or [`SECURITY.md`](../../SECURITY.md) for anything exploitable.
-- The summaries of 542 open entries rated medium or above, or unrated, are withheld until the maintainers have decided how each is disclosed. If your work touches one, ask a maintainer.
+- The summaries of 535 open entries rated medium or above, or unrated, are withheld until the maintainers have decided how each is disclosed. If your work touches one, ask a maintainer.
 - "Resolved by" lists the story or decision the record names, where it names one.
 
 | Id | Severity | Status | Resolved by / see | Summary |
@@ -1696,7 +1696,7 @@
 | DW-1989 | medium | Partly open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1990 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1991 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
-| DW-1992 | low | Open |  | ban_box_lines counts any line with banned or boxed, including the standing restored line itself and bans too recent to have been saved. |
+| DW-1992 | low | Resolved |  | ban_box_lines counts any line with banned or boxed, including the standing restored line itself and bans too recent to have been saved. |
 | DW-1993 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1994 | medium | Open |  | *Summary withheld pending a disclosure decision.* |
 | DW-1995 | low | Open |  | The eclipse-passive leg joins the manual legs of this driver only; nothing is added to a tier in toolchain/ci_local.py. |
