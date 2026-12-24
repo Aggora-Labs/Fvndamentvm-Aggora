@@ -2,7 +2,9 @@
 //
 // Story 25.10 (DW-1393): **the miner keeps mining.** The loop of `agc_miner`, with what it waits out and what stops it.
 //
-// WAITED OUT (a retry after a backoff of 1, 2, 4, ... up to 30 s; said once for each kind, and once when a block is mined again):
+// WAITED OUT (a retry after a backoff of 1, 2, 4, ... up to 30 s). Each kind is said once, and "mining again" once, when an attempt
+// gets past where the trouble arose: the node, the Monero daemon and the keys when a solve begins; the solver and the tip when a solve
+// succeeds; a refused or untaken block only when one is accepted, and until then the waits keep growing.
 //   * the node: unreachable, starting up, restarting, busy, silent, or failing on its own side;
 //   * the Monero daemon: unreachable, silent, slow, an HTTP or JSON-RPC error, a template that does not decode;
 //   * a block the node refuses (the next attempt builds new work);
@@ -64,6 +66,10 @@ const STALE_BLOCK: &str = "cannot follow the tip";
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Trouble {
     Node,
+    /// The node served a template and then did not take the block, for a reason of its own.
+    Submit,
+    /// The node keeps naming a tip that is not its own template's parent.
+    Tip,
     Monero,
     Refused,
     Keys,
@@ -74,6 +80,8 @@ impl Trouble {
     fn what(self) -> &'static str {
         match self {
             Trouble::Node => "the node does not answer as it should",
+            Trouble::Submit => "the node did not take the block",
+            Trouble::Tip => "the node keeps naming a tip that is not its template's parent",
             Trouble::Monero => "the Monero daemon does not answer as it should",
             Trouble::Refused => "the node refused the block",
             Trouble::Keys => "there is no coinbase key for this height yet",
@@ -89,10 +97,10 @@ pub enum Fault {
     Fatal(String),
     /// Wait and try again.
     Retry(Trouble, String),
-    /// The tip moved between two reads: ask again at once, a few times.
-    TipMoved(String),
-    /// The work in hand was dropped for a new tip.
-    Dropped,
+    /// The tip moved between two reads: ask again at once, a few times; after that it is this trouble.
+    TipMoved(Trouble, String),
+    /// The work in hand, on this parent, was dropped for a new tip.
+    Dropped(Vec<u8>),
 }
 
 /// A refusal by the node of one of the miner's requests.
@@ -117,9 +125,12 @@ fn submit_fault(height: u64, status: &Status, fail_fast: bool) -> Fault {
     let what = format!("submit at height {height}");
     let message = format!("{what}: {} ({})", status.message(), status.code());
     match status.code() {
-        Code::InvalidArgument if !fail_fast && status.message().contains(STALE_BLOCK) => Fault::TipMoved(message),
+        Code::InvalidArgument if !fail_fast && status.message().contains(STALE_BLOCK) => Fault::TipMoved(Trouble::Submit, message),
         Code::InvalidArgument => Fault::Retry(Trouble::Refused, message),
-        _ => node_fault(&what, status),
+        _ => match node_fault(&what, status) {
+            Fault::Retry(_, message) => Fault::Retry(Trouble::Submit, message),
+            fault => fault,
+        },
     }
 }
 
@@ -147,7 +158,7 @@ impl Backoff {
     }
 }
 
-/// What was said since the last block, so that nothing is said twice.
+/// What has been said and not yet taken back, so that nothing is said twice.
 #[derive(Debug, Default)]
 struct Health {
     said: HashSet<Trouble>,
@@ -160,10 +171,27 @@ impl Health {
         self.said.insert(trouble).then(|| format!("{}: {message}. The miner goes on trying.", trouble.what()))
     }
 
-    fn well(&mut self) -> Option<String> {
-        let failures = std::mem::take(&mut self.failures);
+    /// An attempt got past where `past` arise. The words to say when that leaves nothing wrong: the waits then start again.
+    fn past(&mut self, past: &[Trouble], backoff: &mut Backoff) -> Option<String> {
+        let mut cleared = false;
+        for trouble in past {
+            cleared |= self.said.remove(trouble);
+        }
+        (cleared && self.said.is_empty()).then(|| self.again(backoff))
+    }
+
+    /// A block was accepted: nothing is wrong.
+    fn accepted(&mut self, backoff: &mut Backoff) -> Option<String> {
+        backoff.reset();
+        let wrong = !self.said.is_empty();
         self.said.clear();
-        (failures > 0).then(|| format!("mining again, after {failures} failed attempt(s)"))
+        let words = self.again(backoff);
+        wrong.then_some(words)
+    }
+
+    fn again(&mut self, backoff: &mut Backoff) -> String {
+        backoff.reset();
+        format!("mining again, after {} failed attempt(s)", std::mem::take(&mut self.failures))
     }
 }
 
@@ -266,8 +294,9 @@ pub struct LoopConfig {
 }
 
 /// What this run has learned.
-#[derive(Default)]
 struct Seen {
+    health: Health,
+    backoff: Backoff,
     template: bool,
     solved: bool,
     target_note: bool,
@@ -283,20 +312,26 @@ pub async fn mine_blocks<N: MinerNode>(
     mut out: impl FnMut(Value),
     mut say: impl FnMut(String),
 ) -> Result<(), String> {
-    let mut health = Health::default();
-    let mut backoff = Backoff::new(config.backoff_first, config.backoff_max);
-    let mut seen = Seen::default();
+    let mut seen = Seen {
+        health: Health::default(),
+        backoff: Backoff::new(config.backoff_first, config.backoff_max),
+        template: false,
+        solved: false,
+        target_note: false,
+    };
+    // The parent of the last work dropped for a new tip, while nothing else has happened since.
+    let mut dropped_on: Option<Vec<u8>> = None;
     let mut tip_moved = 0u32;
     let mut n = 0u32;
     while n < config.blocks {
         let attempt = mine_one(config, rules, node, monerod, solver.as_deref_mut(), &mut seen, &mut say).await;
         let (trouble, message) = match attempt {
             Ok(line) => {
-                if let Some(words) = health.well() {
+                if let Some(words) = seen.health.accepted(&mut seen.backoff) {
                     say(words);
                 }
                 out(line);
-                backoff.reset();
+                dropped_on = None;
                 tip_moved = 0;
                 n += 1;
                 if n < config.blocks && !config.pause.is_zero() {
@@ -305,25 +340,31 @@ pub async fn mine_blocks<N: MinerNode>(
                 continue;
             },
             Err(Fault::Fatal(message)) => return Err(message),
-            Err(Fault::Dropped) => {
+            // A new parent is a new tip. The same parent again is a node that disagrees with itself: waited out like any trouble.
+            Err(Fault::Dropped(parent)) if dropped_on.as_ref() != Some(&parent) => {
+                dropped_on = Some(parent);
                 say("the tip moved: the work in hand is dropped".to_string());
                 continue;
             },
-            Err(Fault::TipMoved(message)) if tip_moved < TIP_MOVED_RETRIES => {
+            Err(Fault::Dropped(_)) => (Trouble::Tip, "work on one parent was dropped again and again".to_string()),
+            Err(Fault::TipMoved(_, message)) if tip_moved < TIP_MOVED_RETRIES => {
                 tip_moved += 1;
                 say(format!("{message} (a new template, {tip_moved} of {TIP_MOVED_RETRIES})"));
                 continue;
             },
-            Err(Fault::TipMoved(message)) => (Trouble::Node, message),
-            Err(Fault::Retry(trouble, message)) => (trouble, message),
+            Err(Fault::TipMoved(trouble, message)) => (trouble, message),
+            Err(Fault::Retry(trouble, message)) => {
+                dropped_on = None;
+                (trouble, message)
+            },
         };
         if config.fail_fast {
             return Err(message);
         }
-        if let Some(words) = health.fault(trouble, &message) {
+        if let Some(words) = seen.health.fault(trouble, &message) {
             say(words);
         }
-        tokio::time::sleep(backoff.next_wait()).await;
+        tokio::time::sleep(seen.backoff.next_wait()).await;
     }
     Ok(())
 }
@@ -372,7 +413,7 @@ async fn mine_one<N: MinerNode>(
     if config.stamp.edits_the_block() {
         let parents = node.parent_stamps(height, &prev_hash, median_count).await.map_err(|e| {
             let message = format!("height {height}: {e}");
-            if e.contains(TIP_MOVED) { Fault::TipMoved(message) } else { Fault::Retry(Trouble::Node, message) }
+            if e.contains(TIP_MOVED) { Fault::TipMoved(Trouble::Node, message) } else { Fault::Retry(Trouble::Node, message) }
         })?;
         let now = now_secs().map_err(Fault::Fatal)?;
         stamp = stamp_for(config.stamp, &parents, now, future_time_limit, median_count, template_stamp).map_err(Fault::Fatal)?;
@@ -383,6 +424,10 @@ async fn mine_one<N: MinerNode>(
     if solver.is_none() && target > 1 && !seen.target_note {
         seen.target_note = true;
         say(format!("note: the node's target is {target}: the no-hashing path will not meet it (give --difficulty above 1 to solve)"));
+    }
+    // The node, the daemon and the keys have answered: say so now, a block may be hours away.
+    if let Some(words) = seen.health.past(&[Trouble::Node, Trouble::Monero, Trouble::Keys], &mut seen.backoff) {
+        say(words);
     }
     let pow_path = solver.as_ref().map_or("no-hashing", |s| s.mode().path_name());
     let solving = Instant::now();
@@ -413,11 +458,14 @@ async fn mine_one<N: MinerNode>(
     // A solver that never worked in this run is refused arguments or a machine too small; one that did may work again.
     let pow = match pow {
         Ok(Some(pow)) => pow,
-        Ok(None) => return Err(Fault::Dropped),
+        Ok(None) => return Err(Fault::Dropped(prev_hash)),
         Err(e) if seen.solved => return Err(Fault::Retry(Trouble::Solver, e)),
         Err(e) => return Err(Fault::Fatal(e)),
     };
     seen.solved = true;
+    if let Some(words) = seen.health.past(&[Trouble::Solver, Trouble::Tip], &mut seen.backoff) {
+        say(words);
+    }
     if let Some(s) = pow.solution {
         say(format!(
             "height {height} solved: nonce {}, difficulty {} (target {target}), {} hashes in {:.1} s",
@@ -428,9 +476,10 @@ async fn mine_one<N: MinerNode>(
         ));
     }
     let mblock = pow.monero_block;
-    let mined = crate::with_pow_data(block, pow.pow_data).map_err(retry)?;
+    let untaken = |e: String| Fault::Retry(Trouble::Submit, e);
+    let mined = crate::with_pow_data(block, pow.pow_data).map_err(untaken)?;
     // Story 14.9: the block's measured weight. Additive output only: nothing the node accepts changes.
-    let measured = crate::measure_block(&mined).map_err(retry)?;
+    let measured = crate::measure_block(&mined).map_err(untaken)?;
     let accepted = node.submit(mined).await.map_err(|status| submit_fault(height, &status, config.fail_fast))?;
     let monero_note = monerod.submit(&mblock).await;
     let line = json!({"pow_path": pow_path, "height": accepted.height, "hash": hex::encode(&accepted.block_hash), "degraded": answer.degraded, "payments_dropped": answer.payments_dropped, "monerod": monero_note,
