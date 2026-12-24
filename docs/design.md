@@ -1774,6 +1774,7 @@ The record of what is built is the matrix an internal security record (not publi
 
 | Bound | Value | Upstream |
 |---|---|---|
+| Body of a Join, Discovery or DiscoveryResponse, as received | 32 KiB; a larger one is dropped before its signature is checked; no ban | #8495 |
 | New peers one direct source may have stored by Join and Discovery messages | 50 an hour (upstream's value), counted per source address range (an IPv4 /16, an IPv6 /32) as the dial quota is, or per peer on a local address; no ban | #8266, #8342 |
 | One peer's sync, at first contact or in a discovery round | 30 s, then the next peer; no ban | #8266, #8354 |
 | A Join carried on (only with `propagate_joins`) | once per `join_cooldown_interval` per origin, and only with a newer claim; 10,000 origins remembered | #8266 |

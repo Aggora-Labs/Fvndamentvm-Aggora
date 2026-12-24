@@ -51,6 +51,11 @@ const LOG_TARGET: &str = "comms::middleware::decryption";
 /// so this leaves plenty of room while stopping a peer from packing an 8 MiB frame with millions of empty parts.
 const MAX_ENVELOPE_PARTS: usize = 16;
 
+/// The largest body a Join, Discovery or DiscoveryResponse may have, as received (possibly encrypted). The largest
+/// one a peer would accept, with five DNS addresses of full length, is under 2 KiB in the clear, and encryption pads it
+/// to one block of 6,000 bytes.
+const MAX_DHT_PROTOCOL_BODY_BYTES: usize = 32 * 1024;
+
 #[derive(Error, Debug, PartialEq)]
 enum DecryptionError {
     #[error("Failed to validate message signature")]
@@ -65,6 +70,8 @@ enum DecryptionError {
     BadClearTextMessageSemantics,
     #[error("DHT protocol message is not signed")]
     UnsignedDhtProtocolMessage,
+    #[error("DHT protocol message body is over the size limit")]
+    OversizedDhtProtocolMessage,
 }
 
 impl DecryptionError {
@@ -78,6 +85,7 @@ impl DecryptionError {
             DecryptionError::EnvelopeBodyDecodeFailed => "body_decode_failed",
             DecryptionError::BadClearTextMessageSemantics => "bad_clear_text_semantics",
             DecryptionError::UnsignedDhtProtocolMessage => "unsigned_dht_protocol_message",
+            DecryptionError::OversizedDhtProtocolMessage => "oversized_dht_protocol_message",
         }
     }
 }
@@ -314,6 +322,12 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
             } else {
                 return Err(DecryptionError::BadClearTextMessageSemantics);
             }
+        }
+
+        // A Join, Discovery or DiscoveryResponse carries one identity, so a large one is refused (upstream Tari #8495),
+        // and before the signature check, which would hash all of it
+        if message.dht_header.message_type.is_dht_message() && message.body.len() > MAX_DHT_PROTOCOL_BODY_BYTES {
+            return Err(DecryptionError::OversizedDhtProtocolMessage);
         }
 
         // Honest nodes always sign Join, Discovery and DiscoveryResponse, and never relay one unsigned in cleartext.
@@ -879,6 +893,41 @@ mod test {
             )
             .await;
         }
+    }
+
+    #[tokio::test]
+    async fn story_27_2_an_oversized_dht_protocol_message_is_refused_before_its_signature_is_checked() {
+        let node_identity = make_node_identity();
+        for message_type in [
+            DhtMessageType::Join,
+            DhtMessageType::Discovery,
+            DhtMessageType::DiscoveryResponse,
+        ] {
+            let mut message = cleartext_message(&node_identity, message_type, true);
+            // The signature no longer matches either: the size is what is reported
+            message.body = vec![0; MAX_DHT_PROTOCOL_BODY_BYTES + 1];
+            expect_error(
+                node_identity.clone(),
+                message,
+                DecryptionError::OversizedDhtProtocolMessage,
+            )
+            .await;
+        }
+    }
+
+    #[test]
+    fn story_27_2_the_largest_honest_join_fits_in_one_encrypted_block() {
+        let identity = make_node_identity();
+        let label = "a".repeat(63);
+        for n in 0..5 {
+            let name = format!("{label}.{label}.{label}.{}{n}", "a".repeat(60));
+            assert_eq!(name.len(), 253);
+            identity.add_public_address(format!("/dns4/{name}/tcp/18189").parse().unwrap());
+        }
+        let join = crate::proto::dht::JoinMessage::from(&identity);
+        assert!(join.addresses.len() >= 5);
+        let body = wrap_in_envelope_body!(join).to_encoded_bytes();
+        assert!(body.len() < 6_000, "{}", body.len());
     }
 
     /// Calls the decryption service with `message` and returns whether the message was passed on (to the forwarder
