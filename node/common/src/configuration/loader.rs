@@ -439,9 +439,7 @@ mod test {
 
     #[test]
     fn story_20_29_a_blank_override_from_names_no_table() -> anyhow::Result<()> {
-        let config = Config::builder()
-            .set_override("crypto.override_from", "   ")?
-            .build()?;
+        let config = Config::builder().set_override("crypto.override_from", "   ")?.build()?;
         assert_eq!(<SuperTari as ConfigPath>::overload_key_prefix(&config)?, None);
         Ok(())
     }

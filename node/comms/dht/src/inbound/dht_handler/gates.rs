@@ -1,8 +1,8 @@
 // Copyright 2026. The AggoraCoin Project
 // SPDX-License-Identifier: BSD-3-Clause
 
-//! What one direct source may make this node store through Join and Discovery messages, and how often one peer's Join is
-//! carried on. The rules are those of upstream Tari #8266 and #8342.
+//! What one direct source may make this node store through Join and Discovery messages, and how often one peer's Join
+//! is carried on. The rules are those of upstream Tari #8266 and #8342.
 
 use std::{
     collections::{BTreeMap, HashMap, VecDeque},

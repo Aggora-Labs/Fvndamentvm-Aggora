@@ -124,6 +124,7 @@ impl DedupCacheDatabase {
 
     /// Adds the body hash to the cache, returning the number of hits (inclusive) that have been recorded for this body
     /// hash. `expires` is the message's expiry and `is_signed` whether it carries a signature.
+    #[cfg(test)]
     pub fn add_msg_hash(
         &self,
         msg_hash: &[u8],
@@ -134,7 +135,7 @@ impl DedupCacheDatabase {
         Ok(self.add_msg_hash_from(msg_hash, public_key, expires, is_signed)?.0)
     }
 
-    /// As [`Self::add_msg_hash`], and also true if `public_key` is the peer that delivered this body hash first, which
+    /// As `add_msg_hash`, and also true if `public_key` is the peer that delivered this body hash first, which
     /// the entry keeps (upstream Tari #8322).
     pub fn add_msg_hash_from(
         &self,

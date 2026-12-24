@@ -47,9 +47,9 @@ use crate::{
     rpc::UnvalidatedPeerInfo,
 };
 const LOG_TARGET: &str = "comms::dht::network_discovery:onconnect";
-/// Story 20.17 (D-834, AGC-09 N-6, E11): the most rows this node asks of a peer it has just connected to, and the most it
-/// takes from the reply, whatever the peer sends. A node with an empty table that is reached first by a stranger would
-/// otherwise take 100 rows, its whole table, from that one source.
+/// Story 20.17 (D-834, AGC-09 N-6, E11): the most rows this node asks of a peer it has just connected to, and the most
+/// it takes from the reply, whatever the peer sends. A node with an empty table that is reached first by a stranger
+/// would otherwise take 100 rows, its whole table, from that one source.
 ///
 /// Derivation: twice the default pool (`num_neighbouring_nodes` + `num_random_nodes` = 12), so one honest peer alone
 /// still gives the node more candidates than it has pool slots, even when half of what it names is out of reach or in a
@@ -60,8 +60,8 @@ pub const FIRST_CONTACT_PEER_ROWS: u32 = 24;
 /// the listener's default limit of 500 inbound connections, so every peer connected at one time is remembered. A
 /// forgotten peer is only asked again when it next connects, and what it sends is bound by its source's quota.
 pub(super) const MAX_PREV_SYNCED_PEERS: usize = 1_000;
-/// The longest one first-contact sync may take, however its peer paces the reply (upstream Tari #8266). Peers are synced
-/// from one at a time, so a peer that drips its rows would hold up every one that connects after it.
+/// The longest one first-contact sync may take, however its peer paces the reply (upstream Tari #8266). Peers are
+/// synced from one at a time, so a peer that drips its rows would hold up every one that connects after it.
 const FIRST_CONTACT_SYNC_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Debug)]
@@ -161,22 +161,22 @@ impl OnConnect {
             .await
             .map_err(|_| timed_out(&sync_peer))??;
         let request = client.get_peers(GetPeersRequest {
-                n: FIRST_CONTACT_PEER_ROWS,
-                include_clients: false,
-                max_claims: self.config().max_permitted_peer_claims.try_into().unwrap_or_else(|_| {
-                    error!(target: LOG_TARGET, "Node configured to accept more than u32::MAX claims per peer");
+            n: FIRST_CONTACT_PEER_ROWS,
+            include_clients: false,
+            max_claims: self.config().max_permitted_peer_claims.try_into().unwrap_or_else(|_| {
+                error!(target: LOG_TARGET, "Node configured to accept more than u32::MAX claims per peer");
+                u32::MAX
+            }),
+            max_addresses_per_claim: self
+                .config()
+                .peer_validator_config
+                .max_permitted_peer_addresses_per_claim
+                .try_into()
+                .unwrap_or_else(|_| {
+                    error!(target: LOG_TARGET, "Node configured to accept more than u32::MAX addresses per claim");
                     u32::MAX
                 }),
-                max_addresses_per_claim: self
-                    .config()
-                    .peer_validator_config
-                    .max_permitted_peer_addresses_per_claim
-                    .try_into()
-                    .unwrap_or_else(|_| {
-                        error!(target: LOG_TARGET, "Node configured to accept more than u32::MAX addresses per claim");
-                        u32::MAX
-                    }),
-            });
+        });
         let peer_stream = time::timeout_at(deadline, request)
             .await
             .map_err(|_| timed_out(&sync_peer))??;
