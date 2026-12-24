@@ -43,7 +43,7 @@ impl ClockError {
         };
         format!(
             "this computer's clock looks {size}{tail} the blocks that arrive; turn on time synchronisation \
-             (docs/getting-started.md, \"Keep the clock right\")"
+             (see \"Keep the clock right\" in the getting-started guide)"
         )
     }
 
