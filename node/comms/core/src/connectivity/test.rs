@@ -47,7 +47,7 @@ use crate::{
     NodeIdentity,
     PeerManager,
     RefKind,
-    connection_manager::{ConnectionDirection, ConnectionManagerError, ConnectionManagerEvent},
+    connection_manager::{ConnectionDirection, ConnectionManagerError, ConnectionManagerEvent, per_source_key},
     connectivity::ConnectivityEventRx,
     net_address::{MultiaddressesWithStats, PeerAddressSource},
     peer_manager::{Peer, PeerFeatures, PeerFlags},
@@ -488,6 +488,55 @@ async fn pool_management() {
     unpack_enum!(ConnectivityEvent::PeerDisconnected(..) = events.remove(0));
     let conns = connectivity.get_active_connections().await.unwrap();
     assert!(conns.is_empty());
+}
+
+#[tokio::test]
+async fn story_27_2_the_reaper_leaves_an_allow_listed_peer_alone() {
+    let config = ConnectivityConfig {
+        min_connectivity: 1,
+        connection_pool_refresh_interval: Duration::from_millis(100),
+        // Young connections: only the source share can pick one of them
+        reaper_min_inactive_age: Duration::from_secs(60 * 60),
+        reaper_inbound_soft_limit: 1,
+        is_connection_reaping_enabled: true,
+        ..Default::default()
+    };
+    let (mut connectivity, mut event_stream, node_identity, peer_manager, cm_mock_state, _shutdown) =
+        setup_connectivity_manager(config);
+    let peers = add_test_peers(&peer_manager, 2).await;
+    let kept = peers[0].node_id.clone();
+    connectivity.add_peer_to_allow_list(kept.clone()).await.unwrap();
+    let mut events = collect_try_recv!(event_stream, take = 1, timeout = Duration::from_secs(10));
+    unpack_enum!(ConnectivityEvent::ConnectivityStateInitialized = events.remove(0));
+
+    // Both come from one address, as two peers behind one NAT do
+    let source = per_source_key(&"/ip4/203.0.113.7/tcp/1".parse().unwrap(), &[]);
+    let mut mock_states = Vec::new();
+    for peer in &peers {
+        // The first of the pair is this node's inbound connection from `peer`
+        let (mut conn, mock_state, _, _) =
+            create_peer_connection_mock_pair(node_identity.to_peer(), peer.clone()).await;
+        conn.set_inbound_source(source);
+        mock_states.push(mock_state);
+        cm_mock_state.publish_event(ConnectionManagerEvent::PeerConnected(conn.into()));
+        // The older of the two is the allow-listed one, which the reaper would otherwise take first
+        time::sleep(Duration::from_millis(20)).await;
+    }
+
+    // The reaper publishes no event, so ask until it has acted, then let more refreshes pass
+    time::timeout(Duration::from_secs(10), async {
+        while connectivity.get_active_connections().await.unwrap().len() > 1 {
+            time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await
+    .expect("nothing was reaped");
+    time::sleep(Duration::from_millis(500)).await;
+    let active = connectivity.get_active_connections().await.unwrap();
+    assert_eq!(
+        active.iter().map(|c| c.peer_node_id().clone()).collect::<Vec<_>>(),
+        vec![kept]
+    );
 }
 
 #[tokio::test]

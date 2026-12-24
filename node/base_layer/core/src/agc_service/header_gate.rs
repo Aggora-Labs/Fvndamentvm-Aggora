@@ -87,5 +87,10 @@ pub fn branch_passes_header_gate<V: PaymentCheck>(state: &AgcChainState<V>, fork
     }
     let headers: Option<Vec<Vec<u8>>> = branch.iter().map(|b| header_bytes_of(b)).collect();
     headers.is_some_and(|h| !h.is_empty() && state.check_headers_bytes(fork_height, &h).is_ok())
-        && branch.iter().all(|b| body_matches_header(state, b))
+        && branch.iter().all(|b| {
+            let matches = body_matches_header(state, b);
+            // Story 25.4 (DW-2380): a body checked is progress.
+            crate::chain_storage::chain_model_watchdog::beat();
+            matches
+        })
 }

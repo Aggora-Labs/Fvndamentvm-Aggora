@@ -176,6 +176,11 @@ fn main() {
 
 fn run() -> Result<(), String> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
+    // Story 28.7: before anything is opened. The release build sets `AGC_COMMIT`; a build of your own says `unknown`.
+    if args.first().map(String::as_str) == Some("--version") {
+        println!("agc-wallet {}-{}", env!("CARGO_PKG_VERSION"), option_env!("AGC_COMMIT").unwrap_or("unknown"));
+        return Ok(());
+    }
     let mut path = default_path();
     let mut pass_from_stdin = false;
     let mut diagnostic = false;

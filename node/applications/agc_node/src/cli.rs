@@ -27,7 +27,8 @@ use minotari_app_utilities::common_cli_args::CommonCliArgs;
 use tari_common::configuration::{ConfigOverrideProvider, Network};
 
 #[derive(Parser, Debug)]
-#[clap(author, version, about, long_about = None)]
+// Story 28.7: the version names the commit, so a problem report does (`agc_report.sh` reads it).
+#[clap(author, version = minotari_app_utilities::consts::APP_VERSION, about, long_about = None)]
 #[clap(propagate_version = true)]
 #[allow(clippy::struct_excessive_bools)]
 pub struct Cli {
@@ -72,6 +73,10 @@ pub struct Cli {
     /// file is opened. The ten-node harness reads its numbers from here.
     #[clap(long)]
     pub print_constants: bool,
+    /// Story 28.7: print the genesis id of `--network` (64 hex characters) and exit 0, before any database, socket, key or log file is opened.
+    /// The problem report reads it, so it has it when the node does not start.
+    #[clap(long)]
+    pub print_genesis_id: bool,
     /// Path to the libtor data directory. Only a node built with the opt-in `libtor` feature takes it (D-853); the default build refuses it.
     #[clap(short = 'z', long)]
     pub libtor_data_dir: Option<PathBuf>,

@@ -794,12 +794,13 @@ impl ConnectivityManagerActor {
         let start = Instant::now();
         // Outbound connections are reaped above `reaper_min_connection_threshold` outbound connections and inbound
         // connections above `reaper_inbound_soft_limit` inbound connections. Strong handles pin a connection, so those
-        // are skipped even when they appear idle. A pinned connection that is write stalled is still closed by its
-        // yamux worker once the stall reaches WRITE_STALL_TIMEOUT.
+        // are skipped even when they appear idle, as are the peers on the allow list. A pinned connection that is write
+        // stalled is still closed by its yamux worker once the stall reaches WRITE_STALL_TIMEOUT.
         let mut connections = self.pool.get_reapable_connections_mut(
             self.config.reaper_min_connection_threshold,
             self.config.reaper_inbound_soft_limit,
             self.config.reaper_min_inactive_age,
+            &self.allow_list,
         );
         if connections.is_empty() {
             return;
