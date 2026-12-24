@@ -452,7 +452,10 @@ def run_restart_leg(leg: dict) -> dict:
                     box["honest_tip"] = (HS.tip(HS.HONEST) or {}).get("hash")
                     box["final_tip"] = (HS.tip(HS.TARGET) or {}).get("hash")
                 box["read_after_s"] = round(time.monotonic() - box["killed_at"], 1)
-                if (box["read_after_s"] >= CFG["watch_s"] and judge_restart(box)[0] == "pass") or time.monotonic() > end:
+                good = judge_restart(box)[0] == "pass"
+                if good:
+                    box.setdefault("all_clauses_held_after_s", box["read_after_s"])      # the first reading that was good, from the start of the restarted node
+                if (box["read_after_s"] >= CFG["watch_s"] and good) or time.monotonic() > end:
                     break
             box["attack_share"] = keeper.share_up()
             if box["attack_share"] < CFG["attack_share"]:
@@ -497,7 +500,8 @@ def run_restart_leg(leg: dict) -> dict:
         return out
     post_new, pre = box["post_text"], box["pre_text"]          # `post_new`: the lines written after the kill
     verdict, why = judge_restart(box)
-    out.update({"attack_started_again": keeper.started_again, "attack_had_ended_before_the_kill": box["attack_had_ended"], "attack_up_share_after_the_restart": box["attack_share"], "attackers_that_dialled_again": box.get("attackers"), "proven_saved_before_the_kill": box["proven_saved_before_the_kill"], "read_after_the_restart_s": box["read_after_s"]})
+    out.update({"attack_started_again": keeper.started_again, "attack_had_ended_before_the_kill": box["attack_had_ended"], "attack_up_share_after_the_restart": box["attack_share"], "attackers_that_dialled_again": box.get("attackers"), "proven_saved_before_the_kill": box["proven_saved_before_the_kill"], "read_after_the_restart_s": box["read_after_s"],
+                "all_clauses_held_after_s": box.get("all_clauses_held_after_s")})
     out.update({"verdict": verdict, "reasons": why, "anchors": parse_anchors(post_new), "anchors_judged": box["anchors_due"], "standing": parse_standing(post_new), "pre_kill_ban_box_lines": ban_box_lines(pre, restored_at(post_new)),
                 "words_the_node_said_after_restart": [ln[:300] for ln in post_new.splitlines() if re.search(r"anchor|standing|REFUSED|warn|stuck", ln, re.I)][:40]})
     return out
