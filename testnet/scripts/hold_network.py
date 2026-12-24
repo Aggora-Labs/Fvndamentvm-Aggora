@@ -45,14 +45,15 @@ def saved_history(data_dir: Path) -> tuple[int, int]:
     return read("agc_anchors.dat", b"AGC-ANCH", 11, 1), read("agc_standing.dat", b"AGC-STND", 19, 4)
 
 
-def wait_for_a_history(data_dir: Path, limit_s: float, poll_s: float = 5.0) -> dict | None:
-    """Wait until the node has saved at least one anchor and one proven peer; None when `limit_s` passes first."""
+def wait_for_a_history(data_dir: Path, limit_s: float, poll_s: float = 5.0, still=lambda: True) -> dict | None:
+    """Wait until the node has saved at least one anchor and one proven peer; None when `limit_s` passes first, or as soon as `still()` is false:
+    what the node needs to earn them is gone."""
     start = time.monotonic()
     while True:
         anchors, proven = saved_history(data_dir)
         waited = round(time.monotonic() - start, 1)
         if anchors and proven:
             return {"anchors": anchors, "proven": proven, "waited_s": waited}
-        if waited >= limit_s:
+        if waited >= limit_s or not still():
             return None
         time.sleep(poll_s)

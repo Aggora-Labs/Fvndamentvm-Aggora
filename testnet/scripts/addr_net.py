@@ -344,9 +344,10 @@ def actual_addresses() -> dict[str, dict]:
     return out
 
 
-def ss_of(name: str) -> list[tuple[str, int, str, int]]:
+def ss_of(name: str, established: bool = False) -> list[tuple[str, int, str, int]]:
+    """The container's TCP connections. With `established`, not the ones that are being closed or opened: a closed one can stay listed for a minute."""
     refuse_foreign(name)
-    r = docker("exec", name, "ss", "-tnH", check=False, timeout=30)
+    r = docker("exec", name, "ss", "-tnH", *(["state", "established"] if established else []), check=False, timeout=30)
     if r.returncode != 0:
         raise Fail(f"docker exec {name} ss failed (a dead container is not 'no connection'): {r.stderr.strip()[-300:]}")
     return parse_ss(r.stdout)

@@ -4,6 +4,7 @@ import re
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -181,6 +182,11 @@ class History(unittest.TestCase):
         self.write(0, 1); self.assertIsNone(HN.wait_for_a_history(self.d, 0.05, 0.01))
         threading.Timer(0.2, self.write, (1, 1)).start()
         got = HN.wait_for_a_history(self.d, 10, 0.01); self.assertEqual((got["anchors"], got["proven"]), (1, 1))
+
+    def test_the_wait_ends_when_the_connection_that_earns_it_is_gone(self):
+        looks = iter([True, True, False])
+        self.write(0, 1); t = time.monotonic(); self.assertIsNone(HN.wait_for_a_history(self.d, 60, 0.01, still=lambda: next(looks)))
+        self.assertLess(time.monotonic() - t, 30)
 
     def test_no_history_is_waited_for_unless_a_leg_asks(self):
         self.addCleanup(os.environ.pop, HN.HISTORY_ENV, None)
