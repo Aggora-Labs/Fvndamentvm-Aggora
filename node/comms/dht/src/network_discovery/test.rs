@@ -648,4 +648,36 @@ mod seed_reached_late {
         let node = start_with(me.clone(), None, Some(vec![me.to_peer()])).await;
         assert!(asked_again(&node).await);
     }
+
+    /// Promise: a seed that dialled us is asked for peers over that connection, since this node will not dial it
+    #[tokio::test(start_paused = true)]
+    async fn story_27_3_a_seed_that_dialled_us_is_asked_for_peers() {
+        let me = make_node_identity();
+        let node = start_with(me.clone(), None, None).await;
+        let known = make_node_identity().to_peer();
+        let seed_peers = build_peer_manager();
+        seed_peers.add_or_update_peer(known.clone()).await.unwrap();
+        let mut server = MockRpcServer::new(
+            rpc::DhtService::new(DhtRpcServiceImpl::new(
+                seed_peers,
+                Arc::new(DhtConfig::default_local_test()),
+            )),
+            node.seed.clone(),
+        );
+        server.serve();
+        let conn = server
+            .create_inbound_connection(
+                node.seed.to_peer(),
+                me.to_peer(),
+                ProtocolId::from_static(rpc::DhtClient::PROTOCOL_NAME),
+            )
+            .await;
+        assert!(conn.direction().is_inbound());
+
+        node.connectivity.add_active_connection(conn.clone()).await;
+        node.connectivity
+            .publish_event(ConnectivityEvent::PeerConnected(Box::new(conn)));
+        time::sleep(Duration::from_secs(60)).await;
+        assert!(node.knows(&known).await);
+    }
 }

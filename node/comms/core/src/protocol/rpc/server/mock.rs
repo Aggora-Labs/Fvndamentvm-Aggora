@@ -282,6 +282,25 @@ where
         peer_conn
     }
 
+    /// The connection `peer` dialled to `our_peer`, as `our_peer` holds it. This server answers at the far end.
+    pub async fn create_inbound_connection(&self, peer: Peer, our_peer: Peer, protocol_id: ProtocolId) -> PeerConnection {
+        let caller = our_peer.node_id.clone();
+        let (our_conn, _, _, far_end) = create_peer_connection_mock_pair(our_peer, peer).await;
+
+        let protocol_tx = self.protocol_tx.clone();
+        task::spawn(async move {
+            while let Some(substream) = far_end.next_incoming_substream().await {
+                let proto_notif = ProtocolNotification::new(
+                    protocol_id.clone(),
+                    ProtocolEvent::NewInboundSubstream(caller.clone(), substream),
+                );
+                protocol_tx.send(proto_notif).await.unwrap();
+            }
+        });
+
+        our_conn
+    }
+
     pub fn serve(&mut self) -> task::JoinHandle<Result<(), RpcServerError>> {
         let inner = self.inner.take().expect("can only call `serve` once");
         task::spawn(inner.serve())

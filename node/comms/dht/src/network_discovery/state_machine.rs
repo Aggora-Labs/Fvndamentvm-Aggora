@@ -347,9 +347,10 @@ impl SeedStrapRetry {
         };
         while !waiting.reached {
             match waiting.events.recv().await {
-                // Only a connection this node dialled counts
+                // In either direction: the handshake has proved who it is, and the request can be sent over either.
+                // Which seeds are still dialled is another matter, for the connectivity manager.
                 Ok(ConnectivityEvent::PeerConnected(conn)) => {
-                    waiting.reached = conn.direction().is_outbound() && waiting.seeds.contains(conn.peer_node_id());
+                    waiting.reached = waiting.seeds.contains(conn.peer_node_id());
                 },
                 Ok(_) => {},
                 // The event that was waited for may be among the lost ones
@@ -384,12 +385,12 @@ async fn holds_usable_peer(context: &NetworkDiscoveryContext, seeds: &[NodeId]) 
     }
 }
 
-/// Whether a connection this node dialled to one of the `seeds` is up
+/// Whether a connection to one of the `seeds` is up, dialled by either end
 async fn seed_connected(connectivity: &mut ConnectivityRequester, seeds: &[NodeId]) -> bool {
     match connectivity.get_active_connections().await {
         Ok(conns) => conns
             .iter()
-            .any(|c| c.is_connected() && c.direction().is_outbound() && seeds.contains(c.peer_node_id())),
+            .any(|c| c.is_connected() && seeds.contains(c.peer_node_id())),
         Err(err) => {
             warn!(target: LOG_TARGET, "Could not read the connections: {err}");
             false
