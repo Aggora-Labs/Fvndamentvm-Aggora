@@ -37,13 +37,13 @@ It is a shell script, not a command of the node, so that it still runs when the 
 - The Linux distribution and kernel number, the number of processors, memory, the size and free space of the disk that holds the node's data.
 - While the node runs: how long it has run, how many connections it has with other machines (in and out), its height, the hash of its newest block, its health word, and the names of the alerts it has raised.
 - From `config.toml`: only `prune_proofs`, `mining_enabled`, `grpc_enabled`, `second_layer_grpc_enabled` and `mempool_max_bytes`, and only when the value is `true`, `false` or a number.
-- The last lines of the node's `base_layer.log`, `network.log` and `other.log`, and of the two files you name, each at most 120 lines. The whole report is at most 128 KiB.
+- The last lines of the node's `base_layer.log`, `network.log` and `other.log`, and of the two files you name, each at most 120 lines, taken from the newest 2 MB of each file. Lines that differ only in their time are written once, with the first time, the last time and how often. The whole report is at most 128 KiB.
 
 ## What it leaves out, and why
 
 A log line can hold anything that the program was told or was sent. So the script does not remove secrets from lines: **it writes only what it knows**. It does not copy a line of a log.
 
-- For a warning or an error of the node: the time, the level, the part of the program and the place in the source. The message is written only if it is one of a few known ones (the connectivity, the name of an alert, the exit code, the version at start), and then only its fixed words and numbers.
+- For a warning or an error of the node: the time, the level, the part of the program and the place in the source. The message is written only if it is one of a few known ones (the connectivity, the name of an alert, the exit code, the version at start, the count of dropped items with the name of its counter but not the words about a peer that follow), and then only its fixed words and numbers.
 - An information line is left out unless it is one of those.
 - From the miner: block heights, how often it failed, and which of seven fixed troubles it named. From the wallet: whether it could not reach the node, a command it did not understand, and the place of a crash.
 - Never read at all: `grpc.log` and `messages.log` (they record your own requests and your peers' messages), the wallet file, key files, the node's identity file, the peer database and the environment.
@@ -69,4 +69,4 @@ Open a [bug report](https://github.com/Aggora-Labs/Fvndamentvm-Aggora/issues/new
 
 - A log message that the script does not know is left out, so a new kind of fault may show only its place.
 - The connection counts need the report to run as the user who runs the node, and count the first `agc_node` process.
-- The script has been tested with made-up programs and logs, not against a long-running node of a public network.
+- The script has been tried on the logs of one real node of a private ten-node network, not on a node of a public network.

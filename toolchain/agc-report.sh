@@ -12,7 +12,8 @@ export LC_ALL=C
 umask 077
 
 MAX_BYTES=131072 # the whole report
-MAX_LINES=120    # of each log
+MAX_LINES=120    # of each log, after equal lines are counted together
+MAX_MATCHED=10000 # lines of one log looked at
 MAX_READ=2000000 # bytes read from the end of each log
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 programs="$HERE" base="${HOME:-/nonexistent}/.tari" network="" port="" out="" miner_log="" wallet_log=""
@@ -60,19 +61,27 @@ fi
 unread() { echo "could not read: $*"; }
 
 # A source file as the program names it, without whatever stood before the crate's own folder (a build of your own holds your home path there).
+# It and node_words answer in REPLY: a subshell for each of thousands of lines would take minutes.
 place() {
-  local f="$1"
-  if [[ "$f" =~ (([A-Za-z0-9_.+-]+/)?src/[A-Za-z0-9_./+-]+)$ ]]; then echo "${BASH_REMATCH[1]}"; else echo "${f##*/}"; fi
+  if [[ "$1" =~ (([A-Za-z0-9_.+-]+/)?src/[A-Za-z0-9_./+-]+)$ ]]; then REPLY="${BASH_REMATCH[1]}"; else REPLY="${1##*/}"; fi
 }
 
-# The node's messages that may be written. Each prints words made here from the captured numbers and fixed words.
+# The names of the node's drop counters (drop_counters.rs). The warning of one ends with words about a peer, after "last:", which are never written.
+DROP_NAMES=" relay.no_connection_list relay.queue_full relay.attempts_spent relay.retry_window relay.retry_queue_full relay.deferred \
+block_relay.queue_full block_relay.tip_unreadable block_relay.superseded block_relay.no_connection_list block_relay.no_permit block_relay.send_failed \
+block_relay.over_frame sync.no_connection_list sync.no_work_box sync.ceiling sync.gate_busy "
+
+# The node's messages that may be written: words made here from the captured numbers and fixed words.
 node_words() {
   local m="$1"
-  if [[ "$m" =~ ^Starting\ Minotari\ Base\ Node\ version:\ ([0-9]+\.[0-9]+\.[0-9]+[A-Za-z0-9.+-]*)$ ]]; then echo "node started, version ${BASH_REMATCH[1]}"
+  if [[ "$m" =~ ^Starting\ Minotari\ Base\ Node\ version:\ ([0-9]+\.[0-9]+\.[0-9]+[A-Za-z0-9.+-]*)$ ]]; then REPLY="node started, version ${BASH_REMATCH[1]}"
   elif [[ "$m" =~ ^Connectivity\ is\ (ONLINE|DEGRADED|OFFLINE)\ \(([0-9]+)/([0-9]+)\ connections\) ]]; then
-    echo "connectivity ${BASH_REMATCH[1]} (${BASH_REMATCH[2]}/${BASH_REMATCH[3]} connections)"
-  elif [[ "$m" =~ ^AGC_ALERT\ (raise|clear)\ ([a-z_]+)(:|$) ]]; then echo "alert ${BASH_REMATCH[1]} ${BASH_REMATCH[2]}"
-  elif [[ "$m" =~ ^Exiting\ with\ code\ \(([0-9]+)\) ]]; then echo "the node exited with code ${BASH_REMATCH[1]}"
+    REPLY="connectivity ${BASH_REMATCH[1]} (${BASH_REMATCH[2]}/${BASH_REMATCH[3]} connections)"
+  elif [[ "$m" =~ ^AGC_ALERT\ (raise|clear)\ ([a-z_]+)(:|$) ]]; then REPLY="alert ${BASH_REMATCH[1]} ${BASH_REMATCH[2]}"
+  elif [[ "$m" =~ ^Exiting\ with\ code\ \(([0-9]+)\) ]]; then REPLY="the node exited with code ${BASH_REMATCH[1]}"
+  elif [[ "$m" =~ ^([a-z_]+\.[a-z_]+):\ ([0-9]+)\ since\ the\ last\ warning\ \(cumulative\ ([0-9]+)\)\;\ last: ]] &&
+    [[ "$DROP_NAMES" == *" ${BASH_REMATCH[1]} "* ]]; then
+    REPLY="drop ${BASH_REMATCH[1]}: ${BASH_REMATCH[2]} since the last warning (cumulative ${BASH_REMATCH[3]})"
   else return 1; fi
 }
 
@@ -84,10 +93,11 @@ node_log() {
   while IFS= read -r line; do
     [[ "$line" =~ $re ]] || continue
     when="${BASH_REMATCH[1]}" target="${BASH_REMATCH[3]}" level="${BASH_REMATCH[6]}" message="${BASH_REMATCH[7]}" file="${BASH_REMATCH[8]}" num="${BASH_REMATCH[9]}"
-    if words="$(node_words "$message")"; then :
+    if node_words "$message"; then words="$REPLY"
     elif [ "$level" = INFO ]; then continue
     else words="(message left out)"; fi
-    echo "$when $level $target $(place "$file"):$num $words"
+    place "$file"
+    echo "$when $level $target $REPLY:$num $words"
   done
 }
 
@@ -95,7 +105,9 @@ panic_words() {
   local line="$1"
   if [[ "$line" =~ ^Panic\ at\ .*\ file:\ \'([A-Za-z0-9_./+-]+)\',\ line:\ ([0-9]+): ]] ||
     [[ "$line" =~ panicked\ at\ ([A-Za-z0-9_./+-]+):([0-9]+):[0-9]+ ]]; then
-    echo "panic at $(place "${BASH_REMATCH[1]}"):${BASH_REMATCH[2]} (message left out)"
+    local num="${BASH_REMATCH[2]}"
+    place "${BASH_REMATCH[1]}"
+    echo "panic at $REPLY:$num (message left out)"
   else return 1; fi
 }
 
@@ -134,6 +146,27 @@ wallet_lines() {
   done
 }
 
+# Counts together the lines that differ only in their time (and, for a drop counter, in its numbers): "first .. last xN", with the newest numbers,
+# in the order of each one's last time.
+collapse() {
+  awk '
+    { t = ""; rest = $0 }
+    /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9] / { t = substr($0, 1, 19); rest = substr($0, 21) }
+    {
+      key = rest; at = index(rest, " drop ")
+      if (at) { tail = substr(rest, at); gsub(/[0-9]+/, "#", tail); key = substr(rest, 1, at - 1) tail }
+      if (!(key in n)) first[key] = t
+      n[key]++; last[key] = t; text[key] = rest; order[key] = NR
+    }
+    END {
+      for (k in n) {
+        if (n[k] == 1) line = (last[k] == "" ? "" : last[k] " ") text[k]
+        else line = (last[k] == "" ? "" : first[k] " .. " last[k] " ") "x" n[k] " " text[k]
+        printf "%d\t%s\n", order[k], line
+      }
+    }' | sort -n | cut -f2-
+}
+
 # section TITLE FILE FILTER PREFILTER
 section() {
   local title="$1" file="$2" filter="$3" pre="$4" got
@@ -141,7 +174,7 @@ section() {
   echo "== $title"
   if [ -z "$file" ]; then unread "no file given"; return; fi
   if [ ! -f "$file" ] || [ ! -r "$file" ]; then unread "the file is not there or not readable"; return; fi
-  got="$(tail -c "$MAX_READ" -- "$file" 2>/dev/null | grep -aE -- "$pre" | tail -n "$((MAX_LINES * 3))" | "$filter" | tail -n "$MAX_LINES" | cut -c1-240)"
+  got="$(tail -c "$MAX_READ" -- "$file" 2>/dev/null | grep -aE -- "$pre" | tail -n "$MAX_MATCHED" | "$filter" | collapse | tail -n "$MAX_LINES" | cut -c1-240)"
   if [ -n "$got" ]; then echo "$got"; else echo "(no line that this report knows to be safe)"; fi
 }
 

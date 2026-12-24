@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Story 28.7: the problem report holds no secret, survives a broken node and stays small. `python3 toolchain/test_agc_report.py`"""
-import hashlib, http.server, json, shutil, subprocess, tempfile, threading, unittest
+import hashlib, http.server, json, re, shutil, subprocess, tempfile, threading, unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent / "agc-report.sh"
@@ -153,6 +153,36 @@ class Report(unittest.TestCase):
             self.assertIn(wanted, report)
         for kind, secret in SECRETS.items():
             self.assertNotIn(secret, report, f"the report holds the {kind}")
+
+    def test_story_28_7_a_drop_warning_keeps_its_counter_and_numbers_and_never_what_follows(self):
+        def drop(name, since, total):
+            return node_line("WARN", "agc::drops", f"{name}: {since} since the last warning (cumulative {total}); last: peer {every_secret()}",
+                             file="applications/agc_node/src/drop_counters.rs")
+
+        (self.logs / "base_layer.log").write_text(drop("block_relay.no_permit", 1, 1) + drop("block_relay.no_permit", 20, 21)
+                                                  + drop("sync.ceiling", 2, 2) + drop("marker.unknown_counter", 9, 9))
+        report = self.run_report()
+        self.assertIn("x2 WARN agc::drops agc_node/src/drop_counters.rs:7 drop block_relay.no_permit: 20 since the last warning (cumulative 21)\n", report)
+        self.assertIn("drop sync.ceiling: 2 since the last warning (cumulative 2)\n", report)
+        self.assertIn("agc_node/src/drop_counters.rs:7 (message left out)", report)
+        self.assertNotIn("unknown_counter", report)
+        for kind, secret in SECRETS.items():
+            self.assertNotIn(secret, report, f"the report holds the {kind}")
+
+    def test_story_28_7_the_counter_names_are_those_of_the_node(self):
+        source = SCRIPT.parent.parent / "node/applications/agc_node/src/drop_counters.rs"
+        names = re.findall(r'=> \("([a-z_.]+)", (?:Drop|Deferral|Supersession)\)', source.read_text())
+        listed = re.search(r'DROP_NAMES="([^"]*)"', SCRIPT.read_text()).group(1).replace("\\\n", " ").split()
+        self.assertEqual(sorted(listed), sorted(names))
+
+    def test_story_28_7_500_equal_warnings_do_not_hide_an_older_different_one(self):
+        def warn(second, line):
+            return node_line("WARN", "c::x", "words", line=line).replace("03:04:05", f"03:{second // 60:02}:{second % 60:02}")
+
+        (self.logs / "base_layer.log").write_text(warn(0, 111) + "".join(warn(i, 222) for i in range(1, 501)))
+        report = self.run_report()
+        self.assertIn("2026-01-02 03:00:00 WARN c::x core/src/x.rs:111 (message left out)", report)
+        self.assertIn("2026-01-02 03:00:01 .. 2026-01-02 03:08:20 x500 WARN c::x core/src/x.rs:222 (message left out)", report)
 
     def test_story_28_7_versions_genesis_and_hashes_of_the_programs_are_written(self):
         for name in ("agc_node", "agc_miner", "agc-wallet"):
