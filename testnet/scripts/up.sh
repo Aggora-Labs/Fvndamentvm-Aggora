@@ -295,6 +295,8 @@ make_config() {
            f_merge_mining_proxy e_validator_node h_collectibles i_indexer j_dan_wallet_daemon; do
     cat "$presets/$f.toml" >>"$out"; echo >>"$out"
   done
+  # Story 16.31 (L6): the harness reads the drop counters from the health route, which an operator's preset leaves off.
+  sed -i 's/^grpc_server_allow_methods = \[/&\n    "get_agc_chain_health",/' "$out"
 }
 declare -a PK
 for i in $(seq 0 $((NODES - 1))); do

@@ -18,6 +18,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Node: a data directory is held by one process at a time. A second node, or the repair command beside a running node, is refused by name (DW-1072).
 
 ### Fixed
+- Testnet: liveness check L6 reads the node's drop counters; it said `not available` in every run, so no leg could be green. Counters are the difference from the leg's start; only the attacking legs have a bound, on two block-push counters (Story 25.4, Story 16.31).
 - Miner: `agc_miner` goes on when the node restarts, refuses a block or is silent, and when the Monero daemon does, with waits of 1 to 30 seconds; it drops its work when the tip moves. It still stops for a wrong network, a bad key or address, or a refused argument. `--fail-fast` stops at the first failure, and the test scripts use it (Story 25.10, DW-1393).
 - Node: a flood of city items from strangers can no longer use up the budget of a peer that has brought valid ones: half of it is kept for those peers (DW-977).
 - Node: one peer that relays messages signed by ever new identities can no longer make the flood counters grow without bound (DW-2268).

@@ -341,6 +341,18 @@ def l5_agreement(nodes: list[int], read_tips, read_foundation, read_counters) ->
 # --------------------------------------------------------------------------------------------------------------
 # L6
 # --------------------------------------------------------------------------------------------------------------
+# The node's own table (node/applications/agc_node/src/drop_counters.rs `Kind`): these are put off or replaced, not lost. L6 records them and does not judge them.
+NOT_DROPS = frozenset({"relay.deferred", "block_relay.over_frame", "block_relay.superseded", "sync.gate_busy"})
+# The legs that attack, and the only counters they have a derived bound for. A block is offered to each other node at most once, so per node `no_permit` and
+# `send_failed` cannot pass (blocks this leg mined) x (nodes - 1) (agc_block_relay.rs `dispatch_block`). Every other counter must stay 0.
+ATTACK_LEGS = ("pow-legs", "hostile-peer", "eclipse", "checkpoint-door")
+PER_BLOCK_PER_PEER = ("block_relay.no_permit", "block_relay.send_failed")
+
+
+def attack_bounds_for(leg: str, blocks_mined: int, nodes: int) -> dict[str, int]:
+    return {name: blocks_mined * (nodes - 1) for name in PER_BLOCK_PER_PEER} if leg in ATTACK_LEGS else {}
+
+
 def l6_drops(nodes: list[int], read_drops, attack_bounds: dict | None = None) -> dict:
     """L6: the drop counters of Story 16.30 are zero in an honest leg, or each one is explained: `attack_bounds` is {counter: stated bound} for an attack leg.
     `read_drops(node)` returns {counter: int} or None when the node has no drop counters: then the check reports `not available`, and is never a pass."""
@@ -351,7 +363,7 @@ def l6_drops(nodes: list[int], read_drops, attack_bounds: dict | None = None) ->
     over = []
     for i, r in sorted(reads.items()):
         for name, v in sorted(r.items()):
-            if v > attack_bounds.get(name, 0):
+            if name not in NOT_DROPS and v > attack_bounds.get(name, 0):
                 over.append((i, name, v, attack_bounds.get(name, 0)))
     measured = {str(i): r for i, r in sorted(reads.items())}
     if over:
