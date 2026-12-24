@@ -19,7 +19,6 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Node: a data directory is held by one process at a time. A second node, or the repair command beside a running node, is refused by name (DW-1072).
 
 ### Fixed
-- Node: a pinned (allow-listed) peer's connection is no longer closed when the node is over its inbound soft limit or reaps idle connections.
 - Node: a warning at start when DHT forwarding or Join propagation is turned on; neither is safe to run yet.
 - Node: a Join, Discovery or DiscoveryResponse message with a body over 32 KiB is dropped.
 - Node: when `public_addresses` is configured, the node now advertises those addresses only, not also the ones its identity file holds from earlier starts. The configured address must therefore be right: a wrong one is no longer covered by an old one in the file.
@@ -31,6 +30,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Node: an honest neighbour is no longer flood-banned for copies of gossip, reconnecting no longer resets a flood count, a short burst is caught, and out-of-range flood settings are brought into range (upstream Tari #8322).
 - Node: `get_peers` no longer returns wallets, even when asked (upstream Tari #8322).
 - Node: unsigned Join and Discovery messages are refused (upstream Tari #8347).
+- Node: a pinned (allow-listed) peer's connection is no longer closed when the node is over its inbound soft limit or reaps idle connections.
 - Node: fixes from upstream Tari to discovery requests, repeated identity claims, the RPC read deadline, configuration names and overrides, and peer text in logs (#8225, #8261, #8314, #8316, #8321, #8337, #8339).
 - Testnet: liveness check L6 reads the node's drop counters; it said `not available` in every run, so no leg could be green. Counters are the difference from the leg's start; only the attacking legs have a bound, on two block-push counters (Story 25.4, Story 16.31).
 - Testnet: liveness no longer fails a leg for the sync box a peer earns when the leg itself stops the node it was syncing from (Story 25.4, Story 16.31).
