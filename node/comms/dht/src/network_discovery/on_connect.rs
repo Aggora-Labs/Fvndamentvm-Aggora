@@ -61,8 +61,8 @@ pub const FIRST_CONTACT_PEER_ROWS: u32 = 24;
 /// forgotten peer is only asked again when it next connects, and what it sends is bound by its source's quota.
 pub(super) const MAX_PREV_SYNCED_PEERS: usize = 1_000;
 /// The longest one peer's sync may take, at first contact or in a discovery round, however that peer paces the reply
-/// (upstream Tari #8266 and #8354). Peers are synced from one at a time, so a peer that drips its rows would hold up every
-/// one after it.
+/// (upstream Tari #8266 and #8354). Peers are synced from one at a time, so a peer that drips its rows would hold up
+/// every one after it.
 pub(super) const PEER_SYNC_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Debug)]

@@ -12,8 +12,8 @@ use std::{
 use chrono::{DateTime, Utc};
 use tari_comms::{peer_manager::NodeId, types::CommsPublicKey};
 
-/// The most peers this node did not know that one direct source (see `PeerManager::connection_source`: an address range,
-/// or the peer itself on a local network) may have stored within [`SOURCE_BUDGET_WINDOW`], by
+/// The most peers this node did not know that one direct source (see `PeerManager::connection_source`: an address
+/// range, or the peer itself on a local network) may have stored within [`SOURCE_BUDGET_WINDOW`], by
 /// Join and Discovery messages together. Identities are free, and the dial quota only holds rows out of dialling, it
 /// does not stop them being written. Upstream Tari's value.
 pub(crate) const MAX_NEW_PEERS_PER_SOURCE: usize = 50;
