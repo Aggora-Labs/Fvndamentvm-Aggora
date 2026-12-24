@@ -17,6 +17,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Node: a data directory is held by one process at a time. A second node, or the repair command beside a running node, is refused by name (DW-1072).
 
 ### Fixed
+- Node: a warning at start when DHT forwarding or Join propagation is turned on; neither is safe to run yet.
 - Node: a Join, Discovery or DiscoveryResponse message with a body over 32 KiB is dropped.
 - Node: when `public_addresses` is configured, the node now advertises those addresses only, not also the ones its identity file holds from earlier starts.
 - Node: a discovery round spends at most 30 seconds reading peers from any one peer.

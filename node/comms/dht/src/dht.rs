@@ -78,6 +78,15 @@ pub enum DhtInitializationError {
     BuilderNoOutboundMessageSender,
 }
 
+/// What to tell an operator who has this node carry other peers' messages on: the limits that would make that safe
+/// (upstream Tari's forwarding budget, #8322, among them) are not here yet.
+fn relaying_warning(config: &DhtConfig) -> Option<&'static str> {
+    (config.enable_forwarding || config.propagate_joins).then_some(
+        "DHT forwarding (`enable_forwarding`) or Join propagation (`propagate_joins`) is on. Neither is safe to run \
+         yet: what one peer can make this node pass on is not fully limited. Both are off by default.",
+    )
+}
+
 /// The bounds of the flood-ban settings (upstream Tari #8322): a count of 0 bans every peer that speaks, a huge one is
 /// memory a peer can fill, and a timespan of 0 never catches anything.
 fn bound_flood_ban_settings(config: &mut DhtConfig) {
@@ -134,6 +143,9 @@ impl Dht {
 
         let mut config = config;
         bound_flood_ban_settings(&mut config);
+        if let Some(warning) = relaying_warning(&config) {
+            warn!(target: LOG_TARGET, "{warning}");
+        }
 
         // One sample more than the flood-ban count is all the flood-ban check needs to see a flooding peer
         let metrics_collector = MetricsCollector::spawn(
@@ -458,7 +470,7 @@ mod test {
     use tokio::{task, time};
     use tower::service_fn;
 
-    use super::{bound_flood_ban_settings, *};
+    use super::{bound_flood_ban_settings, relaying_warning, *};
     use crate::{
         crypt,
         envelope::{DhtEnvelope, DhtMessageFlags, DhtMessageHeader, NodeDestination},
@@ -1690,6 +1702,21 @@ mod test {
         bound_flood_ban_settings(&mut config);
         assert_eq!(config.flood_ban_max_msg_count, 1_000_000);
         assert_eq!(config.flood_ban_timespan, Duration::from_secs(86_400));
+    }
+
+    #[test]
+    fn story_27_2_a_node_that_carries_messages_on_is_warned_at_start() {
+        for (enable_forwarding, propagate_joins) in [(false, false), (true, false), (false, true), (true, true)] {
+            let config = DhtConfig {
+                enable_forwarding,
+                propagate_joins,
+                ..DhtConfig::default_local_test()
+            };
+            assert_eq!(
+                relaying_warning(&config).is_some(),
+                enable_forwarding || propagate_joins
+            );
+        }
     }
 
     /// Delivers `count` messages this node cannot read, addressed to a third party, from one peer. Returns whether that
