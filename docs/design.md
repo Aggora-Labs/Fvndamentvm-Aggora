@@ -1770,6 +1770,22 @@ The record of what is built is the matrix an internal security record (not publi
 
 **The records.** What each finding of the AGC-09 report became is in the report's §11 (an internal security record (not published)). This story's record is `testnet/results/story-20-26/README.md`.
 
+**Bounds ported from upstream Tari (Story 20.29, DW-938) `[CANDIDATE]`.** Each has a test whose name starts `story_20_29_`; none has been exercised on a live network.
+
+| Bound | Value | Upstream |
+|---|---|---|
+| New peers one direct source may have stored by Join and Discovery messages | 200 an hour (twice the unreached quota, so the quota still decides first who is dialled); no ban | #8266, #8342 |
+| A Join carried on (only with `propagate_joins`) | once per `join_cooldown_interval` per origin, and only with a newer claim; 10,000 origins remembered | #8266 |
+| One first-contact peer sync | 30 s | #8266 |
+| Flood counts | a copy of a message another peer delivered first, and ciphertext forwarded for others, count against the wider passed-on limit; a disconnect no longer resets a count; checked at least every 10 s; `flood_ban_max_msg_count` 1 to 1,000,000, `flood_ban_timespan` 1 s to 86,400 s | #8322 |
+| `get_peers` | returns nodes only, whatever `include_clients` says | #8322 |
+| Unsigned messages | the message type is part of the dedup key; unsigned Join, Discovery and DiscoveryResponse are refused | #8347 |
+| RPC client | the read deadline is set once per request, so ignored stale responses do not extend it | #8261 |
+| Identity claims | each distinct claim is checked and served once | #8339 |
+| Peer text in logs | a rejected address is cut at 256 bytes, an unreadable seed record at 512, both cleaned | #8314, #8316 |
+
+**The trade in the flood counts.** A peer that sends junk ciphertext of its own cannot be told from a relay forwarding it, so such junk is held to the wider limit (twelve times the limit on a peer's own messages with the default pool). **Not ported:** upstream's budget on what a node forwards per source and per destination (#8322); here the receiver's two limits are the only bound on forwarded traffic.
+
 ## 8. Security findings in force
 
 `[DERIVED 2026-09-18 — Jean]` **Named with the attacker, not as categories.**
