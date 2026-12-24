@@ -12,7 +12,7 @@
 
 local-policy | node/base_layer/core/src/blocks/accumulated_data.rs | LOG_TARGET | - | It is only a log target.
 
-derived | node/base_layer/core/src/blocks/agc_block/codec.rs | MAX_BLOCK_BYTES | item:BLOCK_CEILING_BYTES names | It is the block byte ceiling under another name.
+derived | node/base_layer/core/src/blocks/agc_block/codec.rs | MAX_BLOCK_BYTES | item:BLOCK_CEILING_BYTES is:phase1_math::BLOCK_CEILING_BYTES as usize | It is the block byte ceiling under another name.
 
 local-policy | node/base_layer/core/src/blocks/agc_block/items.rs | SECTION_AWARDS | - | It is a list name used only in error messages.
 local-policy | node/base_layer/core/src/blocks/agc_block/items.rs | SECTION_STAGE_ACTIONS | - | It is a list name used only in error messages.
@@ -34,10 +34,12 @@ inert | node/base_layer/core/src/blocks/agc_block/lists.rs | VERSION_1_TEST_LIST
 inert | node/base_layer/core/src/blocks/agc_block/lists.rs | TEST_LIST7_VERSION | - | It exists only under the test-list7 feature, which no release profile enables.
 inert | node/base_layer/core/src/blocks/agc_block/lists.rs | TEST_LIST7_MARKER | - | It exists only under the test-list7 feature, which no release profile enables.
 
-derived | node/base_layer/core/src/blocks/agc_block/pruned.rs | PRUNED_PAYMENT_BYTES | row:PAIR_STATEMENT_LEN names | It is computed from the statement length.
-derived | node/base_layer/core/src/blocks/agc_block/pruned.rs | PRUNED_FIRST_PAYMENT_BYTES | row:PAIR_TRAILER_LEN names | It adds the trailer length to the pruned payment size.
-derived | node/base_layer/core/src/blocks/agc_block/pruned.rs | PRUNED_TWO_INPUT_BYTES | row:PAIR_TWO_INPUT_STATEMENT_LEN names | It is computed from the two-input statement length.
-derived | node/base_layer/core/src/blocks/agc_block/pruned.rs | PRUNED_FIRST_TWO_INPUT_BYTES | row:PAIR_TRAILER_LEN names | It adds the trailer length to the pruned two-input size.
+local-policy | node/base_layer/core/src/blocks/agc_block/pruned.rs | PRUNED_MAGIC | - | It lays out the pruned record this node writes to its own store, and no peer path parses that record.
+local-policy | node/base_layer/core/src/blocks/agc_block/pruned.rs | PRUNED_HEADER_BYTES | - | It lays out the pruned record this node writes to its own store, and no peer path parses that record.
+derived | node/base_layer/core/src/blocks/agc_block/pruned.rs | PRUNED_PAYMENT_BYTES | row:PAIR_STATEMENT_LEN is:32 + PAIR_STATEMENT_LEN | It is computed from the statement length.
+derived | node/base_layer/core/src/blocks/agc_block/pruned.rs | PRUNED_FIRST_PAYMENT_BYTES | row:PAIR_TRAILER_LEN is:PRUNED_PAYMENT_BYTES + crate::validation::payment::PAIR_TRAILER_LEN | It adds the trailer length to the pruned payment size.
+derived | node/base_layer/core/src/blocks/agc_block/pruned.rs | PRUNED_TWO_INPUT_BYTES | row:PAIR_TWO_INPUT_STATEMENT_LEN is:32 + PAIR_TWO_INPUT_STATEMENT_LEN | It is computed from the two-input statement length.
+derived | node/base_layer/core/src/blocks/agc_block/pruned.rs | PRUNED_FIRST_TWO_INPUT_BYTES | row:PAIR_TRAILER_LEN is:PRUNED_TWO_INPUT_BYTES + crate::validation::payment::PAIR_TRAILER_LEN | It adds the trailer length to the pruned two-input size.
 
 consensus | node/base_layer/core/src/blocks/genesis_manifest.rs | K_TABLE_SHA256 | line:artifact.k_table.sha256@K_TABLE_SHA256 | The manifest writes it as the k table hash.
 consensus | node/base_layer/core/src/blocks/genesis_manifest.rs | ALLOCATION_INPUTS_SHA256 | line:artifact.allocation_inputs.sha256@ALLOCATION_INPUTS_SHA256 | The manifest writes it as the allocation inputs hash.
@@ -63,7 +65,7 @@ local-policy | node/base_layer/core/src/chain_storage/agc_state/bad_blocks.rs | 
 local-policy | node/base_layer/core/src/chain_storage/agc_state/bad_blocks.rs | KEY_DOMAIN | - | It belongs to the in-memory list of blocks this node refused.
 
 inert | node/base_layer/core/src/chain_storage/agc_state/mod.rs | ALGO | - | It names the one proof-of-work algorithm there is.
-derived | node/base_layer/core/src/chain_storage/agc_state/mod.rs | ROOT_RETENTION | row:MAX_REWIND_DEPTH names | It is the sum of the root window and the rewind depth, both carried.
+derived | node/base_layer/core/src/chain_storage/agc_state/mod.rs | ROOT_RETENTION | row:MAX_REWIND_DEPTH is:ROOT_WINDOW_LEN + MAX_REWIND_DEPTH | It is the sum of the root window and the rewind depth, both carried.
 local-policy | node/base_layer/core/src/chain_storage/agc_state/mod.rs | META_TIP | - | It is a key or record layout of this node local store and no block or commitment carries it.
 local-policy | node/base_layer/core/src/chain_storage/agc_state/mod.rs | META_FORMAT | - | It is a key or record layout of this node local store and no block or commitment carries it.
 local-policy | node/base_layer/core/src/chain_storage/agc_state/mod.rs | META_POISON | - | It is a key or record layout of this node local store and no block or commitment carries it.
@@ -90,6 +92,7 @@ local-policy | node/base_layer/core/src/chain_storage/authority_sig.rs | SIGNATU
 inert | node/base_layer/core/src/chain_storage/authority_sig.rs | inline:b"AGC/v1/localnet-city-key" | - | It derives published worthless LocalNet city keys, whose table the manifest carries by sha256.
 inert | node/base_layer/core/src/chain_storage/authority_sig.rs | inline:b"AGC/v1/localnet-city-slh" | - | It derives published worthless LocalNet city keys, whose table the manifest carries by sha256.
 
+local-policy | node/base_layer/core/src/chain_storage/awards.rs | AWARD_TABLE_DIGEST_TAG | - | It labels the award table digest a node reports to a reader, and no block commits to that digest.
 local-policy | node/base_layer/core/src/chain_storage/awards.rs | AWARD_PREFIX | - | It is a key or record layout of this node local store and no block or commitment carries it.
 local-policy | node/base_layer/core/src/chain_storage/awards.rs | JOURNAL_PREFIX | - | It is a key or record layout of this node local store and no block or commitment carries it.
 local-policy | node/base_layer/core/src/chain_storage/awards.rs | LIVE_INDEX_PREFIX | - | It is a key or record layout of this node local store and no block or commitment carries it.
@@ -114,7 +117,7 @@ inert | node/base_layer/core/src/chain_storage/block_width.rs | LOCALNET_WIDTH_P
 inert | node/base_layer/core/src/chain_storage/block_width.rs | active_prefill::ACTIVE | - | It exists only for the LocalNet width preset feature, which no release profile enables.
 local-policy | node/base_layer/core/src/chain_storage/block_width.rs | META_PRESET | - | It is a key or record layout of this node local store and no block or commitment carries it.
 local-policy | node/base_layer/core/src/chain_storage/block_width.rs | META_TIP_HEIGHT | - | It is a key or record layout of this node local store and no block or commitment carries it.
-local-policy | node/base_layer/core/src/chain_storage/block_width.rs | MAX_WIDTH_VALUE | - | It bounds the stored width record far above the block ceiling, so no accepted block reaches it.
+inert | node/base_layer/core/src/chain_storage/block_width.rs | MAX_WIDTH_VALUE | - | Only tests read it, and the bound on a stored width is the `u32::try_from` in `narrow`.
 
 local-policy | node/base_layer/core/src/chain_storage/chain_binding.rs | CACHE_LIMIT | - | It belongs to an in-process cache.
 local-policy | node/base_layer/core/src/chain_storage/chain_binding.rs | cache::CACHE | - | It belongs to an in-process cache.
@@ -201,7 +204,7 @@ local-policy | node/base_layer/core/src/chain_storage/kv.rs | registry::OPEN | -
 local-policy | node/base_layer/core/src/chain_storage/kv.rs | AgcTable::ALL | - | It is about the local database, its error tokens or its table names.
 local-policy | node/base_layer/core/src/chain_storage/kv.rs | TABLE_NAMES | - | It is about the local database, its error tokens or its table names.
 
-derived | node/base_layer/core/src/chain_storage/notes.rs | TREE_DEPTH | row:GO_TREE_DEPTH equals | It is the node copy of the circuit tree depth.
+derived | node/base_layer/core/src/chain_storage/notes.rs | TREE_DEPTH | row:GO_TREE_DEPTH equals | It is the node copy of the circuit tree depth, and `genesis_note_root` hashes up this many levels, so another value is another genesis id.
 consensus | node/base_layer/core/src/chain_storage/notes.rs | TAG_FIELD_LEN | line:note_encryption.tag_field_len@TAG_FIELD_LEN | The manifest writes it as the tag field length.
 local-policy | node/base_layer/core/src/chain_storage/notes.rs | MAX_VIEW_TAG_RANGE | - | It limits one view tag read this node serves.
 local-policy | node/base_layer/core/src/chain_storage/notes.rs | META_NEXT_INDEX | - | It is a key or record layout of this node local store and no block or commitment carries it.
@@ -211,11 +214,9 @@ local-policy | node/base_layer/core/src/chain_storage/notes.rs | META_DEPTH | - 
 local-policy | node/base_layer/core/src/chain_storage/nullifiers.rs | META_TIP_HEIGHT | - | It is a key or record layout of this node local store and no block or commitment carries it.
 local-policy | node/base_layer/core/src/chain_storage/nullifiers.rs | META_COUNT | - | It is a key or record layout of this node local store and no block or commitment carries it.
 
-circuit | node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_PK_ASCII | - | No block or payment check of the node hashes with it, and the circuit it belongs to pins it in the verification key.
-circuit | node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_NULLIFIER_ASCII | - | No block or payment check of the node hashes with it, and the circuit it belongs to pins it in the verification key.
 derived | node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_CIPHERTEXT_ASCII | item:TAG_CIPHERTEXT equals-item:poseidon2/src/lib.rs#TAG_CIPHERTEXT | It is a second copy of the ciphertext tag that only tests hash with.
-derived | node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_AWARD_COMMIT_ASCII | item:TAG_AWARD_COMMIT names | It is converted from the model tag.
-derived | node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_PROGRESS_LINK_ASCII | item:TAG_PROGRESS_LINK names | It is converted from the model tag.
+derived | node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_AWARD_COMMIT_ASCII | item:TAG_AWARD_COMMIT is:ascii(phase1_math::TAG_AWARD_COMMIT) | It is converted from the model tag.
+derived | node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_PROGRESS_LINK_ASCII | item:TAG_PROGRESS_LINK is:ascii(phase1_math::TAG_PROGRESS_LINK) | It is converted from the model tag.
 
 local-policy | node/base_layer/core/src/chain_storage/roots.rs | META_TIP_HEIGHT | - | It is a key or record layout of this node local store and no block or commitment carries it.
 local-policy | node/base_layer/core/src/chain_storage/roots.rs | INDEX_PREFIX | - | It is a key or record layout of this node local store and no block or commitment carries it.
@@ -248,8 +249,8 @@ local-policy | node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | UNK
 
 local-policy | node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | decode_coinbase_outputs::WHAT | - | It is a word in an error message.
 
-derived | node/base_layer/core/src/proof_of_work/pow_backoff.rs | MAX_BACKOFF_RUN_EXPONENT | item:MAX_POW_BACKOFF_MODIFIER names | It is the base two logarithm of the largest modifier.
-derived | node/base_layer/core/src/proof_of_work/pow_backoff.rs | MAX_BACKOFF_RUN_LOOKBACK | item:MAX_POW_BACKOFF_MODIFIER text:MAX_BACKOFF_RUN_EXPONENT as usize | It is the backoff exponent, itself computed from the largest modifier.
+derived | node/base_layer/core/src/proof_of_work/pow_backoff.rs | MAX_BACKOFF_RUN_EXPONENT | item:MAX_POW_BACKOFF_MODIFIER is:MAX_POW_BACKOFF_MODIFIER.ilog2() | It is the base two logarithm of the largest modifier.
+derived | node/base_layer/core/src/proof_of_work/pow_backoff.rs | MAX_BACKOFF_RUN_LOOKBACK | item:MAX_POW_BACKOFF_MODIFIER is:MAX_BACKOFF_RUN_EXPONENT as usize | It is the backoff exponent, itself computed from the largest modifier.
 
 local-policy | node/base_layer/core/src/proof_of_work/randomx_factory.rs | LOG_TARGET | - | It is a log target or a switch for how this machine computes the same hash.
 local-policy | node/base_layer/core/src/proof_of_work/randomx_factory.rs | NO_JIT_ENV | - | It is a log target or a switch for how this machine computes the same hash.
@@ -286,10 +287,10 @@ circuit | plonk-verifier/src/vk.rs | KEY_VERSION | - | It bounds the parse of th
 circuit | plonk-verifier/src/vk.rs | LINES_LEN | - | It bounds the parse of the compiled-in verification key, whose bytes the manifest pins by sha256.
 circuit | plonk-verifier/src/vk.rs | MAX_LOG_SIZE | - | It bounds the parse of the compiled-in verification key, whose bytes the manifest pins by sha256.
 
-circuit | poseidon2/src/constants.rs | EXTERNAL_RC_FIRST | - | The whole file is pinned by the register row POSEIDON2_CONSTANTS_SHA256 and by the verification keys.
-circuit | poseidon2/src/constants.rs | EXTERNAL_RC_LAST | - | The whole file is pinned by the register row POSEIDON2_CONSTANTS_SHA256 and by the verification keys.
-circuit | poseidon2/src/constants.rs | INTERNAL_RC | - | The whole file is pinned by the register row POSEIDON2_CONSTANTS_SHA256 and by the verification keys.
-circuit | poseidon2/src/constants.rs | INTERNAL_DIAG | - | The whole file is pinned by the register row POSEIDON2_CONSTANTS_SHA256 and by the verification keys.
+circuit | poseidon2/src/constants.rs | EXTERNAL_RC_FIRST | - | `genesis_note_root` hashes with these round constants, so another value is another genesis id, and the register row POSEIDON2_CONSTANTS_SHA256 pins the file.
+circuit | poseidon2/src/constants.rs | EXTERNAL_RC_LAST | - | `genesis_note_root` hashes with these round constants, so another value is another genesis id, and the register row POSEIDON2_CONSTANTS_SHA256 pins the file.
+circuit | poseidon2/src/constants.rs | INTERNAL_RC | - | `genesis_note_root` hashes with these round constants, so another value is another genesis id, and the register row POSEIDON2_CONSTANTS_SHA256 pins the file.
+circuit | poseidon2/src/constants.rs | INTERNAL_DIAG | - | `genesis_note_root` hashes with these round constants, so another value is another genesis id, and the register row POSEIDON2_CONSTANTS_SHA256 pins the file.
 
 circuit | poseidon2/src/lib.rs | NODE_6_7 | - | It is the known answer of the start-up self-check, which only compares and changes no hash.
 local-policy | poseidon2/src/lib.rs | spec::SPEC | - | It is a process-wide cache of the hash parameters.
@@ -297,13 +298,14 @@ derived | poseidon2/src/lib.rs | HANDSHAKE_TRAILER_LEN | row:PAIR_TRAILER_LEN eq
 derived | poseidon2/src/lib.rs | CT_LEN | row:CT_LEN equals | It is a second copy of the ciphertext length.
 derived | poseidon2/src/lib.rs | PAIR_TAG_LEN | row:PAIR_TAG_LEN equals | It is a second copy of the view tag length.
 derived | poseidon2/src/lib.rs | BN254_FR_MODULUS_BE | row:BN254_FR_MODULUS_BE equals-item:node/base_layer/core/src/validation/payment/wire_pair.rs#BN254_FR_MODULUS_BE | It is a second copy of the BN254 scalar field modulus.
-derived | poseidon2/src/lib.rs | PAIR_BLOB_LEN | row:CT_LEN names | It is computed from the ciphertext and view tag lengths.
+derived | poseidon2/src/lib.rs | PAIR_BLOB_LEN | row:CT_LEN is:CT_LEN + PAIR_TAG_LEN | It is computed from the ciphertext and view tag lengths.
+circuit | poseidon2/src/lib.rs | inline:b"AGC/v1/node" | - | It is the node tag written again for the start-up self-check beside the `NODE_6_7` answer, which only compares and changes no hash.
 
 consensus | reference/phase1-math/src/foundation.rs | FOUNDATION_MINT | line:mechanisms.FOUNDATION_MINT@FOUNDATION_MINT | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.FOUNDATION_MINT`.
 consensus | reference/phase1-math/src/foundation.rs | EPOCHS_PER_YEAR | line:mechanisms.EPOCHS_PER_YEAR@EPOCHS_PER_YEAR | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.EPOCHS_PER_YEAR`.
 
 circuit | reference/phase1-math/src/k_tree.rs | K_TREE_DEPTH | - | It is the depth of the k tree the circuit proves against, so a change is a new verification key.
-derived | reference/phase1-math/src/k_tree.rs | KTree::LEAVES | item:K_TREE_DEPTH text:1 << DEPTH | It is computed from the k tree depth.
+derived | reference/phase1-math/src/k_tree.rs | KTree::LEAVES | item:K_TREE_DEPTH is:1 << DEPTH | It is computed from the k tree depth.
 
 consensus | reference/phase1-math/src/lib.rs | STEP_NUM | line:mechanisms.DEMURRAGE_NUM/DEMURRAGE_DEN@STEP_NUM | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.DEMURRAGE_NUM/DEMURRAGE_DEN`.
 consensus | reference/phase1-math/src/lib.rs | STEP_DEN | line:mechanisms.DEMURRAGE_NUM/DEMURRAGE_DEN@STEP_DEN | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.DEMURRAGE_NUM/DEMURRAGE_DEN`.
@@ -350,7 +352,7 @@ consensus | reference/phase1-math/src/lib.rs | MAX_PRUNE_PER_BLOCK | line:mechan
 consensus | reference/phase1-math/src/lib.rs | MONEY_SUPPLY | line:emission.money_supply_base_units@MONEY_SUPPLY | `section2()` or the emission lines of the genesis manifest render it into `emission.money_supply_base_units`.
 consensus | reference/phase1-math/src/lib.rs | EMISSION_SHIFT | line:emission.shift@EMISSION_SHIFT | `section2()` or the emission lines of the genesis manifest render it into `emission.shift`.
 consensus | reference/phase1-math/src/lib.rs | TAIL_REWARD | line:emission.tail_reward_base_units@TAIL_REWARD | `section2()` or the emission lines of the genesis manifest render it into `emission.tail_reward_base_units`.
-derived | reference/phase1-math/src/lib.rs | WIDTH_PENALTY_C1 | item:FEE_PRICE_PER_BYTE names | It is defined as the fee price, so it moves with that rule.
+derived | reference/phase1-math/src/lib.rs | WIDTH_PENALTY_C1 | item:FEE_PRICE_PER_BYTE is:FEE_PRICE_PER_BYTE | It is defined as the fee price, so it moves with that rule.
 derived | reference/phase1-math/src/lib.rs | TAG_CITY_PERMUTATION | line:artifact.city_permutation.sha256 textin:reference/phase1-math/src/permutation.rs#TAG_CITY_PERMUTATION.to_vec() | It only builds the city permutation, which the node reads as a committed file that the manifest carries by sha256.
 derived | reference/phase1-math/src/lib.rs | HASH_FIELD_MODULUS_BE | row:BN254_FR_MODULUS_BE equals-item:node/base_layer/core/src/validation/payment/wire_pair.rs#BN254_FR_MODULUS_BE | It is a second copy of the BN254 scalar field modulus.
 inert | reference/phase1-math/src/lib.rs | BLOCKS_PER_YEAR | - | No validation path reads it: only tests use it.
@@ -366,5 +368,5 @@ external | reference/phase1-math/src/lib.rs | HYBRID_ED25519_SIGNATURE_BYTES | -
 external | reference/phase1-math/src/lib.rs | HYBRID_SLH_DSA_SIGNATURE_BYTES | - | It is a size fixed by the Ed25519 or SLH-DSA standard, and the sums of these sizes are carried.
 
 consensus | reference/phase1-math/src/permutation.rs | FOUNDATION_SPILL_CITIES | line:mechanisms.FOUNDATION_SPILL_CITIES@FOUNDATION_SPILL_CITIES | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.FOUNDATION_SPILL_CITIES`.
-derived | reference/phase1-math/src/permutation.rs | PERMUTATION_BYTES | item:CITY_COUNT names | It is computed from the city count.
+derived | reference/phase1-math/src/permutation.rs | PERMUTATION_BYTES | item:CITY_COUNT is:CITY_COUNT * 2 | It is computed from the city count.
 external | reference/phase1-math/src/permutation.rs | K | - | It is the table of SHA-256 round constants of FIPS 180-4.

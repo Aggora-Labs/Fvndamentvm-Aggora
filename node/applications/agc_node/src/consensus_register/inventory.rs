@@ -259,14 +259,19 @@ fn entries(inventory: &str, owed: &str, problems: &mut Vec<String>) -> Vec<Entry
     }
     for l in lines_of(owed) {
         match l.split(" | ").collect::<Vec<_>>()[..] {
-            [file, name, reason] => out.push(Entry {
-                class: "consensus".into(),
-                file: file.into(),
-                name: name.into(),
-                link: "owed".into(),
-                reason: reason.into(),
-            }),
-            _ => problems.push(format!("owed_carrier.txt: not three cells: {l}")),
+            [file, name, form, reason] => {
+                if !(form == "kat" || form == "line" && !name.starts_with("inline:")) {
+                    problems.push(format!("owed_carrier.txt: the form is `line` or `kat`, and `kat` for a literal with no name: {l}"));
+                }
+                out.push(Entry {
+                    class: "consensus".into(),
+                    file: file.into(),
+                    name: name.into(),
+                    link: "owed".into(),
+                    reason: reason.into(),
+                });
+            },
+            _ => problems.push(format!("owed_carrier.txt: not four cells: {l}")),
         }
     }
     out
@@ -327,7 +332,12 @@ fn home_problems(
 /// The right-hand side of a definition, without spaces or digit separators.
 fn value_of(def: &str) -> String {
     let rhs = def.split_once('=').map_or("", |x| x.1);
-    rhs.trim().trim_end_matches(';').chars().filter(|c| !c.is_whitespace() && *c != '_').collect()
+    squash(rhs.trim().trim_end_matches(';'))
+}
+
+/// A definition without its spacing and digit separators.
+fn squash(text: &str) -> String {
+    text.chars().filter(|c| !c.is_whitespace() && *c != '_').collect()
 }
 
 /// D-925: an entry has one of the register's classes and a one-sentence reason, and its link holds what its class claims.
@@ -403,8 +413,9 @@ fn entry_problems(
                     item(file, other).is_some_and(|o| value_of(&o.def) == value_of(&me.def))
                 } else if proof == "equals" {
                     rows.get(name).is_some_and(|r| r.1.replace('_', "") == value_of(&me.def))
-                } else if proof == "names" {
-                    has_word(&me.def, name)
+                } else if let Some(definition) = proof.strip_prefix("is:") {
+                    // The whole definition: `X / 2` or `X - 1000` still names `X`, and is another rule.
+                    value_of(&me.def) == squash(definition)
                 } else {
                     false
                 };
@@ -459,6 +470,40 @@ fn story_1_27_every_exemption_names_a_reason_and_a_class() {
     problems.extend(entry_problems(&fixture, &listed, &rows, &|_| String::new(), &manifests));
     for name in ["A", "B", "C", "D", "E", "F"] {
         assert!(problems.iter().any(|p| p.starts_with(&format!("`{name}` of a.rs"))), "{name}: {problems:?}");
+    }
+    // The form of an owed entry: one of two words, and a literal with no name has only `kat`.
+    for bad in ["a.rs | A | digest | A reason long enough to be read.", "a.rs | inline:x | line | A reason long enough to be read."] {
+        let mut problems = Vec::new();
+        entries("", bad, &mut problems);
+        assert_eq!(problems.len(), 1, "{bad}: {problems:?}");
+    }
+}
+
+#[test]
+fn story_1_27_a_derived_constant_whose_definition_changes_fails_the_inventory() {
+    let items = scan_tree();
+    let manifests: Vec<(Network, Inputs)> = NETS.iter().map(|(_, n)| (*n, Inputs::for_network(*n))).collect();
+    let rows = register_rows();
+    let listed = entries(INVENTORY, OWED, &mut Vec::new());
+    let exact: Vec<&Entry> = listed.iter().filter(|e| e.link.contains(" is:")).collect();
+    assert!(exact.len() >= 14, "the exact definitions were read: {}", exact.len());
+    let refused = |e: &Entry, change: &dyn Fn(&str) -> String| {
+        let mut changed = items.clone();
+        for i in changed.iter_mut().filter(|i| i.file == e.file && i.name == e.name) {
+            i.def = format!("{};", change(i.def.trim_end_matches(';')));
+        }
+        let found = entry_problems(&changed, std::slice::from_ref(e), &rows, &read, &manifests);
+        let proof = format!("`{}` of {}: proof `is:", e.name, e.file);
+        // The source may be a constant of another entry, so only this proof's verdict is read.
+        found.iter().any(|p| p.starts_with(&proof))
+    };
+    for e in &exact {
+        assert!(!refused(e, &|def| def.to_string()), "`{}` holds as written", e.name);
+        assert!(refused(e, &|def| format!("{def} / 2")), "`{}` halved is not seen", e.name);
+    }
+    for (name, tail) in [("MAX_BLOCK_BYTES", " / 2"), ("ROOT_RETENTION", " - 1000")] {
+        let e = exact.iter().find(|e| e.name == name).unwrap_or_else(|| panic!("{name} has no exact definition"));
+        assert!(refused(e, &|def| format!("{def}{tail}")), "`{name}{tail}` is not seen");
     }
 }
 

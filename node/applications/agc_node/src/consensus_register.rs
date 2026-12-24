@@ -258,6 +258,11 @@ fn code_values() -> BTreeMap<String, String> {
     put("GO_PAYMENT_POWERS", go_const(GO_PAYMENT_PARAMS, "Powers").to_string());
     put("GO_PAYMENT2_POWERS", go_const(GO_PAYMENT2_PARAMS, "Powers").to_string());
     put("POSEIDON2_CONSTANTS_SHA256", sha256_hex(POSEIDON2_CONSTANTS));
+    // D-925 item 4: the circuit-only Poseidon2 tags (Story 26.1).
+    put("TAG_PK_ASCII", tari_core::chain_storage::poseidon2::TAG_PK_ASCII.to_string());
+    put("TAG_NULLIFIER_ASCII", tari_core::chain_storage::poseidon2::TAG_NULLIFIER_ASCII.to_string());
+    put("TAG_K_LEAF", String::from_utf8_lossy(phase1_math::k_tree::TAG_K_LEAF).into_owned());
+    put("TAG_K_NODE", String::from_utf8_lossy(phase1_math::k_tree::TAG_K_NODE).into_owned());
     put("POSEIDON2_GOLDEN_SHA256", sha256_hex(POSEIDON2_GOLDEN));
 
     // ---- `mechanisms.md` section 2 values an argument leans on, read from the model (`S2_<symbol>`). They are CITED in register section 3, never
