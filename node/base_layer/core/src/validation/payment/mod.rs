@@ -534,6 +534,8 @@ impl PaymentValidator {
                 let r = verify_contained(&self.proof_check, job.shape, job.proof, &job.words);
                 let failed = r.is_err();
                 results[i] = Some(r);
+                // Story 25.4 (DW-2380): a proof verified on this thread is progress.
+                crate::chain_storage::chain_model_watchdog::beat();
                 if failed {
                     break; // the scan below stops at the first non-pass; later jobs are never read
                 }
