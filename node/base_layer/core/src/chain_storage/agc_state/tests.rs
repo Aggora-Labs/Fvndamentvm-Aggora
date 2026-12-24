@@ -5424,6 +5424,9 @@ mod story_2_6d;
 // Story 2.6f (D-101): driving the engine from `BlockchainDatabase` through the driver trait; the reorg-path re-checks of D-57; DW-229.
 mod story_2_6f;
 
+// Story 25.4 (DW-2380): a long reorg shows the watchdog its progress; the stage measurement.
+mod story_25_4;
+
 // Story 2.6g (D-103): the template through the driver (the host's own empty mempool, DEGRADE, the miner's flag-true loop).
 mod story_2_6g;
 
