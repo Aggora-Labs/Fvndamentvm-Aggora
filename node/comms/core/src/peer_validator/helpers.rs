@@ -31,9 +31,13 @@ use crate::{
     peer_manager::{NodeId, PeerIdentityClaim, PeerManagerError},
     peer_validator::{PeerValidatorConfig, error::PeerValidatorError},
     types::CommsPublicKey,
+    utils::text::sanitize_for_display,
 };
 
 const LOG_TARGET: &str = "comms::peer_validator";
+
+/// The longest rejected address logged, in bytes. The address comes from the peer's own claim.
+const MAX_LOGGED_ADDRESS_BYTES: usize = 256;
 
 fn validate_address_count(config: &PeerValidatorConfig, addresses: &[Multiaddr]) -> Result<(), PeerValidatorError> {
     if addresses.len() > config.max_permitted_peer_addresses_per_claim {
@@ -63,6 +67,17 @@ fn validate_peer_identity_claim_signature(
             peer: NodeId::from_public_key(public_key),
         },
     })
+}
+
+/// The log text for an address that is dropped from a claim. The address is logged because it failed validation, so it
+/// is exactly what the claiming peer chose: it is sanitised and cut so that it cannot forge or flood log lines. The
+/// error can quote the address, so it is sanitised too.
+fn rejected_address_message(addr: &Multiaddr, err: &PeerValidatorError) -> String {
+    format!(
+        "Discarding disallowed address '{}' from a valid peer claim: {}",
+        sanitize_for_display(&addr.to_string(), MAX_LOGGED_ADDRESS_BYTES),
+        sanitize_for_display(&err.to_string(), MAX_LOGGED_ADDRESS_BYTES)
+    )
 }
 
 /// Verifies a signed claim and returns only the addresses permitted by the
@@ -105,12 +120,7 @@ pub fn validate_and_filter_peer_identity_claim_addresses(
         match permitted {
             Ok(()) => valid_addresses.push(addr.clone()),
             Err(err) => {
-                debug!(
-                    target: LOG_TARGET,
-                    "Discarding disallowed address '{}' from a valid peer claim: {}",
-                    addr,
-                    err
-                );
+                debug!(target: LOG_TARGET, "{}", rejected_address_message(addr, &err));
             },
         }
     }
@@ -325,6 +335,32 @@ mod test {
     use multiaddr::multiaddr;
 
     use super::*;
+
+    #[test]
+    fn story_20_29_a_rejected_address_is_sanitised_before_it_is_logged() {
+        let hostile = "\u{1b}[2J\u{1b}[H ok\n2026-01-01 00:00:00 [comms::connectivity] INFO  Peer is now ONLINE\u{0}x";
+        let addr = multiaddr!(Dns4(hostile), Tcp(18189u16));
+        let err = validate_address_shape(&addr).unwrap_err();
+        let raw = addr.to_string();
+        assert!(raw.contains('\u{1b}') && raw.contains('\n'));
+
+        let logged = rejected_address_message(&addr, &err);
+
+        for c in ['\u{1b}', '\n', '\r', '\u{0}', '\u{2028}'] {
+            assert!(!logged.contains(c), "{c:?} reached the log: {logged:?}");
+        }
+    }
+
+    #[test]
+    fn story_20_29_a_very_long_rejected_address_is_cut_in_the_log() {
+        let long = "x".repeat(10 * MAX_LOGGED_ADDRESS_BYTES);
+        let addr = multiaddr!(Dns4(long), Tcp(18189u16));
+        let err = PeerValidatorError::InvalidMultiaddr(addr.to_string());
+
+        let logged = rejected_address_message(&addr, &err);
+
+        assert!(logged.len() < 3 * MAX_LOGGED_ADDRESS_BYTES, "{}", logged.len());
+    }
 
     #[test]
     fn validate_address_strict() {
