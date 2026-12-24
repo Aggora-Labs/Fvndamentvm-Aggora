@@ -39,6 +39,7 @@ THE LEGS (stated BEFORE any run; every verdict is a pure judge's below, over the
     outweigh A's own. Then `agc_attack.past_cap_recovery`. Green: the five losers report `stuck:` (Story 18.13), each is repaired to the tip, the winners never moved.
     THE EXPECTED FINDING, stated before the run: at target 1 no loser reported stuck (docs/operations/private-testnet.md 5.12); above 1 with a heavier winner prefix the
     Story 18.13 report should fire. If it does not, that is the finding (filed with an owner), and the bands are NOT retuned until it does.
+ C and E-reorg record every node stop they make, and liveness L4/L6 excuse a `sync.no_work_box` naming that node from the stop to 2 s after its new process starts.
  D  stamps at the median plus one and at the limit: a block at `median-plus-one` and one at `limit` (5 s margin) are each accepted by all ten; beside them the forge's
     `stamp-at-median` and `stamp-over-limit` are refused by all ten. Every node is probed: its median, limit and template stamp are recorded, and its clock offset to
     the driver as far as the probe shows it (the template stamp is the node's clock when the median is back-dated). Last of the legs.
@@ -2115,7 +2116,13 @@ def run(a, net, res: dict, L) -> None:
     def e_genesis(rec: dict) -> None:
         leg_e_reorg(c, rec, "E (ii-g) block 1 replaced", CFG["e_genesis_a"], CFG["e_genesis_b"], control, from_genesis=True)
 
-    legs = {"E-genesis": e_genesis, "A": lambda r: leg_A(c, r), "B": lambda r: leg_B(c, r), "E-reorg": e_reorg, "C": lambda r: leg_C(c, r),
+    def recorded(name: str, leg):      # C and E-reorg only: their own node stops excuse the boxes of them in liveness L4/L6
+        def run_recorded(rec):
+            with L.A.recording_stops(name):
+                leg(rec)
+        return run_recorded
+
+    legs = {"E-genesis": e_genesis, "A": lambda r: leg_A(c, r), "B": lambda r: leg_B(c, r), "E-reorg": recorded("E-reorg", e_reorg), "C": recorded("C", lambda r: leg_C(c, r)),
             "E-stay": lambda r: leg_E_stay(c, r), "E-stamps": lambda r: leg_E_stamps(c, r), "D": lambda r: leg_D(c, r)}
     started = time.strftime("%Y-%m-%d %H:%M:%S %z")
 
