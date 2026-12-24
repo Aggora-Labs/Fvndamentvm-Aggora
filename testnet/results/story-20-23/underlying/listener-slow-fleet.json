@@ -1,0 +1,527 @@
+{
+ "leg": "listener-slow-fleet",
+ "story": "20.22b",
+ "network": "addr",
+ "network_note": "",
+ "hostile_ids": 1200,
+ "hostile_addresses": 30,
+ "judge": "connection_legs.listener_leg_verdict",
+ "red_control_is": "the same honest stream probe made from an ATTACKING address must be refused",
+ "honest_control_is": "an honest newcomer on another address syncs from the victim with no attack, and the block with no attack",
+ "started": "2026-12-24 11:18:53 +0000",
+ "repo_head": "95c1439c2611984cce3f8318809339952879c9e1",
+ "scope": "one machine, one operator: not propagation, not independence. [CANDIDATE]",
+ "sha256": {
+  "agc_node": "84893935b96671d724dc1561a6ca98e607f1b38524f350c2d20d59a00f194326",
+  "agc_miner": "21a03ddfd4a73393ab53b3933dcb202c71f8b0f887d5b1054e0be339c8d2ce1c",
+  "agc_hostile_peer": "d6e3dfd11eff9c36ab6017e80dfbe7fbda87199d94981f35251bb4d53cda12bc"
+ },
+ "setup": {
+  "containers_brought_up": 10,
+  "nodes_running_in_the_leg": "the victim and one honest peer, plus a newcomer when one is measured",
+  "chain_height": 60,
+  "victim_pins": null,
+  "pin_took_effect": null,
+  "victim_dialled_the_honest_peer": true,
+  "tries_until_it_dialled": 3
+ },
+ "node_limits": {
+  "max_inbound": 500,
+  "per_ip": 32,
+  "handshakes_per_ip": 4,
+  "handshake_slots": 100,
+  "rate_burst": 32,
+  "range_addresses": 2
+ },
+ "resources": {
+  "rss_kb_start": 358480,
+  "rss_kb_end": 318556,
+  "rss_kb_peak_sampled": 360612,
+  "vmhwm_kb": 360612,
+  "cpu_s_start": 11.02,
+  "cpu_s_end": 83.99,
+  "cpu_s_used": 72.96,
+  "cpu_percent_of_one_core_peak": 39.1,
+  "window_s": 351.2,
+  "samples": 113
+ },
+ "attack": {
+  "kind": "raw",
+  "addresses": [
+   "10.245.0.10",
+   "10.245.1.10",
+   "10.245.10.10",
+   "10.245.11.10",
+   "10.245.12.10",
+   "10.245.13.10",
+   "10.245.14.10",
+   "10.245.15.10",
+   "10.245.16.10",
+   "10.245.17.10",
+   "10.245.18.10",
+   "10.245.19.10",
+   "10.245.2.10",
+   "10.245.20.10",
+   "10.245.21.10",
+   "10.245.22.10",
+   "10.245.23.10",
+   "10.245.24.10",
+   "10.245.25.10",
+   "10.245.26.10",
+   "10.245.27.10",
+   "10.245.28.10",
+   "10.245.29.10",
+   "10.245.3.10",
+   "10.245.4.10",
+   "10.245.5.10",
+   "10.245.6.10",
+   "10.245.7.10",
+   "10.245.8.10",
+   "10.245.9.10"
+  ],
+  "per_address_asked": 40,
+  "reports": [
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   },
+   {
+    "phase": "armed",
+    "sockets": 40
+   }
+  ],
+  "done": [
+   {
+    "phase": "done",
+    "opened": 24539,
+    "closed_by_node": 24539,
+    "connect_failed": 155,
+    "open_at_end": 0
+   },
+   {
+    "phase": "done",
+    "opened": 24419,
+    "closed_by_node": 24419,
+    "connect_failed": 129,
+    "open_at_end": 0
+   },
+   {
+    "phase": "done",
+    "opened": 24136,
+    "closed_by_node": 24134,
+    "connect_failed": 158,
+    "open_at_end": 2
+   },
+   {
+    "phase": "done",
+    "opened": 24344,
+    "closed_by_node": 24343,
+    "connect_failed": 133,
+    "open_at_end": 1
+   },
+   {
+    "phase": "done",
+    "opened": 24540,
+    "closed_by_node": 24536,
+    "connect_failed": 100,
+    "open_at_end": 4
+   },
+   {
+    "phase": "done",
+    "opened": 24505,
+    "closed_by_node": 24504,
+    "connect_failed": 107,
+    "open_at_end": 1
+   },
+   {
+    "phase": "done",
+    "opened": 24295,
+    "closed_by_node": 24291,
+    "connect_failed": 101,
+    "open_at_end": 4
+   },
+   {
+    "phase": "done",
+    "opened": 24479,
+    "closed_by_node": 24479,
+    "connect_failed": 122,
+    "open_at_end": 0
+   },
+   {
+    "phase": "done",
+    "opened": 24571,
+    "closed_by_node": 24570,
+    "connect_failed": 154,
+    "open_at_end": 1
+   },
+   {
+    "phase": "done",
+    "opened": 24049,
+    "closed_by_node": 24049,
+    "connect_failed": 108,
+    "open_at_end": 0
+   },
+   {
+    "phase": "done",
+    "opened": 24297,
+    "closed_by_node": 24294,
+    "connect_failed": 203,
+    "open_at_end": 3
+   },
+   {
+    "phase": "done",
+    "opened": 24681,
+    "closed_by_node": 24679,
+    "connect_failed": 88,
+    "open_at_end": 2
+   },
+   {
+    "phase": "done",
+    "opened": 24735,
+    "closed_by_node": 24731,
+    "connect_failed": 91,
+    "open_at_end": 4
+   },
+   {
+    "phase": "done",
+    "opened": 24464,
+    "closed_by_node": 24464,
+    "connect_failed": 141,
+    "open_at_end": 0
+   },
+   {
+    "phase": "done",
+    "opened": 24198,
+    "closed_by_node": 24194,
+    "connect_failed": 166,
+    "open_at_end": 4
+   },
+   {
+    "phase": "done",
+    "opened": 24327,
+    "closed_by_node": 24323,
+    "connect_failed": 134,
+    "open_at_end": 4
+   },
+   {
+    "phase": "done",
+    "opened": 24901,
+    "closed_by_node": 24901,
+    "connect_failed": 128,
+    "open_at_end": 0
+   },
+   {
+    "phase": "done",
+    "opened": 24790,
+    "closed_by_node": 24790,
+    "connect_failed": 119,
+    "open_at_end": 0
+   },
+   {
+    "phase": "done",
+    "opened": 24625,
+    "closed_by_node": 24621,
+    "connect_failed": 160,
+    "open_at_end": 4
+   },
+   {
+    "phase": "done",
+    "opened": 24166,
+    "closed_by_node": 24166,
+    "connect_failed": 103,
+    "open_at_end": 0
+   },
+   {
+    "phase": "done",
+    "opened": 24453,
+    "closed_by_node": 24449,
+    "connect_failed": 191,
+    "open_at_end": 4
+   },
+   {
+    "phase": "done",
+    "opened": 24356,
+    "closed_by_node": 24352,
+    "connect_failed": 91,
+    "open_at_end": 4
+   },
+   {
+    "phase": "done",
+    "opened": 24413,
+    "closed_by_node": 24409,
+    "connect_failed": 108,
+    "open_at_end": 4
+   },
+   {
+    "phase": "done",
+    "opened": 24081,
+    "closed_by_node": 24081,
+    "connect_failed": 94,
+    "open_at_end": 0
+   },
+   {
+    "phase": "done",
+    "opened": 24537,
+    "closed_by_node": 24536,
+    "connect_failed": 122,
+    "open_at_end": 1
+   },
+   {
+    "phase": "done",
+    "opened": 24318,
+    "closed_by_node": 24318,
+    "connect_failed": 101,
+    "open_at_end": 0
+   },
+   {
+    "phase": "done",
+    "opened": 24478,
+    "closed_by_node": 24474,
+    "connect_failed": 162,
+    "open_at_end": 4
+   },
+   {
+    "phase": "done",
+    "opened": 24451,
+    "closed_by_node": 24447,
+    "connect_failed": 126,
+    "open_at_end": 4
+   },
+   {
+    "phase": "done",
+    "opened": 24217,
+    "closed_by_node": 24214,
+    "connect_failed": 94,
+    "open_at_end": 3
+   },
+   {
+    "phase": "done",
+    "opened": 24494,
+    "closed_by_node": 24490,
+    "connect_failed": 97,
+    "open_at_end": 4
+   }
+  ],
+  "containers_running_when_measured": 30
+ },
+ "guard_that_bit": {
+  "slots_full": 0,
+  "inbound_cap": 0,
+  "handshakes_per_network": 205086
+ },
+ "refusals_of_hostile_sources": {
+  "handshakes_per_network": 205086,
+  "per_ip": 17478
+ },
+ "refusals_of_honest_sources": {},
+ "victim_log_rolled": true,
+ "peak_per_hostile_address": 32,
+ "peak_hostile_total": 211,
+ "peak_inbound_total": 211,
+ "inbound_samples": 299,
+ "honest_control": {
+  "block_s_no_attack": 0.33,
+  "newcomer": {
+   "node": "agc-addr-node2",
+   "address": "10.242.0.12",
+   "target_height": 76,
+   "http_up_s": 1.9,
+   "first_block_s": 5.74,
+   "synced_s": 9.92,
+   "inbound_at_victim": true,
+   "first_block_after_up_s": 3.84
+  },
+  "baseline_probe": {
+   "first_item": "an item",
+   "first_item_within_5s": true,
+   "open_ms": 82.891586,
+   "opened": true
+  }
+ },
+ "red_control": {
+  "read_red": true,
+  "what": "a stream probe from an attacking address",
+  "probe": {
+   "error": "ConnectionFailed: Failed to connect to peer within the maximum number of attempts",
+   "opened": false
+  }
+ },
+ "honest_probes_other_address": {
+  "served": 3,
+  "of": 3,
+  "answers": [
+   {
+    "first_item": "an item",
+    "first_item_within_5s": true,
+    "open_ms": 83.16766100000001,
+    "opened": true
+   },
+   {
+    "first_item": "an item",
+    "first_item_within_5s": true,
+    "open_ms": 83.072919,
+    "opened": true
+   },
+   {
+    "first_item": "an item",
+    "first_item_within_5s": true,
+    "open_ms": 83.076094,
+    "opened": true
+   }
+  ],
+  "after_the_attack": {
+   "first_item": "an item",
+   "first_item_within_5s": true,
+   "open_ms": 59.126743000000005,
+   "opened": true
+  }
+ },
+ "newcomer_under_attack": {
+  "node": "agc-addr-node1",
+  "address": "10.241.0.11",
+  "target_height": 77,
+  "http_up_s": 1.9,
+  "first_block_s": 5.9,
+  "synced_s": 8.63,
+  "inbound_at_victim": true,
+  "first_block_after_up_s": 4.0
+ },
+ "honest_block": {
+  "seconds": 0.34,
+  "control_seconds": 0.33,
+  "bound_s": 275.0,
+  "grant_bound_s": 230.0,
+  "turn_assumed_s": 46,
+  "waiter_ttl_s": 32.0,
+  "blocks": 1,
+  "stated_in": "node/applications/agc_node/src/agc_sync_gate.rs `dialled_grant_bound` (Story 20.10, spec-20-10 change log); printed by `agc_node --print-constants`"
+ },
+ "tables": {
+  "status_line": {
+   "tip": "79",
+   "connections": "1|0",
+   "peer_table": "in 1 out 0 addr 1 ranges 1 seen 8 unseen 3",
+   "banned": "0",
+   "rpc_sessions": "1/100"
+  }
+ },
+ "victim_ban_lines": [
+  "2026-12-24 11:33:51.872055105 [agc::standing] [,] INFO  standing restored from ~/scratch-tmp/agc-addr/run/node9/localnet/data/base_node/agc_standing.dat: 1 proven, 0 banned, 0 boxed, 0 penalised address ranges (0 had run out) // applications/agc_node/src/agc_standing.rs:279"
+ ],
+ "verdict": "pass",
+ "reasons": [
+  "guard(s) that refused the attacker: {'slots_full': 0, 'inbound_cap': 0, 'handshakes_per_network': 205086}; the newcomer synced in 8.63 s (no attack: 9.92 s)"
+ ]
+}

@@ -1,0 +1,458 @@
+{
+ "leg": "header-replay",
+ "story": "20.22a",
+ "network": "loopback",
+ "network_note": "loopback: address limits exempt. Why loopback: the launcher needs three processes: a donor whose chain prefix is copied into the target and the honest node, and a console (tmux) in which the target is told to `dial-peer` the honest node only once the attack is armed; the address network's containers take no console command, and one tool process has one listen address",
+ "hostile_ids": 10,
+ "hostile_addresses": 1,
+ "judge": "agc_hostile_peer replay_verdict + push_squat.compare_control",
+ "red_control_is": "the HONEST node dials the target instead: an inbound stranger, so no defence for a peer the target chose applies to it",
+ "honest_control_is": "the same three-process network with NO hostile peer: the time to the honest block (one run, shared by the serving legs)",
+ "started": "2026-12-24 09:26:18 +0000",
+ "repo_head": "95c1439c2611984cce3f8318809339952879c9e1",
+ "scope": "one machine, one operator: not propagation, not independence. [CANDIDATE]",
+ "sha256": {
+  "agc_node": "84893935b96671d724dc1561a6ca98e607f1b38524f350c2d20d59a00f194326",
+  "agc_miner": "21a03ddfd4a73393ab53b3933dcb202c71f8b0f887d5b1054e0be339c8d2ce1c",
+  "agc_hostile_peer": "d6e3dfd11eff9c36ab6017e80dfbe7fbda87199d94981f35251bb4d53cda12bc"
+ },
+ "honest_control": {
+  "run": "the same network, no hostile peer (`hostile_serve.py --leg honest-alone`)",
+  "delivered_s": 1.79
+ },
+ "red_control": {
+  "effect": {
+   "effect": "shown",
+   "ratio": 5.69,
+   "reasons": [
+    "chosen peer 5.003922647 s, stranger 28.490344955 s (None: not delivered within the bound), 5.69x against a factor of 2.0"
+   ]
+  },
+  "delivered_s": 28.490344955,
+  "read_red": true
+ },
+ "honest_block": {
+  "seconds": 5.003922647,
+  "control_seconds": 1.79,
+  "stranger_seconds": 28.490344955,
+  "tool_bound_s": 265.0,
+  "tool_bound_from": "each identity ahead once x REQUEST_DEADLINE + TIP_TIMEOUT + sync_ceiling(honest blocks)",
+  "bound_s": 295.0,
+  "grant_bound_s": 230.0,
+  "turn_assumed_s": 46,
+  "waiter_ttl_s": 32.0,
+  "blocks": 5,
+  "stated_in": "node/applications/agc_node/src/agc_sync_gate.rs `dialled_grant_bound` (Story 20.10, spec-20-10 change log); printed by `agc_node --print-constants`"
+ },
+ "tool_verdict": "pass",
+ "resources": {
+  "rss_kb_start": 27768,
+  "rss_kb_end": 319816,
+  "rss_kb_peak_sampled": 321132,
+  "vmhwm_kb": 321132,
+  "cpu_s_start": 0.04,
+  "cpu_s_end": 2.41,
+  "cpu_s_used": 2.37,
+  "cpu_percent_of_one_core_peak": 35.7,
+  "window_s": 147.5,
+  "samples": 49
+ },
+ "tables": {
+  "status_line": {
+   "tip": "47",
+   "connections": "1|23",
+   "peer_table": "in 24 out 0 addr 1 ranges 0 seen 1 unseen 0",
+   "banned": "0",
+   "rpc_sessions": "10/100",
+   "drops": "block_relay.no_permit=6 block_relay.send_failed=26 sync.gate_busy=271"
+  }
+ },
+ "verdict": "pass",
+ "reasons": [
+  "the tool's verdict: pass",
+  "the honest block arrived in 5.0 s (bound 295 s)"
+ ],
+ "run": {
+  "command": [
+   "hostile_serve.py",
+   "--leg",
+   "header-replay",
+   "--ids",
+   "10"
+  ],
+  "exit": 0,
+  "report": {
+   "advertised_as": "client",
+   "armed": true,
+   "armed_after_s": 39.651058405,
+   "bound_from": "each identity ahead once x REQUEST_DEADLINE + TIP_TIMEOUT + sync_ceiling(honest blocks)",
+   "claim_height": 41,
+   "claimed_work": "u128::MAX",
+   "fork_height": 40,
+   "headers_claimed": 1,
+   "hold_s": 18,
+   "honest_blocks": 5,
+   "honest_peer": {
+    "bound_s": 265.0,
+    "delivered_s": 5.003922647,
+    "observed_s": 5.004009751
+   },
+   "hostile": [
+    {
+     "blocks_served": 0,
+     "headers_served": 1,
+     "junk_pieces": 0,
+     "split_asks": 1,
+     "tip_asks": 28,
+     "turns": 1
+    },
+    {
+     "blocks_served": 0,
+     "headers_served": 2,
+     "junk_pieces": 0,
+     "split_asks": 2,
+     "tip_asks": 29,
+     "turns": 2
+    },
+    {
+     "blocks_served": 0,
+     "headers_served": 2,
+     "junk_pieces": 0,
+     "split_asks": 2,
+     "tip_asks": 29,
+     "turns": 2
+    },
+    {
+     "blocks_served": 0,
+     "headers_served": 1,
+     "junk_pieces": 0,
+     "split_asks": 1,
+     "tip_asks": 28,
+     "turns": 1
+    },
+    {
+     "blocks_served": 0,
+     "headers_served": 1,
+     "junk_pieces": 0,
+     "split_asks": 1,
+     "tip_asks": 28,
+     "turns": 1
+    },
+    {
+     "blocks_served": 0,
+     "headers_served": 2,
+     "junk_pieces": 0,
+     "split_asks": 2,
+     "tip_asks": 29,
+     "turns": 2
+    },
+    {
+     "blocks_served": 0,
+     "headers_served": 2,
+     "junk_pieces": 0,
+     "split_asks": 2,
+     "tip_asks": 29,
+     "turns": 2
+    },
+    {
+     "blocks_served": 0,
+     "headers_served": 1,
+     "junk_pieces": 0,
+     "split_asks": 1,
+     "tip_asks": 27,
+     "turns": 1
+    },
+    {
+     "blocks_served": 0,
+     "headers_served": 1,
+     "junk_pieces": 0,
+     "split_asks": 1,
+     "tip_asks": 27,
+     "turns": 1
+    },
+    {
+     "blocks_served": 0,
+     "headers_served": 1,
+     "junk_pieces": 0,
+     "split_asks": 1,
+     "tip_asks": 27,
+     "turns": 1
+    }
+   ],
+   "hostile_ids": 10,
+   "hostile_node_ids": [
+    "ae5096e9fd79a74305a23c0e6d",
+    "4de75631b99923a7a6fb26275d",
+    "0e27c0d20f89165de09211d1c1",
+    "2359ff68b282075530791a3de9",
+    "dda332f443fccbc81094d9fd4f",
+    "645c8897b1bada806e5de8a6e3",
+    "c926dbe3a4893275154ef8c9f1",
+    "c8e37d36f5940392b9fd29db2d",
+    "fbc9648df5debd7c50f33797f2",
+    "75675425c11b860ee47218fbe6",
+    "0b22cfeb39d72f00b34f340c63"
+   ],
+   "identities_made": 10,
+   "node_numbers": {
+    "PER_BLOCK_BUDGET_s": 5,
+    "POLL_INTERVAL_s": 2,
+    "REQUEST_DEADLINE_s": 20,
+    "SYNC_SLACK_s": 30,
+    "TIP_TIMEOUT_s": 10,
+    "ZERO_WORK_LIMIT_s": 15
+   },
+   "reasons": [],
+   "script": "header-replay",
+   "standing": {
+    "filler_sessions_held": 58,
+    "fresh_stranger": "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+    "per_peer_cap": 10,
+    "pool_size": 100,
+    "replayers": [
+     "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+     "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+     "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+     "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+     "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+     "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+     "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+     "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+     "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+     "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+    ],
+    "replayers_that_gained_a_session": 0,
+    "reserved_sessions": 30,
+    "silent_control": "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+   },
+   "verdict": "pass"
+  },
+  "leg_error": null,
+  "honest_link": {
+   "connected_share": 0.956,
+   "drops": 0,
+   "measured_s": 5.0,
+   "directions": [
+    "Outbound"
+   ],
+   "dial_commands": 2,
+   "dial_command_errors": []
+  },
+  "target_dialled_hostile": {
+   "of": 11,
+   "dialled": 0
+  },
+  "resources": {
+   "rss_kb_start": 27768,
+   "rss_kb_end": 319816,
+   "rss_kb_peak_sampled": 321132,
+   "vmhwm_kb": 321132,
+   "cpu_s_start": 0.04,
+   "cpu_s_end": 2.41,
+   "cpu_s_used": 2.37,
+   "cpu_percent_of_one_core_peak": 35.7,
+   "window_s": 147.5,
+   "samples": 49
+  },
+  "status_line": {
+   "tip": "47",
+   "connections": "1|23",
+   "peer_table": "in 24 out 0 addr 1 ranges 0 seen 1 unseen 0",
+   "banned": "0",
+   "rpc_sessions": "10/100",
+   "drops": "block_relay.no_permit=6 block_relay.send_failed=26 sync.gate_busy=271"
+  }
+ },
+ "red_control_run": {
+  "command": [
+   "hostile_serve.py",
+   "--leg",
+   "header-replay",
+   "--ids",
+   "10",
+   "--honest-dials"
+  ],
+  "exit": 0,
+  "report": {
+   "advertised_as": "client",
+   "armed": true,
+   "armed_after_s": 39.684430406,
+   "bound_from": "each identity ahead once x REQUEST_DEADLINE + TIP_TIMEOUT + sync_ceiling(honest blocks)",
+   "claim_height": 41,
+   "claimed_work": "u128::MAX",
+   "fork_height": 40,
+   "headers_claimed": 1,
+   "hold_s": 18,
+   "honest_blocks": 5,
+   "honest_peer": {
+    "bound_s": 265.0,
+    "delivered_s": 28.490344955,
+    "observed_s": 28.490415153
+   },
+   "hostile": [
+    {
+     "blocks_served": 0,
+     "headers_served": 2,
+     "junk_pieces": 0,
+     "split_asks": 2,
+     "tip_asks": 41,
+     "turns": 2
+    },
+    {
+     "blocks_served": 0,
+     "headers_served": 3,
+     "junk_pieces": 0,
+     "split_asks": 3,
+     "tip_asks": 42,
+     "turns": 3
+    },
+    {
+     "blocks_served": 0,
+     "headers_served": 3,
+     "junk_pieces": 0,
+     "split_asks": 3,
+     "tip_asks": 42,
+     "turns": 3
+    },
+    {
+     "blocks_served": 0,
+     "headers_served": 2,
+     "junk_pieces": 0,
+     "split_asks": 2,
+     "tip_asks": 41,
+     "turns": 2
+    },
+    {
+     "blocks_served": 0,
+     "headers_served": 2,
+     "junk_pieces": 0,
+     "split_asks": 2,
+     "tip_asks": 41,
+     "turns": 2
+    },
+    {
+     "blocks_served": 0,
+     "headers_served": 3,
+     "junk_pieces": 0,
+     "split_asks": 3,
+     "tip_asks": 42,
+     "turns": 3
+    },
+    {
+     "blocks_served": 0,
+     "headers_served": 2,
+     "junk_pieces": 0,
+     "split_asks": 2,
+     "tip_asks": 41,
+     "turns": 2
+    },
+    {
+     "blocks_served": 0,
+     "headers_served": 3,
+     "junk_pieces": 0,
+     "split_asks": 3,
+     "tip_asks": 41,
+     "turns": 3
+    },
+    {
+     "blocks_served": 0,
+     "headers_served": 3,
+     "junk_pieces": 0,
+     "split_asks": 3,
+     "tip_asks": 41,
+     "turns": 3
+    },
+    {
+     "blocks_served": 0,
+     "headers_served": 3,
+     "junk_pieces": 0,
+     "split_asks": 3,
+     "tip_asks": 41,
+     "turns": 3
+    }
+   ],
+   "hostile_ids": 10,
+   "hostile_node_ids": [
+    "831251c759292d9c7e411d8445",
+    "5d009c13de7f7bbed12a579efe",
+    "c0243c25657f0d23b742cb2225",
+    "dcb6284fb2c5f7d575a0d3875b",
+    "92e055737af8b9beb58d324a99",
+    "4439773c718167839fe92ff556",
+    "9415d15df795c969ae0808f450",
+    "b639ea97849cae6f86e19b9cce",
+    "e87507a7c28b190303d6948be5",
+    "0e9b48fcef06e65efd64e80753",
+    "3fe361893a283de4efecf55332"
+   ],
+   "identities_made": 10,
+   "node_numbers": {
+    "PER_BLOCK_BUDGET_s": 5,
+    "POLL_INTERVAL_s": 2,
+    "REQUEST_DEADLINE_s": 20,
+    "SYNC_SLACK_s": 30,
+    "TIP_TIMEOUT_s": 10,
+    "ZERO_WORK_LIMIT_s": 15
+   },
+   "reasons": [],
+   "script": "header-replay",
+   "standing": {
+    "filler_sessions_held": 58,
+    "fresh_stranger": "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+    "per_peer_cap": 10,
+    "pool_size": 100,
+    "replayers": [
+     "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+     "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+     "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+     "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+     "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+     "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+     "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+     "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+     "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+     "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+    ],
+    "replayers_that_gained_a_session": 0,
+    "reserved_sessions": 30,
+    "silent_control": "refused: Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+   },
+   "verdict": "pass"
+  },
+  "leg_error": null,
+  "honest_link": {
+   "connected_share": 0.961,
+   "drops": 1,
+   "measured_s": 28.5,
+   "directions": [
+    "Inbound"
+   ],
+   "dial_commands": 10,
+   "dial_command_errors": []
+  },
+  "target_dialled_hostile": {
+   "of": 11,
+   "dialled": 0
+  },
+  "resources": {
+   "rss_kb_start": 31160,
+   "rss_kb_end": 321820,
+   "rss_kb_peak_sampled": 321820,
+   "vmhwm_kb": 321820,
+   "cpu_s_start": 0.63,
+   "cpu_s_end": 2.8,
+   "cpu_s_used": 2.17,
+   "cpu_percent_of_one_core_peak": 16.6,
+   "window_s": 96.3,
+   "samples": 33
+  },
+  "status_line": {
+   "tip": "45",
+   "connections": "1|23",
+   "peer_table": "in 24 out 0 addr 1 ranges 0 seen 0 unseen 1",
+   "banned": "0",
+   "rpc_sessions": "3/100",
+   "drops": "block_relay.no_permit=95 block_relay.send_failed=23 sync.gate_busy=249"
+  }
+ }
+}
