@@ -443,7 +443,7 @@ mod seed_reached_late {
     }
 
     /// `start` as `me`. With `other` there is a second seed, whose dial never ends if the flag is set: the node is
-    /// then returned while SeedStrap still waits. With `answer` the first seed is up from the start and gives those
+    /// then returned while SeedStrap still waits. With `answer` the dial of SeedStrap opens a connection to the first seed, which gives those
     /// rows. With a `table` of rows the node starts with those, and enough of them make it skip SeedStrap.
     async fn start_with(
         me: Arc<NodeIdentity>,
@@ -476,14 +476,10 @@ mod seed_reached_late {
             seeds.push(peer);
         }
         state.set_seeds(seeds).await;
-        let server: Option<Box<dyn std::any::Any + Send>> = match answer {
-            Some(rows) => {
-                let (conn, server) = serving_seed(&seed, &rows).await;
-                state.add_active_connection(conn).await;
-                Some(Box::new(server))
-            },
-            None => None,
-        };
+        // With an answer, the dial SeedStrap makes waits until the seed's side is ready
+        if answer.is_some() {
+            state.set_pending_connection(seed.node_id()).await;
+        }
         state.set_connectivity_status(ConnectivityStatus::Online(1)).await;
 
         let mut config = DhtConfig::default_local_test();
@@ -500,6 +496,15 @@ mod seed_reached_late {
             shutdown.to_signal(),
         )
         .spawn();
+        let server: Option<Box<dyn std::any::Any + Send>> = match answer {
+            Some(rows) => {
+                time::sleep(Duration::from_secs(1)).await;
+                let (conn, server) = serving_seed(&seed, &rows).await;
+                state.add_active_connection(conn).await;
+                Some(Box::new(server))
+            },
+            None => None,
+        };
         let settle = if other.as_ref().is_some_and(|o| o.1) { 1 } else { 60 };
         time::sleep(Duration::from_secs(settle)).await;
         assert_eq!(
@@ -719,8 +724,38 @@ mod seed_reached_late {
         time::sleep(Duration::from_secs(3 * 60 * 60)).await;
         assert!(!asked_again(&node).await, "asked although the floor is met");
 
+        // The outage takes the connection to the seed too
+        node.connectivity.remove_active_connection(node.seed.node_id()).await;
         node.connectivity.set_dialing_floor_met(false).await;
         time::sleep(Duration::from_secs(3 * 60 * 60)).await;
         assert!(asked_again(&node).await);
+    }
+
+    /// Promise: asking a seed again leaves a connection to it that was already up
+    #[tokio::test(start_paused = true)]
+    async fn story_27_3_a_connection_already_up_survives_a_rerun() {
+        let node = start().await;
+        let known = make_node_identity().to_peer();
+        let (conn, _server) = serving_seed(&node.seed, std::slice::from_ref(&known)).await;
+        node.connectivity.add_active_connection(conn.clone()).await;
+        node.connectivity
+            .publish_event(ConnectivityEvent::PeerConnected(Box::new(conn.clone())));
+        time::sleep(Duration::from_secs(60)).await;
+        assert!(node.knows(&known).await, "the seed was not asked");
+        assert!(conn.is_connected());
+    }
+
+    /// Promise: a connection that SeedStrap opened is closed by it once the seed has answered
+    #[tokio::test(start_paused = true)]
+    async fn story_27_3_a_connection_seed_strap_opened_is_closed() {
+        let other = make_node_identity();
+        let node = start_with(make_node_identity(), Some((other.clone(), true)), None, vec![]).await;
+        let known = make_node_identity().to_peer();
+        let (conn, _server) = serving_seed(&other, std::slice::from_ref(&known)).await;
+        // Answers the dial that SeedStrap is waiting for
+        node.connectivity.add_active_connection(conn.clone()).await;
+        time::sleep(Duration::from_secs(60)).await;
+        assert!(node.knows(&known).await, "the seed was not asked");
+        assert!(!conn.is_connected());
     }
 }

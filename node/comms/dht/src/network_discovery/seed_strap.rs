@@ -421,6 +421,15 @@ async fn get_peers(
     let mut peers_from_seed = vec![];
     // Set with `peers_from_seed`: what this seed gave us counts against its address range
     let mut seed_source = String::new();
+    // Story 27.3: a connection that was up before this dial is in use by others, so it is not closed here
+    let opened_by_us = !matches!(
+        context
+            .connectivity
+            .clone()
+            .get_connection(seed_peer_candidate.node_id.clone(), RefKind::Weak)
+            .await,
+        Ok(Some(_))
+    );
     for attempt in 1..=NUM_RETRIES {
         let dial_result = tokio::time::timeout(
             dial_peer_timeout,
@@ -479,9 +488,9 @@ async fn get_peers(
                     continue;
                 }
                 seed_source = peer_source_key(conn.address(), conn.peer_node_id());
-                if let Err(e) = conn.disconnect(Minimized::Yes, "SeedStrap disconnect seed on Ok").await {
+                if opened_by_us && let Err(e) = conn.disconnect(Minimized::Yes, "SeedStrap disconnect seed on Ok").await {
                     warn!(target: LOG_TARGET, "SeedStrap: Failed to disconnect from seed peer '{seed_peer_node_id_str}': {e}");
-                } else {
+                } else if opened_by_us {
                     debug!(target: LOG_TARGET, "SeedStrap: Successfully disconnected from seed peer '{seed_peer_node_id_str}'" );
                 }
                 peers_from_seed = peers;
@@ -497,9 +506,10 @@ async fn get_peers(
                     e
                 );
                 // Attempt to disconnect, log if it fails but continue
-                if let Err(disc_err) = conn
-                    .disconnect(Minimized::Yes, "SeedStrap disconnect seed on Error")
-                    .await
+                if opened_by_us &&
+                    let Err(disc_err) = conn
+                        .disconnect(Minimized::Yes, "SeedStrap disconnect seed on Error")
+                        .await
                 {
                     warn!(
                         target: LOG_TARGET,
