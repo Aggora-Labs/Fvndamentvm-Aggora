@@ -582,6 +582,8 @@ async fn submit_bounded(
         .await
         .map_err(|e| Status::internal(format!("the apply task failed: {e}")))?
         .map_err(status_of)?;
+    // Story 27.9: it carries this miner's time, so it says nothing about this node's clock
+    crate::node_clock::note_own_block(hex::encode(applied.hash.as_slice()));
     Ok(tari_rpc::AgcSubmitResponse { block_hash: applied.hash.to_vec(), height: applied.height })
 }
 

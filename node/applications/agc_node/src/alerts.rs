@@ -6,6 +6,8 @@
 // are in `docs/operations/eclipse-runbook.md` section 4. Each is a view of node-local state through the SAME tracker, channel, de-duplication and clearing; none bans, drops or decides.
 // ⭐ **DW-632: one more** - `other_history`: a peer holds a proven chain that parts from ours deeper than this node can follow, and the node itself reads `healthy`.
 //
+// ⭐ **Story 27.9 (DW-1248): `clock_wrong`** - this computer's clock against the stamps of the blocks that arrive (`node_clock.rs`).
+//
 // - [`classify`] is PURE: signals in, the set of raised alerts out, with the suppression rules (`no_peers` and `cannot_follow` each suppress
 //   `stale`: a more specific cause is named instead; `pruned_history` does not, D-825, because a peer can cause it for free). It reads no clock and no global.
 // - [`Tracker`] holds the raw observations, turns them into [`Signals`] at a given instant, and records TRANSITIONS: one `AGC_ALERT raise <name>` or
@@ -24,9 +26,11 @@ use std::{
 
 use log::*;
 use serde::{Deserialize, Serialize};
-use tari_core::chain_storage::chain_model_driver::ChainModelDriver;
+use tari_core::{blocks::agc_block::AgcBlockHeader, chain_storage::chain_model_driver::ChainModelDriver};
 use tari_shutdown::ShutdownSignal;
 use tari_transaction_components::consensus::consensus_constants::AGC_TARGET_BLOCK_TIME;
+
+use crate::node_clock::{self, ClockError, ClockWatch};
 
 const LOG_TARGET: &str = "agc::alerts";
 
@@ -97,10 +101,12 @@ pub enum Alert {
     GateHeld,
     /// DW-632: a peer holds a chain with another history, deeper than this node can rewind, while the node itself reads healthy.
     OtherHistory,
+    /// Story 27.9 (DW-1248).
+    ClockWrong,
 }
 
 impl Alert {
-    pub const ALL: [Alert; 10] = [
+    pub const ALL: [Alert; 11] = [
         Alert::NoPeers,
         Alert::Stale,
         Alert::CannotFollow,
@@ -111,6 +117,7 @@ impl Alert {
         Alert::WorkNotArriving,
         Alert::GateHeld,
         Alert::OtherHistory,
+        Alert::ClockWrong,
     ];
 
     /// The stable name a scraper matches on (the log token and the route's `name`).
@@ -126,6 +133,7 @@ impl Alert {
             Alert::WorkNotArriving => "work_not_arriving",
             Alert::GateHeld => "gate_held",
             Alert::OtherHistory => "other_history",
+            Alert::ClockWrong => "clock_wrong",
         }
     }
 }
@@ -193,6 +201,8 @@ pub struct Signals {
     pub gained_in_run: u64,
     /// When a peer was last met whose chain, its proof of work checked, parts from ours deeper than this node will follow.
     pub last_other_history: Option<u64>,
+    /// Story 27.9: what the arriving blocks say of this computer's clock, `None` while it looks right or too little has been seen.
+    pub clock: Option<ClockError>,
 }
 
 fn within(now: u64, at: Option<u64>, window: u64) -> bool {
@@ -261,6 +271,7 @@ pub fn classify(s: &Signals) -> Vec<Alert> {
         (Alert::WorkNotArriving, work_not_arriving),
         (Alert::GateHeld, gate_held),
         (Alert::OtherHistory, other_history),
+        (Alert::ClockWrong, s.clock.is_some()),
     ] {
         if raised {
             out.push(alert);
@@ -316,6 +327,7 @@ pub struct Tracker {
     gate_last_busy: Option<u64>,
     gate_run_since: Option<u64>,
     last_other_history: Option<u64>,
+    clock: ClockWatch,
     raised: BTreeMap<Alert, (u64, String)>,
 }
 
@@ -352,6 +364,7 @@ impl Tracker {
             gate_last_busy: None,
             gate_run_since: None,
             last_other_history: None,
+            clock: ClockWatch::default(),
             raised: BTreeMap::new(),
         }
     }
@@ -453,6 +466,11 @@ impl Tracker {
         self.last_other_history = Some(now);
     }
 
+    /// Story 27.9: a new tip block, its stamp, and whether this node's miner made it.
+    pub fn observe_block(&mut self, now: u64, now_unix: u64, stamp: u64, own: bool) {
+        self.clock.observe(now, now_unix, stamp, own);
+    }
+
     /// A peer answered a block request with a pruned refusal.
     pub fn note_pruned_refusal(&mut self, now: u64) {
         self.last_pruned_refusal = Some(now);
@@ -495,6 +513,7 @@ impl Tracker {
             last_claim_more_work: self.last_claim_more_work,
             gate_run_since: self.gate_run_since,
             last_other_history: self.last_other_history,
+            clock: self.clock.verdict(),
             gained_in_run: self.gate_run_since.map_or(0, |since| {
                 let from = since.max(now.saturating_sub(ALERT_RATE_WINDOW_SECS));
                 self.gains.iter().filter(|(at, _)| *at >= from).map(|(_, n)| *n).sum()
@@ -530,6 +549,7 @@ impl Tracker {
                 "the sync gate has turned polls away for {} s (at least {ALERT_GATE_HELD_SECS} s) while the tip gained far fewer blocks than the target rate: whoever holds the gate, or has its turn, delivers little",
                 now.saturating_sub(self.gate_run_since.unwrap_or(now))
             ),
+            Alert::ClockWrong => self.clock.verdict().map(ClockError::detail).unwrap_or_default(),
             Alert::OtherHistory => "a peer holds a chain that parts from ours deeper than this node can follow: one of the two is not the network's. Compare the tip with a node you trust. If this node is on the wrong chain it stays there until you resync it from scratch".to_string(),
         }
     }
@@ -615,6 +635,17 @@ impl Alerts {
         self.with(|t, now| t.note_claim_more_work(now));
     }
 
+    /// Story 27.9: the sampler's feed of a new tip block, judged with the next sample.
+    pub fn note_block(&self, stamp: u64, own: bool) {
+        let unix = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
+        self.with(|t, now| t.observe_block(now, unix, stamp, own));
+    }
+
+    /// Story 27.9: what the status line shows.
+    pub fn clock(&self) -> Option<ClockError> {
+        self.with(|t, _| t.clock.verdict())
+    }
+
     /// Story 20.25: the sampler's second feed (the connections' direction and range, and the gate-busy counter), evaluated with the next sample.
     pub fn sample_connections(&self, outbound: Option<(usize, Option<(String, usize)>)>, gate_busy: u64) {
         self.with(|t, now| {
@@ -692,6 +723,8 @@ pub fn spawn_sampler(
     tokio::spawn(async move {
         let mut interval = tokio::time::interval(SAMPLE_EVERY);
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        // Story 27.9: the tip whose stamp was last taken
+        let mut stamped = String::new();
         loop {
             tokio::select! {
                 _ = &mut shutdown => break,
@@ -704,15 +737,37 @@ pub fn spawn_sampler(
                 crate::drop_counters::count(crate::drop_counters::DropReason::SyncGateBusy),
             );
             let d = driver.clone();
-            let read = tokio::task::spawn_blocking(move || crate::http::handler::get_agc_tip::read_tip(Some(d.as_ref()))).await;
+            let seen = stamped.clone();
+            let read = tokio::task::spawn_blocking(move || {
+                let tip = crate::http::handler::get_agc_tip::read_tip(Some(d.as_ref()));
+                let new = tip.as_ref().ok().filter(|t| t.has_tip && t.height > 0 && t.hash != seen);
+                let stamp = new.and_then(|t| tip_stamp(d.as_ref(), t.height));
+                (tip, stamp)
+            })
+            .await;
+            let read = read.map(|(tip, stamp)| {
+                if let (Ok(t), Some(stamp)) = (&tip, stamp) {
+                    stamped.clone_from(&t.hash);
+                    global().note_block(stamp, node_clock::is_own_block(&t.hash));
+                }
+                tip
+            });
             let faults = crate::agc_state_ops::verifier_fault_count();
             match read {
                 Ok(Ok(t)) => global().sample(peers, t.has_tip.then(|| (t.height, t.hash.clone())), &t.health, faults),
                 Ok(Err(e)) => global().sample_read_failed(peers, &format!("unavailable: {e}"), faults),
                 Err(e) => global().sample_read_failed(peers, &format!("unavailable: {e}"), faults),
             }
+            node_clock::publish(global().clock());
         }
     })
+}
+
+/// The stamp of the block at `height`, if the model can give its header.
+fn tip_stamp(driver: &dyn ChainModelDriver, height: u64) -> Option<u64> {
+    let (bytes, _) = driver.header_bytes_at(height).ok().flatten()?;
+    let header: AgcBlockHeader = borsh::from_slice(&bytes).ok()?;
+    Some(header.timestamp.as_u64())
 }
 
 #[cfg(test)]
@@ -790,6 +845,25 @@ mod tests {
         };
         assert!(raised(wall + 3_600).is_empty(), "before the launch the genesis tip is not stale");
         assert_eq!(raised(wall - 86_400), [Alert::Stale.name()], "long after the stamp it is");
+    }
+
+    #[test]
+    fn story_27_9_the_clock_alert_is_raised_and_cleared_once() {
+        let mut t = base(3);
+        let feed = |t: &mut Tracker, from: u64, error: u64| {
+            let mut lines = Vec::new();
+            for i in from..from + 12 {
+                // A block a minute, stamped as its parent arrived; this clock is `error` ahead
+                t.observe_tip(T0 + i * 60, Some((5 + i, format!("{i}"))), "healthy");
+                t.observe_block(T0 + i * 60, 1_800_000_000 + i * 60 + error, 1_800_000_000 + i.saturating_sub(1) * 60, false);
+                lines.extend(t.evaluate(T0 + i * 60, 0));
+            }
+            lines
+        };
+        let lines = feed(&mut t, 1, 300);
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert!(lines[0].starts_with("AGC_ALERT raise clock_wrong: this computer's clock looks about 300 s ahead of the blocks"), "{}", lines[0]);
+        assert_eq!(feed(&mut t, 13, 0), ["AGC_ALERT clear clock_wrong"]);
     }
 
     #[test]
