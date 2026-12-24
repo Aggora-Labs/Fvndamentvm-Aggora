@@ -39,7 +39,7 @@ use crate::{
         ConnectivityRequester,
         ConnectivityStatus,
     },
-    peer_manager::NodeId,
+    peer_manager::{NodeId, Peer},
 };
 
 pub fn create_connectivity_mock() -> (ConnectivityRequester, ConnectivityManagerMock) {
@@ -68,6 +68,8 @@ struct State {
     /// Story 20.16: the allow list the actor under test asked for
     allow_list: Vec<NodeId>,
     connectivity_status: ConnectivityStatus,
+    /// Story 27.3: the seed peers the actor under test is told of
+    seeds: Vec<Peer>,
 }
 
 impl ConnectivityManagerMockState {
@@ -168,6 +170,10 @@ impl ConnectivityManagerMockState {
             );
             time::sleep(Duration::from_millis(100)).await;
         }
+    }
+
+    pub async fn set_seeds(&self, seeds: Vec<Peer>) {
+        self.with_state(|state| state.seeds = seeds).await
     }
 
     pub async fn add_active_connection(&self, conn: PeerConnection) {
@@ -335,7 +341,10 @@ impl ConnectivityManagerMock {
             },
             WaitStarted(reply) => reply.send(()).unwrap(),
             GetNodeIdentity(_) => unimplemented!(),
-            GetSeeds(_) => unimplemented!(),
+            GetSeeds(reply) => {
+                let seeds = self.state.with_state(|state| state.seeds.clone()).await;
+                let _result = reply.send(seeds);
+            },
             GetAllowList(reply) => {
                 let list = self.state.with_state(|state| state.allow_list.clone()).await;
                 let _result = reply.send(list);

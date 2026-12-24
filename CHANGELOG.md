@@ -17,7 +17,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Node: a data directory is held by one process at a time. A second node, or the repair command beside a running node, is refused by name (DW-1072).
 
 ### Fixed
-- Node: a node keeps dialling its seed nodes until it has a connection to one that it made itself, however many peers have connected to it. Each seed is dialled on a doubling schedule, at most ten minutes apart, and the only outbound connection is no longer closed because it is a seed's (Story 27.3, DW-1316).
+- Node: a node keeps dialling its seed nodes until it has a connection to one that it made itself, however many peers have connected to it. Each seed is dialled on a doubling schedule with a random part, a seed that was down at start is asked for peers once it is reached, and the only outbound connection is no longer closed because it is a seed's (Story 27.3, DW-1316).
 - Node: a warning at start when DHT forwarding or Join propagation is turned on; neither is safe to run yet.
 - Node: a Join, Discovery or DiscoveryResponse message with a body over 32 KiB is dropped.
 - Node: when `public_addresses` is configured, the node now advertises those addresses only, not also the ones its identity file holds from earlier starts. The configured address must therefore be right: a wrong one is no longer covered by an old one in the file.

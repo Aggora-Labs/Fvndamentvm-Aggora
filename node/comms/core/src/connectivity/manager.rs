@@ -31,6 +31,7 @@ use std::{
 
 use log::*;
 use nom::lib::std::collections::hash_map::Entry;
+use rand::{RngExt, seq::SliceRandom};
 use tari_shutdown::ShutdownSignal;
 use tokio::{
     sync::{Semaphore, mpsc, oneshot},
@@ -96,8 +97,8 @@ const PEER_DISCONNECT_TIMEOUT: Duration = Duration::from_millis(250);
 const ACCEPTABLE_CONNECTIVITY_REQUEST_PROCESSING_TIME: Duration = Duration::from_millis(500);
 // Warning threshold for event processing time
 const ACCEPTABLE_EVENT_PROCESSING_TIME: Duration = Duration::from_millis(500);
-/// Story 27.3: the longest the node waits between two recovery dials of one seed. The wait is counted in pool
-/// refreshes, so it is this duration rounded up to a whole number of them.
+/// Story 27.3: where the doubling wait between two recovery dials of one seed stops growing, before its random part.
+/// The wait is counted in pool refreshes, so it is this duration rounded up to a whole number of them.
 const SEED_REDIAL_MAX_GAP: Duration = Duration::from_secs(10 * 60);
 /// How often the peer database is garbage collected (on the first pool refresh, then at most this often).
 const PEER_GARBAGE_COLLECTION_INTERVAL: Duration = Duration::from_secs(10 * 60);
@@ -633,6 +634,11 @@ impl ConnectivityManagerActor {
         // Deliberately outside the dialing gates below: aging seed connections out does not depend on them. Seeds are
         // dialled again by `redial_seeds` only.
         self.disconnect_seed_peers(task_id).await;
+        // Story 27.3: before reaping and minimising. Closing a connection whose peer does not read is slow, and the
+        // whole refresh is cut off after `POOL_REFRESH_TIMEOUT`. It is also before the proactive dialer, so
+        // that its dials cannot crowd a seed out of the request channel.
+        self.redial_seeds(self.pool.count_connected_outbound_nodes(), task_id)
+            .await;
 
         if self.config.is_connection_reaping_enabled {
             self.reap_inactive_connections(task_id).await;
@@ -687,9 +693,6 @@ impl ConnectivityManagerActor {
             dialer_state,
             floor,
         );
-
-        // Story 27.3: before the proactive dialer, so that its dials cannot crowd a seed out of the request channel
-        self.redial_seeds(num_outbound_nodes, task_id).await;
 
         // Proactive dialing is a *recovery* mechanism, not a steady-state connection-count controller - the DHT
         // peer pool owns that. Gate it here, at the call site, rather than relying on the dialer's own early
@@ -897,9 +900,11 @@ impl ConnectivityManagerActor {
 
     /// Story 27.3 (DW-1316): the only recovery dial of a seed. It runs while this node has not reached a seed by a
     /// connection it dialled, or is below the proactive dialing floor. Inbound connections count for neither, and they
-    /// do not touch the schedule: one dial, then 1, 2, 4, ... pool refreshes apart, never further apart than
-    /// [`SEED_REDIAL_MAX_GAP`]. The schedule of a seed starts again only when this node sees its own connection to it
-    /// up at a refresh. The reach is forgotten when the node has no outbound connection left.
+    /// do not touch the schedule. After a dial a seed waits 1, 2, 4, ... pool refreshes (at most
+    /// [`SEED_REDIAL_MAX_GAP`]) plus a random part of up to half as much again, so that nodes started together drift
+    /// apart. Until a seed is reached at most one is dialled per refresh, the least tried first, in random order among
+    /// equals. The schedule of a seed starts again only when this node sees its own connection to it up at a refresh.
+    /// The reach is forgotten when the node has no outbound connection left.
     async fn redial_seeds(&mut self, num_outbound_nodes: usize, task_id: u64) {
         if !self.config.proactive_dialing_enabled {
             return;
@@ -926,6 +931,11 @@ impl ConnectivityManagerActor {
         let max_gap = u32::try_from(SEED_REDIAL_MAX_GAP.as_millis().div_ceil(interval))
             .unwrap_or(u32::MAX)
             .max(1);
+        let mut seeds = seeds;
+        seeds.shuffle(&mut rand::rng());
+        // Stable, so seeds tried equally often keep their random order
+        seeds.sort_by_key(|seed| self.seed_redials.get(&seed.node_id).map_or(0, |r| r.dials));
+        let mut dialled = false;
         for seed in seeds {
             // A seed that is connected, in either direction, is not dialled again
             if seed.is_banned() ||
@@ -942,6 +952,10 @@ impl ConnectivityManagerActor {
                 redial.ticks_to_wait = redial.ticks_to_wait.saturating_sub(1);
                 continue;
             }
+            // Its turn comes at a later refresh
+            if dialled && !self.seed_reached {
+                continue;
+            }
             debug!(target: LOG_TARGET, "({task_id}) Dialling seed peer '{}'", seed.node_id.short_str());
             // A request that is shed is tried again at the next refresh
             match self.connection_manager.try_send_dial_peer(seed.node_id.clone(), None) {
@@ -951,7 +965,9 @@ impl ConnectivityManagerActor {
                         .checked_shl(redial.dials.saturating_sub(1))
                         .unwrap_or(u32::MAX)
                         .min(max_gap);
-                    redial.ticks_to_wait = gap.saturating_sub(1);
+                    let jitter = rand::rng().random_range(0..=gap.div_ceil(2));
+                    redial.ticks_to_wait = gap.saturating_add(jitter).saturating_sub(1);
+                    dialled = true;
                 },
                 Err(err) => {
                     warn!(target: LOG_TARGET, "({task_id}) Failed to send dial request for a seed peer: {err}");
@@ -2750,25 +2766,23 @@ mod story_27_3_tests {
         }
     }
 
-    /// Promise: a seed that is down is dialled at refreshes 1, 2, 4, 8 and then every ten minutes, at most 8 times in
-    /// the first hour and 6 an hour after it (two-minute refreshes), whatever strangers connect in meanwhile.
-    #[tokio::test]
-    async fn story_27_3_a_seed_that_is_down_is_dialled_on_a_schedule_strangers_cannot_move() {
+    /// Runs `ticks` pool refreshes against `count` seeds that are all down, with a new stranger connecting in before
+    /// each, and returns the dials as (refresh, seed index)
+    async fn dials_to_seeds_that_are_down(count: u8, ticks: u32) -> Vec<(u32, usize)> {
         let peer_manager = peer_manager();
         let mut seeds = Vec::new();
-        for i in 0..3 {
+        for i in 0..count {
             seeds.push(add_peer(&peer_manager, format!("/ip4/46.{i}.1.1/tcp/18189"), true).await);
         }
         let (mut actor, mut cm_rx, _shutdown) = setup(peer_manager);
         actor.config.connection_pool_refresh_interval = Duration::from_secs(120);
 
         let mut inbound = Vec::new();
-        let mut ticks: HashMap<NodeId, Vec<u32>> = HashMap::new();
-        // Three hours
-        for tick in 1..=90 {
+        let mut dials = Vec::new();
+        for tick in 1..=ticks {
             inbound.push(connect(&mut actor, random_node_id(), ConnectionDirection::Inbound).await);
             for seed in refresh(&mut actor, &mut cm_rx, &seeds).await {
-                ticks.entry(seed.clone()).or_default().push(tick);
+                dials.push((tick, seeds.iter().position(|s| *s == seed).unwrap()));
                 actor
                     .handle_connection_manager_event(&ConnectionManagerEvent::PeerConnectFailed(
                         seed,
@@ -2778,16 +2792,82 @@ mod story_27_3_tests {
                     .unwrap();
             }
         }
+        dials
+    }
 
-        let mut expected = vec![1, 2, 4];
-        expected.extend((8..=90).step_by(5));
-        for seed in &seeds {
-            let dials = &ticks[seed];
-            assert_eq!(dials, &expected);
-            assert_eq!(dials.iter().filter(|t| **t <= 30).count(), 8);
-            assert_eq!(dials.iter().filter(|t| **t > 30 && **t <= 60).count(), 6);
-            assert_eq!(dials.iter().filter(|t| **t > 60).count(), 6);
+    /// Promise: a seed that is down is dialled on a doubling schedule with a random part, at most 8 times in the first
+    /// hour and 6 an hour after it (two-minute refreshes), whatever strangers connect in meanwhile. One seed is dialled
+    /// per refresh, the first at the first refresh.
+    #[tokio::test]
+    async fn story_27_3_a_seed_that_is_down_is_dialled_on_a_schedule_strangers_cannot_move() {
+        // Three hours
+        let dials = dials_to_seeds_that_are_down(3, 90).await;
+
+        assert!(
+            dials.windows(2).all(|d| d[0].0 < d[1].0),
+            "two dials in one refresh: {dials:?}"
+        );
+        assert_eq!(dials.iter().take(3).map(|d| d.0).collect::<Vec<_>>(), [1, 2, 3]);
+        for seed in 0..3 {
+            let ticks = dials.iter().filter(|d| d.1 == seed).map(|d| d.0).collect::<Vec<_>>();
+            let in_hour = |h: u32| ticks.iter().filter(|t| (**t - 1) / 30 == h).count();
+            assert!((3..=8).contains(&in_hour(0)), "{ticks:?}");
+            assert!((3..=6).contains(&in_hour(1)), "{ticks:?}");
+            assert!((3..=6).contains(&in_hour(2)), "{ticks:?}");
+            for (n, pair) in ticks.windows(2).enumerate() {
+                let gap = [1, 2, 4, 5].get(n).copied().unwrap_or(5);
+                assert!(pair[1] - pair[0] >= gap, "{ticks:?}");
+            }
         }
+    }
+
+    /// Promise: nodes started together do not keep dialling in step, and do not all start with the same seed
+    #[tokio::test]
+    async fn story_27_3_nodes_started_together_do_not_dial_the_seeds_in_step() {
+        let mut runs = Vec::new();
+        for _ in 0..12 {
+            runs.push(dials_to_seeds_that_are_down(3, 30).await);
+        }
+        assert!(
+            runs.iter().all(|r| r[0].0 == 1),
+            "the first dial is at the first refresh"
+        );
+        assert!(
+            runs.iter().any(|r| r[0].1 != runs[0][0].1),
+            "every node started with the same seed"
+        );
+        let ticks = |r: &[(u32, usize)]| r.iter().map(|d| d.0).collect::<Vec<_>>();
+        assert!(
+            runs.iter().any(|r| ticks(r) != ticks(&runs[0])),
+            "every node dialled on the same refreshes"
+        );
+    }
+
+    /// Promise: connections that are slow to close do not keep the refresh from dialling the seed before it is cut off
+    #[tokio::test(start_paused = true)]
+    async fn story_27_3_peers_that_are_slow_to_close_do_not_keep_the_seed_from_being_dialled() {
+        let peer_manager = peer_manager();
+        let seed = add_peer(&peer_manager, "/ip4/46.0.1.1/tcp/18189".to_string(), true).await;
+        let (mut actor, mut cm_rx, _shutdown) = setup(peer_manager);
+        actor.config.reaper_min_inactive_age = Duration::ZERO;
+        // Twelve over the limit. None answers a request to close, so each costs the reaper `PEER_DISCONNECT_TIMEOUT`.
+        let mut inbound = Vec::new();
+        for _ in 0..actor.config.reaper_inbound_soft_limit + 12 {
+            // Only the request channel is kept: a second handle would make the connection count as in use
+            let (_, requests) = connect(&mut actor, random_node_id(), ConnectionDirection::Inbound).await;
+            inbound.push(requests);
+        }
+
+        let refreshed = time::timeout(POOL_REFRESH_TIMEOUT, actor.refresh_connection_pool(0)).await;
+
+        assert!(refreshed.is_err(), "test setup is wrong: the refresh was not cut off");
+        let mut dialled = Vec::new();
+        while let Ok(request) = cm_rx.try_recv() {
+            if let ConnectionManagerRequest::DialPeer { node_id, .. } = request {
+                dialled.push(node_id);
+            }
+        }
+        assert_eq!(dialled, vec![seed]);
     }
 
     /// Promise: only a connection this node dialled to a seed counts as having reached it. Inbound connections and a

@@ -401,3 +401,146 @@ mod story_20_2 {
         assert_eq!(added, 8);
     }
 }
+
+mod seed_reached_late {
+    use tari_comms::{
+        Minimized,
+        connectivity::{ConnectivityEvent, ConnectivityStatus},
+        peer_manager::PeerFlags,
+        protocol::{
+            ProtocolId,
+            rpc::{NamedProtocolService, mock::MockRpcServer},
+        },
+    };
+    use tokio::time;
+
+    use super::*;
+    use crate::{rpc, rpc::DhtRpcServiceImpl};
+
+    struct Node {
+        connectivity: ConnectivityManagerMockState,
+        peer_manager: Arc<PeerManager>,
+        seed: Arc<NodeIdentity>,
+        _shutdown: Shutdown,
+    }
+
+    /// A node with one seed, running discovery, with one stranger connected in, and the seed down
+    async fn start() -> Node {
+        let seed = make_node_identity();
+        let mut seed_peer = seed.to_peer();
+        seed_peer.add_flags(PeerFlags::SEED);
+        let peer_manager = build_peer_manager();
+        peer_manager.add_or_update_peer(seed_peer.clone()).await.unwrap();
+
+        let (connectivity, mock) = create_connectivity_mock();
+        let state = mock.get_shared_state();
+        mock.spawn();
+        state.set_seeds(vec![seed_peer]).await;
+        state.set_connectivity_status(ConnectivityStatus::Online(1)).await;
+
+        let mut config = DhtConfig::default_local_test();
+        config.network_discovery.enabled = true;
+        let shutdown = Shutdown::new();
+        let (event_tx, _) = broadcast::channel(8);
+        DhtNetworkDiscovery::new(
+            Arc::new(config),
+            make_node_identity(),
+            peer_manager.clone(),
+            connectivity,
+            event_tx,
+            shutdown.to_signal(),
+        )
+        .spawn();
+        time::sleep(Duration::from_secs(60)).await;
+        assert!(state.is_peer_dialed(seed.node_id()).await, "SeedStrap did not run");
+
+        Node {
+            connectivity: state,
+            peer_manager,
+            seed,
+            _shutdown: shutdown,
+        }
+    }
+
+    /// A seed that answers peer requests with `peers`, and the connection this node dialled to it
+    async fn serving_seed(seed: &NodeIdentity, peers: &[Peer]) -> (tari_comms::PeerConnection, impl Sized) {
+        let seed_peers = build_peer_manager();
+        for peer in peers {
+            seed_peers.add_or_update_peer(peer.clone()).await.unwrap();
+        }
+        let mut server = MockRpcServer::new(
+            rpc::DhtService::new(DhtRpcServiceImpl::new(
+                seed_peers,
+                Arc::new(DhtConfig::default_local_test()),
+            )),
+            make_node_identity(),
+        );
+        server.serve();
+        let conn = server
+            .create_connection(seed.to_peer(), ProtocolId::from_static(rpc::DhtClient::PROTOCOL_NAME))
+            .await;
+        (conn, server)
+    }
+
+    /// Promise: a seed that was down at start and is reached later is asked for peers, once: not again after it gave
+    /// some.
+    #[tokio::test(start_paused = true)]
+    async fn story_27_3_a_seed_reached_after_a_failed_seed_strap_is_asked_for_peers() {
+        let node = start().await;
+        let known = make_node_identity().to_peer();
+        let (conn, _server) = serving_seed(&node.seed, std::slice::from_ref(&known)).await;
+        assert!(
+            node.peer_manager
+                .find_by_node_id(&known.node_id)
+                .await
+                .unwrap()
+                .is_none()
+        );
+
+        node.connectivity.add_active_connection(conn.clone()).await;
+        node.connectivity
+            .publish_event(ConnectivityEvent::PeerConnected(Box::new(conn.clone())));
+        time::sleep(Duration::from_secs(60)).await;
+        assert!(
+            node.peer_manager
+                .find_by_node_id(&known.node_id)
+                .await
+                .unwrap()
+                .is_some()
+        );
+
+        node.connectivity.take_dialed_peers().await;
+        node.connectivity.publish_event(ConnectivityEvent::PeerDisconnected(
+            node.seed.node_id().clone(),
+            Minimized::No,
+        ));
+        time::sleep(Duration::from_secs(11 * 60)).await;
+        node.connectivity
+            .publish_event(ConnectivityEvent::PeerConnected(Box::new(conn)));
+        time::sleep(Duration::from_secs(60)).await;
+        assert!(!node.connectivity.is_peer_dialed(node.seed.node_id()).await);
+    }
+
+    /// Promise: while the seed gives nothing, it is asked again at most once in ten minutes, however often it is
+    /// reached
+    #[tokio::test(start_paused = true)]
+    async fn story_27_3_a_seed_that_gives_nothing_is_asked_at_most_once_in_ten_minutes() {
+        let node = start().await;
+        node.connectivity.take_dialed_peers().await;
+        // Reports the seed as reached; every request to it still fails
+        let (conn, _server) = serving_seed(&node.seed, &[]).await;
+
+        for _ in 0..30 {
+            node.connectivity
+                .publish_event(ConnectivityEvent::PeerConnected(Box::new(conn.clone())));
+            time::sleep(Duration::from_secs(60)).await;
+        }
+
+        assert_eq!(node.connectivity.take_dialed_peers().await, vec![
+            node.seed
+                .node_id()
+                .clone();
+            3
+        ]);
+    }
+}

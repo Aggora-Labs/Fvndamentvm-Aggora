@@ -28,16 +28,22 @@ use std::{
         Arc,
         atomic::{AtomicUsize, Ordering},
     },
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use futures::{future, future::Either};
 use log::*;
-use tari_comms::{NodeIdentity, PeerManager, connectivity::ConnectivityRequester, peer_manager::NodeId};
+use tari_comms::{
+    NodeIdentity,
+    PeerManager,
+    connectivity::{ConnectivityEvent, ConnectivityRequester},
+    peer_manager::NodeId,
+};
 use tari_shutdown::ShutdownSignal;
 use tokio::{
     sync::{RwLock, broadcast},
     task,
+    time,
 };
 
 use crate::{
@@ -284,6 +290,70 @@ impl NetworkDiscoveryContext {
     }
 }
 
+/// Story 27.3: the least time between two SeedStraps run again because a seed was reached
+const SEED_STRAP_RETRY_INTERVAL: Duration = Duration::from_secs(10 * 60);
+
+/// Story 27.3: runs SeedStrap again when a seed is reached after a SeedStrap that no seed gave peers to. Nothing else
+/// would ask that seed: SeedStrap is entered once, at start, and the later discovery rounds leave seeds out.
+#[derive(Default)]
+struct SeedStrapRetry {
+    /// Set while the node waits for a seed; dropped for good by the SeedStrap that gave peers
+    waiting: Option<WaitingForSeed>,
+    /// When a SeedStrap was last run again
+    last_retry: Option<time::Instant>,
+}
+
+struct WaitingForSeed {
+    events: broadcast::Receiver<ConnectivityEvent>,
+    seeds: Vec<NodeId>,
+    /// A seed was reached; kept until the retry runs, however long the interval holds it back
+    reached: bool,
+}
+
+impl SeedStrapRetry {
+    /// A SeedStrap ended. Unless it gave peers, wait for a seed to be reached from now on: what its own dials did is
+    /// not counted.
+    async fn seed_strap_ended(&mut self, gave_peers: bool, connectivity: &mut ConnectivityRequester) {
+        self.waiting = None;
+        if gave_peers {
+            return;
+        }
+        let events = connectivity.get_event_subscription();
+        match connectivity.get_seeds().await {
+            Ok(seeds) if !seeds.is_empty() => {
+                self.waiting = Some(WaitingForSeed {
+                    events,
+                    seeds: seeds.into_iter().map(|p| p.node_id).collect(),
+                    reached: false,
+                });
+            },
+            Ok(_) => {},
+            Err(err) => warn!(target: LOG_TARGET, "Could not read the seed peers: {err}"),
+        }
+    }
+
+    /// Returns when SeedStrap is to be run again, and never otherwise. Safe to drop and call again.
+    async fn due(&mut self) {
+        let Some(waiting) = self.waiting.as_mut() else {
+            return future::pending().await;
+        };
+        while !waiting.reached {
+            match waiting.events.recv().await {
+                // Only a connection this node dialled counts
+                Ok(ConnectivityEvent::PeerConnected(conn)) => {
+                    waiting.reached = conn.direction().is_outbound() && waiting.seeds.contains(conn.peer_node_id());
+                },
+                Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {},
+                Err(broadcast::error::RecvError::Closed) => return future::pending().await,
+            }
+        }
+        if let Some(at) = self.last_retry.and_then(|at| at.checked_add(SEED_STRAP_RETRY_INTERVAL)) {
+            time::sleep_until(at).await;
+        }
+        self.last_retry = Some(time::Instant::now());
+    }
+}
+
 pub struct DhtNetworkDiscovery {
     context: NetworkDiscoveryContext,
     shutdown_signal: ShutdownSignal,
@@ -439,14 +509,27 @@ impl DhtNetworkDiscovery {
 
         let mut state = State::Initializing;
         let mut bootstrap_completed = false;
+        let mut seed_retry = SeedStrapRetry::default();
 
         loop {
             let shutdown_signal = self.shutdown_signal.clone();
 
             let next_event = if bootstrap_completed {
-                let fut = self.get_next_event(&mut state);
-                futures::pin_mut!(fut);
-                or_shutdown(shutdown_signal, fut).await
+                let may_retry = !matches!(state, State::Initializing | State::SeedStrap(_));
+                let next_event = {
+                    let fut = self.get_next_event(&mut state);
+                    futures::pin_mut!(fut);
+                    tokio::select! {
+                        event = or_shutdown(shutdown_signal, fut) => Some(event),
+                        _ = seed_retry.due(), if may_retry => None,
+                    }
+                };
+                let Some(next_event) = next_event else {
+                    info!(target: LOG_TARGET, "A seed node was reached: asking the seeds for peers again");
+                    state = State::SeedStrap(SeedStrap::new(self.context.clone()));
+                    continue;
+                };
+                next_event
             } else {
                 // Create a separate context to avoid borrow issues
                 let context_clone = self.context.clone();
@@ -465,6 +548,14 @@ impl DhtNetworkDiscovery {
                     }
                 }
             };
+
+            if state.is_seed_strap() &&
+                let StateEvent::DiscoveryComplete(stats) = &next_event
+            {
+                seed_retry
+                    .seed_strap_ended(stats.is_success(), &mut self.context.connectivity)
+                    .await;
+            }
 
             // Check if bootstrap completed with this event
             if matches!(next_event, StateEvent::DiscoveryComplete(_)) && state.is_seed_strap() {
