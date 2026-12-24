@@ -60,9 +60,10 @@ pub const FIRST_CONTACT_PEER_ROWS: u32 = 24;
 /// the listener's default limit of 500 inbound connections, so every peer connected at one time is remembered. A
 /// forgotten peer is only asked again when it next connects, and what it sends is bound by its source's quota.
 pub(super) const MAX_PREV_SYNCED_PEERS: usize = 1_000;
-/// The longest one first-contact sync may take, however its peer paces the reply (upstream Tari #8266). Peers are
-/// synced from one at a time, so a peer that drips its rows would hold up every one that connects after it.
-const FIRST_CONTACT_SYNC_TIMEOUT: Duration = Duration::from_secs(30);
+/// The longest one peer's sync may take, at first contact or in a discovery round, however that peer paces the reply
+/// (upstream Tari #8266 and #8354). Peers are synced from one at a time, so a peer that drips its rows would hold up every
+/// one after it.
+pub(super) const PEER_SYNC_TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Debug)]
 pub(super) struct OnConnect {
@@ -149,12 +150,12 @@ impl OnConnect {
     async fn sync_peers(&mut self, mut conn: PeerConnection) -> Result<(), NetworkDiscoveryError> {
         let source = peer_source_key(conn.address(), conn.peer_node_id());
         let deadline = time::Instant::now()
-            .checked_add(FIRST_CONTACT_SYNC_TIMEOUT)
+            .checked_add(PEER_SYNC_TIMEOUT)
             .unwrap_or_else(time::Instant::now);
         let timed_out = |peer: &NodeId| NetworkDiscoveryError::Timeout {
             operation: "on_connect_sync".to_string(),
             peer: peer.to_string(),
-            duration: format!("{FIRST_CONTACT_SYNC_TIMEOUT:.0?}"),
+            duration: format!("{PEER_SYNC_TIMEOUT:.0?}"),
         };
         let sync_peer = conn.peer_node_id().clone();
         let mut client = time::timeout_at(deadline, conn.connect_rpc::<rpc::DhtClient>())
