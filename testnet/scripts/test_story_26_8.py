@@ -6,6 +6,7 @@
 `up.sh` runs against a copy of the scripts with the stubs of `test_up_hostplan.py` (no tmux, node, miner or monerod runs). NOT tested here, because it
 needs the real programs: that ten nodes agree on TestNet, that pinned peers with `connect_only` reach Listening, and the mining times.
 """
+import argparse
 import json
 import os
 import re
@@ -264,6 +265,32 @@ class Mining(unittest.TestCase):
             _, failure, _, _, pid = self.mine(3, hang_at=1)
         self.assertIsInstance(failure, KeyboardInterrupt)
         self.assert_ended(pid)
+
+
+class TipCheck(unittest.TestCase):
+    """`assert_single_tip.sh` on a network up.sh started: it has no proxies, and the coinbase audit read a surface that is gone (D-114)."""
+
+    def run_it(self, no_mine: bool, canon=({}, {}, {})):
+        net = mock.Mock(n=3, miners=[0], cfg={"proxies": False}, network="testnet")
+        agree = {"tip_height": len(canon) - 1, "tip_hash": "ab" * 32, "headers_compared": 3 * len(canon), "canon": list(canon)}
+        said: list[str] = []
+        with mock.patch.multiple(agcnet, Net=lambda: net, preflight=mock.DEFAULT, wait_single_tip=lambda *a, **k: (True, {}, 0.0), chain_agreement=lambda n: agree,
+                                 save=lambda n, k, r: said.append(json.dumps(r)) or "saved", floor_note=lambda n: "", say=said.append,
+                                 supply_audit=mock.Mock(side_effect=AssertionError("the fenced audit was called"))):
+            code = agcnet.cmd_assert_single_tip(argparse.Namespace(no_mine=no_mine, seed=1, settle=1.0, sequential=1, blocks=1, interval=1.0))
+        return code, "\n".join(said)
+
+    def test_story_26_8_the_tip_check_compares_hashes_and_says_no_supply_was_checked(self):
+        code, said = self.run_it(True)
+        self.assertEqual(code, 0)
+        self.assertIn("no supply is checked here", said)
+        self.assertIn("not audited", said)
+
+    def test_story_26_8_the_tip_check_does_not_mine_without_proxies_and_needs_a_block(self):
+        with self.assertRaisesRegex(SystemExit, "mine.sh"):
+            self.run_it(False)
+        with self.assertRaisesRegex(agcnet.Fail, "height 0"):
+            self.run_it(True, canon=({},))
 
 
 class Drivers(unittest.TestCase):

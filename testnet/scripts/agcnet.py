@@ -1108,6 +1108,9 @@ def cmd_assert_single_tip(a: argparse.Namespace) -> int:
     net = Net()
     preflight(net)
     res: dict = {"nodes": net.n, "miners": net.miners, "started": time.strftime("%FT%T")}
+    proxies = has_proxies(net)
+    if not proxies and not a.no_mine:
+        raise SystemExit("this network has no merge-mining proxies (Story 2.6x): mine with testnet/scripts/mine.sh, then run this with --no-mine")
     rng = random.Random(a.seed)
     if not a.no_mine:
         say(f"phase 1: {a.sequential} sequential merge-mined submissions (one at a time, every node checked after each)")
@@ -1137,13 +1140,17 @@ def cmd_assert_single_tip(a: argparse.Namespace) -> int:
     canon = agree["canon"]
     res.update({"settle_after_mining_s": round(waited, 2), "tip_height": agree["tip_height"], "tip_hash": agree["tip_hash"],
                 "headers_compared": agree["headers_compared"]})
-    for h in range(1, len(canon)):
-        if canon[h]["algo"] != "RandomXM":
-            raise Fail(f"height {h} is not RandomXM")
-    audit = supply_audit(net, canon)
-    res["supply"] = {k: v for k, v in audit.items() if k != "commitments"}
-    say(f"coinbase audit: {audit['height']} canonical blocks, each node holds the same coinbase at every height, declaring the emission "
-        f"curve's reward; {audit['minted_agc']:,.9f} AGC minted in total, counted once")
+    if proxies:
+        for h in range(1, len(canon)):
+            if canon[h]["algo"] != "RandomXM":
+                raise Fail(f"height {h} is not RandomXM")
+        audit = supply_audit(net, canon)
+        res["supply"] = {k: v for k, v in audit.items() if k != "commitments"}
+        say(f"coinbase audit: {audit['height']} canonical blocks, each node holds the same coinbase at every height, declaring the emission "
+            f"curve's reward; {audit['minted_agc']:,.9f} AGC minted in total, counted once")
+    else:       # the block audit read a surface the node no longer has (D-114); the same hash at every height is what is compared here
+        res["supply"] = "not audited: the audit read the removed Tari surface (D-114)"
+        say("hashes compared only: the coinbase audit read a surface that no longer exists (D-114), so no supply is checked here")
     if not a.no_mine:
         acct = stale_accounting(net, recs, canon)
         res["stale_accounting"] = acct
