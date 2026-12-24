@@ -429,7 +429,7 @@ mod seed_reached_late {
 
     /// A node with one seed, running discovery, with one stranger connected in, and the seed down
     async fn start() -> Node {
-        start_with(make_node_identity(), None, None).await
+        start_with(make_node_identity(), None, None, vec![]).await
     }
 
     impl Node {
@@ -440,16 +440,23 @@ mod seed_reached_late {
 
     /// `start` as `me`. With `other` there is a second seed, whose dial never ends if the flag is set: the node is
     /// then returned while SeedStrap still waits. With `answer` the first seed is up from the start and gives those rows.
+    /// With a `table` of rows the node starts with those, and enough of them make it skip SeedStrap.
     async fn start_with(
         me: Arc<NodeIdentity>,
         other: Option<(Arc<NodeIdentity>, bool)>,
         answer: Option<Vec<Peer>>,
+        table: Vec<Peer>,
     ) -> Node {
         let seed = make_node_identity();
         let mut seed_peer = seed.to_peer();
         seed_peer.add_flags(PeerFlags::SEED);
         let peer_manager = build_peer_manager();
         peer_manager.add_or_update_peer(seed_peer.clone()).await.unwrap();
+
+        let skips = !table.is_empty();
+        for row in table {
+            peer_manager.add_or_update_peer(row).await.unwrap();
+        }
 
         let (connectivity, mock) = create_connectivity_mock();
         let state = mock.get_shared_state();
@@ -491,7 +498,11 @@ mod seed_reached_late {
         .spawn();
         let settle = if other.as_ref().is_some_and(|o| o.1) { 1 } else { 60 };
         time::sleep(Duration::from_secs(settle)).await;
-        assert!(state.is_peer_dialed(seed.node_id()).await, "SeedStrap did not run");
+        assert_eq!(
+            state.is_peer_dialed(seed.node_id()).await,
+            !skips,
+            "SeedStrap is run at start unless the table is full enough"
+        );
 
         Node {
             connectivity: state,
@@ -523,8 +534,8 @@ mod seed_reached_late {
         (conn, server)
     }
 
-    /// Promise: a seed that was down at start and is reached later is asked for peers, once: not again after it gave
-    /// some.
+    /// Promise: a seed that was down at start and is reached later is asked for peers, and not again while this node
+    /// has as many outbound connections as the dialing floor asks for.
     #[tokio::test(start_paused = true)]
     async fn story_27_3_a_seed_reached_after_a_failed_seed_strap_is_asked_for_peers() {
         let node = start().await;
@@ -551,6 +562,7 @@ mod seed_reached_late {
         );
 
         node.connectivity.take_dialed_peers().await;
+        node.connectivity.set_dialing_floor_met(true).await;
         node.connectivity.publish_event(ConnectivityEvent::PeerDisconnected(
             node.seed.node_id().clone(),
             Minimized::No,
@@ -589,7 +601,7 @@ mod seed_reached_late {
     /// the connection to the reached seed, the peer that seed knows and what keeps the seed serving.
     async fn reached_while_another_dial_hangs() -> (Node, Peer, impl Sized) {
         let hanging = make_node_identity();
-        let node = start_with(make_node_identity(), Some((hanging.clone(), true)), None).await;
+        let node = start_with(make_node_identity(), Some((hanging.clone(), true)), None, vec![]).await;
         let known = make_node_identity().to_peer();
         let (conn, server) = serving_seed(&node.seed, std::slice::from_ref(&known)).await;
         node.connectivity.add_active_connection(conn).await;
@@ -637,7 +649,7 @@ mod seed_reached_late {
         let other = make_node_identity();
         let mut row = other.to_peer();
         row.add_flags(PeerFlags::SEED);
-        let node = start_with(make_node_identity(), Some((other, false)), Some(vec![row])).await;
+        let node = start_with(make_node_identity(), Some((other, false)), Some(vec![row]), vec![]).await;
         assert!(asked_again(&node).await);
     }
 
@@ -645,7 +657,7 @@ mod seed_reached_late {
     #[tokio::test(start_paused = true)]
     async fn story_27_3_a_reply_of_our_own_row_only_does_not_end_the_retry() {
         let me = make_node_identity();
-        let node = start_with(me.clone(), None, Some(vec![me.to_peer()])).await;
+        let node = start_with(me.clone(), None, Some(vec![me.to_peer()]), vec![]).await;
         assert!(asked_again(&node).await);
     }
 
@@ -653,7 +665,7 @@ mod seed_reached_late {
     #[tokio::test(start_paused = true)]
     async fn story_27_3_a_seed_that_dialled_us_is_asked_for_peers() {
         let me = make_node_identity();
-        let node = start_with(me.clone(), None, None).await;
+        let node = start_with(me.clone(), None, None, vec![]).await;
         let known = make_node_identity().to_peer();
         let seed_peers = build_peer_manager();
         seed_peers.add_or_update_peer(known.clone()).await.unwrap();
@@ -679,5 +691,32 @@ mod seed_reached_late {
             .publish_event(ConnectivityEvent::PeerConnected(Box::new(conn)));
         time::sleep(Duration::from_secs(60)).await;
         assert!(node.knows(&known).await);
+    }
+
+    /// As many peers as make a node skip SeedStrap at start, none of which it has a connection to
+    fn rows_of_peers_that_are_gone() -> Vec<Peer> {
+        let wanted = DhtConfig::default_local_test().network_discovery.min_desired_peers;
+        (0..wanted).map(|_| make_node_identity().to_peer()).collect()
+    }
+
+    /// Promise: a node restarted with a table of peers that are gone asks a seed it reaches
+    #[tokio::test(start_paused = true)]
+    async fn story_27_3_a_node_restarted_with_dead_peers_asks_a_seed_it_reaches() {
+        let node = start_with(make_node_identity(), None, None, rows_of_peers_that_are_gone()).await;
+        assert!(asked_again(&node).await);
+    }
+
+    /// Promise: a node whose SeedStrap went well asks a seed again after it lost its connections, and not before
+    #[tokio::test(start_paused = true)]
+    async fn story_27_3_after_a_long_outage_a_seed_reached_is_asked_again() {
+        let row = make_node_identity().to_peer();
+        let node = start_with(make_node_identity(), None, Some(vec![row]), vec![]).await;
+        node.connectivity.set_dialing_floor_met(true).await;
+        time::sleep(Duration::from_secs(3 * 60 * 60)).await;
+        assert!(!asked_again(&node).await, "asked although the floor is met");
+
+        node.connectivity.set_dialing_floor_met(false).await;
+        time::sleep(Duration::from_secs(3 * 60 * 60)).await;
+        assert!(asked_again(&node).await);
     }
 }

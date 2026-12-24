@@ -424,6 +424,10 @@ impl ConnectivityManagerActor {
                 let allow_list = self.allow_list.clone();
                 let _result = reply.send(allow_list);
             },
+            IsBelowDialingFloor(reply) => {
+                let below = self.pool.count_connected_outbound_nodes() < self.config.proactive_dialing_floor;
+                let _result = reply.send(below);
+            },
             GetSeeds(reply) => {
                 let seeds = self.peer_manager.get_seed_peers().await.unwrap_or_else(|e| {
                     error!(target: LOG_TARGET, "Error when retrieving seed peers: {e:?}");

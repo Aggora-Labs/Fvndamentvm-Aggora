@@ -290,16 +290,18 @@ impl NetworkDiscoveryContext {
     }
 }
 
-/// Story 27.3: the least time between two SeedStraps run again because a seed was reached
+/// Story 27.3: the least time between two SeedStraps run again, and between two looks for a connected seed
 const SEED_STRAP_RETRY_INTERVAL: Duration = Duration::from_secs(10 * 60);
 
-/// Story 27.3: runs SeedStrap again when a seed is reached after a SeedStrap that no seed gave peers to. Nothing else
-/// would ask that seed: SeedStrap is entered once, at start, and the later discovery rounds leave seeds out.
+/// Story 27.3: runs SeedStrap again when a seed is reached while this node has fewer outbound connections than the
+/// dialing floor. Nothing else would ask that seed: SeedStrap is otherwise entered at start only, and only with a thin
+/// peer table, and the later discovery rounds leave seeds out. This covers a seed that was down at start, a table of
+/// peers that are gone, and a long outage.
 #[derive(Default)]
 struct SeedStrapRetry {
-    /// Set while the node waits for a seed; dropped for good by the SeedStrap that gave peers
+    /// Set once the node has a seed to wait for
     waiting: Option<WaitingForSeed>,
-    /// When a SeedStrap was last run again
+    /// When the seeds were last asked with success, or SeedStrap last run again
     last_retry: Option<time::Instant>,
 }
 
@@ -307,37 +309,46 @@ struct WaitingForSeed {
     events: broadcast::Receiver<ConnectivityEvent>,
     connectivity: ConnectivityRequester,
     seeds: Vec<NodeId>,
-    /// A seed was reached; kept until the retry runs, however long the interval holds it back
+    /// A seed was reached; kept until the floor is looked at, however long the interval holds that back
     reached: bool,
+    /// When to look for a connected seed again, in case no event tells of one
+    check_at: time::Instant,
+}
+
+fn one_interval_from_now() -> time::Instant {
+    let now = time::Instant::now();
+    now.checked_add(SEED_STRAP_RETRY_INTERVAL).unwrap_or(now)
 }
 
 impl SeedStrapRetry {
-    /// A SeedStrap ended. Unless the node now holds a usable peer that is not a seed, wait for a seed to be reached from now on: what its own dials did is
-    /// not counted.
-    /// A reply with rows is not enough: the rows may all be seeds, this node itself or invalid.
-    async fn seed_strap_ended(&mut self, context: &mut NetworkDiscoveryContext) {
+    /// Starts waiting, when a SeedStrap ends or is skipped. After a SeedStrap that left the node a usable peer that is
+    /// not a seed, the next is an interval away at least. A reply with rows is not enough for that: the rows may all
+    /// be seeds, this node itself or invalid.
+    async fn arm(&mut self, context: &mut NetworkDiscoveryContext, after_seed_strap: bool) {
         self.waiting = None;
-        let connectivity = &mut context.connectivity;
-        let events = connectivity.get_event_subscription();
-        match connectivity.get_seeds().await {
-            Ok(seeds) if !seeds.is_empty() => {
-                let seeds = seeds.into_iter().map(|p| p.node_id).collect::<Vec<_>>();
-                if holds_usable_peer(context, &seeds).await {
-                    return;
-                }
-                let connectivity = &mut context.connectivity;
-                // A seed may have been reached while SeedStrap was still dialling another one
-                let reached = seed_connected(connectivity, &seeds).await;
-                self.waiting = Some(WaitingForSeed {
-                    events,
-                    connectivity: connectivity.clone(),
-                    seeds,
-                    reached,
-                });
+        let events = context.connectivity.get_event_subscription();
+        let seeds = match context.connectivity.get_seeds().await {
+            Ok(seeds) => seeds.into_iter().map(|p| p.node_id).collect::<Vec<_>>(),
+            Err(err) => {
+                warn!(target: LOG_TARGET, "Could not read the seed peers: {err}");
+                return;
             },
-            Ok(_) => {},
-            Err(err) => warn!(target: LOG_TARGET, "Could not read the seed peers: {err}"),
+        };
+        if seeds.is_empty() {
+            return;
         }
+        if after_seed_strap && holds_usable_peer(context, &seeds).await {
+            self.last_retry = Some(time::Instant::now());
+        }
+        // A seed may have been reached while SeedStrap was still dialling another one
+        let reached = seed_connected(&mut context.connectivity, &seeds).await;
+        self.waiting = Some(WaitingForSeed {
+            events,
+            connectivity: context.connectivity.clone(),
+            seeds,
+            reached,
+            check_at: one_interval_from_now(),
+        });
     }
 
     /// Returns when SeedStrap is to be run again, and never otherwise. Safe to drop and call again.
@@ -345,23 +356,38 @@ impl SeedStrapRetry {
         let Some(waiting) = self.waiting.as_mut() else {
             return future::pending().await;
         };
-        while !waiting.reached {
-            match waiting.events.recv().await {
-                // In either direction: the handshake has proved who it is, and the request can be sent over either.
-                // Which seeds are still dialled is another matter, for the connectivity manager.
-                Ok(ConnectivityEvent::PeerConnected(conn)) => {
-                    waiting.reached = waiting.seeds.contains(conn.peer_node_id());
-                },
-                Ok(_) => {},
-                // The event that was waited for may be among the lost ones
-                Err(broadcast::error::RecvError::Lagged(_)) => {
-                    waiting.reached = seed_connected(&mut waiting.connectivity, &waiting.seeds).await;
-                },
-                Err(broadcast::error::RecvError::Closed) => return future::pending().await,
+        loop {
+            while !waiting.reached {
+                tokio::select! {
+                    event = waiting.events.recv() => match event {
+                        // In either direction: the handshake has proved who it is, and the request can be sent over
+                        // either. Which seeds are still dialled is another matter, for the connectivity manager.
+                        Ok(ConnectivityEvent::PeerConnected(conn)) => {
+                            waiting.reached = waiting.seeds.contains(conn.peer_node_id());
+                        },
+                        Ok(_) => {},
+                        // The event that was waited for may be among the lost ones
+                        Err(broadcast::error::RecvError::Lagged(_)) => {
+                            waiting.reached = seed_connected(&mut waiting.connectivity, &waiting.seeds).await;
+                        },
+                        Err(broadcast::error::RecvError::Closed) => return future::pending().await,
+                    },
+                    _ = time::sleep_until(waiting.check_at) => {
+                        waiting.reached = seed_connected(&mut waiting.connectivity, &waiting.seeds).await;
+                        waiting.check_at = one_interval_from_now();
+                    },
+                }
             }
-        }
-        if let Some(at) = self.last_retry.and_then(|at| at.checked_add(SEED_STRAP_RETRY_INTERVAL)) {
-            time::sleep_until(at).await;
+            if let Some(at) = self.last_retry.and_then(|at| at.checked_add(SEED_STRAP_RETRY_INTERVAL)) {
+                time::sleep_until(at).await;
+            }
+            match waiting.connectivity.is_below_dialing_floor().await {
+                Ok(true) => break,
+                Ok(false) => {},
+                Err(err) => warn!(target: LOG_TARGET, "Could not count the connections: {err}"),
+            }
+            waiting.reached = false;
+            waiting.check_at = one_interval_from_now();
         }
         self.last_retry = Some(time::Instant::now());
     }
@@ -594,7 +620,10 @@ impl DhtNetworkDiscovery {
             };
 
             if state.is_seed_strap() && matches!(next_event, StateEvent::DiscoveryComplete(_)) {
-                seed_retry.seed_strap_ended(&mut self.context).await;
+                seed_retry.arm(&mut self.context, true).await;
+            }
+            if matches!(next_event, StateEvent::InitialPeersSufficient) {
+                seed_retry.arm(&mut self.context, false).await;
             }
 
             // Check if bootstrap completed with this event
