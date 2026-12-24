@@ -317,13 +317,21 @@ impl<V: PaymentCheck> AgcMempool<V> {
             e => AgcMempoolError::State(e),
         })?;
         if let Origin::Peer(sender) = origin {
-            if !self.lane.charge(sender, now_ms) {
+            if !self.lane.charge(sender, self.defence.is_graduated(sender), now_ms) {
                 return Err(AgcMempoolError::ItemOverBudget);
             }
         }
         Self::check_item(state, &item)?;
+        self.item_passed(origin);
         let city = Self::item_city(state, &item)?;
         self.lane.insert(item, city, tip).map_err(refusal)
+    }
+
+    /// DW-977: an item from a peer passed its check, which earns that peer a share of the reserved budget.
+    fn item_passed(&mut self, origin: &Origin<Vec<u8>>) {
+        if let Origin::Peer(sender) = origin {
+            self.lane.passed(sender);
+        }
     }
 
     /// The city an item that has just PASSED the check is for: its own, or (a stage action) its award's, which the check has just
@@ -379,13 +387,14 @@ impl<V: PaymentCheck> AgcMempool<V> {
         self.lane.foundation_would_admit(&payment).map_err(refusal)?;
         let tip = state.tip_height()?.ok_or(AgcStateError::NotInitialised)?;
         if let Origin::Peer(sender) = origin {
-            if !self.lane.charge(sender, now_ms) {
+            if !self.lane.charge(sender, self.defence.is_graduated(sender), now_ms) {
                 return Err(AgcMempoolError::ItemOverBudget);
             }
         }
         let mut run = self.lane.foundation_payments();
         run.push(payment.clone());
         Self::check_foundation(state, &run)?;
+        self.item_passed(origin);
         self.lane.insert_foundation(payment, tip).map_err(refusal)
     }
 
@@ -495,13 +504,14 @@ impl<V: PaymentCheck> AgcMempool<V> {
         self.lane.term_would_admit(&item).map_err(refusal)?;
         let tip = state.tip_height()?.ok_or(AgcStateError::NotInitialised)?;
         if let Origin::Peer(sender) = origin {
-            if !self.lane.charge(sender, now_ms) {
+            if !self.lane.charge(sender, self.defence.is_graduated(sender), now_ms) {
                 return Err(AgcMempoolError::ItemOverBudget);
             }
         }
         let mut run = self.lane.term_items();
         run.push(item.clone());
         Self::check_term(state, &run)?;
+        self.item_passed(origin);
         self.lane.insert_term(item, tip).map_err(refusal)
     }
 

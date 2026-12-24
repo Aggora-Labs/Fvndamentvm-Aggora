@@ -342,6 +342,8 @@ fn story_21_26b_the_words_say_whose_word_and_what_a_receipt_does_and_does_not_sh
     let two = wallet::words::receipt_checked("5 AGC", "aa", HEIGHT, "cc", FIRST_LEAF, &["your node (n1)".into(), "your second node (n2)".into()]);
     assert!(two.contains("your node (n1) and of your second node (n2)"), "{two}");
     assert!(wallet::words::RECEIPT_PROVES.contains("does NOT show who paid"));
+    // DW-2263: one output paid twice is one coin with two receipts, so a receipt alone never says that a coin can be spent.
+    assert!(wallet::words::RECEIPT_PROVES.contains("does NOT show that the coin can be spent") && wallet::words::RECEIPT_PROVES.contains("scan with your own wallet"));
     assert!(wallet::words::RECEIPT_PROVES.contains("`pk_d`") && wallet::words::RECEIPT_PROVES.contains("NOT covered by the commitment"));
     assert!(one.contains("pk_d") && one.contains("not covered by the commitment"), "{one}");
     assert!(wallet::words::RECEIPT_REVEALS.contains("unlinkable") && wallet::words::RECEIPT_REVEALS.contains("nullifier needs the spending key"));
