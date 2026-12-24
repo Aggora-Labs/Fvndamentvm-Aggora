@@ -74,11 +74,11 @@ m("vk-cci", K, "if c.u32()? != 0 {\n            return Err(Error::Key(\"Commitme
 m("vk-trailing", K, "if c.off != bytes.len() {", "if false {", ["key_row_the_real_key_parses_and_every_length_change_is_refused"], "the trailing-bytes refusal")
 m("vk-nb-public", K, "if nb_public != shape.public_inputs() as u64 {", "if false {", ["key_row_shape_of_the_domain", "a_key_is_read_for_the_shape_the_caller_names_and_for_no_other"], "NbPublicVariables == the shape's count")
 # Story 14.7: the second shape
-m("shape-two-count", K, "Shape::TwoInput => PUBLIC_INPUTS_TWO,", "Shape::TwoInput => PUBLIC_INPUTS,", ["the_two_input_key_is_the_story_14_7_key_and_has_17_inputs_in_a_2_pow_17_domain", "a_key_is_read_for_the_shape_the_caller_names_and_for_no_other"], "the two-input shape's count (17 made 12)")
-m("shape-one-count", K, "Shape::OneInput => PUBLIC_INPUTS,", "Shape::OneInput => PUBLIC_INPUTS_TWO,", ["a_key_is_read_for_the_shape_the_caller_names_and_for_no_other", "the_payment_key_is_the_pinned_story_14_4_key"], "the one-input shape's count (12 made 17)")
+m("shape-two-count", K, "Shape::TwoInput => PUBLIC_INPUTS_TWO,", "Shape::TwoInput => PUBLIC_INPUTS,", ["a_key_is_read_for_the_shape_the_caller_names_and_for_no_other"], "the two-input shape's count (17 made 12)")
+m("shape-one-count", K, "Shape::OneInput => PUBLIC_INPUTS,", "Shape::OneInput => PUBLIC_INPUTS_TWO,", ["a_key_is_read_for_the_shape_the_caller_names_and_for_no_other"], "the one-input shape's count (12 made 17)")
 m("verify-count-fixed", V, "let want = vk.public_inputs();", "let want = 12usize;", ["honest_two_input_proofs_are_accepted_and_no_honest_proof_carries_the_identity", "a_proof_under_the_other_circuits_key_is_refused_by_name_in_both_directions"], "the input count taken from the key's shape (fixed at 12)")
 m("verify-count-unchecked", V, "if public_inputs.len() != want {", "if false {", ["a_proof_under_the_other_circuits_key_is_refused_by_name_in_both_directions", "a_wrong_number_of_public_inputs_is_refused_by_name"], "the public-input count check")
-m("shape-key-ignores-caller", K, "Self::from_bytes_for(Shape::OneInput, bytes)", "Self::from_bytes_for(Shape::TwoInput, bytes)", ["a_key_is_read_for_the_shape_the_caller_names_and_for_no_other", "the_payment_key_is_the_pinned_story_14_4_key"], "from_bytes reads the one-input shape")
+m("shape-key-ignores-caller", K, "Self::from_bytes_for(Shape::OneInput, bytes)", "Self::from_bytes_for(Shape::TwoInput, bytes)", ["a_key_is_read_for_the_shape_the_caller_names_and_for_no_other"], "from_bytes reads the one-input shape")
 m("vk-size-small", K, "if size < 2 * nb_public || !size.is_power_of_two() || size.trailing_zeros() > MAX_LOG_SIZE {", "if !size.is_power_of_two() || size.trailing_zeros() > MAX_LOG_SIZE {", ["key_row_shape_of_the_domain"], "the size >= 2 * public inputs bound")
 m("vk-size-pow2", K, "if size < 2 * nb_public || !size.is_power_of_two() || size.trailing_zeros() > MAX_LOG_SIZE {", "if size < 2 * nb_public || size.trailing_zeros() > MAX_LOG_SIZE {", ["key_row_shape_of_the_domain"], "the power-of-two rule")
 m("vk-size-max", K, "if size < 2 * nb_public || !size.is_power_of_two() || size.trailing_zeros() > MAX_LOG_SIZE {", "if size < 2 * nb_public || !size.is_power_of_two() {", ["key_row_shape_of_the_domain"], "the 2^28 ceiling")
@@ -95,7 +95,7 @@ m("vk-g2-canonical", K, "let a1 = fq_from_be(&hi).ok_or(Error::Key(slot))?;\n   
 m("vk-g2-subgroup", K, "if !p.is_on_curve() || !p.is_in_correct_subgroup_assuming_on_curve() {", "if !p.is_on_curve() {", ["key_row_g2_point_off_the_prime_order_subgroup"], "the G2 subgroup check")
 m("vk-g2-oncurve", K, "if !p.is_on_curve() || !p.is_in_correct_subgroup_assuming_on_curve() {", "if !p.is_in_correct_subgroup_assuming_on_curve() {", [], "the G2 explicit on-curve check (the square root still stands)")
 m("vk-g2-sign", K, "let y = if largest(&y) == want_largest { y } else { -y };", "let y = y;", ["key_row_kzg_points", "honest_proofs_are_accepted_and_no_honest_proof_carries_the_identity"], "the G2 root named by the sign flag")
-m("vk-fingerprint", K, "fingerprint.copy_from_slice(&Sha256::digest(bytes));", "fingerprint.copy_from_slice(&Sha256::digest(&bytes[..1]));", ["the_payment_key_is_the_pinned_story_14_4_key"], "the key fingerprint covering every byte")
+m("vk-fingerprint", K, "fingerprint.copy_from_slice(&Sha256::digest(bytes));", "fingerprint.copy_from_slice(&Sha256::digest(&bytes[..1]));", ["story_18_21_the_test_key_is_not_the_pinned_key", "key_row_the_pairing_line_cache_is_ignored_by_the_verifier_but_not_by_the_fingerprint"], "the key fingerprint covering every byte")
 m("vk-pairing-line-skip", K, "const LINES_LEN: usize = 2 * 2 * 66 * 128;", "const LINES_LEN: usize = 2 * 2 * 65 * 128;", ["key_row_the_real_key_parses_and_every_length_change_is_refused"], "the length of the skipped pairing-line cache")
 
 # ---- the transcript: every value bound into a challenge ---------------------------------------------------------------------------------------
@@ -294,6 +294,16 @@ def run_tests(workdir, target="target", keep=()):
     failed = sorted(set(re.findall(r"^test (\S+) \.\.\. FAILED", out, re.M)))
     return ("PASS" if r.returncode == 0 else "RED"), failed, out
 
+def missing_tests(ms):
+    """The (mutant, test) pairs whose named test is not a function of the crate: a renamed or removed test would otherwise be found only by the hour-long run."""
+    have = set()
+    for d in ("src", "tests"):
+        for root, _, files in os.walk(os.path.join(HERE, d)):
+            for x in files:
+                if x.endswith(".rs"):
+                    with open(os.path.join(root, x)) as fh: have |= set(re.findall(r"\bfn (\w+)", fh.read()))
+    return [(x[0], t) for x in ms for t in x[4] if t not in have]
+
 def main():
     args = sys.argv[1:]
     if "--list" in args:
@@ -311,6 +321,8 @@ def main():
     ids = [a for a in args if not a.startswith("--")]
     ms = [x for x in M if not ids or x[0] in ids][part - 1::parts]
     if not ms: sys.exit("no mutant is named by %s" % " ".join(sys.argv[1:]))
+    gone = missing_tests(ms)
+    if gone: sys.exit("mutants that name a test the crate does not have: %s" % "; ".join("%s: %s" % x for x in gone))
     os.makedirs(SCRATCH, exist_ok=True)
     bad = []
     seq = [0]
