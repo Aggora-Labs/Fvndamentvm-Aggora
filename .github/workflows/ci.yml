@@ -253,8 +253,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # three machines, each with a third of the tests (toolchain/test_shards.py --machine); one is enough for a quick run
-        part: ${{ fromJSON(needs.select.outputs.depth == 'quick' && '[1]' || '[1, 2, 3]') }}
+        # three machines, each with a third of the tests (toolchain/test_shards.py --machine); two share a quick run
+        part: ${{ fromJSON(needs.select.outputs.depth == 'quick' && '[1, 2]' || '[1, 2, 3]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 240
     steps:
