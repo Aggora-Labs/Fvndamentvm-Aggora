@@ -12,7 +12,8 @@ use std::{
 use chrono::{DateTime, Utc};
 use tari_comms::{peer_manager::NodeId, types::CommsPublicKey};
 
-/// The most peers this node did not know that one direct source may have stored within [`SOURCE_BUDGET_WINDOW`], by
+/// The most peers this node did not know that one direct source (see `PeerManager::connection_source`: an address range,
+/// or the peer itself on a local network) may have stored within [`SOURCE_BUDGET_WINDOW`], by
 /// Join and Discovery messages together. Identities are free, and the dial quota only holds rows out of dialling, it
 /// does not stop them being written. Upstream Tari's value.
 pub(crate) const MAX_NEW_PEERS_PER_SOURCE: usize = 50;
@@ -24,7 +25,7 @@ const MAX_JOIN_ORIGINS: usize = 10_000;
 /// When each direct source last had new peers stored.
 #[derive(Debug, Default)]
 pub(crate) struct SourceBudget {
-    stored_at: HashMap<NodeId, VecDeque<Instant>>,
+    stored_at: HashMap<String, VecDeque<Instant>>,
     /// The new peers charged within the window: a peer that several sources deliver at once is charged once
     charged_peers: HashMap<NodeId, Instant>,
     last_sweep: Option<Instant>,
@@ -32,7 +33,7 @@ pub(crate) struct SourceBudget {
 
 impl SourceBudget {
     /// True if `source` may still have a new peer stored at `now`. Charges nothing.
-    pub fn has_headroom(&self, source: &NodeId, now: Instant) -> bool {
+    pub fn has_headroom(&self, source: &str, now: Instant) -> bool {
         let in_window = self.stored_at.get(source).map_or(0, |times| {
             times
                 .iter()
@@ -43,13 +44,13 @@ impl SourceBudget {
     }
 
     /// Charges `source` for the new peer `peer`. False, with nothing charged, if the source has used its share.
-    pub fn try_charge(&mut self, source: &NodeId, peer: &NodeId, now: Instant) -> bool {
+    pub fn try_charge(&mut self, source: &str, peer: &NodeId, now: Instant) -> bool {
         self.sweep(now);
         let fresh = |at: &Instant| now.saturating_duration_since(*at) < SOURCE_BUDGET_WINDOW;
         if self.charged_peers.get(peer).is_some_and(fresh) {
             return true;
         }
-        let times = self.stored_at.entry(source.clone()).or_default();
+        let times = self.stored_at.entry(source.to_string()).or_default();
         while times.front().is_some_and(|at| !fresh(at)) {
             times.pop_front();
         }
@@ -150,21 +151,21 @@ mod test {
     #[test]
     fn story_20_29_a_sources_budget_of_new_peers_runs_out_and_frees_after_the_window() {
         let mut budget = SourceBudget::default();
-        let (source, other) = (node_id(), node_id());
+        let (source, other) = ("range:ip4:23.1", "range:ip4:23.2");
         let start = Instant::now();
         let first = node_id();
-        assert!(budget.try_charge(&source, &first, start));
+        assert!(budget.try_charge(source, &first, start));
         for _ in 1..MAX_NEW_PEERS_PER_SOURCE {
-            assert!(budget.try_charge(&source, &node_id(), start));
+            assert!(budget.try_charge(source, &node_id(), start));
         }
-        assert!(!budget.has_headroom(&source, start));
-        assert!(!budget.try_charge(&source, &node_id(), start));
+        assert!(!budget.has_headroom(source, start));
+        assert!(!budget.try_charge(source, &node_id(), start));
         // A peer already charged is admitted again, and another source has its own share
-        assert!(budget.try_charge(&source, &first, start));
-        assert!(budget.try_charge(&other, &node_id(), start));
+        assert!(budget.try_charge(source, &first, start));
+        assert!(budget.try_charge(other, &node_id(), start));
         let later = start + SOURCE_BUDGET_WINDOW;
-        assert!(budget.has_headroom(&source, later));
-        assert!(budget.try_charge(&source, &node_id(), later));
+        assert!(budget.has_headroom(source, later));
+        assert!(budget.try_charge(source, &node_id(), later));
     }
 
     #[test]

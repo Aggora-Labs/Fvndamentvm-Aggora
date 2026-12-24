@@ -119,11 +119,11 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
 
     /// True if `source` may still have a peer this node does not know stored. Asked before the claim is verified, so
     /// that a source over its share costs no signature check.
-    fn has_budget_for_new_peer(&self, source: &NodeId) -> bool {
+    fn has_budget_for_new_peer(&self, source: &str) -> bool {
         lock_gates(&self.gates).budget.has_headroom(source, Instant::now())
     }
 
-    fn charge_new_peer(&self, source: &NodeId, peer: &NodeId) -> bool {
+    fn charge_new_peer(&self, source: &str, peer: &NodeId) -> bool {
         lock_gates(&self.gates).budget.try_charge(source, peer, Instant::now())
     }
 
@@ -282,7 +282,9 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
         let validator = PeerValidator::new(&self.config);
         let maybe_existing = self.peer_manager.find_by_public_key(&authenticated_pk).await?;
         let is_new_peer = maybe_existing.is_none();
-        if is_new_peer && !self.has_budget_for_new_peer(&source_peer.node_id) {
+        // The budget is the source's address range's, because a node id costs nothing to change
+        let source = self.peer_manager.connection_source(&source_peer.node_id).await?;
+        if is_new_peer && !self.has_budget_for_new_peer(&source) {
             drop_over_budget(&source_peer.node_id);
             return Ok(());
         }
@@ -306,7 +308,7 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
         else {
             return Ok(());
         };
-        if is_new_peer && !self.charge_new_peer(&source_peer.node_id, &valid_peer.node_id) {
+        if is_new_peer && !self.charge_new_peer(&source, &valid_peer.node_id) {
             drop_over_budget(&source_peer.node_id);
             return Ok(());
         }
@@ -577,7 +579,8 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
         let maybe_existing_peer = self.peer_manager.find_by_public_key(&new_peer.public_key).await?;
         let is_new_peer = maybe_existing_peer.is_none();
         // Over its share, a source gets neither a row nor an answer, and nobody is banned
-        if is_new_peer && !self.has_budget_for_new_peer(&message.source_peer.node_id) {
+        let source = self.peer_manager.connection_source(&message.source_peer.node_id).await?;
+        if is_new_peer && !self.has_budget_for_new_peer(&source) {
             drop_over_budget(&message.source_peer.node_id);
             return Ok(());
         }
@@ -592,7 +595,7 @@ where S: Service<DecryptedDhtMessage, Response = (), Error = PipelineError>
         else {
             return Ok(());
         };
-        if is_new_peer && !self.charge_new_peer(&message.source_peer.node_id, &node_id) {
+        if is_new_peer && !self.charge_new_peer(&source, &node_id) {
             drop_over_budget(&message.source_peer.node_id);
             return Ok(());
         }
@@ -711,6 +714,7 @@ mod test {
     use std::time::Duration;
 
     use tari_comms::{
+        peer_manager::peer_source_key,
         message::{MessageExt, MessageTag},
         multiaddr::Multiaddr,
         peer_manager::{NodeIdentity, PeerFeatures},
@@ -1177,12 +1181,13 @@ mod test {
         let peer_manager = build_peer_manager();
         let gates = Arc::new(Mutex::new(GossipGates::default()));
         let source = make_node_identity();
-        // Every place but none is used by other peers of this source
+        // Every place but one is used by other peers of this source
+        let key = peer_manager.connection_source(&source.to_peer().node_id).await.unwrap();
         {
             let mut gates = gates.lock().unwrap();
             for _ in 1..MAX_NEW_PEERS_PER_SOURCE {
                 let peer = NodeId::from_public_key(make_node_identity().public_key());
-                assert!(gates.budget.try_charge(&source.to_peer().node_id, &peer, Instant::now()));
+                assert!(gates.budget.try_charge(&key, &peer, Instant::now()));
             }
         }
         let last = identity_with_addresses(&["/ip4/23.1.1.1/tcp/18189"]);
@@ -1283,5 +1288,36 @@ mod test {
         )
         .await;
         assert_eq!(peer_manager.count().await, 1);
+    }
+
+    #[tokio::test]
+    async fn story_27_2_two_identities_in_one_address_range_share_one_budget_of_new_peers() {
+        let peer_manager = build_peer_manager();
+        let gates = Arc::new(Mutex::new(GossipGates::default()));
+        // Three neighbours: the first two connected from one /16, the third from another
+        let mut sources = Vec::new();
+        for address in [
+            "/ip4/45.1.1.1/tcp/18189",
+            "/ip4/45.1.2.2/tcp/18189",
+            "/ip4/45.2.1.1/tcp/18189",
+        ] {
+            let source = make_node_identity();
+            let key = peer_source_key(&address.parse().unwrap(), source.node_id());
+            peer_manager
+                .add_or_update_connected_peer(source.to_peer(), key)
+                .await
+                .unwrap();
+            sources.push(source);
+        }
+        let known = peer_manager.count().await;
+        for n in 0..51 {
+            let source = &sources[n % 2];
+            let signer = identity_with_addresses(&[&format!("/ip4/23.{n}.1.1/tcp/18189")]);
+            deliver(&peer_manager, &gates, source, &signer, DhtMessageType::Join).await;
+        }
+        assert_eq!(peer_manager.count().await, known + MAX_NEW_PEERS_PER_SOURCE);
+        let signer = identity_with_addresses(&["/ip4/23.200.1.1/tcp/18189"]);
+        deliver(&peer_manager, &gates, &sources[2], &signer, DhtMessageType::Join).await;
+        assert_eq!(peer_manager.count().await, known + MAX_NEW_PEERS_PER_SOURCE + 1);
     }
 }

@@ -1774,7 +1774,7 @@ The record of what is built is the matrix an internal security record (not publi
 
 | Bound | Value | Upstream |
 |---|---|---|
-| New peers one direct source may have stored by Join and Discovery messages | 50 an hour (upstream's value); no ban | #8266, #8342 |
+| New peers one direct source may have stored by Join and Discovery messages | 50 an hour (upstream's value), counted per source address range (an IPv4 /16, an IPv6 /32) as the dial quota is, or per peer on a local address; no ban | #8266, #8342 |
 | A Join carried on (only with `propagate_joins`) | once per `join_cooldown_interval` per origin, and only with a newer claim; 10,000 origins remembered | #8266 |
 | One first-contact peer sync | 30 s | #8266 |
 | Flood counts | a copy of a message another peer delivered first counts against the wider passed-on limit. A message somebody else signed, and ciphertext for others, count against it only on a node that forwards or propagates Joins (both off by default); otherwise they are the delivering peer's own; a disconnect no longer resets a count; checked at least every 10 s; `flood_ban_max_msg_count` 1 to 1,000,000, `flood_ban_timespan` 1 s to 86,400 s | #8322 |
