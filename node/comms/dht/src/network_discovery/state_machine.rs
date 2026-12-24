@@ -589,10 +589,7 @@ impl DhtNetworkDiscovery {
                 let next_event = {
                     let fut = self.get_next_event(&mut state);
                     futures::pin_mut!(fut);
-                    tokio::select! {
-                        event = or_shutdown(shutdown_signal, fut) => Some(event),
-                        _ = seed_retry.due(), if may_retry => None,
-                    }
+                    event_or_retry(or_shutdown(shutdown_signal, fut), seed_retry.due(), may_retry).await
                 };
                 let Some(next_event) = next_event else {
                     info!(target: LOG_TARGET, "A seed node was reached: asking the seeds for peers again");
@@ -639,6 +636,20 @@ impl DhtNetworkDiscovery {
                 break;
             }
         }
+    }
+}
+
+/// The next event of the state, or `None` when the SeedStrap retry is due first. The event is looked at first, so
+/// that one which is ready, a finished discovery round above all, is never dropped for the retry.
+async fn event_or_retry(
+    event: impl Future<Output = StateEvent>,
+    retry: impl Future<Output = ()>,
+    may_retry: bool,
+) -> Option<StateEvent> {
+    tokio::select! {
+        biased;
+        event = event => Some(event),
+        _ = retry, if may_retry => None,
     }
 }
 
@@ -711,5 +722,25 @@ impl Display for DhtNetworkDiscoveryRoundInfo {
             self.num_new_peers,
             self.num_duplicate_peers,
         )
+    }
+}
+
+#[cfg(test)]
+mod story_27_3_tests {
+    use super::*;
+
+    /// Promise: a finished round is not dropped for a retry that is due at the same moment
+    #[tokio::test]
+    async fn story_27_3_a_ready_event_is_taken_before_a_due_retry() {
+        for _ in 0..64 {
+            let round = future::ready(StateEvent::DiscoveryComplete(Default::default()));
+            let taken = event_or_retry(round, future::ready(()), true).await;
+            assert!(matches!(taken, Some(StateEvent::DiscoveryComplete(_))));
+        }
+        assert!(
+            event_or_retry(future::pending(), future::ready(()), true)
+                .await
+                .is_none()
+        );
     }
 }
