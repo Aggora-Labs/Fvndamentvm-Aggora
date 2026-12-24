@@ -258,7 +258,7 @@ BUILD_JSON="$(jq -n --arg head "$(git -C "$REPO" rev-parse HEAD 2>/dev/null || e
 # ---- clean slate -----------------------------------------------------------------------------------------
 # Stop a network that is already up first: its own processes count against the memory check below.
 "$SCRIPTS/down.sh" --quiet || true
-avail_mb=$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo)
+avail_mb=$(awk '/MemAvailable/ {print int($2 / 1024)}' "${AGC_MEMINFO:-/proc/meminfo}")     # AGC_MEMINFO: a test's own figure
 need_mb=$((NODES * 420 + 700))     # measured: ~310 MB an agc_node once it has validated a block, ~280 MB monerod
 # Story 16.32: with the width preset a block is up to ~18 MB, held in each node's pool, kept store and sync buffers: [ESTIMATE] 400 MB more a node until
 # the production runs record the peak (testnet/results/story-16-32/). AGC_PRESET_EXTRA_MB overrides it.

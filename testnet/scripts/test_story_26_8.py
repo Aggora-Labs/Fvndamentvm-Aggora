@@ -62,12 +62,9 @@ else:
 """
 
 
-def up(base: Path, args: list, env: dict = None, node: str = STUB_RELEASE_NODE, dataset_mib: int = None):
+def up(base: Path, args: list, env: dict = None, node: str = STUB_RELEASE_NODE):
     U.make_tree(base)
-    source = (ROOT / SOLVE).read_text()
-    if dataset_mib is not None:
-        source = re.sub(r"const DATASET_MIB: u64 = \d+;", f"const DATASET_MIB: u64 = {dataset_mib};", source)
-    U.put(base / SOLVE, source)
+    U.put(base / SOLVE, (ROOT / SOLVE).read_text())
     U.put(base / "bin" / "agc_node", node)
     cp = U.run_up(base, args, env)
     run = base / "run"
@@ -158,11 +155,13 @@ class Refusals(unittest.TestCase):
 
 class Memory(unittest.TestCase):
     def test_story_26_8_the_estimate_says_whether_the_fast_miner_fits(self):
-        for dataset, mode in ((1, "FAST mode"), (100_000_000, "LIGHT mode")):
+        # The machine's memory is given, never read: a busy machine must not change the answer.
+        for available, mode in ((64_000, "FAST mode"), (6_000, "LIGHT mode")):
             with tempfile.TemporaryDirectory() as d:
-                cp = up(Path(d), ["--network", "testnet", "--force"], dataset_mib=dataset)[0]
+                U.put(Path(d) / "meminfo", f"MemTotal: 99999999 kB\nMemAvailable: {available * 1024} kB\n")
+                cp = up(Path(d), ["--network", "testnet", "--force"], {"AGC_MEMINFO": str(Path(d) / "meminfo")})[0]
             self.assertEqual(cp.returncode, 0, cp.stderr)
-            self.assertRegex(cp.stdout, rf"memory: ~\d+ MB for 10 nodes and the miner in {mode}")
+            self.assertRegex(cp.stdout, rf"memory: ~\d+ MB for 10 nodes and the miner in {mode}.*; {available} MB available")
 
 
 class DefaultIsLocalNet(unittest.TestCase):
