@@ -264,7 +264,16 @@ need_mb=$((NODES * 420 + 700))     # measured: ~310 MB an agc_node once it has v
 # the production runs record the peak (testnet/results/story-16-32/). AGC_PRESET_EXTRA_MB overrides it.
 [[ "${AGC_PRESET_EXTRA_MB:-400}" =~ ^[0-9]+$ ]] || die "AGC_PRESET_EXTRA_MB must be a whole number of MB"
 [ "$WIDTH_PRESET" = 0 ] || need_mb=$((need_mb + NODES * ${AGC_PRESET_EXTRA_MB:-400}))
-[ "$NETWORK" != testnet ] || need_mb=$((need_mb + 400))     # Story 26.8: the miner hashes (a 256 MiB RandomX cache and its threads)
+if [ "$NETWORK" = testnet ]; then     # Story 26.8: the miner hashes; its fast mode is counted when it fits, else its light mode
+  fast_mb="$(python3 "$SCRIPTS/netcfg.py" fast-mib)"
+  if [ "$avail_mb" -ge $((need_mb + fast_mb)) ]; then
+    need_mb=$((need_mb + fast_mb))
+    say "memory: ~$need_mb MB for $NODES nodes and the miner in FAST mode ($fast_mb MB of it the miner's); $avail_mb MB available"
+  else
+    need_mb=$((need_mb + 400))
+    say "memory: ~$need_mb MB for $NODES nodes and the miner in LIGHT mode, several times slower (fast mode needs $fast_mb MB for the miner); $avail_mb MB available"
+  fi
+fi
 if [ "$avail_mb" -lt "$need_mb" ] && [ "$FORCE" != 1 ]; then
   die "only $avail_mb MB of memory available, $NODES nodes need ~$need_mb MB (D-24: stop the loop first, or pass --force)"
 fi
@@ -438,7 +447,7 @@ if [ "$NETWORK" = testnet ]; then
 
 The private network is up: $NODES agc_node (testnet rules, loopback only), monerod $MONEROD_VERSION regtest, one miner at node ${MINER_LIST[0]}.
   watch it (read-only):  tmux attach -r -t $SESSION        (windows: monerod, node0..node$((NODES - 1)))
-  next:                  testnet/scripts/mine.sh --blocks 10        (real RandomX work: about a minute a block)
+  next:                  testnet/scripts/mine.sh --blocks 10        (real RandomX work: it measures this machine and says how long a block takes)
   stop:                  testnet/scripts/down.sh
   state, logs, results:  $RUN
 EOF

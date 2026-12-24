@@ -11,6 +11,7 @@ import os
 import re
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -35,8 +36,37 @@ exit 0
 """
 
 
-def up(base: Path, args: list, env: dict = None, node: str = STUB_RELEASE_NODE):
+SOLVE = "node/applications/agc_node/src/miner_solve.rs"
+
+# Stands in for agc_miner: the three calls the driver makes. FAKE (a JSON file) says how it behaves; every call is logged; a mining run writes its pid.
+FAKE_MINER = """#!/usr/bin/env python3
+import json, os, sys, time
+cfg = json.load(open(os.environ["FAKE_CFG"]))
+args = sys.argv[1:]
+with open(cfg["log"], "a") as f:
+    f.write(json.dumps(args) + "\\n")
+if "--hashrate-seconds" in args:
+    print(json.dumps({"hashes_per_second": cfg.get("rate", 1000.0), "build_seconds": 5.0}))
+elif "--probe" in args:
+    probes = sum('--probe' in line for line in open(cfg["log"]))
+    print(json.dumps({"target_difficulty": 60000 + 600 * (probes - 1)}))
+else:
+    open(cfg["pid"], "w").write(str(os.getpid()))
+    for k in range(int(args[args.index("--blocks") + 1])):
+        if k == cfg.get("fail_at"):
+            sys.exit("agc_miner: refused")
+        if k == cfg.get("hang_at"):
+            time.sleep(600)
+        print(json.dumps({"height": k + 1}), flush=True)
+"""
+
+
+def up(base: Path, args: list, env: dict = None, node: str = STUB_RELEASE_NODE, dataset_mib: int = None):
     U.make_tree(base)
+    source = (ROOT / SOLVE).read_text()
+    if dataset_mib is not None:
+        source = re.sub(r"const DATASET_MIB: u64 = \d+;", f"const DATASET_MIB: u64 = {dataset_mib};", source)
+    U.put(base / SOLVE, source)
     U.put(base / "bin" / "agc_node", node)
     cp = U.run_up(base, args, env)
     run = base / "run"
@@ -125,6 +155,15 @@ class Refusals(unittest.TestCase):
         self.assertIn("localnet or testnet", self.refused(["--network", "mainnet"]))
 
 
+class Memory(unittest.TestCase):
+    def test_story_26_8_the_estimate_says_whether_the_fast_miner_fits(self):
+        for dataset, mode in ((1, "FAST mode"), (100_000_000, "LIGHT mode")):
+            with tempfile.TemporaryDirectory() as d:
+                cp = up(Path(d), ["--network", "testnet", "--force"], dataset_mib=dataset)[0]
+            self.assertEqual(cp.returncode, 0, cp.stderr)
+            self.assertRegex(cp.stdout, rf"memory: ~\d+ MB for 10 nodes and the miner in {mode}")
+
+
 class DefaultIsLocalNet(unittest.TestCase):
     def test_story_26_8_naming_localnet_writes_what_the_default_writes(self):
         seen = []
@@ -137,6 +176,94 @@ class DefaultIsLocalNet(unittest.TestCase):
         self.assertEqual(seen[0], seen[1])
         self.assertIn("--network localnet ", seen[0])
         self.assertNotIn("connect_only", seen[0])
+
+
+class Mining(unittest.TestCase):
+    """The mining driver against a fake `agc_miner`."""
+
+    def mine(self, blocks, network="testnet", available=64_000, threads=None, **fake):
+        net = Drivers.net(self, network, any_network=True)
+        said = []
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            U.put(d / "agc_miner", FAKE_MINER)
+            (d / "cfg").write_text(json.dumps({"log": str(d / "log"), "pid": str(d / "pid"), **fake}))
+            with mock.patch.dict(os.environ, {"AGC_NODE_BIN_DIR": str(d), "FAKE_CFG": str(d / "cfg")}), \
+                    mock.patch.object(agcnet, "say", said.append), mock.patch.object(netcfg, "mem_available_mib", return_value=available), \
+                    mock.patch.object(netcfg, "default_threads", return_value=6):
+                try:
+                    rows, failure = agcnet.mine_with_agc_miner(net, 0, blocks, threads), None
+                except (agcnet.Fail, KeyboardInterrupt) as e:
+                    rows, failure = None, e
+            calls = [json.loads(line) for line in (d / "log").read_text().splitlines()]
+            pid = int((d / "pid").read_text()) if (d / "pid").exists() else None
+        return rows, failure, calls, said, pid
+
+    def assert_ended(self, pid):
+        self.assertIsNotNone(pid)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(pid, 0)
+
+    def mining_calls(self, calls):
+        return [c for c in calls if "--monerod" in c]
+
+    def test_story_26_8_one_fast_miner_process_mines_every_block(self):
+        rows, failure, calls, said, pid = self.mine(3)
+        self.assertIsNone(failure)
+        self.assertEqual([r["height"] for r in rows], [1, 2, 3])
+        (mining,) = self.mining_calls(calls)
+        self.assertEqual((mining[mining.index("--blocks") + 1], mining[mining.index("--threads") + 1]), ("3", "6"))
+        self.assertIn("--fast", mining)
+        self.assertIn("--hashrate-seconds", calls[0])
+        self.assertEqual(sum("--probe" in c for c in calls), 3, "the target is read for every block")
+        self.assert_ended(pid)
+
+    def test_story_26_8_the_limit_comes_from_the_measured_rate_and_the_target_in_force(self):
+        self.assertAlmostEqual(netcfg.block_limit_s("testnet", 60_000, 1000.0), 10.309 * 60 + 60, delta=0.1)
+        self.assertEqual(netcfg.block_limit_s("localnet"), 120)
+        said = self.mine(2, rate=143.0)[3]
+        self.assertIn("block 1/2: target 60000 at 143 H/s: expect 420 s, give up after 4390 s", said)      # plus the 5 s build
+        self.assertIn("block 2/2: target 60600 at 143 H/s: expect 424 s, give up after 4429 s", said)
+
+    def test_story_26_8_light_mode_is_said_aloud_and_threads_can_be_given(self):
+        _, failure, calls, said, _ = self.mine(1, available=1000, threads=2)
+        self.assertIsNone(failure)
+        (mining,) = self.mining_calls(calls)
+        self.assertNotIn("--fast", mining)
+        self.assertEqual(mining[mining.index("--threads") + 1], "2")
+        self.assertTrue(any("LIGHT mode" in line for line in said))
+
+    def test_story_26_8_threads_default_to_the_physical_cores(self):
+        cpuinfo = "\n\n".join(f"processor : {i}\nphysical id : 0\ncore id : {i % 6}" for i in range(12))
+        self.assertEqual(netcfg.default_threads(cpuinfo, usable=12), 6)
+        self.assertEqual(netcfg.default_threads("", usable=8), 4)
+        self.assertEqual(netcfg.default_threads("", usable=1), 1)
+        self.assertEqual(netcfg.fast_mib(6), 2080 + 256 + 128 + 18)
+        self.assertEqual(netcfg.mem_available_mib("MemAvailable:    2048 kB\n"), 2)
+
+    def test_story_26_8_a_failed_or_late_block_ends_the_miner(self):
+        _, failure, _, _, pid = self.mine(3, fail_at=1)
+        self.assertIn("refused", str(failure))
+        self.assert_ended(pid)
+        with mock.patch.object(netcfg, "block_limit_s", return_value=2.0):
+            start = time.monotonic()
+            _, failure, _, _, pid = self.mine(3, hang_at=1)
+        self.assertIn("no block 2 of 3", str(failure))
+        self.assertLess(time.monotonic() - start, 60)
+        self.assert_ended(pid)
+
+    def test_story_26_8_ctrl_c_ends_the_miner(self):
+        def interrupted(net, node, _seen=[]):
+            _seen.append(1)
+            if len(_seen) > 1:
+                time.sleep(1)      # the miner is up and hanging on block 2
+                raise KeyboardInterrupt
+            return 60_000
+
+        with mock.patch.object(agcnet, "next_target", interrupted):
+            _, failure, _, _, pid = self.mine(3, hang_at=1)
+        self.assertIsInstance(failure, KeyboardInterrupt)
+        self.assert_ended(pid)
 
 
 class Drivers(unittest.TestCase):
@@ -168,26 +295,13 @@ class Drivers(unittest.TestCase):
                         self.net("testnet")
 
     def test_story_26_8_the_miner_line_of_both_networks(self):
-        line = agcnet.agc_miner_argv(self.net("testnet", any_network=True), 0)
-        self.assertEqual(line[line.index("--network") + 1], "testnet")
-        self.assertEqual(line[line.index("--difficulty") + 1], "60000")
-        self.assertEqual(line[line.index("--grpc") + 1], "http://127.0.0.1:28201")
-        line = agcnet.agc_miner_argv(self.net("localnet"), 1)
+        line = agcnet.agc_miner_argv(self.net("testnet", any_network=True), 0, 10, ["--threads", "6", "--fast"])
+        for option, value in (("--network", "testnet"), ("--difficulty", "60000"), ("--grpc", "http://127.0.0.1:28201"), ("--blocks", "10"), ("--threads", "6")):
+            self.assertEqual(line[line.index(option) + 1], value, option)
+        self.assertIn("--fast", line)
+        line = agcnet.agc_miner_argv(self.net("localnet"), 1, 3)
         self.assertEqual(line[line.index("--network") + 1], "localnet")
         self.assertNotIn("--difficulty", line)
-
-    def test_story_26_8_each_testnet_block_has_a_limit_from_the_block_time(self):
-        net, limits = self.net("testnet", any_network=True), []
-
-        def run(argv, **kwargs):
-            limits.append(kwargs["timeout"])
-            return subprocess.CompletedProcess(argv, 0, '{"height": %d}\n' % len(limits), "")
-
-        with mock.patch.object(agcnet, "say"):
-            self.assertEqual(len(agcnet.mine_with_agc_miner(net, 0, 3, run=run)), 3)
-        self.assertEqual(limits, [13 * netcfg.block_time_s()] * 3)
-        with mock.patch.object(agcnet, "say"), self.assertRaises(agcnet.Fail):
-            agcnet.mine_with_agc_miner(net, 0, 1, run=lambda argv, **k: subprocess.CompletedProcess(argv, 1, "", "refused"))
         self.assertEqual(netcfg.wait_s("testnet", 90.0), 180)
         self.assertEqual(netcfg.wait_s("localnet", 90.0), 90.0)
 

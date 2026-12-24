@@ -19,6 +19,7 @@ verifies the RandomX proof and the merge-mining data itself before it accepts th
 from __future__ import annotations
 
 import argparse
+import collections
 import concurrent.futures as cf
 import hashlib
 import http.client
@@ -27,6 +28,7 @@ import json
 import math
 import os
 import platform
+import queue
 import random
 import re
 import shlex
@@ -592,30 +594,130 @@ def run_mining(net: Net, miners: list[int], blocks: int, interval: float, seed: 
     return sorted(records, key=lambda r: r["t_submit"])
 
 
-def agc_miner_argv(net: Net, node: int) -> list[str]:
-    """Story 26.8: one block of `agc_miner` against `node`, on the network that is up."""
-    binary = Path(os.environ.get("AGC_NODE_BIN_DIR", ROOT / "node" / "target" / "release")) / "agc_miner"
-    return [str(binary), "--fail-fast", "--grpc", f"http://127.0.0.1:{net.nodes[node]['grpc']}", *netcfg.miner_args(net.network),
-            "--miner-index", str(node), "--blocks", "1", "--monerod", net.monerod, "--xmr-addr", net.xmr_addr]
+def agc_miner_bin() -> str:
+    return str(Path(os.environ.get("AGC_NODE_BIN_DIR", ROOT / "node" / "target" / "release")) / "agc_miner")
 
 
-def mine_with_agc_miner(net: Net, node: int, blocks: int, run=subprocess.run) -> list[dict]:
-    """Mine `blocks` blocks one at a time, so each has its own limit (from the block time) and its own line of progress."""
-    rows: list[dict] = []
-    limit = netcfg.block_limit_s(net.network)
-    for k in range(blocks):
-        t0 = time.monotonic()
+def agc_miner_argv(net: Net, node: int, blocks: int, solver: list[str] | None = None) -> list[str]:
+    """Story 26.8: `agc_miner` mining `blocks` blocks against `node`, on the network that is up. `solver`: the threads and mode on TestNet."""
+    return [agc_miner_bin(), "--fail-fast", "--grpc", f"http://127.0.0.1:{net.nodes[node]['grpc']}", *netcfg.miner_args(net.network),
+            *(solver or []), "--miner-index", str(node), "--blocks", str(blocks), "--monerod", net.monerod, "--xmr-addr", net.xmr_addr]
+
+
+def miner_json(argv: list[str], timeout: float, what: str) -> dict:
+    """One `agc_miner` call that prints one JSON line (`--hashrate-seconds`, `--probe`)."""
+    try:
+        r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired as e:
+        raise Fail(f"{what}: agc_miner did not finish within {timeout:.0f} s") from e
+    except OSError as e:
+        raise Fail(f"agc_miner does not start: {e}") from e
+    lines = [line for line in r.stdout.splitlines() if line.startswith("{")]
+    if r.returncode != 0 or len(lines) != 1:
+        raise Fail(f"{what}: {r.stderr.strip()[-400:]}")
+    return json.loads(lines[0])
+
+
+def choose_solver(threads: int | None) -> list[str]:
+    """TestNet: fast mode if the memory is there beside the running nodes, else light, and say which."""
+    threads = threads or netcfg.default_threads()
+    need, have = netcfg.fast_mib(threads), netcfg.mem_available_mib()
+    if have is not None and have >= need:
+        say(f"miner: fast mode, {threads} thread(s); its dataset needs about {need} MiB ({have} MiB available)")
+        return ["--threads", str(threads), "--fast"]
+    say(f"miner: LIGHT mode, {threads} thread(s): fast mode needs about {need} MiB and {have if have is not None else 'an unknown number of'} MiB "
+        "are available. Light mode is several times slower")
+    return ["--threads", str(threads)]
+
+
+def measure_rate(net: Net, solver: list[str]) -> tuple[float, float]:
+    """(hashes a second, seconds to build the dataset or cache), measured on this machine now."""
+    say("miner: measuring the hash rate (30 s, after the dataset or cache is built)")
+    d = miner_json([agc_miner_bin(), *netcfg.miner_args(net.network), *solver, "--hashrate-seconds", "30"],
+                   30 + 15 * netcfg.block_time_s(), "measuring the hash rate")
+    if not d.get("hashes_per_second", 0) > 0:
+        raise Fail(f"measuring the hash rate: no rate in {d}")
+    return float(d["hashes_per_second"]), float(d.get("build_seconds", 0))
+
+
+def next_target(net: Net, node: int) -> int:
+    d = miner_json([agc_miner_bin(), "--grpc", f"http://127.0.0.1:{net.nodes[node]['grpc']}", "--network", net.network, "--probe"],
+                   netcfg.block_time_s() * 2, f"asking node {node} for its target")
+    if not d.get("target_difficulty", 0) > 0:
+        raise Fail(f"node {node} names no target: {d}")
+    return int(d["target_difficulty"])
+
+
+def stop_miner(proc: subprocess.Popen) -> None:
+    if proc.poll() is None:
+        proc.terminate()
         try:
-            r = run(agc_miner_argv(net, node), capture_output=True, text=True, timeout=limit)
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+
+
+def mine_with_agc_miner(net: Net, node: int, blocks: int, threads: int | None = None) -> list[dict]:
+    """Mine `blocks` blocks with ONE miner process (fast mode builds its dataset once a process), reading its line per block as it comes.
+    The process is ended on every way out: a failed block, a failed check, Ctrl-C."""
+    testnet = net.network == "testnet"
+    solver, rate, build, target = [], 0.0, 0.0, 0
+    if testnet:
+        solver = choose_solver(threads)
+        rate, build = measure_rate(net, solver)
+        target = next_target(net, node)
+
+    def limit_of(k: int) -> float:
+        limit = netcfg.block_limit_s(net.network, target, rate) + (build if k == 0 else 0)
+        if testnet:
+            say(f"block {k + 1}/{blocks}: target {target} at {rate:.0f} H/s: expect {target / rate:.0f} s, give up after {limit:.0f} s")
+        return limit
+
+    lines: queue.Queue = queue.Queue()
+    errors: collections.deque = collections.deque(maxlen=20)
+    try:
+        proc = subprocess.Popen(agc_miner_argv(net, node, blocks, solver), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    except OSError as e:
+        raise Fail(f"agc_miner does not start: {e}") from e
+
+    def read_out() -> None:
+        for line in proc.stdout:
+            if line.startswith("{"):
+                lines.put(line)
+        lines.put(None)
+
+    readers = [threading.Thread(target=read_out, daemon=True), threading.Thread(target=lambda: errors.extend(proc.stderr), daemon=True)]
+    rows: list[dict] = []
+    try:
+        for t in readers:
+            t.start()
+        t0 = time.monotonic()
+        limit = limit_of(0)
+        for k in range(blocks):
+            try:
+                line = lines.get(timeout=max(0.0, t0 + limit - time.monotonic()))
+            except queue.Empty:
+                raise Fail(f"agc_miner against node {node} found no block {k + 1} of {blocks} within {limit:.0f}s") from None
+            if line is None:
+                readers[1].join(timeout=5)
+                raise Fail(f"agc_miner against node {node} ended at block {k + 1} of {blocks}: {''.join(errors).strip()[-400:]}")
+            rows.append(json.loads(line))
+            say(f"block {k + 1}/{blocks}: height {rows[-1].get('height')} mined at node {node} in {time.monotonic() - t0:.0f} s")
+            t0 = time.monotonic()
+            if k + 1 < blocks:
+                if testnet:      # the target moves from block to block
+                    target = next_target(net, node)
+                limit = limit_of(k + 1)
+        try:
+            code = proc.wait(timeout=60)
         except subprocess.TimeoutExpired as e:
-            raise Fail(f"agc_miner against node {node} found no block {k + 1} of {blocks} within {limit:.0f}s") from e
-        except OSError as e:
-            raise Fail(f"agc_miner does not start: {e}") from e
-        got = [json.loads(line) for line in r.stdout.splitlines() if line.startswith("{")]
-        if r.returncode != 0 or len(got) != 1:
-            raise Fail(f"agc_miner against node {node} failed at block {k + 1} of {blocks}: {r.stderr.strip()[-400:]}")
-        rows += got
-        say(f"block {k + 1}/{blocks}: height {got[0].get('height')} mined at node {node} in {time.monotonic() - t0:.0f} s")
+            raise Fail(f"agc_miner did not end after its {blocks} block(s)") from e
+        if code != 0:
+            readers[1].join(timeout=5)
+            raise Fail(f"agc_miner ended with status {code}: {''.join(errors).strip()[-400:]}")
+    finally:
+        stop_miner(proc)
     return rows
 
 
@@ -1060,7 +1162,7 @@ def cmd_mine(a: argparse.Namespace) -> int:
     if not has_proxies(net):     # Story 26.8: up.sh starts no proxy (Story 2.6x): one miner, then every node at every height
         if not miners or not 0 <= miners[0] < net.n:
             raise SystemExit(f"--miners {a.miners}: not a node of this network (0..{net.n - 1})")
-        recs = mine_with_agc_miner(net, miners[0], a.blocks)
+        recs = mine_with_agc_miner(net, miners[0], a.blocks, getattr(a, "threads", None))
         require_agreement(net, "after mining", timeout=netcfg.wait_s(net.network, 90.0))
         agree = chain_agreement(net)
         say(f"PASS: {len(recs)} blocks mined at node {miners[0]}; all {net.n} nodes agree at every height up to {agree['tip_height']} / {agree['tip_hash'][:12]}")
@@ -1323,7 +1425,7 @@ def _restart_node_agc_miner(a: argparse.Namespace, net: Net, victim: int, state:
     say(f"killing node {victim} at height {before['height']}")
     state["down"] = True
     kill_node(net, victim)
-    mine_with_agc_miner(net, net.miners[0], a.while_down)
+    mine_with_agc_miner(net, net.miners[0], a.while_down, getattr(a, "threads", None))
     require_agreement(net, "the others while the victim is down", others, timeout=settle)
     net_tip = live_tip(net, others)
     if net_tip is None:
@@ -1749,6 +1851,7 @@ def main() -> int:
     p.add_argument("--blocks", type=int, default=10)
     p.add_argument("--interval", type=pos_float, default=2.0)
     p.add_argument("--miners", default="")
+    p.add_argument("--threads", type=int, default=None, help="testnet: the miner's threads (default: one a physical core)")
     p.add_argument("--seed", type=int, default=None)
     p.set_defaults(fn=cmd_mine)
     p = sub.add_parser("status")
@@ -1769,6 +1872,7 @@ def main() -> int:
     p.add_argument("--down", type=float, default=25.0, help="seconds the node stays down")
     p.add_argument("--after", type=float, default=10.0, help="seconds of mining after it caught up")
     p.add_argument("--rejoin-timeout", type=float, default=120.0)
+    p.add_argument("--threads", type=int, default=None, help="testnet: the miner's threads (default: one a physical core)")
     p.add_argument("--while-down", type=int, default=3, help="without proxies: blocks mined while the node is down (default 3)")
     p.add_argument("--settle", type=float, default=90.0)
     p.add_argument("--seed", type=int, default=43)

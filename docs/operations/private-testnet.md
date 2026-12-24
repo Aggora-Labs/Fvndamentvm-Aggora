@@ -739,22 +739,33 @@ The port P2Pool polls is off on every node `up.sh` starts. To turn it on for one
 
 ## 7o. Ten nodes on TestNet's own settings (Story 26.8) `[CANDIDATE]`
 
-**Not yet run.** The tests (`testnet/scripts/test_story_26_8.py`) check the command lines, ports and settings; no TestNet node has been started by them.
+**Partly run.** Three nodes, on one laptop: all reached `Listening` in 131 to 150 s, no connection left the machine, all took block 1, `down.sh` worked.
+Mining was in light mode then; **ten nodes and fast mode have not been run.** The tests (`testnet/scripts/test_story_26_8.py`) start no node.
 
 ```bash
 testnet/scripts/up.sh --network testnet --build      # ten agc_node on TestNet's genesis, epoch and difficulty floor, loopback only
-testnet/scripts/mine.sh --blocks 10                  # one miner, real RandomX work; ends by comparing every height on every node
+testnet/scripts/mine.sh --blocks 10                  # one miner process, real RandomX work; ends by comparing every height on every node
 testnet/scripts/status.sh
 testnet/scripts/assert_single_tip.sh --no-mine       # the same comparison on its own (--no-mine is required: there is no merge-mining proxy)
 testnet/scripts/restart_node.sh                      # SIGKILL node 9, mine 3 blocks, restart, rejoin
 testnet/scripts/down.sh
 ```
 
-**What differs from LocalNet.** The merge-mining chain is still a regtest `monerod` (difficulty 1); the work is AGC's own: the floor is 60,000, so at
-800 to 1,000 hashes a second a block takes about a minute, ten blocks **about 10 to 13 minutes** `[ESTIMATE]` (single blocks spread widely; each has a
-limit of 13 block times). `up.sh` refuses to start with under about **5.3 GB** of memory free (ten nodes, `monerod`, the miner). `--build` builds without
-any LocalNet feature, into the same `target/release` as a LocalNet build, so build again before going back to LocalNet. A binary that carries a published
-key or a test switch is refused, and so are `AGC_LOCALNET_*`, `TARI_<SECTION>__<KEY>`, `--mode addr` and `--host-plan`.
+**What differs from LocalNet.** The merge-mining chain is still a regtest `monerod` (difficulty 1); the work is AGC's own, with a floor of 60,000.
+`mine.sh` runs **fast mode** when about **2.5 GB** is free beside the running nodes (the miner's own figure for its dataset), else light mode, and says
+which. It takes one thread a physical core (`--threads N` changes it), measures the hash rate first (30 s), reads the target before each block, and prints
+the expected time and the limit (10.3 mean solve times and one block time: exceeded about once in 30,000 blocks).
+
+| Mode | Measured hash rate | A block at 60,000 | Ten blocks | Miner memory |
+|---|---|---|---|---|
+| fast | 812 H/s (12 threads) to 1,017 H/s (6 threads), a 12-thread server | 1 to 1.25 min | 10 to 13 min | about 2.5 GB |
+| light | 143 H/s (8 threads), a busy laptop | about 7 min | about 70 min | under 0.4 GB |
+
+The hash rates are measured; the times are `[DERIVED]` from them. Single blocks spread widely. Fast mode first builds its dataset on one thread, once
+here to measure and once to mine. `up.sh` counts the miner in its memory estimate and says which mode fits: **about 7.4 GB** free for ten nodes,
+`monerod` and a fast miner, about 5.3 GB with a light one. `--build` builds without any LocalNet feature, into the same `target/release` as a LocalNet
+build, so build again before going back to LocalNet. A binary that carries a published key or a test switch is refused, and so are `AGC_LOCALNET_*`,
+`TARI_<SECTION>__<KEY>`, `--mode addr` and `--host-plan`.
 
 **Nothing outside this machine.** Every listener is on 127.0.0.1. No seed of any kind is configured, and each node runs `connect_only` with its pinned
 peers: the four on each side of it in a ring (the node takes at most 8), so it dials and accepts nobody else.
