@@ -597,6 +597,15 @@ impl Display for MoneroPowData {
     }
 }
 
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub(crate) fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("MONERO_OUTPUT_TAG_TO_KEY", MONERO_OUTPUT_TAG_TO_KEY.to_string()),
+        ("MONERO_OUTPUT_TAG_TO_TAGGED_KEY", MONERO_OUTPUT_TAG_TO_TAGGED_KEY.to_string()),
+        ("MONERO_COINBASE_INPUT_TAG", MONERO_COINBASE_INPUT_TAG.to_string()),
+    ]
+}
+
 #[cfg(test)]
 mod test {
     use borsh::BorshSerialize;

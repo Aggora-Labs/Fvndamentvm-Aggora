@@ -54,6 +54,11 @@ pub use pow_data::{CoinbasePrefix, CoinbasePrefixMode, CoinbaseTxPrefix, MoneroP
 
 mod merkle_tree;
 mod merkle_tree_parameters;
+/// Story 26.2: the manifest values of this module's private children.
+pub(crate) fn genesis_values() -> Vec<(&'static str, String)> {
+    [fixed_array::genesis_values(), merkle_tree::genesis_values(), pow_data::genesis_values()].concat()
+}
+
 #[cfg(test)]
 mod story_19_6;
 #[cfg(test)]

@@ -1968,3 +1968,22 @@ impl CityKeyTable {
         Ok(std::mem::replace(&mut self.keys[city as usize], new_key))
     }
 }
+
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("FEE_PRICE_PER_BYTE", FEE_PRICE_PER_BYTE.to_string()),
+        ("MEDIAN_FLOOR_BYTES", MEDIAN_FLOOR_BYTES.to_string()),
+        ("SHORT_WINDOW_BLOCKS", SHORT_WINDOW_BLOCKS.to_string()),
+        ("LONG_WINDOW_BLOCKS", LONG_WINDOW_BLOCKS.to_string()),
+        ("SURGE_FACTOR", SURGE_FACTOR.to_string()),
+        ("BLOCK_CEILING_BYTES", BLOCK_CEILING_BYTES.to_string()),
+        ("TAG_AWARD_COMMIT", TAG_AWARD_COMMIT.iter().map(|b| format!("{b:02x}")).collect::<String>()),
+        ("TAG_SYNC_SIGNATURE", TAG_SYNC_SIGNATURE.iter().map(|b| format!("{b:02x}")).collect::<String>()),
+        ("TAG_PROGRESS_LINK", TAG_PROGRESS_LINK.iter().map(|b| format!("{b:02x}")).collect::<String>()),
+        ("CHAIN_PREFIX_BYTES", CHAIN_PREFIX_BYTES.to_string()),
+        ("CHAIN_TAG_MAX_BYTES", CHAIN_TAG_MAX_BYTES.to_string()),
+        ("FULL_BPS", FULL_BPS.to_string()),
+        ("HYBRID_MESSAGE_BYTES", HYBRID_MESSAGE_BYTES.to_string()),
+    ]
+}

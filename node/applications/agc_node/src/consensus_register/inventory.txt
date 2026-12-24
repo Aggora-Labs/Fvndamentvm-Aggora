@@ -5,7 +5,7 @@
 # One line each: class | file | name | link | reason (one sentence)
 #   class      local-policy, inert, circuit, external: an exemption, no rule of the chain; the link is `-`.
 #              derived: follows from a rule that has a home; the link is `<source> <proof>`, and the test checks the proof.
-#              consensus: a rule, already carried: `line:<genesis manifest line>[@word the manifest code must use]`, or `row:<register row>`.
+#              consensus: a rule, already carried: `line:<genesis manifest line>[@word the manifest code must use]`, `value:constant.<name>` (a line the file's own `genesis_values` fills), or `row:<register row>`.
 #   name       the constant, with its enclosing module, impl or function; `inline:<source text>` for a literal that has no name yet.
 #
 # A rule of the chain that no genesis line carries yet is NOT here: it is in owed_carrier.txt.
@@ -370,3 +370,111 @@ external | reference/phase1-math/src/lib.rs | HYBRID_SLH_DSA_SIGNATURE_BYTES | -
 consensus | reference/phase1-math/src/permutation.rs | FOUNDATION_SPILL_CITIES | line:mechanisms.FOUNDATION_SPILL_CITIES@FOUNDATION_SPILL_CITIES | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.FOUNDATION_SPILL_CITIES`.
 derived | reference/phase1-math/src/permutation.rs | PERMUTATION_BYTES | item:CITY_COUNT is:CITY_COUNT * 2 | It is computed from the city count.
 external | reference/phase1-math/src/permutation.rs | K | - | It is the table of SHA-256 round constants of FIPS 180-4.
+# Story 26.2: the rules carried by a `rule_inputs` line of their own.
+consensus | node/base_layer/core/src/blocks/agc_block/codec.rs | TWO_INPUT_COUNT_BYTES | value:constant.TWO_INPUT_COUNT_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+consensus | node/base_layer/core/src/blocks/agc_block/codec.rs | AGC_HEADER_FIXED_BYTES | value:constant.AGC_HEADER_FIXED_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+consensus | node/base_layer/core/src/blocks/agc_block/codec.rs | MONERO_BLOCK_HEADER_MAX_BYTES | value:constant.MONERO_BLOCK_HEADER_MAX_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+consensus | node/base_layer/core/src/blocks/agc_block/codec.rs | RANDOMX_KEY_MAX_BYTES | value:constant.RANDOMX_KEY_MAX_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+consensus | node/base_layer/core/src/blocks/agc_block/codec.rs | MONERO_COUNT_AND_ROOT_BYTES | value:constant.MONERO_COUNT_AND_ROOT_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+consensus | node/base_layer/core/src/blocks/agc_block/codec.rs | MONERO_MERKLE_PROOF_MAX_BYTES | value:constant.MONERO_MERKLE_PROOF_MAX_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+consensus | node/base_layer/core/src/blocks/agc_block/codec.rs | AGC_MAX_COINBASE_EXTRA_BYTES | value:constant.AGC_MAX_COINBASE_EXTRA_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+consensus | node/base_layer/core/src/blocks/agc_block/codec.rs | MAX_AGC_POW_DATA_BYTES | value:constant.MAX_AGC_POW_DATA_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+consensus | node/base_layer/core/src/blocks/agc_block/codec.rs | MAX_AGC_HEADER_BYTES | value:constant.MAX_AGC_HEADER_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+consensus | node/base_layer/core/src/blocks/agc_block/codec.rs | EMPTY_BODY_BYTES | value:constant.EMPTY_BODY_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | LABEL_AWARDS | value:constant.LABEL_AWARDS | It is the label of a list root inside `body_root`.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | LABEL_STAGE_ACTIONS | value:constant.LABEL_STAGE_ACTIONS | It is the label of a list root inside `body_root`.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | LABEL_CANCELS | value:constant.LABEL_CANCELS | It is the label of a list root inside `body_root`.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | LABEL_FOUNDATION | value:constant.LABEL_FOUNDATION | It is the label of a list root inside `body_root`.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | LABEL_TERM | value:constant.LABEL_TERM | It is the label of a list root inside `body_root`.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | SignedAward::MIN_WIRE | value:constant.SignedAward::MIN_WIRE | The block parser bounds an item count with this smallest item width.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | SignedCancel::MIN_WIRE | value:constant.SignedCancel::MIN_WIRE | The block parser bounds an item count with this smallest item width.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | FoundationPayment::MIN_WIRE | value:constant.FoundationPayment::MIN_WIRE | The block parser bounds an item count with this smallest item width.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | TermItem::MIN_WIRE | value:constant.TermItem::MIN_WIRE | The block parser bounds an item count with this smallest item width.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | StageAction::MIN_WIRE | value:constant.StageAction::MIN_WIRE | The block parser bounds an item count with this smallest item width.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | TAG_SYNC | value:constant.TAG_SYNC | The stage action parser reads this byte as the kind of the action.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | TAG_RELEASE | value:constant.TAG_RELEASE | The stage action parser reads this byte as the kind of the action.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | EMPTY_LISTS_WIRE_BYTES | value:constant.EMPTY_LISTS_WIRE_BYTES | It is part of the empty body size the block size rule counts.
+consensus | node/base_layer/core/src/blocks/agc_block/lists.rs | ALL_LISTS | value:constant.LIST_SETS | It decides which body lists a block of a version carries and commits to.
+consensus | node/base_layer/core/src/blocks/agc_block/lists.rs | GENESIS_VERSION | value:constant.GENESIS_VERSION | It decides which body lists a block of a version carries and commits to.
+consensus | node/base_layer/core/src/blocks/agc_block/lists.rs | VERSION_0 | value:constant.VERSION_0 | It decides which body lists a block of a version carries and commits to.
+consensus | node/base_layer/core/src/blocks/agc_block/lists.rs | LIST_SETS | value:constant.LIST_SETS | It decides which body lists a block of a version carries and commits to.
+consensus | node/base_layer/core/src/blocks/agc_block/mod.rs | LABEL_HEADER | value:constant.LABEL_HEADER | It is a label of a block header hash preimage.
+consensus | node/base_layer/core/src/blocks/agc_block/mod.rs | LABEL_MINING | value:constant.LABEL_MINING | It is a label of a block header hash preimage.
+consensus | node/base_layer/core/src/blocks/agc_block/mod.rs | LABEL_POW_DATA | value:constant.LABEL_POW_DATA | It is a label of a block header hash preimage.
+consensus | node/base_layer/core/src/blocks/agc_block/mod.rs | LABEL_BODY | value:constant.LABEL_BODY | It is a label of the body root preimage.
+consensus | node/base_layer/core/src/blocks/agc_block/mod.rs | LABEL_TWO_INPUT | value:constant.LABEL_TWO_INPUT | It is a label of the body root preimage.
+consensus | node/base_layer/core/src/blocks/agc_block/notes.rs | EMPTY_NOTE_ROOT_DEPTH_40 | value:constant.EMPTY_NOTE_ROOT_DEPTH_40 | It is the root the node takes for an empty note tree, a literal no other value derives at run time.
+consensus | node/base_layer/core/src/chain_storage/agc_state/retirement.rs | MEDIAN_EPOCHS | value:constant.MEDIAN_EPOCHS | The checkpoint retirement rule computes its median with it, which decides whether a reorg is refused.
+consensus | node/base_layer/core/src/chain_storage/agc_state/retirement.rs | UPPER_MEDIAN_INDEX | value:constant.UPPER_MEDIAN_INDEX | The checkpoint retirement rule computes its median with it, which decides whether a reorg is refused.
+consensus | node/base_layer/core/src/chain_storage/awards.rs | AWARD_DIGEST_TAG | value:constant.AWARD_DIGEST_TAG | It is the domain of the message a city signature is verified over.
+consensus | node/base_layer/core/src/chain_storage/awards.rs | CANCEL_DIGEST_TAG | value:constant.CANCEL_DIGEST_TAG | It is the domain of the message a city signature is verified over.
+consensus | node/base_layer/core/src/chain_storage/city_counters.rs | GENESIS_ADMISSION_EPOCH | value:constant.GENESIS_ADMISSION_EPOCH | Accrual reads the admission epoch of every genesis city, which is set from it.
+consensus | node/base_layer/core/src/chain_storage/foundation.rs | FOUNDATION_SIGNATURE_WIRE_BYTES | value:constant.FOUNDATION_SIGNATURE_WIRE_BYTES | The Foundation item parser reads a signature of this width.
+consensus | node/base_layer/core/src/chain_storage/foundation.rs | FOUNDATION_PAYMENT_DOMAIN | value:constant.FOUNDATION_PAYMENT_DOMAIN | It is the domain of the message a Foundation payment signature is verified over.
+consensus | node/base_layer/core/src/chain_storage/foundation/rekey.rs | REKEY_FOUNDATION_DOMAIN | value:constant.REKEY_FOUNDATION_DOMAIN | It is the domain of a message a re-key signature is verified over.
+consensus | node/base_layer/core/src/chain_storage/foundation/rekey.rs | REKEY_FOUNDER_DOMAIN | value:constant.REKEY_FOUNDER_DOMAIN | It is the domain of a message a re-key signature is verified over.
+consensus | node/base_layer/core/src/chain_storage/foundation/rekey.rs | TAG_REKEY | value:constant.TAG_REKEY | The term item parser reads this byte as the kind of the item.
+consensus | node/base_layer/core/src/chain_storage/foundation/rekey.rs | REKEY_ENTRY_WIRE | value:constant.REKEY_ENTRY_WIRE | The re-key item parser reads with this width.
+consensus | node/base_layer/core/src/chain_storage/foundation/rekey.rs | REKEY_FIXED_WIRE | value:constant.REKEY_FIXED_WIRE | The re-key item parser reads with this width.
+consensus | node/base_layer/core/src/chain_storage/foundation/rekey.rs | FOUNDER_SIGNATURE_WIRE_BYTES | value:constant.FOUNDER_SIGNATURE_WIRE_BYTES | The re-key item parser reads with this width.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | TERM_SEAL_DOMAIN | value:constant.TERM_SEAL_DOMAIN | It is a domain of the term decision signature or Merkle preimages the node verifies.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | TERM_LEAF_DOMAIN | value:constant.TERM_LEAF_DOMAIN | It is a domain of the term decision signature or Merkle preimages the node verifies.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | TERM_NODE_DOMAIN | value:constant.TERM_NODE_DOMAIN | It is a domain of the term decision signature or Merkle preimages the node verifies.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | TERM_EMPTY_DOMAIN | value:constant.TERM_EMPTY_DOMAIN | It is a domain of the term decision signature or Merkle preimages the node verifies.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | TAG_SEAL | value:constant.TAG_SEAL | The term item parser reads this byte as a kind.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | TAG_CHUNK | value:constant.TAG_CHUNK | The term item parser reads this byte as a kind.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | ENTRY_RATE | value:constant.ENTRY_RATE | The term item parser reads this byte as a kind.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | ENTRY_ADD | value:constant.ENTRY_ADD | The term item parser reads this byte as a kind.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | RATE_ENTRY_WIRE | value:constant.RATE_ENTRY_WIRE | The term item parser reads with it or refuses past it.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | ADD_ENTRY_WIRE | value:constant.ADD_ENTRY_WIRE | The term item parser reads with it or refuses past it.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | CHUNK_FIXED_WIRE | value:constant.CHUNK_FIXED_WIRE | The term item parser reads with it or refuses past it.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | TERM_ITEM_MIN_WIRE | value:constant.TERM_ITEM_MIN_WIRE | The term item parser reads with it or refuses past it.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | SEAL_FIXED_WIRE | value:constant.SEAL_FIXED_WIRE | The term item parser reads with it or refuses past it.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | MAX_PATH_LEN | value:constant.MAX_PATH_LEN | The term item parser reads with it or refuses past it.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | MAX_ENTRIES_PER_CHUNK | value:constant.MAX_ENTRIES_PER_CHUNK | The term item parser reads with it or refuses past it.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | REMOVAL_FIXED_WIRE | value:constant.REMOVAL_FIXED_WIRE | The term item parser reads with it or refuses past it.
+consensus | node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_NODE_ASCII | value:constant.TAG_NODE_ASCII | The node recomputes the note tree with it.
+consensus | node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_NOTE_ASCII | value:constant.TAG_NOTE_ASCII | The node recomputes a note commitment with it.
+consensus | node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_FOUNDATION_NOTE_ASCII | value:constant.TAG_FOUNDATION_NOTE_ASCII | The node derives a minted note with it.
+consensus | node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_RELEASE_NOTE_ASCII | value:constant.TAG_RELEASE_NOTE_ASCII | The node derives a minted note with it.
+consensus | node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_NETWORK_LEAF_ASCII | value:constant.TAG_NETWORK_LEAF_ASCII | The node computes the first leaf of the note tree with it.
+consensus | node/base_layer/core/src/proof_of_work/lwma_diff.rs | LWMA_MAX_BLOCK_TIME_RATIO | value:constant.LWMA_MAX_BLOCK_TIME_RATIO | The difficulty calculation that header validation checks against clips each solve time with it.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/fixed_array.rs | MAX_ARR_SIZE | value:constant.MAX_ARR_SIZE | The merge-mining data parser refuses a RandomX key longer than it.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/merkle_tree.rs | MAX_MERKLE_TREE_PROOF_SIZE | value:constant.MAX_MERKLE_TREE_PROOF_SIZE | The merge-mining Merkle proof parser refuses a longer branch.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | MONERO_OUTPUT_TAG_TO_KEY | value:constant.MONERO_OUTPUT_TAG_TO_KEY | The Monero coinbase parser accepts or refuses a header by this tag, a value fixed by Monero format.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | MONERO_OUTPUT_TAG_TO_TAGGED_KEY | value:constant.MONERO_OUTPUT_TAG_TO_TAGGED_KEY | The Monero coinbase parser accepts or refuses a header by this tag, a value fixed by Monero format.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | MONERO_COINBASE_INPUT_TAG | value:constant.MONERO_COINBASE_INPUT_TAG | The Monero coinbase parser accepts or refuses a header by this tag, a value fixed by Monero format.
+consensus | node/base_layer/core/src/proof_of_work/pow_backoff.rs | MAX_POW_BACKOFF_MODIFIER | value:constant.MAX_POW_BACKOFF_MODIFIER | The difficulty window that header validation reads is bounded by it.
+consensus | node/base_layer/core/src/validation/payment/wire_pair.rs | CARRIED_LEN | value:constant.CARRIED_LEN | The payment parser reads the carried fields and the flag byte at this position.
+consensus | node/base_layer/core/src/validation/payment/wire_pair.rs | FLAG_AT_ONE | value:constant.FLAG_AT_ONE | The payment parser reads the carried fields and the flag byte at this position.
+consensus | node/base_layer/core/src/validation/payment/wire_pair.rs | FLAG_AT_TWO | value:constant.FLAG_AT_TWO | The payment parser reads the carried fields and the flag byte at this position.
+consensus | node/base_layer/core/src/validation/payment/wire_pair.rs | TRANSACTION_LABEL | value:constant.TRANSACTION_LABEL | It is the label of the one-input transaction id, which `body_root` covers.
+consensus | node/base_layer/transaction_components/src/tari_proof_of_work/difficulty.rs | MIN_DIFFICULTY | value:constant.MIN_DIFFICULTY | No difficulty below it can be built, so it bounds what header validation accepts.
+consensus | node/base_layer/transaction_components/src/tari_proof_of_work/proof_of_work.rs | NOT_BEFORE_PROOF_BYTES_SIZE | value:constant.NOT_BEFORE_PROOF_BYTES_SIZE | A header holding more proof-of-work data than this cannot be decoded.
+consensus | plonk-verifier/src/codec.rs | POINT_LEN | value:constant.POINT_LEN | The strict proof parser reads it, so it decides which proof bytes are accepted.
+consensus | plonk-verifier/src/codec.rs | SCALAR_LEN | value:constant.SCALAR_LEN | The strict proof parser reads it, so it decides which proof bytes are accepted.
+consensus | plonk-verifier/src/codec.rs | FLAG_MASK | value:constant.FLAG_MASK | The strict proof parser reads it, so it decides which proof bytes are accepted.
+consensus | plonk-verifier/src/codec.rs | FLAG_UNCOMPRESSED | value:constant.FLAG_UNCOMPRESSED | The strict proof parser reads it, so it decides which proof bytes are accepted.
+consensus | plonk-verifier/src/codec.rs | FLAG_SMALLEST | value:constant.FLAG_SMALLEST | The strict proof parser reads it, so it decides which proof bytes are accepted.
+consensus | plonk-verifier/src/codec.rs | FLAG_LARGEST | value:constant.FLAG_LARGEST | The strict proof parser reads it, so it decides which proof bytes are accepted.
+consensus | plonk-verifier/src/codec.rs | FLAG_INFINITY | value:constant.FLAG_INFINITY | The strict proof parser reads it, so it decides which proof bytes are accepted.
+consensus | plonk-verifier/src/codec.rs | POINT_OFFSETS | value:constant.POINT_OFFSETS | The strict proof parser reads it, so it decides which proof bytes are accepted.
+consensus | plonk-verifier/src/codec.rs | SCALAR_OFFSETS | value:constant.SCALAR_OFFSETS | The strict proof parser reads it, so it decides which proof bytes are accepted.
+consensus | plonk-verifier/src/verify.rs | BATCH_CHALLENGE_DOMAIN | value:constant.BATCH_CHALLENGE_DOMAIN | It is the domain of the batching challenge inside proof verification.
+consensus | poseidon2/src/lib.rs | DEFAULT_MDS | value:constant.DEFAULT_MDS | Every Poseidon2 hash the node recomputes multiplies by this matrix, and no manifest line carries it.
+consensus | poseidon2/src/lib.rs | TAG_CIPHERTEXT | value:constant.TAG_CIPHERTEXT | `framed` hashes it into the ciphertext or trailer hash that payment validation recomputes.
+consensus | poseidon2/src/lib.rs | TAG_TRAILER | value:constant.TAG_TRAILER | `framed` hashes it into the ciphertext or trailer hash that payment validation recomputes.
+consensus | poseidon2/src/lib.rs | EPK_LEN | value:constant.EPK_LEN | It fixes the layout of the handshake trailer the payment parser reads.
+consensus | reference/phase1-math/src/lib.rs | FEE_PRICE_PER_BYTE | value:constant.FEE_PRICE_PER_BYTE | The fee floor that block and payment validation apply is priced with it.
+consensus | reference/phase1-math/src/lib.rs | MEDIAN_FLOOR_BYTES | value:constant.MEDIAN_FLOOR_BYTES | `effective_median` reads it in the block width and fee rule that block acceptance applies.
+consensus | reference/phase1-math/src/lib.rs | SHORT_WINDOW_BLOCKS | value:constant.SHORT_WINDOW_BLOCKS | It sets a median window of the block width rule that block acceptance applies.
+consensus | reference/phase1-math/src/lib.rs | LONG_WINDOW_BLOCKS | value:constant.LONG_WINDOW_BLOCKS | It sets a median window of the block width rule that block acceptance applies.
+consensus | reference/phase1-math/src/lib.rs | SURGE_FACTOR | value:constant.SURGE_FACTOR | `effective_median` caps the median with it, so it bounds the width of an accepted block.
+consensus | reference/phase1-math/src/lib.rs | BLOCK_CEILING_BYTES | value:constant.BLOCK_CEILING_BYTES | `max_block_bytes` and the node byte ceiling refuse a block with it.
+consensus | reference/phase1-math/src/lib.rs | TAG_AWARD_COMMIT | value:constant.TAG_AWARD_COMMIT | It is the domain of the award commitment preimage the node recomputes.
+consensus | reference/phase1-math/src/lib.rs | TAG_SYNC_SIGNATURE | value:constant.TAG_SYNC_SIGNATURE | It is the domain of the message the node verifies for a first sync signature.
+consensus | reference/phase1-math/src/lib.rs | TAG_PROGRESS_LINK | value:constant.TAG_PROGRESS_LINK | It is the domain of the progress link preimage the node recomputes for a release.
+consensus | reference/phase1-math/src/lib.rs | CHAIN_PREFIX_BYTES | value:constant.CHAIN_PREFIX_BYTES | It fixes the layout of the chain prefix inside a signed message the node verifies.
+consensus | reference/phase1-math/src/lib.rs | CHAIN_TAG_MAX_BYTES | value:constant.CHAIN_TAG_MAX_BYTES | It fixes the layout of the chain prefix inside a signed message the node verifies.
+consensus | reference/phase1-math/src/lib.rs | FULL_BPS | value:constant.FULL_BPS | Award validation requires a payment schedule to end at it.
+consensus | reference/phase1-math/src/lib.rs | HYBRID_MESSAGE_BYTES | value:constant.HYBRID_MESSAGE_BYTES | It is the width of the digest an authority signature is verified over.

@@ -1591,5 +1591,27 @@ impl FoundationAccount {
     }
 }
 
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub(crate) fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("TERM_SEAL_DOMAIN", hex::encode(TERM_SEAL_DOMAIN)),
+        ("TERM_LEAF_DOMAIN", hex::encode(TERM_LEAF_DOMAIN)),
+        ("TERM_NODE_DOMAIN", hex::encode(TERM_NODE_DOMAIN)),
+        ("TERM_EMPTY_DOMAIN", hex::encode(TERM_EMPTY_DOMAIN)),
+        ("TAG_SEAL", TAG_SEAL.to_string()),
+        ("TAG_CHUNK", TAG_CHUNK.to_string()),
+        ("ENTRY_RATE", ENTRY_RATE.to_string()),
+        ("ENTRY_ADD", ENTRY_ADD.to_string()),
+        ("RATE_ENTRY_WIRE", RATE_ENTRY_WIRE.to_string()),
+        ("ADD_ENTRY_WIRE", ADD_ENTRY_WIRE.to_string()),
+        ("CHUNK_FIXED_WIRE", CHUNK_FIXED_WIRE.to_string()),
+        ("TERM_ITEM_MIN_WIRE", TERM_ITEM_MIN_WIRE.to_string()),
+        ("SEAL_FIXED_WIRE", SEAL_FIXED_WIRE.to_string()),
+        ("MAX_PATH_LEN", MAX_PATH_LEN.to_string()),
+        ("MAX_ENTRIES_PER_CHUNK", MAX_ENTRIES_PER_CHUNK.to_string()),
+        ("REMOVAL_FIXED_WIRE", REMOVAL_FIXED_WIRE.to_string()),
+    ]
+}
+
 #[cfg(test)]
 mod tests;

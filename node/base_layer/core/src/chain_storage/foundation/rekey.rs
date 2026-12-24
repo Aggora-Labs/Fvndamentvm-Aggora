@@ -734,5 +734,17 @@ pub(crate) fn put_record_for_test(store: &mut dyn crate::chain_storage::kv::KvSt
     store.put(&record_key(city), &encode_record(stored)).expect("an in-memory put");
 }
 
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub(crate) fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("REKEY_FOUNDATION_DOMAIN", hex::encode(REKEY_FOUNDATION_DOMAIN)),
+        ("REKEY_FOUNDER_DOMAIN", hex::encode(REKEY_FOUNDER_DOMAIN)),
+        ("TAG_REKEY", TAG_REKEY.to_string()),
+        ("REKEY_ENTRY_WIRE", REKEY_ENTRY_WIRE.to_string()),
+        ("REKEY_FIXED_WIRE", REKEY_FIXED_WIRE.to_string()),
+        ("FOUNDER_SIGNATURE_WIRE_BYTES", FOUNDER_SIGNATURE_WIRE_BYTES.to_string()),
+    ]
+}
+
 #[cfg(test)]
 mod tests;

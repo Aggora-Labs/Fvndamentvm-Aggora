@@ -22,7 +22,7 @@ use std::{
 
 use tari_common::configuration::Network;
 use tari_core::{
-    blocks::genesis_manifest::Inputs,
+    blocks::genesis_manifest::{rule_inputs, Inputs},
     chain_storage::{
         agc_state::{pow_gate, MAX_BRANCH_BYTES, MAX_BRANCH_LEN, MAX_REWIND_DEPTH},
         roots::ROOT_WINDOW_LEN,
@@ -521,6 +521,7 @@ const CARRIERS: &[Carrier] = {
         ("K1_KEY_BYTES", "constant.K1_KEY_BYTES", Everywhere),
         ("K1_SIGNATURE_BYTES", "constant.K1_SIGNATURE_BYTES", Everywhere),
         ("LABEL_TWO_INPUT_TRANSACTION", "constant.LABEL_TWO_INPUT_TRANSACTION", Everywhere),
+        ("MAX_BRANCH_BYTES", "constant.MAX_BRANCH_BYTES", Everywhere),
         ("MAX_BRANCH_LEN", "constant.MAX_BRANCH_LEN", Everywhere),
         ("MAX_CHECKPOINT_SIGNATURES", "constant.MAX_CHECKPOINT_SIGNATURES", Everywhere),
         ("MAX_CHECKPOINT_WIRE_BYTES", "constant.MAX_CHECKPOINT_WIRE_BYTES", Everywhere),
@@ -714,10 +715,12 @@ fn coverage_problems(register: &str, carriers: &[Carrier], manifests: &[(Network
             problems.push(format!("`{row}` is a `consensus` row of the register with no genesis manifest carrier"));
         }
     }
-    // Closed the other way: a `constant.*` line no table entry reads on that network is checked by nothing.
+    // Closed the other way: a `constant.*` line no table entry reads on that network is checked by nothing. The lines of `rule_inputs` have
+    // no register row: `story_26_2_every_value_entry_has_its_line_and_every_rule_line_its_entry` holds them.
+    let rule_lines: BTreeSet<String> = rule_inputs().iter().map(|(name, _)| format!("constant.{name}")).collect();
     for (network, inputs) in manifests {
         for name in inputs.names() {
-            if name.starts_with("constant.") && !carriers.iter().any(|(_, line, scope)| *line == name && scope.networks().contains(network)) {
+            if name.starts_with("constant.") && !rule_lines.contains(&name) && !carriers.iter().any(|(_, line, scope)| *line == name && scope.networks().contains(network)) {
                 problems.push(format!("the {network} manifest's `{name}` carries no row of the carrier table"));
             }
         }

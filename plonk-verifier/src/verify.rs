@@ -275,3 +275,10 @@ fn batching_challenge(fold_raw: &[u8; 32], zeta: &Fr, h1: &G1Affine, h2: &G1Affi
     out.copy_from_slice(&h.finalize());
     fr_reduce_be(&out)
 }
+
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("BATCH_CHALLENGE_DOMAIN", BATCH_CHALLENGE_DOMAIN.iter().map(|b| format!("{b:02x}")).collect::<String>()),
+    ]
+}

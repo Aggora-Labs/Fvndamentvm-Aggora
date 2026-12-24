@@ -777,6 +777,16 @@ pub fn two_input_transaction_id_of_wire_bytes(network: Network, wire: &[u8]) -> 
     two_input_transaction_id_of_parts(network, statement, &proof_digest(proof))
 }
 
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub(crate) fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("CARRIED_LEN", CARRIED_LEN.to_string()),
+        ("FLAG_AT_ONE", FLAG_AT_ONE.to_string()),
+        ("FLAG_AT_TWO", FLAG_AT_TWO.to_string()),
+        ("TRANSACTION_LABEL", hex::encode(TRANSACTION_LABEL.as_bytes())),
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::Value;

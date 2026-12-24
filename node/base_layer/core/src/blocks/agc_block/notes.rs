@@ -327,3 +327,10 @@ pub fn note_leaves_for_network(
 ) -> Result<Vec<NoteLeaf>, AgcBlockError> {
     note_leaves(height, ConsensusConstants::agc_coinbase_maturity(network), matured_coinbase, payments)
 }
+
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub(crate) fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("EMPTY_NOTE_ROOT_DEPTH_40", hex::encode(EMPTY_NOTE_ROOT_DEPTH_40)),
+    ]
+}

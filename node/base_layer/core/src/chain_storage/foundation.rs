@@ -1255,6 +1255,14 @@ impl FoundationAccount {
     }
 }
 
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub(crate) fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("FOUNDATION_SIGNATURE_WIRE_BYTES", FOUNDATION_SIGNATURE_WIRE_BYTES.to_string()),
+        ("FOUNDATION_PAYMENT_DOMAIN", hex::encode(FOUNDATION_PAYMENT_DOMAIN)),
+    ]
+}
+
 #[cfg(test)]
 mod tests;
 

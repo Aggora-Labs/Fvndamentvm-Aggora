@@ -112,6 +112,13 @@ pub fn check_pow_backoff_cap(cap: u64) -> Result<(), String> {
     Ok(())
 }
 
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub(crate) fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("MAX_POW_BACKOFF_MODIFIER", MAX_POW_BACKOFF_MODIFIER.to_string()),
+    ]
+}
+
 #[cfg(test)]
 mod test {
     use super::*;

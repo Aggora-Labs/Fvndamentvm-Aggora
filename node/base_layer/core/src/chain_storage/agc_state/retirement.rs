@@ -104,3 +104,11 @@ pub fn compute(
     }
     Ok(out)
 }
+
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub(crate) fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("MEDIAN_EPOCHS", MEDIAN_EPOCHS.to_string()),
+        ("UPPER_MEDIAN_INDEX", UPPER_MEDIAN_INDEX.to_string()),
+    ]
+}

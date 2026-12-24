@@ -120,6 +120,22 @@ pub use notes::{
     EMPTY_NOTE_ROOT_DEPTH_40,
 };
 
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub(crate) fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("LABEL_HEADER", hex::encode(LABEL_HEADER.as_bytes())),
+        ("LABEL_MINING", hex::encode(LABEL_MINING.as_bytes())),
+        ("LABEL_POW_DATA", hex::encode(LABEL_POW_DATA.as_bytes())),
+        ("LABEL_BODY", hex::encode(LABEL_BODY.as_bytes())),
+        ("LABEL_TWO_INPUT", hex::encode(LABEL_TWO_INPUT.as_bytes())),
+    ]
+}
+
+/// Story 26.2: the manifest values of this module and of its private children.
+pub(crate) fn all_genesis_values() -> Vec<(&'static str, String)> {
+    [genesis_values(), codec::genesis_values(), items::genesis_values(), lists::genesis_values(), notes::genesis_values()].concat()
+}
+
 #[cfg(test)]
 pub(crate) mod tests;
 

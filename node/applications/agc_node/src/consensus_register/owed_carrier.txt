@@ -1,6 +1,6 @@
 # Rules of the chain still owed a carrier (Story 26.1, D-919, D-925): class `consensus`, with no register row and no genesis manifest
-# line yet. The next story empties this list: each entry gets a row in docs/consensus-register.md and a line in the manifests, or a
-# better founded class in inventory.txt. A new rule belongs in the register with its carrier, not here. `[CANDIDATE]`.
+# line yet. The stories that follow empty this list: each entry gets a line in the manifests, or a better founded class in
+# inventory.txt. Story 26.2 gave the constants their lines; what is left is behaviour. A new rule belongs in the register with its carrier, not here. `[CANDIDATE]`.
 #
 # One line each: file | name | form | line | why it is a rule, with what reads it (one sentence)
 #   name  a constant, or `fn:<function>` (with its impl or module) for behaviour that is no constant.
@@ -12,32 +12,9 @@
 # (node/hashing), which labels the header hash, and the network bytes (node/common/src/configuration/network.rs), which the header
 # hash and the first note leaf take in.
 
-node/base_layer/core/src/blocks/agc_block/codec.rs | TWO_INPUT_COUNT_BYTES | line | constant.TWO_INPUT_COUNT_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
-node/base_layer/core/src/blocks/agc_block/codec.rs | AGC_HEADER_FIXED_BYTES | line | constant.AGC_HEADER_FIXED_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
-node/base_layer/core/src/blocks/agc_block/codec.rs | MONERO_BLOCK_HEADER_MAX_BYTES | line | constant.MONERO_BLOCK_HEADER_MAX_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
-node/base_layer/core/src/blocks/agc_block/codec.rs | RANDOMX_KEY_MAX_BYTES | line | constant.RANDOMX_KEY_MAX_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
-node/base_layer/core/src/blocks/agc_block/codec.rs | MONERO_COUNT_AND_ROOT_BYTES | line | constant.MONERO_COUNT_AND_ROOT_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
-node/base_layer/core/src/blocks/agc_block/codec.rs | MONERO_MERKLE_PROOF_MAX_BYTES | line | constant.MONERO_MERKLE_PROOF_MAX_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
-node/base_layer/core/src/blocks/agc_block/codec.rs | AGC_MAX_COINBASE_EXTRA_BYTES | line | constant.AGC_MAX_COINBASE_EXTRA_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
-node/base_layer/core/src/blocks/agc_block/codec.rs | MAX_AGC_POW_DATA_BYTES | line | constant.MAX_AGC_POW_DATA_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
-node/base_layer/core/src/blocks/agc_block/codec.rs | MAX_AGC_HEADER_BYTES | line | constant.MAX_AGC_HEADER_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
-node/base_layer/core/src/blocks/agc_block/codec.rs | EMPTY_BODY_BYTES | line | constant.EMPTY_BODY_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
 node/base_layer/core/src/blocks/agc_block/codec.rs | fn:AgcBlock::to_bytes | kat | kat.block.wire | It fixes the wire order of a block.
 node/base_layer/core/src/blocks/agc_block/codec.rs | fn:AgcBlock::decode_body | kat | kat.block.wire | It fixes the wire order of a block.
 
-node/base_layer/core/src/blocks/agc_block/items.rs | LABEL_AWARDS | line | constant.LABEL_AWARDS | It is the label of a list root inside `body_root`.
-node/base_layer/core/src/blocks/agc_block/items.rs | LABEL_STAGE_ACTIONS | line | constant.LABEL_STAGE_ACTIONS | It is the label of a list root inside `body_root`.
-node/base_layer/core/src/blocks/agc_block/items.rs | LABEL_CANCELS | line | constant.LABEL_CANCELS | It is the label of a list root inside `body_root`.
-node/base_layer/core/src/blocks/agc_block/items.rs | LABEL_FOUNDATION | line | constant.LABEL_FOUNDATION | It is the label of a list root inside `body_root`.
-node/base_layer/core/src/blocks/agc_block/items.rs | LABEL_TERM | line | constant.LABEL_TERM | It is the label of a list root inside `body_root`.
-node/base_layer/core/src/blocks/agc_block/items.rs | SignedAward::MIN_WIRE | line | constant.SignedAward::MIN_WIRE | The block parser bounds an item count with this smallest item width.
-node/base_layer/core/src/blocks/agc_block/items.rs | SignedCancel::MIN_WIRE | line | constant.SignedCancel::MIN_WIRE | The block parser bounds an item count with this smallest item width.
-node/base_layer/core/src/blocks/agc_block/items.rs | FoundationPayment::MIN_WIRE | line | constant.FoundationPayment::MIN_WIRE | The block parser bounds an item count with this smallest item width.
-node/base_layer/core/src/blocks/agc_block/items.rs | TermItem::MIN_WIRE | line | constant.TermItem::MIN_WIRE | The block parser bounds an item count with this smallest item width.
-node/base_layer/core/src/blocks/agc_block/items.rs | StageAction::MIN_WIRE | line | constant.StageAction::MIN_WIRE | The block parser bounds an item count with this smallest item width.
-node/base_layer/core/src/blocks/agc_block/items.rs | TAG_SYNC | line | constant.TAG_SYNC | The stage action parser reads this byte as the kind of the action.
-node/base_layer/core/src/blocks/agc_block/items.rs | TAG_RELEASE | line | constant.TAG_RELEASE | The stage action parser reads this byte as the kind of the action.
-node/base_layer/core/src/blocks/agc_block/items.rs | EMPTY_LISTS_WIRE_BYTES | line | constant.EMPTY_LISTS_WIRE_BYTES | It is part of the empty body size the block size rule counts.
 node/base_layer/core/src/blocks/agc_block/items.rs | fn:item_fee | kat | kat.fee.floor | It prices an item by its wire length.
 node/base_layer/core/src/blocks/agc_block/items.rs | fn:list_root | kat | kat.block.body_root | It fixes how a list root is built.
 node/base_layer/core/src/blocks/agc_block/items.rs | fn:FoundationPayment::write_wire | kat | kat.block.wire | It fixes the wire order of one kind of list item.
@@ -48,44 +25,29 @@ node/base_layer/core/src/blocks/agc_block/items.rs | fn:TermItem::write_wire | k
 node/base_layer/core/src/blocks/agc_block/items.rs | fn:TestSeventhItem::write_wire | kat | kat.block.wire | It fixes the wire order of one kind of list item.
 node/base_layer/core/src/blocks/agc_block/items.rs | fn:WireItem::write_wire | kat | kat.block.wire | It fixes the wire order of one kind of list item.
 
-node/base_layer/core/src/blocks/agc_block/lists.rs | ALL_LISTS | line | constant.LIST_SETS | It decides which body lists a block of a version carries and commits to.
-node/base_layer/core/src/blocks/agc_block/lists.rs | GENESIS_VERSION | line | constant.GENESIS_VERSION | It decides which body lists a block of a version carries and commits to.
-node/base_layer/core/src/blocks/agc_block/lists.rs | VERSION_0 | line | constant.VERSION_0 | It decides which body lists a block of a version carries and commits to.
-node/base_layer/core/src/blocks/agc_block/lists.rs | LIST_SETS | line | constant.LIST_SETS | It decides which body lists a block of a version carries and commits to.
 
-node/base_layer/core/src/blocks/agc_block/mod.rs | LABEL_HEADER | line | constant.LABEL_HEADER | It is a label of a block header hash preimage.
-node/base_layer/core/src/blocks/agc_block/mod.rs | LABEL_MINING | line | constant.LABEL_MINING | It is a label of a block header hash preimage.
-node/base_layer/core/src/blocks/agc_block/mod.rs | LABEL_POW_DATA | line | constant.LABEL_POW_DATA | It is a label of a block header hash preimage.
-node/base_layer/core/src/blocks/agc_block/mod.rs | LABEL_BODY | line | constant.LABEL_BODY | It is a label of the body root preimage.
-node/base_layer/core/src/blocks/agc_block/mod.rs | LABEL_TWO_INPUT | line | constant.LABEL_TWO_INPUT | It is a label of the body root preimage.
 node/base_layer/core/src/blocks/agc_block/mod.rs | fn:body_root_fold | kat | kat.block.body_root | It fixes the order of coinbase, payment ids and list roots under the body root.
 node/base_layer/core/src/blocks/agc_block/mod.rs | fn:two_input_root_from_ids | kat | kat.block.body_root | It fixes the order of coinbase, payment ids and list roots under the body root.
 node/base_layer/core/src/blocks/agc_block/mod.rs | fn:AgcBlockHeader::mining_hash_of_parts | kat | kat.block.header | It fixes the field order of the mining hash and of the header hash.
 node/base_layer/core/src/blocks/agc_block/mod.rs | fn:AgcBlockHeader::header_hash_of_parts | kat | kat.block.header | It fixes the field order of the mining hash and of the header hash.
 node/base_layer/core/src/blocks/agc_block/mod.rs | fn:AgcBlockHeader::pow_data_digest_for_network | kat | kat.block.header | It fixes the field order of the mining hash and of the header hash.
 
-node/base_layer/core/src/blocks/agc_block/notes.rs | EMPTY_NOTE_ROOT_DEPTH_40 | line | constant.EMPTY_NOTE_ROOT_DEPTH_40 | It is the root the node takes for an empty note tree, a literal no other value derives at run time.
 node/base_layer/core/src/blocks/agc_block/notes.rs | fn:note_leaves_with_two_input | kat | kat.block.notes | It derives a minted note or fixes the order of the leaves of a block.
 node/base_layer/core/src/blocks/agc_block/notes.rs | fn:derive_coinbase_note | kat | kat.block.notes | It derives a minted note or fixes the order of the leaves of a block.
 node/base_layer/core/src/blocks/agc_block/notes.rs | fn:release_note_opening | kat | kat.block.notes | It derives a minted note or fixes the order of the leaves of a block.
 
 node/base_layer/core/src/chain_storage/agc_state/fork_choice.rs | fn:decide | kat | kat.fork.choice | A branch replaces the chain only if strictly stronger over the summed base targets.
 
-node/base_layer/core/src/chain_storage/agc_state/mod.rs | MAX_BRANCH_BYTES | line | constant.MAX_BRANCH_BYTES | A node refuses a heavier branch above it and stays on the lighter chain, so two values can split.
 node/base_layer/core/src/chain_storage/agc_state/mod.rs | fn:check_block_size | kat | kat.width.limits | It refuses a block over the fee weight cap or the byte ceiling.
 node/base_layer/core/src/chain_storage/agc_state/mod.rs | fn:AgcChainState::plan_block | kat | kat.block.apply | The lists of a block are judged and applied in this order.
 node/base_layer/core/src/chain_storage/agc_state/mod.rs | fn:AgcChainState::stage_and_commit | kat | kat.block.apply | The lists of a block are judged and applied in this order.
 node/base_layer/core/src/chain_storage/agc_state/mod.rs | fn:AgcChainState::judge_items | kat | kat.block.apply | The lists of a block are judged and applied in this order.
 
-node/base_layer/core/src/chain_storage/agc_state/retirement.rs | MEDIAN_EPOCHS | line | constant.MEDIAN_EPOCHS | The checkpoint retirement rule computes its median with it, which decides whether a reorg is refused.
-node/base_layer/core/src/chain_storage/agc_state/retirement.rs | UPPER_MEDIAN_INDEX | line | constant.UPPER_MEDIAN_INDEX | The checkpoint retirement rule computes its median with it, which decides whether a reorg is refused.
 node/base_layer/core/src/chain_storage/agc_state/retirement.rs | fn:compute | kat | kat.fork.retirement | It decides when checkpoints retire: a median over epochs, or 90 percent of the main curve.
 node/base_layer/core/src/chain_storage/agc_state/retirement.rs | fn:r_b_holds | kat | kat.fork.retirement | It decides when checkpoints retire: a median over epochs, or 90 percent of the main curve.
 
 node/base_layer/core/src/chain_storage/authority_sig.rs | fn:HybridStrict::verify | kat | kat.signature.verify | It runs the Ed25519 and SLH-DSA halves of an authority signature.
 
-node/base_layer/core/src/chain_storage/awards.rs | AWARD_DIGEST_TAG | line | constant.AWARD_DIGEST_TAG | It is the domain of the message a city signature is verified over.
-node/base_layer/core/src/chain_storage/awards.rs | CANCEL_DIGEST_TAG | line | constant.CANCEL_DIGEST_TAG | It is the domain of the message a city signature is verified over.
 node/base_layer/core/src/chain_storage/awards.rs | fn:AwardStore::prune_touched | kat | kat.awards.prune | It decides which awards a block prunes, and in what order.
 node/base_layer/core/src/chain_storage/awards.rs | fn:AwardStore::drop_tombstones | kat | kat.awards.prune | It decides which awards a block prunes, and in what order.
 node/base_layer/core/src/chain_storage/awards.rs | fn:AwardStore::prune_and_drop | kat | kat.awards.prune | It decides which awards a block prunes, and in what order.
@@ -101,61 +63,29 @@ node/base_layer/core/src/chain_storage/awards.rs | fn:CancelTerms::digest | kat 
 node/base_layer/core/src/chain_storage/block_width.rs | fn:OrderStat::monero_median | kat | kat.width.median | The node takes the median of its stored windows with its own order statistics.
 node/base_layer/core/src/chain_storage/block_width.rs | fn:BlockWidthWindows::effective_median | kat | kat.width.median | The node takes the median of its stored windows with its own order statistics.
 
-node/base_layer/core/src/chain_storage/city_counters.rs | GENESIS_ADMISSION_EPOCH | line | constant.GENESIS_ADMISSION_EPOCH | Accrual reads the admission epoch of every genesis city, which is set from it.
 
 node/base_layer/core/src/chain_storage/city_keys.rs | fn:Ed25519Strict::verify | kat | kat.signature.verify | It checks a signature with `verify_strict` or hands it to the hybrid check.
 node/base_layer/core/src/chain_storage/city_keys.rs | fn:RememberedHybrid::verify | kat | kat.signature.verify | It checks a signature with `verify_strict` or hands it to the hybrid check.
 
-node/base_layer/core/src/chain_storage/foundation.rs | FOUNDATION_SIGNATURE_WIRE_BYTES | line | constant.FOUNDATION_SIGNATURE_WIRE_BYTES | The Foundation item parser reads a signature of this width.
-node/base_layer/core/src/chain_storage/foundation.rs | FOUNDATION_PAYMENT_DOMAIN | line | constant.FOUNDATION_PAYMENT_DOMAIN | It is the domain of the message a Foundation payment signature is verified over.
 node/base_layer/core/src/chain_storage/foundation.rs | fn:foundation_note_opening | kat | kat.block.notes | It derives the note of a Foundation payment.
 node/base_layer/core/src/chain_storage/foundation.rs | fn:FoundationPayment::digest | kat | kat.signature.message | It fixes the field order of a signed Foundation payment.
 
-node/base_layer/core/src/chain_storage/foundation/rekey.rs | REKEY_FOUNDATION_DOMAIN | line | constant.REKEY_FOUNDATION_DOMAIN | It is the domain of a message a re-key signature is verified over.
-node/base_layer/core/src/chain_storage/foundation/rekey.rs | REKEY_FOUNDER_DOMAIN | line | constant.REKEY_FOUNDER_DOMAIN | It is the domain of a message a re-key signature is verified over.
-node/base_layer/core/src/chain_storage/foundation/rekey.rs | TAG_REKEY | line | constant.TAG_REKEY | The term item parser reads this byte as the kind of the item.
-node/base_layer/core/src/chain_storage/foundation/rekey.rs | REKEY_ENTRY_WIRE | line | constant.REKEY_ENTRY_WIRE | The re-key item parser reads with this width.
-node/base_layer/core/src/chain_storage/foundation/rekey.rs | REKEY_FIXED_WIRE | line | constant.REKEY_FIXED_WIRE | The re-key item parser reads with this width.
-node/base_layer/core/src/chain_storage/foundation/rekey.rs | FOUNDER_SIGNATURE_WIRE_BYTES | line | constant.FOUNDER_SIGNATURE_WIRE_BYTES | The re-key item parser reads with this width.
 node/base_layer/core/src/chain_storage/foundation/rekey.rs | fn:CityRekeyBatch::digest_under | kat | kat.signature.message | It fixes the field order of a signed city re-key.
 
-node/base_layer/core/src/chain_storage/foundation/term.rs | TERM_SEAL_DOMAIN | line | constant.TERM_SEAL_DOMAIN | It is a domain of the term decision signature or Merkle preimages the node verifies.
-node/base_layer/core/src/chain_storage/foundation/term.rs | TERM_LEAF_DOMAIN | line | constant.TERM_LEAF_DOMAIN | It is a domain of the term decision signature or Merkle preimages the node verifies.
-node/base_layer/core/src/chain_storage/foundation/term.rs | TERM_NODE_DOMAIN | line | constant.TERM_NODE_DOMAIN | It is a domain of the term decision signature or Merkle preimages the node verifies.
-node/base_layer/core/src/chain_storage/foundation/term.rs | TERM_EMPTY_DOMAIN | line | constant.TERM_EMPTY_DOMAIN | It is a domain of the term decision signature or Merkle preimages the node verifies.
-node/base_layer/core/src/chain_storage/foundation/term.rs | TAG_SEAL | line | constant.TAG_SEAL | The term item parser reads this byte as a kind.
-node/base_layer/core/src/chain_storage/foundation/term.rs | TAG_CHUNK | line | constant.TAG_CHUNK | The term item parser reads this byte as a kind.
-node/base_layer/core/src/chain_storage/foundation/term.rs | ENTRY_RATE | line | constant.ENTRY_RATE | The term item parser reads this byte as a kind.
-node/base_layer/core/src/chain_storage/foundation/term.rs | ENTRY_ADD | line | constant.ENTRY_ADD | The term item parser reads this byte as a kind.
-node/base_layer/core/src/chain_storage/foundation/term.rs | RATE_ENTRY_WIRE | line | constant.RATE_ENTRY_WIRE | The term item parser reads with it or refuses past it.
-node/base_layer/core/src/chain_storage/foundation/term.rs | ADD_ENTRY_WIRE | line | constant.ADD_ENTRY_WIRE | The term item parser reads with it or refuses past it.
-node/base_layer/core/src/chain_storage/foundation/term.rs | CHUNK_FIXED_WIRE | line | constant.CHUNK_FIXED_WIRE | The term item parser reads with it or refuses past it.
-node/base_layer/core/src/chain_storage/foundation/term.rs | TERM_ITEM_MIN_WIRE | line | constant.TERM_ITEM_MIN_WIRE | The term item parser reads with it or refuses past it.
-node/base_layer/core/src/chain_storage/foundation/term.rs | SEAL_FIXED_WIRE | line | constant.SEAL_FIXED_WIRE | The term item parser reads with it or refuses past it.
-node/base_layer/core/src/chain_storage/foundation/term.rs | MAX_PATH_LEN | line | constant.MAX_PATH_LEN | The term item parser reads with it or refuses past it.
-node/base_layer/core/src/chain_storage/foundation/term.rs | MAX_ENTRIES_PER_CHUNK | line | constant.MAX_ENTRIES_PER_CHUNK | The term item parser reads with it or refuses past it.
-node/base_layer/core/src/chain_storage/foundation/term.rs | REMOVAL_FIXED_WIRE | line | constant.REMOVAL_FIXED_WIRE | The term item parser reads with it or refuses past it.
 node/base_layer/core/src/chain_storage/foundation/term.rs | fn:leaf_hash | kat | kat.term.tree | It fixes the shape of the term decision Merkle tree.
 node/base_layer/core/src/chain_storage/foundation/term.rs | fn:node_hash | kat | kat.term.tree | It fixes the shape of the term decision Merkle tree.
 node/base_layer/core/src/chain_storage/foundation/term.rs | fn:merkle_root | kat | kat.term.tree | It fixes the shape of the term decision Merkle tree.
 node/base_layer/core/src/chain_storage/foundation/term.rs | fn:verify_path | kat | kat.term.tree | It fixes the shape of the term decision Merkle tree.
 node/base_layer/core/src/chain_storage/foundation/term.rs | fn:TermDecisionSeal::digest | kat | kat.signature.message | It fixes the field order of a signed term seal.
 
-node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_NODE_ASCII | line | constant.TAG_NODE_ASCII | The node recomputes the note tree with it.
-node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_NOTE_ASCII | line | constant.TAG_NOTE_ASCII | The node recomputes a note commitment with it.
-node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_FOUNDATION_NOTE_ASCII | line | constant.TAG_FOUNDATION_NOTE_ASCII | The node derives a minted note with it.
-node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_RELEASE_NOTE_ASCII | line | constant.TAG_RELEASE_NOTE_ASCII | The node derives a minted note with it.
-node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_NETWORK_LEAF_ASCII | line | constant.TAG_NETWORK_LEAF_ASCII | The node computes the first leaf of the note tree with it.
 
 node/base_layer/core/src/consensus/base_node_consensus_manager.rs | fn:BaseNodeConsensusManagerBuilder::build | kat | kat.fork.choice | It builds the comparer: work, then height, then Monero difficulty.
 
 node/base_layer/core/src/consensus/checkpoints.rs | fn:work_parity_honours | kat | kat.fork.checkpoint | A founder checkpoint is honoured only at a share of the heaviest work.
 node/base_layer/core/src/consensus/checkpoints.rs | fn:checkpoint_digest | kat | kat.signature.message | It fixes the field order of a signed checkpoint.
 
-node/base_layer/core/src/proof_of_work/lwma_diff.rs | LWMA_MAX_BLOCK_TIME_RATIO | line | constant.LWMA_MAX_BLOCK_TIME_RATIO | The difficulty calculation that header validation checks against clips each solve time with it.
 node/base_layer/core/src/proof_of_work/lwma_diff.rs | fn:LinearWeightedMovingAverage::raw_difficulty | kat | kat.difficulty.lwma | It is the whole averaging and scaling of the difficulty calculation, the timestamp rule included.
 
-node/base_layer/core/src/proof_of_work/monero_rx/fixed_array.rs | MAX_ARR_SIZE | line | constant.MAX_ARR_SIZE | The merge-mining data parser refuses a RandomX key longer than it.
 
 node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | fn:get_random_x_difficulty | kat | kat.difficulty.hash | It reads the RandomX hash as little endian.
 node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | fn:aux_hash_position | kat | kat.aux.slot | It places this chain in the merge-mining tree and checks the depth-0 case, the branch length, the position and the root.
@@ -164,7 +94,6 @@ node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | fn:verify_header_a
 node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | fn:try_parse_extra_bounded_counting | kat | kat.merge.header | It accepts or refuses a merge-mined header: one tag, the tolerant extra field parser and the Monero version rule.
 node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | fn:check_monero_major_version | kat | kat.merge.header | It accepts or refuses a merge-mined header: one tag, the tolerant extra field parser and the Monero version rule.
 
-node/base_layer/core/src/proof_of_work/monero_rx/merkle_tree.rs | MAX_MERKLE_TREE_PROOF_SIZE | line | constant.MAX_MERKLE_TREE_PROOF_SIZE | The merge-mining Merkle proof parser refuses a longer branch.
 node/base_layer/core/src/proof_of_work/monero_rx/merkle_tree.rs | fn:expected_branch_len | kat | kat.aux.slot | It gives the branch length, the position and the root of an aux-chain proof.
 node/base_layer/core/src/proof_of_work/monero_rx/merkle_tree.rs | fn:MerkleProof::get_position_from_path | kat | kat.aux.slot | It gives the branch length, the position and the root of an aux-chain proof.
 node/base_layer/core/src/proof_of_work/monero_rx/merkle_tree.rs | fn:MerkleProof::checked_position | kat | kat.aux.slot | It gives the branch length, the position and the root of an aux-chain proof.
@@ -173,9 +102,6 @@ node/base_layer/core/src/proof_of_work/monero_rx/merkle_tree.rs | fn:MerkleProof
 node/base_layer/core/src/proof_of_work/monero_rx/merkle_tree_parameters.rs | fn:MerkleTreeParameters::from_varint | kat | kat.aux.params | It decodes the merge-mining tag and refuses a non-canonical encoding.
 node/base_layer/core/src/proof_of_work/monero_rx/merkle_tree_parameters.rs | fn:MerkleTreeParameters::to_varint | kat | kat.aux.params | It decodes the merge-mining tag and refuses a non-canonical encoding.
 
-node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | MONERO_OUTPUT_TAG_TO_KEY | line | constant.MONERO_OUTPUT_TAG_TO_KEY | The Monero coinbase parser accepts or refuses a header by this tag, a value fixed by Monero format.
-node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | MONERO_OUTPUT_TAG_TO_TAGGED_KEY | line | constant.MONERO_OUTPUT_TAG_TO_TAGGED_KEY | The Monero coinbase parser accepts or refuses a header by this tag, a value fixed by Monero format.
-node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | MONERO_COINBASE_INPUT_TAG | line | constant.MONERO_COINBASE_INPUT_TAG | The Monero coinbase parser accepts or refuses a header by this tag, a value fixed by Monero format.
 node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | fn:MoneroPowData::deserialize_with_mode | kat | kat.merge.header | It decodes the Monero proof-of-work data and derives the coinbase hash from raw bytes.
 node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | fn:MoneroPowData::from_header_at_rules_height | kat | kat.merge.header | It decodes the Monero proof-of-work data and derives the coinbase hash from raw bytes.
 node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | fn:MoneroPowData::is_coinbase_valid_merkle_root | kat | kat.merge.header | It decodes the Monero proof-of-work data and derives the coinbase hash from raw bytes.
@@ -183,7 +109,6 @@ node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | fn:decode_coinbas
 node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | fn:check_coinbase_prefix_bytes | kat | kat.merge.header | It decodes the Monero proof-of-work data and derives the coinbase hash from raw bytes.
 node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | fn:CoinbasePrefix::seeded_hasher | kat | kat.merge.header | It decodes the Monero proof-of-work data and derives the coinbase hash from raw bytes.
 
-node/base_layer/core/src/proof_of_work/pow_backoff.rs | MAX_POW_BACKOFF_MODIFIER | line | constant.MAX_POW_BACKOFF_MODIFIER | The difficulty window that header validation reads is bounded by it.
 node/base_layer/core/src/proof_of_work/pow_backoff.rs | fn:PowBackoffTracker::modifier_for | kat | kat.difficulty.retarget | It gives the backoff modifier of a run of blocks.
 node/base_layer/core/src/proof_of_work/pow_backoff.rs | fn:PowBackoffTracker::push | kat | kat.difficulty.retarget | It gives the backoff modifier of a run of blocks.
 
@@ -200,10 +125,6 @@ node/base_layer/core/src/validation/helpers.rs | fn:check_header_timestamp_great
 node/base_layer/core/src/validation/payment/mod.rs | fn:PaymentValidator::validate_cheap | kat | kat.fee.floor | It refuses a payment whose fee is under the price of its bytes.
 node/base_layer/core/src/validation/payment/mod.rs | fn:PaymentValidator::validate_two_input_cheap | kat | kat.fee.floor | It refuses a payment whose fee is under the price of its bytes.
 
-node/base_layer/core/src/validation/payment/wire_pair.rs | CARRIED_LEN | line | constant.CARRIED_LEN | The payment parser reads the carried fields and the flag byte at this position.
-node/base_layer/core/src/validation/payment/wire_pair.rs | FLAG_AT_ONE | line | constant.FLAG_AT_ONE | The payment parser reads the carried fields and the flag byte at this position.
-node/base_layer/core/src/validation/payment/wire_pair.rs | FLAG_AT_TWO | line | constant.FLAG_AT_TWO | The payment parser reads the carried fields and the flag byte at this position.
-node/base_layer/core/src/validation/payment/wire_pair.rs | TRANSACTION_LABEL | line | constant.TRANSACTION_LABEL | It is the label of the one-input transaction id, which `body_root` covers.
 node/base_layer/core/src/validation/payment/wire_pair.rs | fn:id_of_parts | kat | kat.block.body_root | It fixes how a transaction id is built.
 node/base_layer/core/src/validation/payment/wire_pair.rs | fn:check_shape | kat | kat.block.wire | It fixes the wire layout of a payment and the flag values it takes.
 node/base_layer/core/src/validation/payment/wire_pair.rs | fn:PaymentTransaction::to_statement_bytes | kat | kat.block.wire | It fixes the wire layout of a payment and the flag values it takes.
@@ -211,52 +132,23 @@ node/base_layer/core/src/validation/payment/wire_pair.rs | fn:TwoInputPayment::t
 
 node/base_layer/transaction_components/src/consensus/consensus_manager.rs | fn:ConsensusManager::calculate_agc_coinbase | kat | kat.width.penalty | Block acceptance reads the coinbase amount through it.
 
-node/base_layer/transaction_components/src/tari_proof_of_work/difficulty.rs | MIN_DIFFICULTY | line | constant.MIN_DIFFICULTY | No difficulty below it can be built, so it bounds what header validation accepts.
 node/base_layer/transaction_components/src/tari_proof_of_work/difficulty.rs | fn:Difficulty::little_endian_difficulty | kat | kat.difficulty.hash | It turns a proof-of-work hash into a difficulty.
 node/base_layer/transaction_components/src/tari_proof_of_work/difficulty.rs | fn:Difficulty::u256_scalar_to_difficulty | kat | kat.difficulty.hash | It turns a proof-of-work hash into a difficulty.
 
-node/base_layer/transaction_components/src/tari_proof_of_work/proof_of_work.rs | NOT_BEFORE_PROOF_BYTES_SIZE | line | constant.NOT_BEFORE_PROOF_BYTES_SIZE | A header holding more proof-of-work data than this cannot be decoded.
 
 node/base_layer/transaction_components/src/tari_proof_of_work/proof_of_work_algorithm.rs | fn:PowAlgorithm::as_u64 | kat | kat.difficulty.hash | It reads the algorithm byte, whose discriminant a header hashes and carries.
 
-plonk-verifier/src/codec.rs | POINT_LEN | line | constant.POINT_LEN | The strict proof parser reads it, so it decides which proof bytes are accepted.
-plonk-verifier/src/codec.rs | SCALAR_LEN | line | constant.SCALAR_LEN | The strict proof parser reads it, so it decides which proof bytes are accepted.
-plonk-verifier/src/codec.rs | FLAG_MASK | line | constant.FLAG_MASK | The strict proof parser reads it, so it decides which proof bytes are accepted.
-plonk-verifier/src/codec.rs | FLAG_UNCOMPRESSED | line | constant.FLAG_UNCOMPRESSED | The strict proof parser reads it, so it decides which proof bytes are accepted.
-plonk-verifier/src/codec.rs | FLAG_SMALLEST | line | constant.FLAG_SMALLEST | The strict proof parser reads it, so it decides which proof bytes are accepted.
-plonk-verifier/src/codec.rs | FLAG_LARGEST | line | constant.FLAG_LARGEST | The strict proof parser reads it, so it decides which proof bytes are accepted.
-plonk-verifier/src/codec.rs | FLAG_INFINITY | line | constant.FLAG_INFINITY | The strict proof parser reads it, so it decides which proof bytes are accepted.
-plonk-verifier/src/codec.rs | POINT_OFFSETS | line | constant.POINT_OFFSETS | The strict proof parser reads it, so it decides which proof bytes are accepted.
-plonk-verifier/src/codec.rs | SCALAR_OFFSETS | line | constant.SCALAR_OFFSETS | The strict proof parser reads it, so it decides which proof bytes are accepted.
 
-plonk-verifier/src/verify.rs | BATCH_CHALLENGE_DOMAIN | line | constant.BATCH_CHALLENGE_DOMAIN | It is the domain of the batching challenge inside proof verification.
 plonk-verifier/src/verify.rs | fn:stage1 | kat | kat.proof | It names the transcript challenges and accepts or refuses a proof.
 plonk-verifier/src/verify.rs | fn:batching_challenge | kat | kat.proof | It names the transcript challenges and accepts or refuses a proof.
 plonk-verifier/src/verify.rs | fn:verify | kat | kat.proof | It names the transcript challenges and accepts or refuses a proof.
 
-poseidon2/src/lib.rs | DEFAULT_MDS | line | constant.DEFAULT_MDS | Every Poseidon2 hash the node recomputes multiplies by this matrix, and no manifest line carries it.
-poseidon2/src/lib.rs | TAG_CIPHERTEXT | line | constant.TAG_CIPHERTEXT | `framed` hashes it into the ciphertext or trailer hash that payment validation recomputes.
-poseidon2/src/lib.rs | TAG_TRAILER | line | constant.TAG_TRAILER | `framed` hashes it into the ciphertext or trailer hash that payment validation recomputes.
-poseidon2/src/lib.rs | EPK_LEN | line | constant.EPK_LEN | It fixes the layout of the handshake trailer the payment parser reads.
 poseidon2/src/lib.rs | fn:Spec::sponge | kat | kat.sponge | It fixes the sponge: the length in the capacity, and the framing of bytes.
 poseidon2/src/lib.rs | fn:framed | kat | kat.sponge | It fixes the sponge: the length in the capacity, and the framing of bytes.
 poseidon2/src/lib.rs | fn:trailer_hash | kat | kat.sponge | It fixes the sponge: the length in the capacity, and the framing of bytes.
 
 reference/phase1-math/src/foundation.rs | fn:FoundationState::settle_epoch | kat | kat.foundation.settle | It mints, then decays, then splits the Foundation balance at an epoch.
 
-reference/phase1-math/src/lib.rs | FEE_PRICE_PER_BYTE | line | constant.FEE_PRICE_PER_BYTE | The fee floor that block and payment validation apply is priced with it.
-reference/phase1-math/src/lib.rs | MEDIAN_FLOOR_BYTES | line | constant.MEDIAN_FLOOR_BYTES | `effective_median` reads it in the block width and fee rule that block acceptance applies.
-reference/phase1-math/src/lib.rs | SHORT_WINDOW_BLOCKS | line | constant.SHORT_WINDOW_BLOCKS | It sets a median window of the block width rule that block acceptance applies.
-reference/phase1-math/src/lib.rs | LONG_WINDOW_BLOCKS | line | constant.LONG_WINDOW_BLOCKS | It sets a median window of the block width rule that block acceptance applies.
-reference/phase1-math/src/lib.rs | SURGE_FACTOR | line | constant.SURGE_FACTOR | `effective_median` caps the median with it, so it bounds the width of an accepted block.
-reference/phase1-math/src/lib.rs | BLOCK_CEILING_BYTES | line | constant.BLOCK_CEILING_BYTES | `max_block_bytes` and the node byte ceiling refuse a block with it.
-reference/phase1-math/src/lib.rs | TAG_AWARD_COMMIT | line | constant.TAG_AWARD_COMMIT | It is the domain of the award commitment preimage the node recomputes.
-reference/phase1-math/src/lib.rs | TAG_SYNC_SIGNATURE | line | constant.TAG_SYNC_SIGNATURE | It is the domain of the message the node verifies for a first sync signature.
-reference/phase1-math/src/lib.rs | TAG_PROGRESS_LINK | line | constant.TAG_PROGRESS_LINK | It is the domain of the progress link preimage the node recomputes for a release.
-reference/phase1-math/src/lib.rs | CHAIN_PREFIX_BYTES | line | constant.CHAIN_PREFIX_BYTES | It fixes the layout of the chain prefix inside a signed message the node verifies.
-reference/phase1-math/src/lib.rs | CHAIN_TAG_MAX_BYTES | line | constant.CHAIN_TAG_MAX_BYTES | It fixes the layout of the chain prefix inside a signed message the node verifies.
-reference/phase1-math/src/lib.rs | FULL_BPS | line | constant.FULL_BPS | Award validation requires a payment schedule to end at it.
-reference/phase1-math/src/lib.rs | HYBRID_MESSAGE_BYTES | line | constant.HYBRID_MESSAGE_BYTES | It is the width of the digest an authority signature is verified over.
 reference/phase1-math/src/lib.rs | fn:monero_median | kat | kat.width.median | It takes a median or the effective median of the block width rule.
 reference/phase1-math/src/lib.rs | fn:long_term_median | kat | kat.width.median | It takes a median or the effective median of the block width rule.
 reference/phase1-math/src/lib.rs | fn:effective_median | kat | kat.width.median | It takes a median or the effective median of the block width rule.

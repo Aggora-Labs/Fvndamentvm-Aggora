@@ -29,3 +29,8 @@ pub use verify::verify_parsed;
 #[doc(hidden)]
 pub use verify::seam;
 pub use vk::{Shape, VerifyingKey};
+
+/// Story 26.2 (D-919, D-925): the rules of this crate that the genesis manifest carries.
+pub fn genesis_values() -> Vec<(&'static str, String)> {
+    [codec::genesis_values(), verify::genesis_values()].concat()
+}

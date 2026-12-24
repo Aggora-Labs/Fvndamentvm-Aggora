@@ -307,9 +307,6 @@ fn register_rows() -> BTreeMap<String, (String, String)> {
 }
 
 /// Constants with no home, with two, and entries that name nothing.
-/// Register rows of another class that the reads found to be rules (Story 26.1): their class moves when the manifest line is added.
-const RECLASS_OWED: &[&str] = &["MAX_BRANCH_BYTES"];
-
 fn home_problems(
     items: &[Item],
     functions: &BTreeSet<(String, String)>,
@@ -341,9 +338,7 @@ fn home_problems(
                 }
             },
         }
-        // A row whose class is wrong stays until its line exists: it is owed by name, and no row of class `consensus` is.
-        let reclassed = RECLASS_OWED.contains(&e.name.as_str()) && rows.get(&e.name).is_some_and(|r| r.0 != "consensus");
-        if e.link == "owed" && rows.contains_key(&e.name) && !reclassed {
+        if e.link == "owed" && rows.contains_key(&e.name) {
             problems.push(format!("`{}` is owed a carrier and has a register row: remove the owed entry", e.name));
         }
     }
@@ -403,6 +398,13 @@ fn entry_problems(
         }
         match e.class.as_str() {
             "consensus" if e.link == "owed" => {},
+            // A line of `rule_inputs`, which the file's own `genesis_values` fills.
+            "consensus" if e.link.starts_with("value:") => {
+                let line = e.link.trim_start_matches("value:");
+                if !in_manifests(line) {
+                    problems.push(format!("{who}: a genesis manifest has no line `{line}`"));
+                }
+            },
             "consensus" => match e.link.strip_prefix("line:") {
                 Some(link) => {
                     let (line, word) = link.split_once('@').unwrap_or((link, ""));
@@ -639,5 +641,279 @@ fn story_1_27_a_kat_entry_whose_function_is_gone_fails_the_inventory() {
         assert!(without.remove(&(e.file.clone(), e.name[3..].to_string())), "{} of {}", e.name, e.file);
         let found = home_problems(&[], &without, std::slice::from_ref(e), &register_rows(), &read);
         assert!(found.iter().any(|p| p.starts_with(&format!("`{}` is listed for", e.name))), "{}: {found:?}", e.name);
+    }
+}
+
+// Story 26.2: the value lines.
+
+/// The integer a definition's right-hand side gives: literals, `+ - * / <<`, parentheses, `as <type>`, `u16::MAX` and the names of other
+/// scanned constants (`named` resolves one). `None` for anything else.
+fn integer(expr: &str, named: &dyn Fn(&str) -> Option<u128>) -> Option<u128> {
+    fn level(t: &[String], i: &mut usize, min: u8, named: &dyn Fn(&str) -> Option<u128>) -> Option<u128> {
+        let word = t.get(*i)?.clone();
+        *i += 1;
+        let mut left = if word == "(" {
+            let inner = level(t, i, 0, named)?;
+            *i += 1;
+            inner
+        } else if word.starts_with(|c: char| c.is_ascii_digit()) {
+            let n = word.replace('_', "");
+            match n.get(..2) {
+                Some("0x") => u128::from_str_radix(&n[2..], 16).ok()?,
+                Some("0b") => u128::from_str_radix(&n[2..], 2).ok()?,
+                _ => n.parse().ok()?,
+            }
+        } else if word == "u16::MAX" {
+            u128::from(u16::MAX)
+        } else {
+            named(&word)?
+        };
+        while let Some(op) = t.get(*i).map(String::as_str) {
+            let strength = match op {
+                "as" => {
+                    *i += 2;
+                    continue;
+                },
+                "*" | "/" => 3,
+                "+" | "-" => 2,
+                "<<" => 1,
+                _ => break,
+            };
+            if strength <= min {
+                break;
+            }
+            *i += 1;
+            let right = level(t, i, strength, named)?;
+            left = match op {
+                "*" => left.checked_mul(right)?,
+                "/" => left.checked_div(right)?,
+                "+" => left.checked_add(right)?,
+                "-" => left.checked_sub(right)?,
+                _ => left.checked_shl(u32::try_from(right).ok()?)?,
+            };
+        }
+        Some(left)
+    }
+    let mut tokens: Vec<String> = Vec::new();
+    let chars: Vec<char> = expr.chars().collect();
+    let part = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == ':';
+    let mut at = 0;
+    while at < chars.len() {
+        let c = chars[at];
+        let mut end = at + 1;
+        if part(c) {
+            while end < chars.len() && part(chars[end]) {
+                end += 1;
+            }
+        } else if c == '<' && chars.get(end) == Some(&'<') {
+            end += 1;
+        }
+        if !c.is_whitespace() {
+            tokens.push(chars[at..end].iter().collect());
+        }
+        at = end;
+    }
+    let mut i = 0;
+    let value = level(&tokens, &mut i, 0, named)?;
+    (i == tokens.len()).then_some(value)
+}
+
+/// The right-hand side of a `const`, as written.
+fn written(def: &str) -> &str {
+    def.split_once('=').map_or("", |x| x.1).trim().trim_end_matches(';').trim()
+}
+
+/// The variants of `ListId`, in declaration order: the number each list is rendered as.
+fn list_numbers(source: &dyn Fn(&str) -> String, file: &str) -> Vec<String> {
+    let text = source(file);
+    let body = text.split_once("pub enum ListId {").map_or("", |x| x.1).split_once('}').map_or("", |x| x.0);
+    body.lines().map(str::trim).filter(|l| !l.starts_with(['/', '#']) && !l.is_empty()).map(|l| l.trim_end_matches(',').to_string()).collect()
+}
+
+/// What the genesis line of the scanned constant `item` must say, read from its definition. `None` when the definition cannot be read.
+fn defined_value(items: &[Item], item: &Item, source: &dyn Fn(&str) -> String, depth: u8) -> Option<String> {
+    let rhs = written(&item.def);
+    let of = |name: &str| items.iter().find(|i| i.file == item.file && i.name == name);
+    let lists = |def: &str, numbers: &[String]| -> Vec<String> {
+        def.split("ListId::")
+            .skip(1)
+            .filter_map(|rest| {
+                let name: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric()).collect();
+                numbers.iter().position(|n| *n == name && name != "TestSeventh").map(|p| p.to_string())
+            })
+            .collect()
+    };
+    let slots = |def: &str| lists(def, &list_numbers(source, &item.file)).iter().map(|n| format!("{n}/0")).collect::<Vec<_>>().join(",");
+    match item.name.as_str() {
+        "VERSION_0" => return Some(slots(rhs)),
+        "LIST_SETS" => {
+            // The judging order, then the set `LIST_SETS` names for the genesis version.
+            let order = lists(&of("ALL_LISTS")?.def, &list_numbers(source, &item.file)).join(",");
+            let set = squash_keeping_names(rhs).split_once("(GENESIS_VERSION,&")?.1.split_once(')')?.0.to_string();
+            return Some(format!("{order};{}", slots(written(&of(&set)?.def))));
+        },
+        _ => {},
+    }
+    let hex_of = |bytes: &[u8]| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
+    if let Some(text) = rhs.strip_prefix("b\"").or_else(|| rhs.strip_prefix('"')) {
+        return Some(hex_of(text.strip_suffix('"')?.as_bytes()));
+    }
+    // A `&str` that names another constant's string.
+    let named = |name: &str| -> Option<u128> {
+        let last = name.rsplit("::").next()?;
+        // A constant that renames another one (`const CT_LEN: usize = agc_poseidon2::CT_LEN;`) does not name itself.
+        let mut found = items.iter().filter(|i| (i.name == last || i.name == name) && *i != item).collect::<Vec<_>>();
+        found.sort_by_key(|i| i.file != item.file);
+        let next = *found.first()?;
+        (depth < 8).then(|| defined_value(items, next, source, depth + 1)?.parse().ok()).flatten()
+    };
+    if let Some(list) = rhs.strip_prefix('[') {
+        let list = list.strip_suffix(']')?;
+        if list.trim_start().starts_with('[') {
+            let rows = list.split(']').filter_map(|r| r.split_once('[').map(|x| x.1));
+            let row = |r: &str| Some(r.split(',').map(|n| integer(n, &named).map(|v| v.to_string())).collect::<Option<Vec<_>>>()?.join(","));
+            return Some(rows.map(row).collect::<Option<Vec<_>>>()?.join(";"));
+        }
+        let numbers: Vec<u128> = list.split(',').filter(|n| !n.trim().is_empty()).map(|n| integer(n, &named)).collect::<Option<_>>()?;
+        if item.def.contains(": Field") {
+            return Some(hex_of(&numbers.iter().map(|n| u8::try_from(*n)).collect::<Result<Vec<_>, _>>().ok()?));
+        }
+        return Some(numbers.iter().map(ToString::to_string).collect::<Vec<_>>().join(","));
+    }
+    integer(rhs, &named).map(|v| v.to_string())
+}
+
+/// Spacing and newlines out, names (underscores included) kept.
+fn squash_keeping_names(text: &str) -> String {
+    text.chars().filter(|c| !c.is_whitespace()).collect()
+}
+
+/// The `value:` entries whose manifest line, on some network, does not say what their scanned definition says.
+fn value_problems(items: &[Item], entries: &[Entry], source: &dyn Fn(&str) -> String, manifests: &[(Network, Inputs)]) -> Vec<String> {
+    let mut problems = Vec::new();
+    for e in entries {
+        // `ALL_LISTS` shares the line of `LIST_SETS`, which reads it.
+        let Some(line) = e.link.strip_prefix("value:").filter(|_| e.name != "ALL_LISTS") else { continue };
+        let Some(item) = items.iter().find(|i| i.file == e.file && i.name == e.name) else {
+            problems.push(format!("`{}` of {} is gone", e.name, e.file));
+            continue;
+        };
+        let want = defined_value(items, item, source, 0);
+        for (network, inputs) in manifests {
+            if want.is_none() || inputs.get(line) != want.as_deref() {
+                problems.push(format!("`{}`: the {network} manifest's `{line}` is {:?}, its definition gives {want:?}", e.name, inputs.get(line)));
+            }
+        }
+    }
+    problems
+}
+
+/// Lines of `rule_inputs` with no entry, and `value:` entries with no line of their own.
+fn map_problems(lines: &[String], entries: &[Entry]) -> Vec<String> {
+    let mut problems = Vec::new();
+    let mut used = BTreeSet::new();
+    for e in entries {
+        let Some(line) = e.link.strip_prefix("value:constant.") else { continue };
+        let shared = e.name == "ALL_LISTS" && line == "LIST_SETS";
+        if line != e.name && !shared {
+            problems.push(format!("`{}` points at another constant's line `constant.{line}`", e.name));
+        }
+        if !shared && !used.insert(line.to_string()) {
+            problems.push(format!("two entries claim the line `constant.{line}`"));
+        }
+    }
+    let mut left: BTreeSet<&String> = lines.iter().collect();
+    if left.len() != lines.len() {
+        problems.push("`rule_inputs` gives one name twice".to_string());
+    }
+    for name in &used {
+        if !left.remove(name) {
+            problems.push(format!("the entry `{name}` has no line in `rule_inputs`"));
+        }
+    }
+    problems.extend(left.iter().map(|name| format!("the line `constant.{name}` of `rule_inputs` has no entry")));
+    problems
+}
+
+fn value_entries() -> Vec<Entry> {
+    let mut problems = Vec::new();
+    let entries = entries(INVENTORY, OWED, &mut problems);
+    assert!(problems.is_empty(), "{problems:?}");
+    entries.into_iter().filter(|e| e.link.starts_with("value:")).collect()
+}
+
+#[test]
+fn story_26_2_every_value_entry_has_its_line_and_every_rule_line_its_entry() {
+    let entries = value_entries();
+    let lines: Vec<String> = rule_inputs().iter().map(|(name, _)| (*name).to_string()).collect();
+    assert!(lines.len() > 100, "the files handed over their values: {}", lines.len());
+    assert!(map_problems(&lines, &entries).is_empty(), "{:?}", map_problems(&lines, &entries));
+    assert!(!map_problems(&lines[1..], &entries).is_empty(), "a missing line is seen");
+    let mut more = lines.clone();
+    more.push("A_LINE_NOBODY_LISTS".to_string());
+    assert!(!map_problems(&more, &entries).is_empty(), "a line with no entry is seen");
+}
+
+/// Each line says what the scanned definition says; then each definition is changed on its own, and its line no longer agrees.
+#[test]
+fn story_26_2_each_value_line_follows_its_definition() {
+    let items = scan_tree();
+    let entries = value_entries();
+    let manifests: Vec<(Network, Inputs)> = NETS.iter().map(|(_, n)| (*n, Inputs::for_network(*n))).collect();
+    let problems = value_problems(&items, &entries, &read, &manifests);
+    assert!(problems.is_empty(), "the lines and the definitions part:\n  {}", problems.join("\n  "));
+    for e in &entries {
+        let mut changed = items.clone();
+        let item = changed.iter_mut().find(|i| i.file == e.file && i.name == e.name).expect("listed and scanned");
+        let at = item.def.find('=').expect("a definition") + 1;
+        let rhs = written(&item.def).to_string();
+        let new = if e.name == "LIST_SETS" {
+            rhs.replacen("&VERSION_0", "&NONE", 1)
+        } else if rhs.contains("ListId::") {
+            rhs.replacen("ListId::Awards", "ListId::Term", 1)
+        } else if rhs.starts_with("b\"") || rhs.starts_with('"') {
+            rhs.replacen('"', "\"x", 1)
+        } else if rhs.starts_with('[') {
+            // The first element alone.
+            rhs.replacen(',', " + 1,", 1)
+        } else {
+            format!("({rhs}) + 1")
+        };
+        assert_ne!(new, rhs, "`{}`: the change took", e.name);
+        item.def.truncate(at);
+        item.def.push(' ');
+        item.def.push_str(&new);
+        item.def.push(';');
+        let seen = value_problems(&changed, &entries, &read, &manifests);
+        let line_of = if e.name == "ALL_LISTS" { "`LIST_SETS`".to_string() } else { format!("`{}`", e.name) };
+        assert!(seen.iter().any(|p| p.starts_with(&line_of)), "`{}` changed and nothing saw it: {seen:?}", e.name);
+    }
+}
+
+#[test]
+fn story_26_2_the_aux_chain_line_is_each_networks_id() {
+    let derived = read("genesis/MANIFEST.derived");
+    for (name, network) in NETS {
+        let id = derived.lines().find_map(|l| l.strip_prefix(&format!("{name}net.aux_chain_id = "))).expect("a derived id");
+        assert_eq!(Inputs::for_network(network).get("merge_mining.aux_chain_id"), Some(id), "{name}");
+    }
+}
+
+/// An activation is not in `G`: the manifest reads the entry at height 0. That holds only while a later entry differs from it in
+/// nothing the chain reads. The coinbase maturity of the entry is the legacy Tari outputs'; AGC's is `agc_coinbase_maturity`.
+#[test]
+fn story_26_2_later_constants_entries_differ_only_in_fields_no_agc_rule_reads() {
+    let shown = |c: &ConsensusConstants| {
+        format!("{c:#?}")
+            .lines()
+            .filter(|l| !["effective_from_height:", "coinbase_min_maturity:"].iter().any(|f| l.trim_start().starts_with(f)))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    for (name, network) in NETS {
+        let entries = ConsensusConstants::for_network(network);
+        for later in &entries[1..] {
+            assert_eq!(shown(&entries[0]), shown(later), "{name}: a later entry changes a field G does not cover");
+        }
     }
 }

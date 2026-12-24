@@ -1605,5 +1605,13 @@ impl AwardStore {
     }
 }
 
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub(crate) fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("AWARD_DIGEST_TAG", hex::encode(AWARD_DIGEST_TAG)),
+        ("CANCEL_DIGEST_TAG", hex::encode(CANCEL_DIGEST_TAG)),
+    ]
+}
+
 #[cfg(test)]
 mod tests;

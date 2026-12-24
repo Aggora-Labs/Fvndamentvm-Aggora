@@ -28,6 +28,7 @@
 // is exercised by a committed corpus of REAL payments under the real keys (`tests/story_14_8.rs`). `PaymentValidator::new()` builds the real one.
 mod mempool_priority;
 mod wire_pair;
+pub(crate) use wire_pair::genesis_values as wire_genesis_values;
 
 use agc_plonk_verifier::{Shape, VerifyingKey};
 use sha2::{Digest, Sha256};
