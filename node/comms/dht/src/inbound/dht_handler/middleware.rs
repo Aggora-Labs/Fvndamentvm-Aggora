@@ -20,7 +20,10 @@
 // WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
 // USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-use std::{sync::Arc, task::Poll};
+use std::{
+    sync::{Arc, Mutex},
+    task::Poll,
+};
 
 use futures::{future::BoxFuture, task::Context};
 use tari_comms::{
@@ -29,7 +32,7 @@ use tari_comms::{
 };
 use tower::Service;
 
-use super::task::ProcessDhtMessage;
+use super::{gates::GossipGates, task::ProcessDhtMessage};
 use crate::{
     DhtConfig,
     DhtRequester,
@@ -47,6 +50,7 @@ pub struct DhtHandlerMiddleware<S> {
     outbound_service: OutboundMessageRequester,
     discovery_requester: DhtDiscoveryRequester,
     config: Arc<DhtConfig>,
+    gates: Arc<Mutex<GossipGates>>,
 }
 
 impl<S> DhtHandlerMiddleware<S> {
@@ -67,7 +71,13 @@ impl<S> DhtHandlerMiddleware<S> {
             outbound_service,
             discovery_requester,
             config,
+            gates: Default::default(),
         }
+    }
+
+    pub(super) fn with_gates(mut self, gates: Arc<Mutex<GossipGates>>) -> Self {
+        self.gates = gates;
+        self
     }
 }
 
@@ -96,6 +106,7 @@ where
                 message,
                 self.config.clone(),
             )
+            .with_gates(self.gates.clone())
             .run(),
         )
     }

@@ -96,7 +96,14 @@ def is_signed(entry):
     return bool(str(entry.get("signed_by", "")).strip()) and bool(str(entry.get("date", "")).strip())
 
 
-def judge(module, mutants, entries):
+def source_line(name):
+    """The line a mutant changes, in the unchanged tree ("" when there is none): cargo-mutants works in a copy, so this tree still has the original text."""
+    m = re.match(r"^([^:]+):(\d+):", name); p = ROOT / "wallet" / m[1] if m else None
+    lines = p.read_text().splitlines() if p and p.is_file() else []
+    return lines[int(m[2]) - 1].strip() if lines and 0 < int(m[2]) <= len(lines) else ""
+
+
+def judge(module, mutants, entries, line_of=source_line):
     """{"new", "unsigned", "stale", "count", "matched", "ok"}: a TIMEOUT is a survivor; an UNVIABLE or KILLED mutant is not."""
     surv = {}
     for m in mutants:
@@ -109,6 +116,8 @@ def judge(module, mutants, entries):
         if not have: stale.append(f"STALE entry (now killed or gone, remove it): {label}")
         elif not is_signed(e): unsigned.append(f"UNSIGNED entry (a proposal, counts as a survivor; Heiko signs it): {label}")
         elif len(have) != want: count.append(f"COUNT changed: {label}: the entry says {want}, {len(have)} survive")
+        elif "site" in e and any(line_of(m["name"]) != e["site"] for m in have):   # Story 25.6: the same text elsewhere in the function is another mutant
+            count.append(f"SITE changed: {label}: signed for `{e['site']}`, survives at " + ", ".join(f"{m['name'].split(': ')[0]} `{line_of(m['name'])}`" for m in have))
         else: matched.append(f"expected survivor (signed by {e['signed_by']} {e['date']}): {label}")
     for key, ms in surv.items():
         if key not in listed: new += [f"NEW survivor {m['status']}: {m['name']}" for m in ms]
@@ -331,6 +340,16 @@ class JudgeLogic(unittest.TestCase):
         self.assertFalse(judge("m", two, [_e("replace - with + in f")])["ok"])
         self.assertTrue(judge("m", two, [_e("replace - with + in f", count=2)])["ok"])
         self.assertFalse(judge("m", two[:1], [_e("replace - with + in f", count=2)])["ok"])
+
+    def test_an_entry_with_a_site_holds_for_that_line_only(self):   # Story 25.6
+        ms = [_o("replace < with <= in f", "SURVIVED")]; e = [_e("replace < with <= in f", site="if i < j {")]
+        self.assertTrue(judge("m", ms, e, lambda _: "if i < j {")["ok"])
+        v = judge("m", ms, e, lambda _: "if total < best {"); self.assertFalse(v["ok"]); self.assertIn("SITE changed", v["count"][0])
+        self.assertFalse(judge("m", ms, e)["ok"])   # a file that cannot be read is not the signed line
+
+    def test_every_site_in_the_list_is_a_line_of_its_file(self):   # Story 25.6
+        for e in load_expected():
+            if "site" in e: self.assertIn(e["site"], [l.strip() for l in (ROOT / "wallet" / e["file"]).read_text().splitlines()], e["mutant"])
 
     def test_an_entry_of_another_module_is_not_judged(self):
         self.assertTrue(judge("m", [], [_e("replace < with <= in f", module="other")])["ok"])

@@ -346,7 +346,7 @@ impl PeerManager {
     }
 
     /// Adds or updates the peer at the other end of a connection whose source is `source`
-    pub(crate) async fn add_or_update_connected_peer(
+    pub async fn add_or_update_connected_peer(
         &self,
         peer: Peer,
         source: String,
@@ -358,6 +358,13 @@ impl PeerManager {
         self.note_row_written();
         self.update_peer_list_size_metric().await;
         Ok(peer_id)
+    }
+
+    /// The source range of the connection last recorded for `node_id`, or the peer itself for a local address or if
+    /// none is recorded. What one source may make this node do is counted against this key.
+    pub async fn connection_source(&self, node_id: &NodeId) -> Result<String, PeerManagerError> {
+        let node_id = node_id.clone();
+        self.peer_storage.call(move |s| s.connection_source(&node_id)).await
     }
 
     /// Adds or updates a peer that `relayer` sent us in a message, holding it to the quota of the relayer's source

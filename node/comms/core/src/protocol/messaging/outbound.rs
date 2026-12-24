@@ -50,12 +50,12 @@ use super::{
 };
 use crate::{
     RefKind,
-    connection_manager::{NegotiatedSubstream, PeerConnection},
+    connection_manager::{NegotiatedSubstream, PeerConnection, PeerConnectionError},
     connectivity::{ConnectivityError, ConnectivityRequester},
     message::OutboundMessage,
     multiplexing::Substream,
     peer_manager::NodeId,
-    protocol::ProtocolId,
+    protocol::{ProtocolError, ProtocolId},
     stream_id::StreamId,
 };
 
@@ -74,6 +74,18 @@ pub(super) const OUTBOUND_SEND_TIMEOUT: Duration = Duration::from_secs(30);
 /// this substream, which uses up a retry for the queued messages. It also slows down a peer that resets every
 /// substream.
 pub(super) const CONNECTION_CLOSE_GRACE: Duration = Duration::from_secs(1);
+
+/// The level at which a session that ended with `err` is logged. A peer that refuses the messaging protocol on
+/// negotiation does not run messaging (for example an RPC-only client): any peer can cause this, and it is not a fault
+/// of this node.
+fn failure_log_level(err: &MessagingProtocolError) -> log::Level {
+    match err {
+        MessagingProtocolError::PeerConnectionError(PeerConnectionError::ProtocolError(
+            ProtocolError::ProtocolOutboundNegotiationFailed { .. },
+        )) => log::Level::Debug,
+        _ => log::Level::Error,
+    }
+}
 
 /// An outbound message waiting in a peer's queue (or the retry queue), with the instant after which it is no longer
 /// sent or retried. The deadline is set once, when the message is first queued, and is kept across retries.
@@ -284,10 +296,17 @@ impl OutboundMessaging {
                 Err(err) => {
                     #[cfg(feature = "metrics")]
                     metrics::error_count().inc();
-                    error!(
-                        target: LOG_TARGET,
-                        "Outbound messaging protocol failed for peer {}: {}", peer_node_id, err
-                    );
+                    if failure_log_level(&err) == log::Level::Debug {
+                        debug!(
+                            target: LOG_TARGET,
+                            "Peer {} does not support the messaging protocol: {}", peer_node_id, err
+                        );
+                    } else {
+                        error!(
+                            target: LOG_TARGET,
+                            "Outbound messaging protocol failed for peer {}: {}", peer_node_id, err
+                        );
+                    }
                 },
             }
 
@@ -759,5 +778,24 @@ impl OutboundMessaging {
                 queued.message.reply_fail(reason);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[test]
+    fn story_20_29_a_refused_messaging_protocol_is_logged_at_debug() {
+        let refused = MessagingProtocolError::PeerConnectionError(PeerConnectionError::ProtocolError(
+            ProtocolError::ProtocolOutboundNegotiationFailed {
+                protocols: "t/msg/1".to_string(),
+            },
+        ));
+        assert_eq!(failure_log_level(&refused), log::Level::Debug);
+        assert_eq!(
+            failure_log_level(&MessagingProtocolError::MessageSendFailed),
+            log::Level::Error
+        );
     }
 }

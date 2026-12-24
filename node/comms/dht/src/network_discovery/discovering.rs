@@ -37,6 +37,7 @@ use tari_utilities::hex::Hex;
 
 use super::{
     NetworkDiscoveryError,
+    on_connect::PEER_SYNC_TIMEOUT,
     state_machine::{
         DhtNetworkDiscoveryRoundInfo,
         DiscoveryParams,
@@ -210,18 +211,27 @@ impl Discovering {
             conn.peer_node_id()
         );
 
-        let peer_node_id = conn.peer_node_id();
+        let peer_node_id = conn.peer_node_id().clone();
 
         debug!(
             target: LOG_TARGET,
             "Discovering: Established RPC connection to sync peer `{peer_node_id}`"
         );
-        let source = peer_source_key(conn.address(), peer_node_id);
-        let result = self.request_peers(peer_node_id, client, &source).await;
-        self.ban_on_offence(peer_node_id.clone(), result).await?;
+        let source = peer_source_key(conn.address(), &peer_node_id);
+        // The per-row timeout alone lets a peer send one row just inside it, for as many rows as were asked for
+        let result = tokio::time::timeout(PEER_SYNC_TIMEOUT, self.request_peers(&peer_node_id, client, &source))
+            .await
+            .unwrap_or_else(|_| {
+                Err(NetworkDiscoveryError::Timeout {
+                    operation: "discovering_sync".to_string(),
+                    peer: peer_node_id.to_hex(),
+                    duration: format!("{PEER_SYNC_TIMEOUT:.0?}"),
+                })
+            });
+        let result = self.ban_on_offence(peer_node_id, result).await;
         let _unused = conn.disconnect(Minimized::Yes, "Discovering sync complete").await;
 
-        Ok(())
+        result
     }
 
     async fn get_stream(
@@ -525,13 +535,29 @@ fn offence_severity(err: &NetworkDiscoveryError) -> Option<OffenceSeverity> {
 
 #[cfg(test)]
 mod test {
+    use std::{sync::Arc, time::Duration};
+
     use tari_comms::{
-        peer_manager::{NodeId, PeerManagerError},
+        peer_manager::{NodeId, PeerFeatures, PeerManagerError},
         peer_validator::PeerValidatorError,
+        protocol::{
+            ProtocolId,
+            rpc::{NamedProtocolService, Request, RpcStatus, Streaming, mock::MockRpcServer},
+        },
+        test_utils::{mocks::create_connectivity_mock, node_identity::build_node_identity},
+    };
+    use tokio::{
+        sync::{RwLock, broadcast, mpsc},
+        time,
     };
 
     use super::*;
-    use crate::peer_validator::DhtPeerValidatorError;
+    use crate::{
+        BootstrapMethod,
+        peer_validator::DhtPeerValidatorError,
+        rpc::DhtRpcService,
+        test_utils::build_peer_manager,
+    };
 
     fn validation_error(err: PeerValidatorError) -> NetworkDiscoveryError {
         DhtPeerValidatorError::ValidatorError(err).into()
@@ -539,8 +565,6 @@ mod test {
 
     #[test]
     fn a_bad_get_peers_stream_item_is_a_high_offence_but_a_status_stays_low() {
-        use tari_comms::protocol::rpc::RpcStatus;
-
         let over_budget = NetworkDiscoveryError::from_stream_error(RpcError::DecodeBudgetExceeded { items: 2, max: 1 });
         assert!(matches!(offence_severity(&over_budget), Some(OffenceSeverity::High)));
 
@@ -657,5 +681,70 @@ mod test {
             None
         );
         assert_eq!(classify_relay_failure(&NetworkDiscoveryError::NoSyncPeers), None);
+    }
+
+    /// Serves one row every four seconds, for ever. Each row is inside the per-row timeout.
+    struct Drip;
+
+    #[tari_comms::async_trait]
+    impl DhtRpcService for Drip {
+        async fn get_peers(&self, _: Request<GetPeersRequest>) -> Result<Streaming<GetPeersResponse>, RpcStatus> {
+            let (tx, rx) = mpsc::channel(1);
+            tokio::spawn(async move {
+                loop {
+                    time::sleep(Duration::from_secs(4)).await;
+                    // A record that does not convert is skipped, so the rows cost the client nothing but time
+                    let row = GetPeersResponse {
+                        peer: Some(Default::default()),
+                    };
+                    if tx.send(Ok(row)).await.is_err() {
+                        break;
+                    }
+                }
+            });
+            Ok(Streaming::new(rx))
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn story_27_2_a_discovery_round_leaves_a_peer_that_drips_its_rows() {
+        let mut server = MockRpcServer::new(
+            rpc::DhtService::new(Drip),
+            build_node_identity(PeerFeatures::COMMUNICATION_NODE),
+        );
+        server.serve();
+        let client_peer = build_node_identity(PeerFeatures::COMMUNICATION_NODE).to_peer();
+        let conn = server
+            .create_connection(client_peer, ProtocolId::from_static(rpc::DhtClient::PROTOCOL_NAME))
+            .await;
+        let (connectivity, connectivity_mock) = create_connectivity_mock();
+        connectivity_mock.spawn();
+        let (event_tx, _) = broadcast::channel(1);
+        let context = NetworkDiscoveryContext {
+            config: Arc::new(DhtConfig::default_local_test()),
+            peer_manager: build_peer_manager(),
+            connectivity,
+            node_identity: build_node_identity(PeerFeatures::COMMUNICATION_NODE),
+            num_rounds: Default::default(),
+            all_attempted_peers: Default::default(),
+            event_tx,
+            last_round: Default::default(),
+            bootstrap_method: Arc::new(RwLock::new(BootstrapMethod::None)),
+            bootstrap_started_at: Arc::new(RwLock::new(None)),
+        };
+        let params = DiscoveryParams {
+            peers: vec![],
+            num_peers_to_request: 500,
+        };
+        let mut discovering = Discovering::new(params, context);
+
+        let started = time::Instant::now();
+        let result = discovering.request_from_peers(conn).await;
+
+        assert!(
+            matches!(result, Err(NetworkDiscoveryError::Timeout { ref operation, .. }) if operation == "discovering_sync"),
+            "{result:?}"
+        );
+        assert!(started.elapsed() < PEER_SYNC_TIMEOUT + Duration::from_secs(5));
     }
 }
