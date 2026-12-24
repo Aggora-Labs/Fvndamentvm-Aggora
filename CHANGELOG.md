@@ -7,6 +7,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 ## [Unreleased]
 
 ### Added
+- Operations: one page for a seed operator, [`docs/operations/seed-operator.md`](docs/operations/seed-operator.md), and the node's service unit made ready to use with it: its own user, a named network and the archive's paths (Story 29.1). No testnet seed is named yet. `[CANDIDATE]`.
 - A problem report: `./agc-report.sh` in the release archive writes one text file to read before sending, with no key, address or amount, and sends nothing. `agc_node`, `agc_miner` and `agc-wallet` answer `--version` with their commit, and `agc_node --print-genesis-id` prints the genesis id (Story 28.7).
 - Test network: `testnet/scripts/up.sh --network testnet` starts ten nodes on TestNet's own settings, on loopback only, with real mining; LocalNet-only tools refuse such a network by name (Story 26.8). No rule of the chain changes.
 - Testnet: the results of the restart and poisoned-start legs, in `testnet/results/story-20-23/` (Story 25.5). The 15 restart legs passed; three attack tools inside them did not. A hostile chain from genesis still needs a resync by a human (DW-632, DW-1993). `[CANDIDATE]`.

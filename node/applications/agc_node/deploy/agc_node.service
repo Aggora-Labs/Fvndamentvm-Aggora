@@ -9,9 +9,16 @@ StartLimitBurst=10
 
 [Service]
 Type=simple
-# DW-610 (a note, no machinery): the path and flags below are a guess to be set per deployment (User=, base path, hardening), and
+# The paths are those of docs/operations/seed-operator.md: the release archive unpacked in /opt/agc, a system user "agc" whose home
+# /var/lib/agc is the base path, the TestNet programs. Change them together. No sandboxing is set (DW-610).
 # RestartSteps/RestartMaxDelaySec need systemd 254 or newer (older systemd rejects or ignores them; delete both lines there).
-ExecStart=/usr/local/bin/agc_node --non-interactive-mode
+User=agc
+Group=agc
+WorkingDirectory=/var/lib/agc
+# The release programs refuse to start without a named network.
+ExecStart=/opt/agc/bin/agc_node --network testnet --base-path /var/lib/agc --non-interactive-mode
+# The node takes up to 500 inbound connections; the usual limit of 1024 open files leaves little room beside its databases.
+LimitNOFILE=8192
 Restart=on-failure
 # Story 12.28 (V12.17-3): never restart into an exit that a restart cannot cure. 115 is DbInconsistentState (a poisoned chain state, which is
 # durable: startup refuses it, and a runtime poison now exits 115 itself); 101 is ConfigError. A chain-model death or stall exits 102 and IS
