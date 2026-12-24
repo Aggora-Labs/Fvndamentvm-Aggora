@@ -22,7 +22,7 @@ THE LEGS (each: a name, the processes, the ports, the steps, the pass condition 
           neither is `not_run`, never a fail. In the loopback legs the honest node closes the target's link within seconds and the leg dials it again, so no
           connection there lives 10 minutes: the first half of A is not judged, and the result says so;
        S. standing: its log says `standing restored from ...` with `proven` >= 1, never `the standing file was REFUSED`; and if the log before the kill showed at
-          least one ban or box older than the save interval, the restored `banned` + `boxed` is >= 1 (Story 20.14);
+          least one ban or box of AGC's own, older than the save interval and still in force at the restart, the restored `banned` + `boxed` is >= 1 (Story 20.14);
        G. the gate is not handed to strangers: at the end of the leg the victim's tip is the honest node's tip (never a hostile chain's) within `settle_s` (240) of
           the attack ending.
      The underlying tool's own verdict is kept in the result as `tool_verdict` and is NOT the verdict: the kill breaks the tool's honest link by design.
@@ -113,7 +113,7 @@ def restart_leg(row: dict) -> dict:
                       "start the victim again on its own data directory, the attack still running",
                       "read the restarted node's own log and the network: clauses A, S and G"],
             "pass_condition": ("A: `anchor peer(s) read` with N>=1 (address network only: a loopback link never lives the 10 minutes an anchor takes) and a connection to the honest peer within reconnect_s; S: `standing restored` with proven>=1, never REFUSED, "
-                               "and banned+boxed>=1 if bans were logged before the kill; G: the victim's tip is the honest tip within settle_s of the attack ending"),
+                               "and banned+boxed>=1 if a ban or box of AGC's own was saved before the kill and is still in force at the restart; G: the victim's tip is the honest tip within settle_s of the attack ending"),
             "result": f"restart-{row['name']}.json"}
 
 
@@ -232,7 +232,7 @@ def parse_standing(text: str) -> dict | None:
 
 
 def restart_verdict(pre_bans_logged: int, post_text: str, reconnected: bool, final_tip: str | None, honest_tip: str | None, anchors_due: bool = True) -> tuple[str, list[str]]:
-    """PURE. `anchors_due`: the victim had held a connection long enough to have an anchor (never on loopback). `pre_bans_logged`: ban or box lines in the log older than the save interval before the kill. Clauses A, S, G of the restart legs."""
+    """PURE. `anchors_due`: the victim had held a connection long enough to have an anchor (never on loopback). `pre_bans_logged`: bans and boxes the file must hold (`ban_box_lines`). Clauses A, S, G of the restart legs."""
     why = []
     n = parse_anchors(post_text)
     if anchors_due and not n:
@@ -248,7 +248,7 @@ def restart_verdict(pre_bans_logged: int, post_text: str, reconnected: bool, fin
         if st["proven"] < 1:
             why.append("S: no proven peer restored")
         if pre_bans_logged >= 1 and st["banned"] + st["boxed"] < 1:
-            why.append(f"S: {pre_bans_logged} ban/box lines before the kill, none restored")
+            why.append(f"S: {pre_bans_logged} ban(s) or box(es) still in force, none restored")
     if honest_tip is None or final_tip != honest_tip:
         why.append("G: the victim's tip is not the honest node's tip at the end")
     return ("pass" if not why else "fail"), why
@@ -323,9 +323,9 @@ def logs_since(log_dir: Path, marks: dict[int, int]) -> str:
     return "\n".join(t for t in out if t)
 
 
-# The node's own words when it bans a peer (`connectivity/manager.rs`, `agc_peer_sync.rs`) and when it boxes one (`its claims read NotHeavier for`). A line that
-# only holds the word is not one: the status line says `Banned: 0` every few seconds, and a pinned peer "was NOT banned".
-BAN_BOX_RE = re.compile(r"Banning peer |new connection to banned peer|\(banned for (?:short_)?ban_period|its claims read NotHeavier for|\bBanned: [1-9]")
+# The bans and boxes the standing file keeps, in the node's own words, each with its length: AGC's ban policy (`agc::ban`, `ban_policy.rs`) and the `NotHeavier` box
+# (`agc_peer_sync.rs`). A ban of the network layer ("Banning peer X for 10m 0s because: RPC status error") is not one: it lives in the peer database, not in this file.
+BAN_BOX_RE = re.compile(r"banning a peer for ([\d.]+)(ms|s): |its claims read NotHeavier for ([\d.]+)(ms|s) \(not a ban\)")
 LOG_TIME_RE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)")
 
 
@@ -334,22 +334,32 @@ def log_time(line: str) -> float | None:
     return time.mktime(time.strptime(m[1], "%Y-%m-%d %H:%M:%S")) if m else None
 
 
-def ban_box_lines(text: str) -> int:
-    """PURE. The lines that say a peer was banned or boxed, older than the save interval at the last line of the log: the node may not have saved a later one."""
+def ban_box_lines(text: str, restored_at: float | None = None) -> int:
+    """PURE. The bans and boxes that must come back: written at least a save interval before the last line of the log (the node may not have saved a later one) and
+    still in force at `restored_at`, when the restarted node read its file (None: at the last line). One that has run out is rightly not restored."""
     lines = text.splitlines()
     times = [t for t in map(log_time, lines) if t is not None]
-    saved_until = max(times) - CFG["save_interval_s"] if times else None
+    if not times:
+        return 0
+    saved_until = max(times) - CFG["save_interval_s"]
+    restored_at = max(times) if restored_at is None else restored_at
     found = 0
     for ln in lines:
-        if BAN_BOX_RE.search(ln):
-            t = log_time(ln)
-            found += t is None or saved_until is None or t <= saved_until
+        m, t = BAN_BOX_RE.search(ln), log_time(ln)
+        if m and t is not None:
+            lasts = float(m[1] or m[3]) / (1000 if (m[2] or m[4]) == "ms" else 1)
+            found += t <= saved_until and t + lasts > restored_at
     return found
+
+
+def restored_at(post_text: str) -> float | None:
+    """PURE. When the restarted node read its standing file, or None if it never said so."""
+    return next((log_time(ln) for ln in reversed(post_text.splitlines()) if STANDING_RE.search(ln)), None)
 
 
 def judge_restart(box: dict) -> tuple[str, list[str]]:
     """PURE. The verdict on one reading of the restarted node."""
-    return restart_verdict(ban_box_lines(box["pre_text"]), box["post_text"], "PeerConnected(" in box["post_text"], box["final_tip"], box["honest_tip"],
+    return restart_verdict(ban_box_lines(box["pre_text"], restored_at(box["post_text"])), box["post_text"], "PeerConnected(" in box["post_text"], box["final_tip"], box["honest_tip"],
                            box["anchors_due"])
 
 
@@ -465,7 +475,7 @@ def run_restart_leg(leg: dict) -> dict:
     post_new, pre = box["post_text"], box["pre_text"]          # `post_new`: the lines written after the kill
     verdict, why = judge_restart(box)
     out.update({"attack_running_at_the_kill": box["attack_running_at_the_kill"], "proven_saved_before_the_kill": box["proven_saved_before_the_kill"], "read_after_the_restart_s": box["read_after_s"]})
-    out.update({"verdict": verdict, "reasons": why, "anchors": parse_anchors(post_new), "anchors_judged": box["anchors_due"], "standing": parse_standing(post_new), "pre_kill_ban_box_lines": ban_box_lines(pre),
+    out.update({"verdict": verdict, "reasons": why, "anchors": parse_anchors(post_new), "anchors_judged": box["anchors_due"], "standing": parse_standing(post_new), "pre_kill_ban_box_lines": ban_box_lines(pre, restored_at(post_new)),
                 "words_the_node_said_after_restart": [ln[:300] for ln in post_new.splitlines() if re.search(r"anchor|standing|REFUSED|warn|stuck", ln, re.I)][:40]})
     return out
 

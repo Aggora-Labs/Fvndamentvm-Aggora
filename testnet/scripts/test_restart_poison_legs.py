@@ -72,25 +72,34 @@ class Story2023Judges(unittest.TestCase):
         self.assertEqual(RP.restart_verdict(0, none_banned, True, "aa", "aa")[0], "pass")
         self.assertEqual(RP.restart_verdict(3, none_banned, True, "aa", "aa")[0], "fail")
 
-    def test_only_a_line_that_bans_or_boxes_a_peer_is_counted(self):
+    def test_only_a_ban_or_box_the_file_keeps_and_that_is_still_in_force_is_counted(self):
         end = "2026-12-23 22:41:30.000000000 [x] INFO  the last line\n"
-        at = "2026-12-23 22:30:00.000000000 [x] "
-        for real in ("INFO  Banning peer 345bd309 for 2h because: junk", "DEBUG Disconnecting new connection to banned peer '345bd309'",
-                     "WARN  peer 345b: bad (banned for ban_period: ClaimNotMet)", "WARN  peer 345b: bad (banned for short_ban_period: BadPieces)",
-                     "WARN  peer 345b: no verified progress in 60s; it loses the sync gate and its claims read NotHeavier for 7200s (not a ban)",
-                     "INFO  22:30 v6.0.0 localnet State: Listening Banned: 2 Messages (last 60s): 0"):
+        at = "2026-12-23 22:30:00.000000000 [x] "                                    # 690 s before the end
+        for real in ("WARN  banning a peer for 7200s: ClaimNotMet", "WARN  banning a peer for 700.5s: BadPieces",
+                     "WARN  peer 345b: no verified progress in 60s; it loses the sync gate and its claims read NotHeavier for 7200s (not a ban)"):
             self.assertEqual(RP.ban_box_lines(at + real + "\n" + end), 1, real)
             self.assertEqual(RP.ban_box_lines("2026-12-23 22:41:00.000000000 [x] " + real + "\n" + end), 0, "not saved yet: " + real)
-        for other in ("INFO  22:30 v6.0.0 localnet State: Listening Banned: 0 Messages (last 60s): 0", "INFO  Peer DB analysis - Total: 1, Seeds: 1, Banned: 0, Deleted: 0",
+        for other in ("WARN  banning a peer for 240s: StalledStream",                                   # it ran out before the kill
+                      "INFO  Banning peer 345bd309 for 2h because: RPC status error: connection is closed",   # the network layer's: the peer database keeps it
+                      "DEBUG Disconnecting new connection to banned peer '345bd309'",
+                      "INFO  22:30 v6.0.0 localnet State: Listening Banned: 2 Messages (last 60s): 0",
                       "WARN  PINNED PEER 345b deserved a ban and was NOT banned (the operator pinned it): junk",
                       "INFO  standing restored from /d/agc_standing.dat: 1 proven, 0 banned, 0 boxed, 0 penalised address ranges (0 had run out)"):
             self.assertEqual(RP.ban_box_lines(at + other + "\n" + end), 0, other)
 
+    def test_a_ban_that_runs_out_while_the_node_is_down_is_not_owed(self):
+        pre = ("2026-12-23 22:30:00.000000000 [x] WARN  banning a peer for 700s: BadPieces\n"
+               "2026-12-23 22:41:30.000000000 [x] INFO  the last line\n")
+        back = "2026-12-23 22:41:{}.000000000 [agc::standing] INFO  standing restored from /d/f: 1 proven, 0 banned, 0 boxed, 0 penalised address ranges (1 had run out)"
+        self.assertEqual(RP.ban_box_lines(pre, RP.restored_at(back.format("35"))), 1)
+        self.assertEqual(RP.ban_box_lines(pre, RP.restored_at(back.format("45"))), 0)
+        self.assertIsNone(RP.restored_at("2026-12-23 22:41:45.000000000 [x] INFO  nothing about it"))
+
     def test_the_words_of_a_ban_and_of_a_box_are_in_the_nodes_source(self):
         node = Path(__file__).resolve().parents[2] / "node"
-        for path, words in (("comms/core/src/connectivity/manager.rs", ("Banning peer ", "Disconnecting new connection to banned peer ")),
-                            ("applications/agc_node/src/agc_peer_sync.rs", ("banned for ban_period: ", "banned for short_ban_period: ", "its claims read NotHeavier for ")),
-                            ("applications/agc_node/src/commands/command/status.rs", ('add_field("Banned", ',))):
+        for path, words in (("base_layer/core/src/agc_service/ban_policy.rs", ('"banning a peer for {duration:?}: {class:?}"',)),
+                            ("applications/agc_node/src/agc_peer_sync.rs", ("its claims read NotHeavier for {period:?} (not a ban)",)),
+                            ("applications/agc_node/src/agc_standing.rs", ("standing restored from {}: {} proven, {} banned, {} boxed, {} penalised address ranges",))):
             source = (node / path).read_text(encoding="utf-8")
             for w in words:
                 self.assertIn(w, source, path)
