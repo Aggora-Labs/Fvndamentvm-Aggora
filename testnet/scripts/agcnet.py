@@ -49,6 +49,7 @@ HEX64 = re.compile(r"\b([0-9a-f]{64})\b")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hostplan  # noqa: E402  (Story 4.8 T2: the two-host plan, tunnels, clock offset)
+import netcfg  # noqa: E402  (Story 26.8: which network is up, and what differs)
 
 
 class Fail(Exception):
@@ -70,12 +71,23 @@ def port_listening(port: int, host: str = "127.0.0.1") -> bool:
 # --------------------------------------------------------------------------------------------------------------
 # configuration written by up.sh
 # --------------------------------------------------------------------------------------------------------------
+# Story 26.8: the commands of this file that work on either network. `main` sets ANY_NETWORK for them; every other `Net()` refuses TestNet.
+EITHER_NETWORK = ("assert-single-tip", "mine", "status", "restart-node", "report")
+ANY_NETWORK = False
+
+
 class Net:
-    def __init__(self) -> None:
+    network = "localnet"
+
+    def __init__(self, any_network: bool = False) -> None:
         path = RUN / "testnet.json"
         if not path.exists():
             raise SystemExit(f"no private network recorded at {path}: run testnet/scripts/up.sh first")
         self.cfg = json.loads(path.read_text())
+        # Story 26.8: refused by default, so a driver written for LocalNet never runs on a TestNet network by accident.
+        self.network = netcfg.recorded(self.cfg)
+        if self.network != "localnet" and not (any_network or ANY_NETWORK):
+            raise SystemExit(netcfg.refusal(Path(sys.argv[0]).name or "this driver"))
         self.session: str = self.cfg["session"]
         self.nodes: list[dict] = self.cfg["node"]
         self.n = len(self.nodes)
@@ -335,26 +347,27 @@ def pane(net: Net, window: str, lines: int = 400) -> str:
     return tmux(net, "capture-pane", "-p", "-J", "-t", wtarget(net, window), "-S", f"-{lines}", check=False)
 
 
-def shell_state(text: str) -> str:
+def shell_state(text: str, network: str = "localnet") -> str:
     """What the node's tmux pane is showing: "shell" (the last marker is the `>>` prompt), "status" (the last marker
     is the status line's `State:`), or "unknown" (neither is in `text`, e.g. a burst of log lines pushed both out)."""
     ls = [line for line in text.splitlines() if line.strip()]
-    last_state = max((k for k, line in enumerate(ls) if "State:" in line and "localnet" in line), default=-1)
+    last_state = max((k for k, line in enumerate(ls) if "State:" in line and network in line), default=-1)
     last_prompt = max((k for k, line in enumerate(ls) if line.startswith(">>")), default=-1)
     if last_state < 0 and last_prompt < 0:
         return "unknown"
     return "shell" if last_prompt > last_state else "status"
 
 
-def in_shell(text: str) -> bool:
-    return shell_state(text) == "shell"
+def in_shell(text: str, network: str = "localnet") -> bool:
+    return shell_state(text, network) == "shell"
 
 
 def ensure_shell(net: Net, i: int) -> None:
     w = net.nodes[i]["window"]
-    state = shell_state(pane(net, w, 80))
+    network = getattr(net, "network", "localnet")
+    state = shell_state(pane(net, w, 80), network)
     if state == "unknown":      # look further back before deciding
-        state = shell_state(pane(net, w, 2000))
+        state = shell_state(pane(net, w, 2000), network)
     if state == "shell":
         return
     if state == "unknown":      # never send Ctrl-C blind: inside the shell, Ctrl-C twice asks the node to quit
@@ -362,7 +375,7 @@ def ensure_shell(net: Net, i: int) -> None:
     tmux(net, "send-keys", "-t", wtarget(net, w), "C-c")
     for _ in range(50):
         time.sleep(0.1)
-        if in_shell(pane(net, w, 80)):
+        if in_shell(pane(net, w, 80), network):
             return
     raise Fail(f"node {i}: could not reach its command shell (tmux attach -r -t {net.session}:{w})")
 
@@ -577,6 +590,38 @@ def run_mining(net: Net, miners: list[int], blocks: int, interval: float, seed: 
     if errors:
         say(f"{label}: {len(errors)} miner error(s), first: {errors[0]}")
     return sorted(records, key=lambda r: r["t_submit"])
+
+
+def agc_miner_argv(net: Net, node: int) -> list[str]:
+    """Story 26.8: one block of `agc_miner` against `node`, on the network that is up."""
+    binary = Path(os.environ.get("AGC_NODE_BIN_DIR", ROOT / "node" / "target" / "release")) / "agc_miner"
+    return [str(binary), "--fail-fast", "--grpc", f"http://127.0.0.1:{net.nodes[node]['grpc']}", *netcfg.miner_args(net.network),
+            "--miner-index", str(node), "--blocks", "1", "--monerod", net.monerod, "--xmr-addr", net.xmr_addr]
+
+
+def mine_with_agc_miner(net: Net, node: int, blocks: int, run=subprocess.run) -> list[dict]:
+    """Mine `blocks` blocks one at a time, so each has its own limit (from the block time) and its own line of progress."""
+    rows: list[dict] = []
+    limit = netcfg.block_limit_s(net.network)
+    for k in range(blocks):
+        t0 = time.monotonic()
+        try:
+            r = run(agc_miner_argv(net, node), capture_output=True, text=True, timeout=limit)
+        except subprocess.TimeoutExpired as e:
+            raise Fail(f"agc_miner against node {node} found no block {k + 1} of {blocks} within {limit:.0f}s") from e
+        except OSError as e:
+            raise Fail(f"agc_miner does not start: {e}") from e
+        got = [json.loads(line) for line in r.stdout.splitlines() if line.startswith("{")]
+        if r.returncode != 0 or len(got) != 1:
+            raise Fail(f"agc_miner against node {node} failed at block {k + 1} of {blocks}: {r.stderr.strip()[-400:]}")
+        rows += got
+        say(f"block {k + 1}/{blocks}: height {got[0].get('height')} mined at node {node} in {time.monotonic() - t0:.0f} s")
+    return rows
+
+
+def has_proxies(net: Net) -> bool:
+    """False only for a network whose record says so: what `up.sh` has written since Story 2.6x."""
+    return getattr(net, "cfg", {}).get("proxies", True) is not False
 
 
 def wait_for_hash(net: Net, nodes: list[int], want: str, timeout: float = 30.0) -> dict[int, float | None]:
@@ -815,7 +860,7 @@ def check_orphaned_coinbases_gone(lost: set[str], final_commitments: list[str]) 
 
 def reorg_evidence(net: Net, i: int, from_height: int, to_height: int) -> str | None:
     """The node's own log line for a sync-driven reorg: `Rewinding blocks from height X to Y`."""
-    log = Path(net.nodes[i]["dir"]) / "localnet" / "log" / "base_node" / "base_layer.log"
+    log = Path(net.nodes[i]["dir"]) / getattr(net, "network", "localnet") / "log" / "base_node" / "base_layer.log"
     needle = f"Rewinding blocks from height {from_height} to {to_height}"
     try:
         for line in log.read_text(errors="replace").splitlines():
@@ -1012,6 +1057,14 @@ def cmd_mine(a: argparse.Namespace) -> int:
     net = Net()
     preflight(net)
     miners = [int(x) for x in a.miners.split(",")] if a.miners else net.miners
+    if not has_proxies(net):     # Story 26.8: up.sh starts no proxy (Story 2.6x): one miner, then every node at every height
+        if not miners or not 0 <= miners[0] < net.n:
+            raise SystemExit(f"--miners {a.miners}: not a node of this network (0..{net.n - 1})")
+        recs = mine_with_agc_miner(net, miners[0], a.blocks)
+        require_agreement(net, "after mining", timeout=netcfg.wait_s(net.network, 90.0))
+        agree = chain_agreement(net)
+        say(f"PASS: {len(recs)} blocks mined at node {miners[0]}; all {net.n} nodes agree at every height up to {agree['tip_height']} / {agree['tip_hash'][:12]}")
+        return 0
     bad = [m for m in miners if m not in net.miners]
     if bad:
         raise SystemExit(f"--miners {bad}: not a node with a merge-mining proxy (this network's miners: {net.miners})")
@@ -1242,6 +1295,8 @@ def cmd_restart_node(a: argparse.Namespace) -> int:
         raise SystemExit(f"node {victim} hosts a miner: pick another (the test keeps mining while it is down)")
     state: dict = {"stop": threading.Event(), "down": False}
     try:
+        if not has_proxies(net):
+            return _restart_node_agc_miner(a, net, victim, state)
         return _restart_node(a, net, victim, state)
     finally:
         state["stop"].set()
@@ -1255,6 +1310,44 @@ def cmd_restart_node(a: argparse.Namespace) -> int:
                     start_node(net, victim)
                 except Exception as e:  # noqa: BLE001
                     say(f"WARNING: could not restart node {victim} ({e}); run testnet/scripts/up.sh again")
+
+
+def _restart_node_agc_miner(a: argparse.Namespace, net: Net, victim: int, state: dict) -> int:
+    """Story 26.8: the restart check without proxies (both networks): kill, mine while the node is down, restart, rejoin."""
+    others = [i for i in range(net.n) if i != victim]
+    settle = netcfg.wait_s(net.network, a.settle)
+    require_agreement(net, "before the kill", timeout=settle)
+    before = tip(net, victim)
+    if before is None:
+        raise Fail(f"node {victim} does not answer before the kill")
+    say(f"killing node {victim} at height {before['height']}")
+    state["down"] = True
+    kill_node(net, victim)
+    mine_with_agc_miner(net, net.miners[0], a.while_down)
+    require_agreement(net, "the others while the victim is down", others, timeout=settle)
+    net_tip = live_tip(net, others)
+    if net_tip is None:
+        raise Fail("no other node answers while the victim is down")
+    check_missed_blocks(victim, before, net_tip)
+    t0 = time.monotonic()
+    start_node(net, victim)
+    state["down"] = False
+    back = netcfg.wait_s(net.network, 120.0)
+    first = None
+    while first is None:
+        first = tip(net, victim)
+        if first is None:
+            if time.monotonic() - t0 > back:
+                raise Fail(f"node {victim} did not answer on HTTP within {back:.0f} s of the restart")
+            time.sleep(0.2)
+    check_came_back_at_height(victim, before, first)
+    require_agreement(net, "after the restart", timeout=netcfg.wait_s(net.network, a.rejoin_timeout))
+    agree = chain_agreement(net)
+    p = save(net, "restart", {"victim": victim, "network": net.network, "killed_at": before, "height_from_disk": first,
+                              "blocks_missed": net_tip["height"] - before["height"], "final_height": agree["tip_height"], "final_tip": agree["tip_hash"]})
+    say(f"PASS: node {victim} was killed at height {before['height']}, came back from disk at {first['height']}, and all {net.n} nodes "
+        f"agree on height {agree['tip_height']} / {agree['tip_hash'][:12]}. Result: {p}{floor_note(net)}")
+    return 0
 
 
 def _restart_node(a: argparse.Namespace, net: Net, victim: int, state: dict) -> int:
@@ -1548,9 +1641,9 @@ def cmd_report(a: argparse.Namespace) -> int:
            "ports": {"base": net.cfg["base_port"], "monerod_rpc": net.monerod}}
     p = save(net, "report", rep)
     t = rep["topology"]
-    print(f"topology  : {t['nodes']} agc_node (localnet) + 1 monerod regtest (fixed difficulty 1); proxies at nodes {net.miners}")
+    print(f"topology  : {t['nodes']} agc_node ({net.network}) + 1 monerod regtest (fixed difficulty 1); miners named: {net.miners}")
     print(f"            connections seen from the nodes' own shells: {t['edge_count']} links, degree min/mean/max = "
-          f"{t['degree_min']}/{t['degree_mean']}/{t['degree_max']}  ({t['topology_option']}: every node seeds from node 0, Tari's DHT does the rest)")
+          f"{t['degree_min']}/{t['degree_mean']}/{t['degree_max']}  ({t['topology_option']}: {'each node talks to its pinned neighbours alone' if net.network == 'testnet' else "every node seeds from node 0, Tari's DHT does the rest"})")
     print(f"link      : loopback TCP {link['throughput_gbit_s']} Gbit/s single stream, RTT p50 {link['rtt_p50_us']} us / p99 {link['rtt_p99_us']} us; no emulated link")
     m = rep["machine"]
     print(f"machine   : {m['cpu']}, {m['logical_cpus']} logical CPUs, {m['mem_total_gb']} GB RAM ({m['mem_available_gb_now']} GB available now), "
@@ -1676,6 +1769,7 @@ def main() -> int:
     p.add_argument("--down", type=float, default=25.0, help="seconds the node stays down")
     p.add_argument("--after", type=float, default=10.0, help="seconds of mining after it caught up")
     p.add_argument("--rejoin-timeout", type=float, default=120.0)
+    p.add_argument("--while-down", type=int, default=3, help="without proxies: blocks mined while the node is down (default 3)")
     p.add_argument("--settle", type=float, default=90.0)
     p.add_argument("--seed", type=int, default=43)
     p.set_defaults(fn=cmd_restart_node)
@@ -1691,6 +1785,8 @@ def main() -> int:
     p = sub.add_parser("report", help="topology, link speed, machine size")
     p.set_defaults(fn=cmd_report)
     a = ap.parse_args()
+    global ANY_NETWORK
+    ANY_NETWORK = a.cmd in EITHER_NETWORK
 
     def terminate(signum, frame):     # SIGTERM / SIGHUP end a run the way Ctrl-C does: the clean-up in `finally` (bans lifted,
         raise KeyboardInterrupt        # a killed node restarted) runs, instead of the process just stopping

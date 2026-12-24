@@ -89,6 +89,7 @@ fi
 # ---- the drill, on a running LocalNet ------------------------------------------------------------------------
 inhibit_sleep --city "$CITY" --node "$NODE"
 [ -f "$RUN/testnet.json" ] || die "no network at $RUN: testnet/scripts/up.sh first (see the header for the build)"
+require_localnet rekey_drill.sh
 [ -x "$AGC_SIGN" ] && [ -x "$AGC_PAY" ] || die "missing $AGC_SIGN or $AGC_PAY (see the header for the build)"
 for seed in "$FOUNDATION_SEED" "$CHECKPOINT_SEED"; do
   grep -qa "$seed" "$AGC_NODE" || die "$AGC_NODE lacks a LocalNet signer ($seed): no re-key can verify on it (see the header for the build)"

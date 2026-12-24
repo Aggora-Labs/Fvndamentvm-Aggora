@@ -89,6 +89,11 @@ MINER_ADDRS=(
 )
 
 die() { echo "error: $*" >&2; exit 1; }
+# Story 26.8: a shell driver that only works on LocalNet calls this on a running network; netcfg.py holds the words (the Python drivers' half).
+require_localnet() {      # require_localnet NAME
+  local network; network="$(jq -r '.network // "localnet"' "$RUN/testnet.json")" || die "cannot read $RUN/testnet.json"
+  [ "$network" = localnet ] || die "$(python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import netcfg; print(netcfg.refusal(sys.argv[2]))' "$SCRIPTS" "$1")"
+}
 say() { echo "[$(date +%H:%M:%S)] $*"; }
 
 # Building node/ needs libsqlite3.so on the linker path (spike S-1: install libsqlite3-dev). On a machine that

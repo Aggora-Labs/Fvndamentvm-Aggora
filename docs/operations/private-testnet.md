@@ -737,6 +737,43 @@ The port P2Pool polls is off on every node `up.sh` starts. To turn it on for one
 - **Arithmetic** (`--plan`, priced from run 2's measured seconds and the measured hashrates of runs 2 and 3, about 160 H/s; the halves of a split at once, priced by the slower half; every other figure `[ESTIMATE]`): about 6.2 hours (372 minutes) at 160 H/s, over the 6-hour budget (`--allow-long`). Leg E's stays and warm-down are about 82 % of it (`--plan` prints the slow legs and why): the 700-block stay (the mirror ends it near 17,000; the cap binding at every block would end it near 24,000: +1 a block up to 200, about 192 blocks, then x1.010 compounded over the other ~500: a factor of about 3,000 on the warm-up target, not the 1,000 that 1.010^700 alone would suggest from a large start), then leg C (3,280 blocks: halves of 1,540 and 1,560 at once after a warm-up of 180, and the repairs; about 28 minutes, 23 measured in run 2; the plan's own figures, `slow_legs` reads them) and E (ii) (about 22 minutes). Run 3 spent 69 minutes in leg C alone because its chain had followed the clock (above). Every leg after the 700-block stay is priced from the target it leaves: the warm-down (about 120 blocks from about 20,000), E (i) from the band 200 to 400, D from E (i)'s end.
 - **What this does not show.** Loopback, one operator: agreement, never propagation. A stay shows the cap holds on real nodes, not that a long stay is harmless: DW-1912 stays open, bounded by the length of a stay (D-857 (b)). A refused forged block is each node's verdict on bytes submitted to it, not a wire push (Story 19.19). Nothing here clears I-9.
 
+## 7o. Ten nodes on TestNet's own settings (Story 26.8) `[CANDIDATE]`
+
+**Not yet run.** The tests (`testnet/scripts/test_story_26_8.py`) check the command lines, ports and settings; no TestNet node has been started by them.
+
+```bash
+testnet/scripts/up.sh --network testnet --build      # ten agc_node on TestNet's genesis, epoch and difficulty floor, loopback only
+testnet/scripts/mine.sh --blocks 10                  # one miner, real RandomX work; ends by comparing every height on every node
+testnet/scripts/status.sh
+testnet/scripts/assert_single_tip.sh --no-mine       # the same comparison on its own (--no-mine is required: there is no merge-mining proxy)
+testnet/scripts/restart_node.sh                      # SIGKILL node 9, mine 3 blocks, restart, rejoin
+testnet/scripts/down.sh
+```
+
+**What differs from LocalNet.** The merge-mining chain is still a regtest `monerod` (difficulty 1); the work is AGC's own: the floor is 60,000, so at
+800 to 1,000 hashes a second a block takes about a minute, ten blocks **about 10 to 13 minutes** `[ESTIMATE]` (single blocks spread widely; each has a
+limit of 13 block times). `up.sh` refuses to start with under about **5.3 GB** of memory free (ten nodes, `monerod`, the miner). `--build` builds without
+any LocalNet feature, into the same `target/release` as a LocalNet build, so build again before going back to LocalNet. A binary that carries a published
+key or a test switch is refused, and so are `AGC_LOCALNET_*`, `TARI_<SECTION>__<KEY>`, `--mode addr` and `--host-plan`.
+
+**Nothing outside this machine.** Every listener is on 127.0.0.1. No seed of any kind is configured, and each node runs `connect_only` with its pinned
+peers: the four on each side of it in a ring (the node takes at most 8), so it dials and accepts nobody else.
+
+**What cannot work before Story 26.7.** The real TestNet keys are placeholders, so no award, cancellation, Foundation payment, term decision, re-key or
+founder checkpoint can be signed. The drivers that need one refuse a TestNet network by name; none falls back to LocalNet.
+
+**The scripts, by network.** The network is written once, in `testnet.json`, and read through `netcfg.py`.
+
+| Script | Networks |
+|---|---|
+| `up.sh`, `down.sh`, `lib.sh`, `status.sh`, `mine.sh`, `restart_node.sh`, `report.sh`, `assert_single_tip.sh --no-mine` (all on `agcnet.py`), `netcfg.py` | both |
+| `agc_live.py` and everything on it: `agc_live.sh`, `mechanism4_e2e.sh`, `term_boundary_e2e.sh`, `sync_pieces_e2e.sh`, `pow_legs.py`, `list_activation_e2e.py`, `agc_attack.py`, `agc_traffic.py`, `spy_run.py`, `wallet_live.py`, `dw1037_repro.py`, `l3_232.py`, `l3_first_points.py`, `l5_prep.py`, `liveness.py`, `liveness_red.py` | LocalNet only: LocalNet's constants, and published keys where they sign |
+| `rekey_drill.sh`, `authority_hybrid.py`, `authority_hybrid_e2e.sh`, `mvp_end_to_end.sh` | LocalNet only: they sign with published keys (`rekey_drill.sh --offline` needs no network) |
+| `rewriter_leg.py`, `wallet_requests_leg.py`, `wallet_hostile_live.py`, `restart_poison_legs.py`, `bisect_leg.sh`, `up_hosts.sh` | LocalNet only: LocalNet test builds, or legs of the tools above |
+| `addr_net.py`, `addr_second_ip.py`, `hostile_serve.py`, `hostile_remaining.py`, `attack_matrix.py`, `attack_keeper.py`, `connection_legs.py`, `push_squat.py`, `listener_saturation.py`, `identity_churn.py`, `stream_drip.py`, `seed_leg.py`, `hold_network.py`, `p2pool_real*`, `dual_aux.sh` | LocalNet only: they start their own LocalNet processes |
+| `partition_heal.sh`, `orphan_baseline.sh`, `assert_single_tip.sh` with mining | not needed: they mine through the merge-mining proxy removed in Story 2.6x, on either network |
+| `fetch_*`, `build_dual_aux_pool.sh`, `check_*`, `audit_gate*`, `make_*`, `city_ceremony_rehearsal.sh`, `lmdb_stat.py`, `l0_bulk.py`, `link_shaper.py`, `hostplan.py`, `monero_release_check.py`, `pool_share_report*` | not needed: no running private network |
+
 ## 8. Reproduce
 
 Needs `node/target/release/{agc_node,minotari_merge_mining_proxy}` at the tree under test (`up.sh --build`, ~10 min cold; the machine needs `libsqlite3-dev`, or `AGC_SQLITE_LIBDIR` pointing at a lib dir that has `libsqlite3.so`),
