@@ -22,7 +22,7 @@ use std::{
 
 use tari_common::configuration::Network;
 use tari_core::{
-    blocks::genesis_manifest::Inputs,
+    blocks::genesis_manifest::{rule_inputs, Inputs},
     chain_storage::{
         agc_state::{pow_gate, MAX_BRANCH_BYTES, MAX_BRANCH_LEN, MAX_REWIND_DEPTH},
         roots::ROOT_WINDOW_LEN,
@@ -48,6 +48,9 @@ use tari_transaction_components::{
     },
     tari_proof_of_work::PowAlgorithm,
 };
+
+// Story 26.1: every constant of the consensus directories has a row here, or an entry that says why not.
+mod inventory;
 
 const REGISTER: &str = include_str!("../../../../docs/consensus-register.md");
 const PATHS: &str = include_str!("../../../../docs/consensus-paths.txt");
@@ -255,6 +258,11 @@ fn code_values() -> BTreeMap<String, String> {
     put("GO_PAYMENT_POWERS", go_const(GO_PAYMENT_PARAMS, "Powers").to_string());
     put("GO_PAYMENT2_POWERS", go_const(GO_PAYMENT2_PARAMS, "Powers").to_string());
     put("POSEIDON2_CONSTANTS_SHA256", sha256_hex(POSEIDON2_CONSTANTS));
+    // D-925 item 4: the circuit-only Poseidon2 tags (Story 26.1).
+    put("TAG_PK_ASCII", tari_core::chain_storage::poseidon2::TAG_PK_ASCII.to_string());
+    put("TAG_NULLIFIER_ASCII", tari_core::chain_storage::poseidon2::TAG_NULLIFIER_ASCII.to_string());
+    put("TAG_K_LEAF", String::from_utf8_lossy(phase1_math::k_tree::TAG_K_LEAF).into_owned());
+    put("TAG_K_NODE", String::from_utf8_lossy(phase1_math::k_tree::TAG_K_NODE).into_owned());
     put("POSEIDON2_GOLDEN_SHA256", sha256_hex(POSEIDON2_GOLDEN));
 
     // ---- `mechanisms.md` section 2 values an argument leans on, read from the model (`S2_<symbol>`). They are CITED in register section 3, never
@@ -513,6 +521,7 @@ const CARRIERS: &[Carrier] = {
         ("K1_KEY_BYTES", "constant.K1_KEY_BYTES", Everywhere),
         ("K1_SIGNATURE_BYTES", "constant.K1_SIGNATURE_BYTES", Everywhere),
         ("LABEL_TWO_INPUT_TRANSACTION", "constant.LABEL_TWO_INPUT_TRANSACTION", Everywhere),
+        ("MAX_BRANCH_BYTES", "constant.MAX_BRANCH_BYTES", Everywhere),
         ("MAX_BRANCH_LEN", "constant.MAX_BRANCH_LEN", Everywhere),
         ("MAX_CHECKPOINT_SIGNATURES", "constant.MAX_CHECKPOINT_SIGNATURES", Everywhere),
         ("MAX_CHECKPOINT_WIRE_BYTES", "constant.MAX_CHECKPOINT_WIRE_BYTES", Everywhere),
@@ -533,9 +542,9 @@ const CARRIERS: &[Carrier] = {
         ("ROOT_WINDOW_LEN", "constant.ROOT_WINDOW_LEN", Everywhere),
         ("ROSTER_SIZE", "roster.live_size", Everywhere),
         ("WORK_PARITY_PERCENT", "constant.WORK_PARITY_PERCENT", Everywhere),
-        ("aux_chain_merkle_proof_depth_binding", "constant.aux_chain_merkle_proof_depth_binding", Everywhere),
+        ("aux_chain_merkle_proof_depth_binding", "kat.aux.slot", Everywhere),
         ("blockchain_version", "constant.blockchain_version", Everywhere),
-        ("derive_monero_coinbase_hasher", "constant.derive_monero_coinbase_hasher", Everywhere),
+        ("derive_monero_coinbase_hasher", "kat.merge.header", Everywhere),
         ("difficulty_block_window", "constant.difficulty_block_window", Everywhere),
         ("effective_from_height", "constant.effective_from_height", Everywhere),
         ("future_time_limit", "constant.future_time_limit", Everywhere),
@@ -550,7 +559,7 @@ const CARRIERS: &[Carrier] = {
         ("proof_of_work", "constant.proof_of_work", Everywhere),
         // Story 19.2c (D-905 question 4): the Monero version that names RandomX v2, a field of the entry (`none` at genesis on every network).
         ("randomx_v2_first_major_version", "constant.randomx_v2_first_major_version", Everywhere),
-        ("strict_merkle_tree_parameter_decoding", "constant.strict_merkle_tree_parameter_decoding", Everywhere),
+        ("strict_merkle_tree_parameter_decoding", "kat.aux.params", Everywhere),
         ("target_time", "constant.target_time", Everywhere),
         ("valid_blockchain_version_range", "constant.valid_blockchain_version_range", Everywhere),
     ]
@@ -564,6 +573,11 @@ fn token_for(token: &str, network: Network) -> Option<String> {
     let (name, _) = NETS.iter().find(|(_, n)| *n == network)?;
     token.split(',').find_map(|p| p.strip_prefix(name).and_then(|r| r.strip_prefix('='))).map(str::to_string)
 }
+
+/// Story 26.9: rows nothing reads as a value. Each is carried by the known answer of the behaviour it names, so its line is a hash
+/// and there is no value to compare; `story_19_9` still pins the flags themselves.
+const BEHAVIOUR_ROWS: [&str; 3] =
+    ["aux_chain_merkle_proof_depth_binding", "derive_monero_coinbase_hasher", "strict_merkle_tree_parameter_decoding"];
 
 /// What the manifest line of `network` must say for `row`, from the code. A scalar is the register test's own reading ([`code_values`]). A row
 /// the register shows shortened (a key set, a list, the key bytes) or as `structure` is rendered here, independently of the manifest's code.
@@ -692,6 +706,9 @@ fn coverage_problems(register: &str, carriers: &[Carrier], manifests: &[(Network
                 problems.push(format!("`{row}`: the {network} manifest has no line `{line}`"));
                 continue;
             };
+            if BEHAVIOUR_ROWS.contains(row) && line.starts_with("kat.") && carried.len() == 64 {
+                continue;
+            }
             match expected_carried(row, network, code) {
                 Err(why) => problems.push(why),
                 Ok(want) if want != carried => {
@@ -706,10 +723,12 @@ fn coverage_problems(register: &str, carriers: &[Carrier], manifests: &[(Network
             problems.push(format!("`{row}` is a `consensus` row of the register with no genesis manifest carrier"));
         }
     }
-    // Closed the other way: a `constant.*` line no table entry reads on that network is checked by nothing.
+    // Closed the other way: a `constant.*` line no table entry reads on that network is checked by nothing. The lines of `rule_inputs` have
+    // no register row: `story_26_2_every_value_entry_has_its_line_and_every_rule_line_its_entry` holds them.
+    let rule_lines: BTreeSet<String> = rule_inputs().iter().map(|(name, _)| format!("constant.{name}")).collect();
     for (network, inputs) in manifests {
         for name in inputs.names() {
-            if name.starts_with("constant.") && !carriers.iter().any(|(_, line, scope)| *line == name && scope.networks().contains(network)) {
+            if name.starts_with("constant.") && !rule_lines.contains(&name) && !carriers.iter().any(|(_, line, scope)| *line == name && scope.networks().contains(network)) {
                 problems.push(format!("the {network} manifest's `{name}` carries no row of the carrier table"));
             }
         }

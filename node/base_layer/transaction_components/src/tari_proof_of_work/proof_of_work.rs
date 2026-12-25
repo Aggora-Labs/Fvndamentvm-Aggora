@@ -82,6 +82,13 @@ impl Display for ProofOfWork {
     }
 }
 
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("NOT_BEFORE_PROOF_BYTES_SIZE", NOT_BEFORE_PROOF_BYTES_SIZE.to_string()),
+    ]
+}
+
 #[cfg(test)]
 mod test {
     use crate::tari_proof_of_work::proof_of_work::{PowAlgorithm, ProofOfWork};

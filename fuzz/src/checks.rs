@@ -338,6 +338,13 @@ pub const VK_ALLOC_LIMIT: usize = 1 << 20;
 
 /// Code Map 9: the checkpoint (8,025 B for one signer, 31,977 B for the four it may carry: Story 23.5). Identity through `to_wire`; the operator's `describe_wire` reads it too and must not panic.
 pub fn check_checkpoint(data: &[u8]) {
+    // `describe_wire` asks for the network's genesis id (the founder policy binds it). The first derivation in a process builds the whole genesis manifest
+    // (one 4.5 MiB request on LocalNet, whatever the input): it happens here, OUTSIDE the guard's measurement, as `mm_context` does.
+    static GENESIS: OnceLock<()> = OnceLock::new();
+    GENESIS.get_or_init(|| {
+        agc_genesis_id(Network::LocalNet);
+        agc_genesis_id(Network::MainNet);
+    });
     check(data.len(), "checkpoint", || {
         roundtrip("checkpoint", data, Checkpoint::from_wire, |c| c.to_wire());
         let _ = describe_wire(Network::LocalNet, data);

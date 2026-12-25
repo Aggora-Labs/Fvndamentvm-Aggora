@@ -138,6 +138,13 @@ pub trait DifficultyAdjustment {
     fn get_difficulty(&self) -> Option<Difficulty>;
 }
 
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("MIN_DIFFICULTY", MIN_DIFFICULTY.to_string()),
+    ]
+}
+
 #[cfg(test)]
 mod test {
     use primitive_types::U256;

@@ -227,9 +227,11 @@ fn story_10_3_a_chain_with_no_decision_has_its_pre_story_state_digest() {
 // Story 19.3 (D-857 (a)): the genesis moved once with Story 19.2c (the manifests gain the rise cap's constant and lose the RandomX v2 module constant for a
 // per-height entry): G, the network leaves and the note roots moved, so the digest and the note root moved; the row count (28,652) did not. Read from the
 // whole-suite run of 2026-12-10. It was ("69062056...df53", "0a4cd6cb...aa11").
+/// Stories 26.1 to 26.10 (D-919): the genesis id covers what the rules do, so it moved, and the digest and note root with it (they were `053d506f...64c2`,
+/// `0868eecb...3c11`); the row count did not. Checked: with the old manifest text put under the same code, this chain gives the old values.
 const PRE_STORY: (usize, &str, &str) = (
     28652,
-    "053d506f6bbca19617e168de63444da4a84b87a2e6b5f6634a0dfc742da564c2",
-    "0868eecb258cad6cafe2c7e499320cd97153b7d5e0b559e90564a7c7ce213c11",
+    "8d3002a345de641cae7312c3ff4eb37d60aa30c385b2d1b6b3c1b2758fe6e42d",
+    "174d430243e2db1b3bce9b6ac61bf10e0b90e34d93aca31ac8a1c81ffc2dde68",
     // Pinned from what the code makes. The two values are Story 19.3's (above); Story 19.5's FORMAT_VERSION 16 index rows are inside them.
 );

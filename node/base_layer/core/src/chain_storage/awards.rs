@@ -1605,5 +1605,88 @@ impl AwardStore {
     }
 }
 
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+/// Story 26.10: the block's prune step on settled and expired awards, past the per-block budget, then the drop of expired
+/// tombstones. The rows are planted as [`AwardStore::register`] writes them (a signature would need a city's key); everything that
+/// prunes and drops is the live code.
+pub(crate) fn kat_awards_prune(k: &mut crate::blocks::genesis_kats::Kat) {
+    let memory = || Box::new(crate::chain_storage::kv::MemKvStore::new());
+    let mut cities = CityCounters::from_stores(memory(), memory(), memory()).expect("fresh stores");
+    let mut awards = AwardStore::from_store(memory()).expect("a fresh store");
+    cities.begin_block(0).expect("an empty store");
+    awards.begin_block(0).expect("an empty store");
+    cities.write_genesis_roster().expect("the frozen roster");
+    let mut planted: Vec<(u32, [u8; 32])> = Vec::new();
+    let mut plant = |awards: &mut AwardStore, cities: &mut CityCounters, city: u32, expiry: u32, c: [u8; 32], settled: bool| {
+        let terms = AwardTerms { code: [0x0c; 32], city, total: phase1_math::COIN, schedule: vec![10_000], commitment: c, expiry_epoch: expiry };
+        let mut award = Award::new(terms.total, expiry);
+        if settled {
+            award.encumbered = terms.total;
+            award.settled = true;
+        } else {
+            cities.claim(city, &mut award, 1).expect("within the cap");
+        }
+        let record = StoredAward { terms, award, chain: ChainState::default(), key_revision: 0 };
+        let prefix = if settled { SETTLED_INDEX_PREFIX } else { LIVE_INDEX_PREFIX };
+        let rows = [
+            (award_key(city, &c).to_vec(), record.encode()),
+            (c_index_key(&c, city), vec![1]),
+            (rev_index_key(city, 0, expiry, &c), vec![1]),
+            (index_key(prefix, city, expiry, &c), vec![1]),
+        ];
+        for (key, value) in rows {
+            awards.write(key, Some(value)).expect("a memory store");
+        }
+        planted.push((city, c));
+    };
+    for city in [0u32, 1, 2] {
+        cities.credit(city, 1_000_000_000_000).expect("on the roster");
+        cities.open_epoch(city, 1).expect("the first epoch");
+    }
+    for i in 0..270u32 {
+        let mut c = [0u8; 32];
+        c[..4].copy_from_slice(&i.to_be_bytes());
+        plant(&mut awards, &mut cities, i % 2, 2 + i % 3, c, true);
+    }
+    // Claimed and never settled: due only once its expiry is past. City 2 is not touched.
+    for (city, expiry, tag) in [(0u32, 2u32, 0xa0u8), (1, 3, 0xa1), (0, 40, 0xa2), (2, 2, 0xa3)] {
+        plant(&mut awards, &mut cities, city, expiry, [tag; 32], false);
+    }
+    cities.commit_block().expect("open");
+    awards.commit_block().expect("open");
+    for (height, epoch, touched) in [(1u64, 2u32, &[0u32, 1][..]), (2, 4, &[0, 1]), (3, 6, &[]), (4, 50, &[0])] {
+        cities.begin_block(height).expect("in order");
+        awards.begin_block(height).expect("in order");
+        for city in [0u32, 1, 2] {
+            cities.open_epoch(city, epoch).expect("a later epoch");
+        }
+        match awards.prune_and_drop(&mut cities, touched, epoch, |_, _| Ok(())) {
+            Ok((pruned, dropped)) => {
+                k.num(pruned as u128);
+                k.num(dropped as u128);
+            },
+            Err(_) => k.flag(false),
+        }
+        cities.commit_block().expect("open");
+        awards.commit_block().expect("open");
+        for (city, c) in &planted {
+            k.flag(awards.is_pruned_for(*city, c).unwrap_or(false));
+            k.flag(matches!(awards.get_for(*city, c), Ok(Some(_))));
+        }
+        for city in [0u32, 1, 2] {
+            let state = cities.state(city).expect("on the roster");
+            k.num(state.encumbered_total);
+            k.num(state.disencumbered_total);
+        }
+    }
+}
+
+pub(crate) fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("AWARD_DIGEST_TAG", hex::encode(AWARD_DIGEST_TAG)),
+        ("CANCEL_DIGEST_TAG", hex::encode(CANCEL_DIGEST_TAG)),
+    ]
+}
+
 #[cfg(test)]
 mod tests;

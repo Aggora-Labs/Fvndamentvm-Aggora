@@ -1591,6 +1591,33 @@ fn write_the_story_14_9_fixture() {
     println!("story 14.9 fixture written to {}", out.display());
 }
 
+/// **Story 26.10: the payment of the genesis manifest's scripted chain** (`tari_core`, `chain_storage/agc_state/kats.rs`). The chain's one genesis leaf is
+/// a note of 1,000 coins stamped epoch 0; this builds, through the pinned prover, the payment of 100 coins that spends it in epoch 1 (the boundary block), so
+/// `owed` is above zero, to the city the kat names. Prints the `leaf` and `payment` lines of `blocks/genesis_kat_vectors/apply.txt` (a fresh wallet each run, so
+/// both lines change together).
+///   `cd node && AGC_PLONK_DIR=$HOME/.agc-plonk cargo test --release -p agc_node --no-default-features --lib write_the_story_26_10_payment -- --ignored --nocapture`
+#[test]
+#[ignore = "prints the committed vectors: needs AGC_PLONK_DIR (the pinned prover assets)"]
+fn write_the_story_26_10_payment() {
+    use tari_core::validation::payment::PaymentTransaction;
+    const KAT_CITY: u32 = 16_716;
+    let mut h = Hasher::new().unwrap();
+    let prover = PinnedProver::pinned().expect("the pinned PLONK prover assets (AGC_PLONK_DIR)");
+    let (_, a) = Keys::generate(agc_constants::Network::LocalNet, &mut h).unwrap();
+    let (_, b) = Keys::generate(agc_constants::Network::LocalNet, &mut h).unwrap();
+    let mut note = Note::new(&mut h, a.address().pk, 1_000 * COIN, from_u64(0x2610), 0).unwrap();
+    note.leaf_index = Some(0);
+    let mut tree = Tree::new(&mut h);
+    tree.insert(&mut h, 0, note.commitment);
+    let look = |_: &Note| Some(tree.membership(0));
+    let plan = submit::plan_spend(Some(KAT_CITY), None, b.pair_address().clone(), 100 * COIN, 1).unwrap();
+    let built = build_payment(&mut h, &a, &mut Payer::new(), std::slice::from_ref(&note), &[], &look, &plan.request, &prover).expect("a payment is built");
+    let tx = PaymentTransaction::from_wire_bytes(&built.wire).unwrap();
+    assert!(tx.owed > 0 && tx.epoch == 1 && u32::from(tx.city) == KAT_CITY && tx.root == tree.root());
+    println!("leaf {}", hex::encode(note.commitment));
+    println!("payment {}", hex::encode(&built.wire));
+}
+
 // ---- Story 16.37: the fixture generator for the cross-network replay test ---------------------------------------------------------------
 
 /// ⭐ **Story 16.37 (D-823, DW-874, DW-1024), re-made by Story 16.38 (D-824 section 1): writes the committed fixture that `tari_core`'s `story_16_37` test replays on all three

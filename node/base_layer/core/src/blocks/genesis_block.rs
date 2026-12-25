@@ -93,6 +93,19 @@ pub fn aux_chain_id(genesis: &ChainBlock) -> FixedHash {
     *genesis.hash()
 }
 
+/// Story 26.2: [`aux_chain_id`] of `network`, in a process running any network. The genesis manifest reads it. It hashes the same
+/// header as [`get_genesis_block`] under `network`'s own domain, where `ChainBlock` takes the process's current network
+/// (a test holds the two equal on each network).
+pub fn aux_chain_id_of_network(network: Network) -> FixedHash {
+    use Network::{LocalNet, MainNet, TestNet};
+    let block = match network {
+        MainNet => get_mainnet_genesis_block_raw(),
+        TestNet => get_testnet_genesis_block_raw(),
+        LocalNet => get_localnet_genesis_block_raw(),
+    };
+    block.header.hash_for_network_byte(network.as_byte())
+}
+
 pub fn get_mainnet_genesis_block() -> ChainBlock {
     let block = get_mainnet_genesis_block_raw();
     let accumulated_data = BlockHeaderAccumulatedData::genesis(block.hash(), block.header.total_kernel_offset.clone());
@@ -778,6 +791,8 @@ mod test {
         for ((network, pinned), (n2, now)) in before_depth_40.iter().zip(AGC_AUX_CHAIN_IDS.iter()) {
             assert_eq!(network, n2);
             assert_eq!(pinned, now, "{network}: the aux-chain id moved; D-227 moves G only");
+            // Story 26.2: the manifest's form of the id, which takes the network as an argument, in a process of any network.
+            assert_eq!(aux_chain_id_of_network(*network).to_hex(), *pinned, "{network}");
             let _selected = SelectedNetwork::new(*network);
             let id = aux_chain_unique_id(*network).expect("the id of the network this process runs");
             assert_eq!(id.to_hex(), *pinned, "{network}");

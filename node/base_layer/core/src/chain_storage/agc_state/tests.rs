@@ -2346,6 +2346,9 @@ fn agc_state_the_aux_chain_id_is_the_one_the_pools_derive_their_slot_from_at_two
 // ---- nothing live reads this ------------------------------------------------------------------------------------
 
 pub(crate) const STATE_REACHABILITY_ALLOWED: &[&str] = &[
+    // Stories 26.9 and 26.10: the known answers of the genesis manifest. They call the live functions, and the state they open is a
+    // memory store that lives for one line; no node is served from it. NAMED BY EXACT FILE.
+    "base_layer/core/src/blocks/genesis_kats.rs",
     "base_layer/core/src/chain_storage/agc_state/",
     // Story 2.6c: the service built on the state, itself reachable from no live path
     // (`agc_service_is_reachable_from_no_live_path` scans for it).

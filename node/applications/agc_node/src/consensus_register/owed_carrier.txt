@@ -1,0 +1,13 @@
+# Rules of the chain still owed a carrier (Story 26.1, D-919, D-925): class `consensus`, with no register row and no genesis manifest
+# line yet. The stories that follow empty this list: each entry gets a line in the manifests, or a better founded class in
+# inventory.txt. Story 26.2 gave the constants their lines; what is left is behaviour. A new rule belongs in the register with its carrier, not here. `[CANDIDATE]`.
+#
+# One line each: file | name | form | line | why it is a rule, with what reads it (one sentence)
+#   name  a constant, or `fn:<function>` (with its impl or module) for behaviour that is no constant.
+#   form  how the next story carries it: `line`, a manifest line with the value; `kat`, a `kat.<name>` line holding what the function
+#         gives on fixed inputs. One line an entry; a digest only of a real table.
+#   line  the manifest line that carries the entry. Several entries may share one: the next story tests that no entry and no line is left over.
+#
+# Outside the consensus directories and already moving the genesis id, so owed nothing: the hash domain `BlocksHashDomain`
+# (node/hashing), which labels the header hash, and the network bytes (node/common/src/configuration/network.rs), which the header
+# hash and the first note leaf take in.
