@@ -612,3 +612,24 @@ inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | EXPIRY | - | 
 inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | NETWORK | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
 inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | PAYEE | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
 inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | VECTORS | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | CODE_D | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | EXPIRY_FIRST | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | EXPIRY_NEXT | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | BOUNDARY | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | TERM | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/blocks/agc_block/items.rs | fn:TestSeventhItem::write_wire | - | It exists only under the test-list7 feature, refused at start-up outside LocalNet (lists.rs, check_test_list7_network) and kept out of the release binary by the marker check in ci.yml.
+consensus | node/base_layer/core/src/chain_storage/agc_state/mod.rs | fn:AgcChainState::target_for | kat:kat.difficulty.window | It builds the difficulty window a block is checked against, from the chain's own headers.
+consensus | node/base_layer/core/src/chain_storage/roots.rs | fn:RootWindow::contains | kat:kat.root.window | It decides which note tree roots a payment may still be proved against.
+consensus | node/base_layer/core/src/validation/payment/wire_pair.rs | fn:PaymentTransaction::statement_words | kat:kat.statement.words | It fixes the public inputs of a proof and their order.
+consensus | node/base_layer/core/src/validation/payment/wire_pair.rs | fn:TwoInputPayment::statement_words | kat:kat.statement.words | It fixes the public inputs of a proof and their order.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | fn:get_random_x_difficulty | kat:kat.randomx.vectors | It reads the difficulty of a RandomX hash through the little-endian reading kat.difficulty.hash carries, and is tested on the vectors this line pins.
+
+# Behaviour NOT carried by the genesis id: no known-answer line holds it, a test does (a change shows there, not in G).
+#   reorg and undo: story_14_8a_both_tuples_are_credited_as_phase1_math_computes_across_a_reorg and
+#     story_16_24_a_reorg_across_the_seal_and_across_the_switch_restores_the_foundation_and_award_tables_exactly.
+#   city re-key effects: story_16_24_a_re_key_freezes_from_the_next_block_switches_three_epochs_on_and_voids_the_old_keys_awards.
+#   ">" against ">=" on the per-block count limits:
+#     agc_state_a_block_one_over_each_mechanism_3_limit_is_refused_as_the_blocks_fault_and_one_at_the_limit_is_not.
+#   seed age: agc_state_a_version_a_timestamp_past_the_ftl_and_an_old_seed_are_each_refused_by_name and
+#     agc_state_a_reorg_judges_seed_age_from_the_branch_and_not_from_the_chain_it_is_about_to_discard.
+#   zero header nonce: test_check_pow_data_randomxm_nonce_must_be_zero.

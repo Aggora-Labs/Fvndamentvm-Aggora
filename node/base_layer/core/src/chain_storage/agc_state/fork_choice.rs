@@ -178,7 +178,8 @@ pub(crate) fn kat_fork_choice(k: &mut crate::blocks::genesis_kats::Kat) {
     for (fork_height, replaced, branch) in cases {
         let facts = branch
             .iter()
-            .map(|target| HeaderFacts { timestamp: 1, target: *target, adjusted: *target, seed: Vec::new(), seed_is_new: false })
+            // The adjusted target differs from the target, so a comparison that read the wrong one would show.
+            .map(|target| HeaderFacts { timestamp: 1, target: *target, adjusted: target.saturating_mul(3), seed: Vec::new(), seed_is_new: false })
             .collect();
         let blocks: Vec<AgcBlock> = branch.iter().map(|_| block.clone()).collect();
         let hashes: Vec<FixedHash> = branch.iter().enumerate().map(|(i, _)| [i as u8 + 1; 32].into()).collect();

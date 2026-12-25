@@ -84,3 +84,19 @@ fn story_19_12_every_vector_hashes_identically_under_each_flag_set() {
         }
     }
 }
+
+/// Story 26.10: the same vectors through the node's own VM factory and `get_random_x_difficulty`, the function the block
+/// check reads a hash's difficulty with. The manifest line `kat.randomx.vectors` pins the file read here.
+#[test]
+fn story_19_12_every_vector_gives_its_difficulty_through_the_node() {
+    use primitive_types::U256;
+
+    let factory = crate::proof_of_work::randomx_factory::RandomXFactory::default();
+    for v in vectors() {
+        let vm = factory.create(&v.key, None, None).expect("a VM");
+        let (difficulty, hash) = super::helpers::get_random_x_difficulty(&v.input, &vm).expect("a difficulty");
+        assert_eq!(hash.to_hex(), v.expected, "vector {}", v.name);
+        let expected = U256::MAX / U256::from_little_endian(&from_hex(&v.expected).unwrap());
+        assert_eq!(U256::from(difficulty.as_u64()), expected.min(U256::from(u64::MAX)), "vector {}", v.name);
+    }
+}

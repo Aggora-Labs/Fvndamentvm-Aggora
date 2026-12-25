@@ -1098,7 +1098,7 @@ pub(crate) fn kat_body_root(k: &mut crate::blocks::genesis_kats::Kat, network: N
     for filled in 0..8usize {
         put(body_root_fold(
             network,
-            1,
+            lists::GENESIS_VERSION,
             (filled == 1).then_some(&coinbase),
             if filled == 2 { &ids } else { &[] },
             if filled == 3 { &awards } else { &[] },
@@ -1113,7 +1113,7 @@ pub(crate) fn kat_body_root(k: &mut crate::blocks::genesis_kats::Kat, network: N
     }
     put(body_root_fold(
         network,
-        2,
+        lists::GENESIS_VERSION,
         None,
         &[],
         &[],

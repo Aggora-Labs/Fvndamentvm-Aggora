@@ -810,18 +810,37 @@ pub(crate) fn kat_fee_floor(k: &mut crate::blocks::genesis_kats::Kat) {
         roots.push(1, *root).expect("an empty window");
         roots
     };
-    let price = phase1_math::FEE_PRICE_PER_BYTE as u64;
-    // One variation of one field at a time; the refusal's KIND is recorded (its place in the order), never its text.
-    let mut outcome = |k: &mut crate::blocks::genesis_kats::Kat, verdict: Result<(), RejectReason>| {
-        match verdict {
-            Ok(()) => k.bytes(b"ok"),
-            Err(e) => {
-                let debug = format!("{e:?}");
-                k.bytes(debug.split(|c: char| !c.is_alphanumeric()).next().unwrap_or("").as_bytes());
+    // One variation of one field at a time; the refusal's KIND is recorded (its place in the order) as a fixed number.
+    fn number(reason: &RejectReason) -> u32 {
+        match reason {
+            RejectReason::FeeBelowFloor { .. } => 1,
+            RejectReason::NullifiersNotCanonical => 2,
+            RejectReason::Tuple { slot, reason } => {
+                let tuple: u32 = match slot {
+                    TupleSlot::A => 100,
+                    TupleSlot::B => 200,
+                };
+                tuple.saturating_add(number(reason))
             },
+            RejectReason::NonCanonicalField { .. } => 3,
+            RejectReason::WrongEpoch { .. } => 4,
+            RejectReason::CityOutOfRange { .. } => 5,
+            RejectReason::CityNotOnRoster { .. } => 6,
+            RejectReason::CityNotYetAdmitted { .. } => 7,
+            RejectReason::CityRemoved { .. } => 8,
+            RejectReason::RootNotInWindow => 9,
+            RejectReason::NullifierAlreadySpent => 10,
+            RejectReason::ProofDecodeRejected(_) => 11,
+            RejectReason::ProofVerificationFailed => 12,
+            RejectReason::VerifierUnavailable(_) => 13,
+            RejectReason::Internal(_) => 14,
         }
+    }
+    let outcome = |k: &mut crate::blocks::genesis_kats::Kat, verdict: Result<(), RejectReason>| {
+        k.code(verdict.err().map_or(0, |reason| number(&reason)));
     };
-    let floor = price * one.wire_size();
+    // The floor of each golden payment, typed: a formula here would follow the function it checks.
+    let floor: u64 = 671_394;
     for (fee, epoch, height, known, spent) in [
         (floor, 0u32, 2u64, true, false),
         (floor - 1, 0, 2, true, false),
@@ -841,7 +860,7 @@ pub(crate) fn kat_fee_floor(k: &mut crate::blocks::genesis_kats::Kat) {
         }
         outcome(k, validator.validate_cheap(&tx, height, &roots, &nullifiers));
     }
-    let floor = price * two.wire_size();
+    let floor: u64 = 1_424_142;
     for (fee, epoch, swapped) in [(floor, 0u32, false), (floor - 1, 0, false), (floor, 1, false), (floor, 0, true)] {
         let mut tx = two.clone();
         tx.fee = fee;

@@ -186,7 +186,7 @@ pub fn monero_randomx_difficulty_at_rules_height<H: HeaderFields + ?Sized>(
 }
 
 /// Calculate the RandomX mining hash using the virtual machine together with the achieved difficulty
-fn get_random_x_difficulty(input: &[u8], vm: &RandomXVMInstance) -> Result<(Difficulty, Vec<u8>), MergeMineError> {
+pub(super) fn get_random_x_difficulty(input: &[u8], vm: &RandomXVMInstance) -> Result<(Difficulty, Vec<u8>), MergeMineError> {
     let hash = vm.calculate_hash(input)?;
     debug!(target: LOG_TARGET, "RandomX Hash: {hash:?}");
     let difficulty = Difficulty::little_endian_difficulty(&hash)?;

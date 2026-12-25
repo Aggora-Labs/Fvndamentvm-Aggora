@@ -128,7 +128,7 @@ pub mod supply_check;
 pub(crate) use fork_choice::kat_fork_choice;
 pub(crate) use retirement::kat_retirement;
 mod kats;
-pub(crate) use kats::kat_block_apply;
+pub(crate) use kats::{kat_block_apply, kat_difficulty_window};
 
 use pow_gate::{majority_seed, PIN_WINDOW, SeedAdmission, SeedRefusal, VerifiedHeaders, VERIFIED_HEADERS_CAPACITY};
 use bad_blocks::BadBlockKey;
@@ -1465,6 +1465,9 @@ pub struct AgcChainState<V: PaymentCheck = PaymentValidator> {
     origin: std::sync::Arc<std::sync::Mutex<Option<Vec<u8>>>>,
     #[cfg(test)]
     pub(crate) hooks: TestHooks,
+    /// The manifest's scripted chain (`kats.rs`): its parts are not the network's, so it is never reopened from its
+    /// store (that would ask for the genesis id while it is being made).
+    scripted: bool,
 }
 
 /// Clears the command's origin (and the seed budget's refusal memo) on drop. See [`AgcChainState::origin_scope`].
@@ -1737,6 +1740,7 @@ impl<V: PaymentCheck> AgcChainState<V> {
             origin: std::sync::Arc::new(std::sync::Mutex::new(None)),
             #[cfg(test)]
             hooks: TestHooks::default(),
+            scripted: kat.is_some(),
         };
         if !repairing {
             state.check_aligned()?;
@@ -2353,6 +2357,9 @@ impl<V: PaymentCheck> AgcChainState<V> {
         #[cfg(test)]
         if std::mem::take(&mut self.hooks.fail_reload) {
             return Err(AgcStateError::Unsupported("injected reload failure".into()));
+        }
+        if self.scripted {
+            return Err(AgcStateError::Unsupported("a scripted chain is not reopened".into()));
         }
         self.staged.discard();
         let engines = Engines::open(&self.staged, &mut self.hasher, self.blocks_per_epoch, self.network, None)?;
@@ -3964,10 +3971,19 @@ impl<V: PaymentCheck> AgcChainState<V> {
 
     /// A Foundation account over a scratch view of the table as of the tip: reads fall through, writes stay in memory and are dropped.
     fn scratch_foundation(&self) -> Result<FoundationAccount, FoundationStoreError> {
-        FoundationAccount::from_store_for_epoch(
+        // The live account's own signer set and genesis hash (the set was checked against the network's when it was
+        // loaded): asking for the genesis hash again would rebuild the genesis, and the manifest's scripted chain, which
+        // has its own of both, may not ask for it at all.
+        let signers = match self.foundation.signer_set() {
+            Some(set) => set.clone(),
+            None => crate::chain_storage::foundation::FoundationSignerSet::genesis_for(self.network)?,
+        };
+        FoundationAccount::load_for_chain(
             Box::new(crate::chain_storage::kv::OverlayKvStore::over(self.staged.table(AgcTable::Foundation))),
+            &signers,
             self.network,
             self.blocks_per_epoch,
+            *self.foundation.chain_genesis(),
         )
     }
 

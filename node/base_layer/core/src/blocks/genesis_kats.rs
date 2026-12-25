@@ -17,11 +17,21 @@ use tari_common::configuration::Network;
 pub(crate) const GENESIS: [u8; 32] = [0x11; 32];
 
 /// One line's running hash. The line's name is its domain.
-pub(crate) struct Kat(Sha256);
+pub(crate) struct Kat(
+    Sha256,
+    /// How many outputs of this line were a refusal (`false`, `None`, a refusal code): the test names the number each
+    /// line's inputs are meant to give, so an input meant to be accepted that is refused turns it red.
+    #[cfg(test)]
+    u32,
+);
 
 impl Kat {
     pub(crate) fn new(name: &str) -> Self {
-        let mut k = Kat(Sha256::new());
+        let mut k = Kat(
+            Sha256::new(),
+            #[cfg(test)]
+            0,
+        );
         k.bytes(b"agc-kat-v1");
         k.bytes(name.as_bytes());
         k
@@ -38,7 +48,21 @@ impl Kat {
     }
 
     pub(crate) fn flag(&mut self, b: bool) {
+        self.refused_if(!b);
         self.bytes([u8::from(b)]);
+    }
+
+    /// A refusal as a fixed number (0: accepted), never its Rust name.
+    pub(crate) fn code(&mut self, code: u32) {
+        self.refused_if(code != 0);
+        self.num(code);
+    }
+
+    fn refused_if(&mut self, _refused: bool) {
+        #[cfg(test)]
+        if _refused {
+            self.1 = self.1.saturating_add(1);
+        }
     }
 
     /// An accepted value, or the fact of a refusal and nothing about its text.
@@ -109,6 +133,13 @@ fn shared() -> Vec<Maker> {
         m("term.tree", term_tree),
         m("signature.verify", signature_verify),
         m("proof", proof),
+        m("statement.words", statement_words),
+        m("root.window", root_window),
+        m("randomx.vectors", randomx_vectors),
+        m(
+            "difficulty.window",
+            crate::chain_storage::agc_state::kat_difficulty_window,
+        ),
         m("awards.prune", crate::chain_storage::awards::kat_awards_prune),
         m("fork.choice", crate::chain_storage::agc_state::kat_fork_choice),
         m("fork.retirement", crate::chain_storage::agc_state::kat_retirement),
@@ -203,7 +234,8 @@ fn width_median(k: &mut Kat) {
         k.num(math::effective_median(ml, ms));
     }
     // The node's windowed medians: heights pushed one by one, small and large widths.
-    let mut windows = crate::chain_storage::block_width::BlockWidthWindows::in_memory();
+    let mut windows =
+        crate::chain_storage::block_width::BlockWidthWindows::in_memory_with_prefill(math::MEDIAN_FLOOR_BYTES);
     for (height, width) in [1u128, 4, 3, 40_000, 90_000, 2, 1_000_000, 70_000]
         .into_iter()
         .enumerate()
@@ -611,7 +643,7 @@ pub(crate) const PAYMENT_TWO: &str = include_str!("genesis_kat_vectors/payment2.
 fn proof(k: &mut Kat) {
     use agc_plonk_verifier::Shape;
 
-    use crate::validation::payment::{GENESIS_VK, GENESIS_VK_TWO_INPUT};
+    use crate::validation::payment::{GENESIS_VK, GENESIS_VK_TWO_INPUT, PaymentTransaction, TwoInputPayment};
     for (shape, vk, line) in [
         (Shape::OneInput, GENESIS_VK, PAYMENT),
         (Shape::TwoInput, GENESIS_VK_TWO_INPUT, PAYMENT_TWO),
@@ -619,22 +651,78 @@ fn proof(k: &mut Kat) {
         let golden = golden(line);
         let proof = &golden.wire[golden.wire.len() - agc_plonk_verifier::PROOF_LEN..];
         let vk = agc_plonk_verifier::VerifyingKey::from_bytes_for(shape, vk).expect("the pinned key parses");
-        k.flag(agc_plonk_verifier::verify(&vk, proof, &golden.words).is_ok());
-        for challenge in agc_plonk_verifier::transcript_values(&vk, proof, &golden.words)
+        // The words are the payment's own, derived from its bytes, as the node derives them.
+        let derived = match shape {
+            Shape::OneInput => PaymentTransaction::from_wire_bytes(&golden.wire)
+                .expect("the committed payment decodes")
+                .statement_words()
+                .expect("its digests")
+                .to_vec(),
+            Shape::TwoInput => TwoInputPayment::from_wire_bytes(&golden.wire)
+                .expect("the committed payment decodes")
+                .statement_words()
+                .expect("its digests")
+                .to_vec(),
+        };
+        k.flag(agc_plonk_verifier::verify(&vk, proof, &derived).is_ok());
+        for challenge in agc_plonk_verifier::transcript_values(&vk, proof, &derived)
             .into_iter()
             .flatten()
         {
             k.bytes(challenge);
         }
-        let mut words = golden.words.clone();
+        let mut words = derived.clone();
         words[0][31] ^= 1;
         k.flag(agc_plonk_verifier::verify(&vk, proof, &words).is_ok());
-        k.flag(agc_plonk_verifier::verify(&vk, proof, &golden.words[1..]).is_ok());
+        k.flag(agc_plonk_verifier::verify(&vk, proof, &derived[1..]).is_ok());
         let mut bent = proof.to_vec();
         bent[agc_plonk_verifier::SCALAR_OFFSETS[0] + 31] ^= 1;
-        k.flag(agc_plonk_verifier::verify(&vk, &bent, &golden.words).is_ok());
-        k.flag(agc_plonk_verifier::verify(&vk, &proof[1..], &golden.words).is_ok());
+        k.flag(agc_plonk_verifier::verify(&vk, &bent, &derived).is_ok());
+        k.flag(agc_plonk_verifier::verify(&vk, &proof[1..], &derived).is_ok());
     }
+}
+
+/// The public inputs of both payment shapes, in the order the circuit reads them. Every field is made different
+/// first, so that two words changing places moves the line.
+fn statement_words(k: &mut Kat) {
+    use crate::validation::payment::{PaymentTransaction, TwoInputPayment};
+    for line in [PAYMENT, PAYMENT_FIRST] {
+        let mut payment =
+            PaymentTransaction::from_wire_bytes(&golden(line).wire).expect("the committed payment decodes");
+        (payment.epoch, payment.city, payment.fee, payment.owed) = (1, 2, 3, 4);
+        for word in payment.statement_words().expect("its digests") {
+            k.bytes(word);
+        }
+    }
+    let mut two = TwoInputPayment::from_wire_bytes(&golden(PAYMENT_TWO).wire).expect("the committed payment decodes");
+    (two.epoch, two.city_a, two.owed_a, two.city_b, two.owed_b, two.fee) = (1, 2, 3, 4, 5, 6);
+    for word in two.statement_words().expect("its digests") {
+        k.bytes(word);
+    }
+}
+
+/// The recent-root window at its edge: the newest root, the oldest one still accepted, and the one before it.
+fn root_window(k: &mut Kat) {
+    use crate::chain_storage::{
+        poseidon2::from_u64,
+        roots::{ROOT_WINDOW_LEN, RootWindow},
+    };
+    let mut window = RootWindow::in_memory();
+    let tip = ROOT_WINDOW_LEN.saturating_add(1);
+    for height in 1..=tip {
+        window.push(height, from_u64(height)).expect("in order");
+    }
+    for height in [tip, 2, 1] {
+        k.flag(window.contains(&from_u64(height)).expect("a memory store"));
+    }
+}
+
+/// RandomX's published vectors and the two real Monero blocks, as the build holds them: the file a test hashes through
+/// the node's own difficulty function (Story 19.12). The hash itself is too slow to run at start-up.
+fn randomx_vectors(k: &mut Kat) {
+    k.bytes(Sha256::digest(include_bytes!(
+        "../../tests/data/story_19_12/randomx_vectors.tsv"
+    )));
 }
 
 fn signature_message(k: &mut Kat, network: Network) {
@@ -697,9 +785,10 @@ fn signature_message(k: &mut Kat, network: Network) {
     ));
     let mut hasher = Poseidon2::new().expect("infallible");
     let mut sponge = |inputs: &[[u8; 32]]| hasher.sponge(inputs);
-    k.opt(math::award_commitment(&mut sponge, &[0x44; 32], &[0x45; 32], 13, 14).ok());
+    let field = crate::chain_storage::poseidon2::from_u64;
+    k.opt(math::award_commitment(&mut sponge, &field(0x44), &[0x45; 32], 13, 14).ok());
     k.bytes(math::link_ctx(13, 14));
-    k.opt(math::progress_link(&mut sponge, &[0x44; 32], 13, 14, &GENESIS, &[0x46; 32]).ok());
+    k.opt(math::progress_link(&mut sponge, &field(0x44), 13, 14, &GENESIS, &field(0x46)).ok());
     k.bytes(math::sync_message(&GENESIS, &[0x47; 32], &[0x48; 32]));
 }
 
@@ -965,11 +1054,16 @@ fn block_wire(k: &mut Kat) {
     k.opt(two.to_wire_bytes().ok());
     crate::validation::payment::kat_wire_shapes(k, &golden(PAYMENT).wire, &golden_two.wire);
 
-    // A block: an empty body and one with both payment shapes; a trailing and a missing byte are refused.
-    for body in [AgcBlockBody::default(), AgcBlockBody {
+    // A block: a body with a coinbase alone and one with both payment shapes; a trailing and a missing byte are
+    // refused. (The sample header is above the genesis, so each body has its coinbase.)
+    let coinbase_alone = AgcBlockBody {
+        coinbase: Some(sample::coinbase()),
+        ..AgcBlockBody::default()
+    };
+    for body in [coinbase_alone.clone(), AgcBlockBody {
         payments: vec![PaymentTransaction::from_wire_bytes(&golden(PAYMENT).wire).expect("decodes")],
         two_input_payments: vec![two.clone()],
-        ..AgcBlockBody::default()
+        ..coinbase_alone
     }] {
         let block = AgcBlock {
             header: sample::header(),
@@ -1073,7 +1167,7 @@ pub(crate) mod sample {
 
     pub(crate) fn header() -> AgcBlockHeader {
         AgcBlockHeader {
-            version: 1,
+            version: crate::blocks::agc_block::lists::GENESIS_VERSION,
             height: 2,
             prev_hash: [0x73; 32].into(),
             timestamp: 3.into(),
@@ -1152,6 +1246,98 @@ mod story_26_9 {
             let rules = BaseNodeConsensusManager::for_kats(network);
             crate::proof_of_work::monero_rx::verify_header_at_rules_height(&header, &chain_id, &rules, 1).unwrap();
         }
+    }
+
+    /// How many refusals (`false`, `None`, a refusal code) each line gives. Each number is the line's inputs that are
+    /// MEANT to be refused (or answers that are meant to be "no"): an input meant to be accepted that the function
+    /// refuses raises it, and a line not named here fails.
+    const REFUSALS: &[(&str, u32)] = &[
+        ("emission.reward", 0),
+        // two above the median with no fees; the wrapper: no fees, over twice the median, a zero median
+        ("width.penalty", 5),
+        ("width.median", 0),
+        // a fee weight or a size past the block's limit
+        ("width.limits", 11),
+        ("width.m3", 0),
+        ("treasury.entitlement", 0),
+        // past 100 %, not above the progress (twice), past the expiry, a repeat
+        ("treasury.advance", 5),
+        // two payouts that cannot be minted; a fee of u64::MAX, capped and uncapped
+        ("treasury.payout", 4),
+        ("foundation.settle", 0),
+        // the zero hash
+        ("difficulty.hash", 1),
+        ("difficulty.retarget", 0),
+        // an empty window and one of one entry
+        ("difficulty.lwma", 2),
+        // the field modulus
+        ("sponge", 1),
+        // paths checked against a wrong index, size, leaf or length
+        ("term.tree", 38),
+        // the wrong message, the malleable and small-order Ed25519, each bad hybrid input
+        ("signature.verify", 15),
+        // a bent word, a missing word, a bent scalar, a short proof, for each shape
+        ("proof", 8),
+        ("statement.words", 0),
+        // the root before the oldest
+        ("root.window", 1),
+        ("randomx.vectors", 0),
+        ("difficulty.window", 0),
+        // planted awards already gone, and unsettled flags
+        ("awards.prune", 1823),
+        // branches not strictly stronger, and tips that do not reach the refused one
+        ("fork.choice", 8),
+        // heights at which no rule holds yet
+        ("fork.retirement", 21),
+        // awards not settled, not found or with no payee yet: no block of the script is refused
+        ("block.apply", 11),
+        // chain counts and varints outside the legal ones
+        ("aux.params", 33),
+        // branches of a wrong length
+        ("aux.slot", 15),
+        ("signature.message", 0),
+        // named work under half of the heaviest
+        ("fork.checkpoint", 3),
+        // stamps past the future limit, and not above the median
+        ("time", 14),
+        // each changed field or byte
+        ("merge.header", 25),
+        // each case of each shape but the first
+        ("fee.floor", 8),
+        ("block.header", 0),
+        ("block.body_root", 0),
+        // an amount past u64, a non-canonical key, a release past u64, a block with no matured coinbase due
+        ("block.notes", 5),
+        // wrong flags and lengths, and a block with a byte more or less
+        ("block.wire", 26),
+    ];
+
+    #[test]
+    fn story_26_9_every_line_refuses_only_what_it_is_meant_to() {
+        let mut wrong = Vec::new();
+        for network in [Network::MainNet, Network::TestNet, Network::LocalNet] {
+            for (name, make) in shared().into_iter().chain(of_network(network)) {
+                let mut kat = Kat::new(name);
+                make(&mut kat);
+                let meant = REFUSALS.iter().find(|(n, _)| *n == name).map(|(_, count)| *count);
+                // LocalNet's future limit is longer: 241, 360 and 361 seconds ahead are inside it.
+                let meant = meant.map(|m| {
+                    if name == "time" && network == Network::LocalNet {
+                        m.saturating_sub(3)
+                    } else {
+                        m
+                    }
+                });
+                if meant != Some(kat.1) {
+                    wrong.push(format!("(\"{name}\", {}),", kat.1));
+                }
+            }
+        }
+        assert!(
+            wrong.is_empty(),
+            "lines whose refusals are not the named number:\n{}",
+            wrong.join("\n")
+        );
     }
 
     /// `cargo test --release -- story_26_9_the_cost --ignored --nocapture`: each line's time, and every line, for two
