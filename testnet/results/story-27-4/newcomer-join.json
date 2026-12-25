@@ -1,0 +1,393 @@
+{
+ "story": "27.4",
+ "scope": "three first contacts and a newcomer in containers on one machine, one bridge: not propagation, not independence",
+ "repo_head": "0f53970cd9293e2eb04df64a5fe58afa9b1a5e26",
+ "node_limits": {
+  "max_inbound": 500,
+  "per_ip": 32,
+  "handshakes_per_ip": 4,
+  "handshake_slots": 100,
+  "rate_burst": 32,
+  "range_addresses": 2,
+  "network_share": 125,
+  "reaper_soft_limit": 400,
+  "refresh_s": 120,
+  "TIP_TIMEOUT": 10,
+  "PER_BLOCK_BUDGET": 5,
+  "SYNC_SLACK": 30
+ },
+ "not_held_by_the_attack": {
+  "sync stream places": "NOT HELD. The hostile tool opens each stream once and the node frees an unread one after its idle limit, so it cannot keep them for a whole join (push_slots.rs, `StreamSessions` and `ServingBudget`).",
+  "handshake slots": "NOT HELD: no silent sockets are opened (the `listener-slow-fleet` leg of attack_matrix.py asks that).",
+  "request sessions": "opened when the attack is armed; the node closes an idle one after `rpc_idle_session_timeout`, so they are not held for the whole join."
+ },
+ "runs": {
+  "no-attackers": {
+   "networks": 0,
+   "attacked": [],
+   "bound": {
+    "bound_s": 700,
+    "blocks": 60,
+    "first_contact_s": 360,
+    "tip_answer_s": 10,
+    "sync_ceiling_s": 330,
+    "text": "700 s = 360 s to reach a first contact (the 3 are each tried once, one a pool refresh of 120 s, manager.rs `redial_seeds`) + 10 s for its tip (agc_peer_sync.rs TIP_TIMEOUT) + 330 s, the node's own ceiling for a sync of 60 blocks (agc_sync_gate.rs `sync_ceiling`)"
+   },
+   "bound_s": 700,
+   "started": "2026-12-25 16:58:30 +0000",
+   "verdict": "PASS",
+   "reasons": [
+    "the newcomer reached the tip in 7.86 s, inside the stated 700 s"
+   ],
+   "first_contacts": [
+    {
+     "name": "agc-addr-node0",
+     "address": "10.240.0.10"
+    },
+    {
+     "name": "agc-addr-node1",
+     "address": "10.241.0.11"
+    },
+    {
+     "name": "agc-addr-node2",
+     "address": "10.242.0.12"
+    }
+   ],
+   "target_tip": "0c835aa0e0c0359e5a5dc346e8d4c875feabda133f261c7b3d04dab000e43fa2",
+   "floor": 0,
+   "held": {},
+   "attack": {
+    "containers": 0,
+    "addresses": [],
+    "identities_per_address": 32,
+    "containers_replaced": 0
+   },
+   "attackers_running": true,
+   "control": null,
+   "newcomer": {
+    "address": "10.243.0.100",
+    "names": [
+     "agc-addr-node0",
+     "agc-addr-node1",
+     "agc-addr-node2"
+    ],
+    "http_up_s": 2.09,
+    "connected_s": {
+     "agc-addr-node0": 2.09,
+     "agc-addr-node1": 2.09,
+     "agc-addr-node2": 2.09
+    },
+    "synced_s": 7.86,
+    "seeds_file_read": true,
+    "refused_by": {
+     "agc-addr-node0": {},
+     "agc-addr-node1": {},
+     "agc-addr-node2": {}
+    }
+   },
+   "refusals_of_attackers": {}
+  },
+  "three-networks": {
+   "networks": 3,
+   "attacked": [
+    0,
+    1,
+    2
+   ],
+   "bound": {
+    "bound_s": 700,
+    "blocks": 60,
+    "first_contact_s": 360,
+    "tip_answer_s": 10,
+    "sync_ceiling_s": 330,
+    "text": "700 s = 360 s to reach a first contact (the 3 are each tried once, one a pool refresh of 120 s, manager.rs `redial_seeds`) + 10 s for its tip (agc_peer_sync.rs TIP_TIMEOUT) + 330 s, the node's own ceiling for a sync of 60 blocks (agc_sync_gate.rs `sync_ceiling`)"
+   },
+   "bound_s": 700,
+   "started": "2026-12-25 16:58:57 +0000",
+   "verdict": "PASS",
+   "reasons": [
+    "the newcomer reached the tip in 9.15 s, inside the stated 700 s"
+   ],
+   "first_contacts": [
+    {
+     "name": "agc-addr-node0",
+     "address": "10.240.0.10"
+    },
+    {
+     "name": "agc-addr-node1",
+     "address": "10.241.0.11"
+    },
+    {
+     "name": "agc-addr-node2",
+     "address": "10.242.0.12"
+    }
+   ],
+   "target_tip": "091ee6aa4eb1b042f577f62a0802a5f41acec6e3d18189d5ca153d3a6dce3dba",
+   "floor": 356,
+   "held": {
+    "0": {
+     "samples": 8,
+     "min": 375,
+     "median": 375.0,
+     "max": 375
+    },
+    "1": {
+     "samples": 8,
+     "min": 375,
+     "median": 375.0,
+     "max": 375
+    },
+    "2": {
+     "samples": 8,
+     "min": 375,
+     "median": 375.0,
+     "max": 375
+    }
+   },
+   "attack": {
+    "containers": 36,
+    "addresses": [
+     "10.244.0.10",
+     "10.244.0.11",
+     "10.244.1.10",
+     "10.244.1.11",
+     "10.244.0.12",
+     "10.244.0.13",
+     "10.244.1.12",
+     "10.244.1.13",
+     "10.244.0.14",
+     "10.244.0.15",
+     "10.244.1.14",
+     "10.244.1.15",
+     "10.245.0.10",
+     "10.245.0.11",
+     "10.245.1.10",
+     "10.245.1.11",
+     "10.245.0.12",
+     "10.245.0.13",
+     "10.245.1.12",
+     "10.245.1.13",
+     "10.245.0.14",
+     "10.245.0.15",
+     "10.245.1.14",
+     "10.245.1.15",
+     "10.246.0.10",
+     "10.246.0.11",
+     "10.246.1.10",
+     "10.246.1.11",
+     "10.246.0.12",
+     "10.246.0.13",
+     "10.246.1.12",
+     "10.246.1.13",
+     "10.246.0.14",
+     "10.246.0.15",
+     "10.246.1.14",
+     "10.246.1.15"
+    ],
+    "identities_per_address": 32,
+    "said": {
+     "0": {
+      "identities": 384,
+      "sessions_opened": 51
+     },
+     "1": {
+      "identities": 384,
+      "sessions_opened": 51
+     },
+     "2": {
+      "identities": 384,
+      "sessions_opened": 52
+     }
+    },
+    "containers_replaced": 0
+   },
+   "attackers_running": true,
+   "control": "PASS",
+   "full": 367,
+   "planned_places": 375,
+   "places_before_the_newcomer": {
+    "0": 375,
+    "1": 375,
+    "2": 375
+   },
+   "newcomer": {
+    "address": "10.243.0.100",
+    "names": [
+     "agc-addr-node0",
+     "agc-addr-node1",
+     "agc-addr-node2"
+    ],
+    "http_up_s": 2.7,
+    "connected_s": {
+     "agc-addr-node0": 2.7,
+     "agc-addr-node1": 2.7,
+     "agc-addr-node2": 2.7
+    },
+    "synced_s": 9.15,
+    "seeds_file_read": true,
+    "refused_by": {
+     "agc-addr-node0": {},
+     "agc-addr-node1": {},
+     "agc-addr-node2": {}
+    }
+   },
+   "refusals_of_attackers": {
+    "agc-addr-node0": {
+     "inbound_cap_per_ip": 6,
+     "inbound_cap_per_network": 15
+    },
+    "agc-addr-node1": {
+     "inbound_cap_per_ip": 8,
+     "inbound_cap_per_network": 13
+    },
+    "agc-addr-node2": {
+     "inbound_cap_per_ip": 8,
+     "inbound_cap_per_network": 13
+    }
+   }
+  },
+  "four-networks-one-full": {
+   "networks": 4,
+   "attacked": [
+    0
+   ],
+   "bound": {
+    "bound_s": 700,
+    "blocks": 60,
+    "first_contact_s": 360,
+    "tip_answer_s": 10,
+    "sync_ceiling_s": 330,
+    "text": "700 s = 360 s to reach a first contact (the 3 are each tried once, one a pool refresh of 120 s, manager.rs `redial_seeds`) + 10 s for its tip (agc_peer_sync.rs TIP_TIMEOUT) + 330 s, the node's own ceiling for a sync of 60 blocks (agc_sync_gate.rs `sync_ceiling`)"
+   },
+   "bound_s": 700,
+   "started": "2026-12-25 17:00:07 +0000",
+   "verdict": "PASS",
+   "reasons": [
+    "the newcomer reached the tip in 8.75 s, inside the stated 700 s"
+   ],
+   "first_contacts": [
+    {
+     "name": "agc-addr-node0",
+     "address": "10.240.0.10"
+    },
+    {
+     "name": "agc-addr-node1",
+     "address": "10.241.0.11"
+    },
+    {
+     "name": "agc-addr-node2",
+     "address": "10.242.0.12"
+    }
+   ],
+   "target_tip": "8669a0ea1a5bb122980594bcfd67af59c870126780f5536751c4bb6b30d521c3",
+   "floor": 380,
+   "held": {
+    "0": {
+     "samples": 10,
+     "min": 493,
+     "median": 495.0,
+     "max": 497
+    }
+   },
+   "attack": {
+    "containers": 16,
+    "addresses": [
+     "10.244.0.10",
+     "10.244.0.11",
+     "10.244.1.10",
+     "10.244.1.11",
+     "10.245.0.10",
+     "10.245.0.11",
+     "10.245.1.10",
+     "10.245.1.11",
+     "10.246.0.10",
+     "10.246.0.11",
+     "10.246.1.10",
+     "10.246.1.11",
+     "10.247.0.10",
+     "10.247.0.11",
+     "10.247.1.10",
+     "10.247.1.11"
+    ],
+    "identities_per_address": 32,
+    "said": {
+     "0": {
+      "identities": 512,
+      "sessions_opened": 68
+     }
+    },
+    "containers_replaced": 6
+   },
+   "attackers_running": true,
+   "control": "PASS",
+   "full": 490,
+   "planned_places": 498,
+   "places_before_the_newcomer": {
+    "0": 497
+   },
+   "newcomer": {
+    "address": "10.243.0.100",
+    "names": [
+     "agc-addr-node0",
+     "agc-addr-node1",
+     "agc-addr-node2"
+    ],
+    "http_up_s": 2.05,
+    "connected_s": {
+     "agc-addr-node0": 2.05,
+     "agc-addr-node1": 2.05,
+     "agc-addr-node2": 2.05
+    },
+    "synced_s": 8.75,
+    "seeds_file_read": true,
+    "refused_by": {
+     "agc-addr-node0": {},
+     "agc-addr-node1": {},
+     "agc-addr-node2": {}
+    }
+   },
+   "full_one": {
+    "judged": false,
+    "name": "agc-addr-node0",
+    "newcomer_naming_all_three": {
+     "connected_s": 2.05,
+     "refused_by_guard": {}
+    },
+    "newcomer_naming_it_alone": {
+     "address": "10.243.0.101",
+     "names": [
+      "agc-addr-node0"
+     ],
+     "http_up_s": 2.24,
+     "connected_s": {
+      "agc-addr-node0": 2.24
+     },
+     "synced_s": 27.35,
+     "seeds_file_read": true,
+     "refused_by": {
+      "agc-addr-node0": {}
+     }
+    },
+    "places_when_it_started": {
+     "0": 493
+    },
+    "held": {
+     "0": {
+      "samples": 26,
+      "min": 340,
+      "median": 478.0,
+      "max": 493
+     }
+    },
+    "attackers_running": true
+   },
+   "refusals_of_attackers": {
+    "agc-addr-node0": {
+     "inbound_cap_per_ip": 6,
+     "inbound_cap_per_network": 15,
+     "handshake_rate_per_source": 23
+    }
+   }
+  }
+ }
+}

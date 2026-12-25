@@ -54,6 +54,8 @@ jobs:
         run: python3 toolchain/test_agc_report.py
       - name: The long-switch silence measurement cannot report a switch it did not see (Story 25.8)
         run: python3 testnet/scripts/test_story_25_8.py
+      - name: The verdict of the newcomer join run cannot pass an attack that held nothing (Story 27.4)
+        run: python3 testnet/scripts/test_story_27_4.py
       - name: Joining the parts of the honest corpus refuses anything but the whole
         run: python3 toolchain/test_join_honest_parts.py
       - name: Pick the jobs
