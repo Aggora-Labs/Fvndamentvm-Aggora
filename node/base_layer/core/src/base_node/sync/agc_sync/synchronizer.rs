@@ -1053,6 +1053,8 @@ impl AgcSynchronizer {
             }
             let points = self.chain_points(local.height).await?;
             let Some(sampled) = peer.find_split(points.clone()).await? else {
+                // Story 28.9: the points end at the genesis, so a peer of this chain holds at least that one.
+                super::note_other_genesis();
                 return Err(self.fault_or_unmet(claimed, AgcSyncError::NoCommonAncestor).await);
             };
             let at = points

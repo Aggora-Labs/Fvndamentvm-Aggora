@@ -862,6 +862,13 @@ fn reconcile<S: ChainSource>(
     // a proof that history changed: rolling back to genesis on its word would wipe every note.
     let comparable: Vec<u64> = heights.into_iter().filter(|h| *h <= tip.height).collect();
     if comparable.is_empty() {
+        // Story 28.9: a chain that was started again is short. Say that it is another genesis, not that the node is behind (`rescan` would not help).
+        if let Some(genesis) = source.genesis_id() {
+            let starts_from = if tip.height == 0 { tip.hash } else { source.block_meta(1)?.prev_hash };
+            if starts_from != genesis {
+                return Err(ScanError::WrongGenesis { network: source.network() });
+            }
+        }
         return Err(ScanError::Stranded { tip: tip.height, last });
     }
     let highest = comparable[0];

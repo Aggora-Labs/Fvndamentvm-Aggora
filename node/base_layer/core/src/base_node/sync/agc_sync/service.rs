@@ -638,16 +638,22 @@ impl AgcSyncService for AgcSyncRpcService {
             ));
         }
         // One blocking call for the whole list, not one hop a point.
-        let found = self
+        let (found, another_genesis) = self
             .drive(move |d| {
                 for (index, p) in points.iter().enumerate() {
                     if d.hash_at(p.height)?.is_some_and(|h| h.as_slice() == p.hash.as_slice()) {
-                        return Ok(Some((index as u64, p.height)));
+                        return Ok((Some((index as u64, p.height)), false));
                     }
                 }
-                Ok(None)
+                // Story 28.9: not even the genesis matched: the asking node's chain starts somewhere else.
+                let genesis = d.hash_at(0)?;
+                let asked = points.last().map(|p| (p.height, p.hash.as_slice()));
+                Ok((None, starts_elsewhere(asked, genesis.as_ref().map(|h| h.as_slice()))))
             })
             .await?;
+        if another_genesis {
+            super::note_other_genesis();
+        }
         Ok(Response::new(match found {
             Some((point_index, fork_height)) => AgcFindChainSplitResponse {
                 found: true,
@@ -1624,6 +1630,12 @@ impl AgcPiecesService for AgcPiecesRpcService {
     }
 }
 
+/// Story 28.9: a split request matched nothing; `asked` is its lowest point and `ours` this node's genesis. True when the request reaches height 0 and names
+/// another block there: the two chains do not start from the same genesis.
+fn starts_elsewhere(asked: Option<(u64, &[u8])>, ours: Option<&[u8]>) -> bool {
+    matches!((asked, ours), (Some((0, theirs)), Some(ours)) if theirs != ours)
+}
+
 #[cfg(test)]
 mod fetch_cache_tests {
     use super::*;
@@ -1954,6 +1966,34 @@ mod story_20_12a_tests {
         }
         assert_eq!(push(&svc, 4, stranger(1), known()).await, PUSH_NEEDS_SYNC);
         assert_eq!(svc.push_slots().held(), 0);
+    }
+
+    /// Story 28.9: a split request whose genesis is another one is counted (the node then says so on its console). A request that shares a block, or does
+    /// not reach height 0, is not.
+    #[tokio::test]
+    async fn story_28_9_a_split_request_from_another_genesis_is_counted() {
+        use tari_comms::protocol::rpc::mock::RpcRequestMock;
+
+        use crate::{
+            base_node::sync::agc_sync::other_genesis_count,
+            proto::base_node::{AgcChainPoint, AgcFindChainSplitRequest},
+            test_helpers::create_peer_manager,
+        };
+
+        let ours = get_agc_genesis_block(NET).header.hash_for_network(NET);
+        assert!(starts_elsewhere(Some((0, &[2; 32])), Some(ours.as_slice())));
+        assert!(!starts_elsewhere(Some((0, ours.as_slice())), Some(ours.as_slice())), "the same genesis");
+        assert!(!starts_elsewhere(Some((4, &[2; 32])), Some(ours.as_slice())), "not the genesis point");
+        assert!(!starts_elsewhere(Some((0, &[2; 32])), None), "a node with no genesis yet says nothing");
+
+        let (svc, _model, _now) = service();
+        let mock = RpcRequestMock::new(create_peer_manager());
+        let node = tari_comms::peer_manager::NodeId::try_from(&[1u8; 13][..]).expect("13 bytes");
+        let points = vec![AgcChainPoint { height: 10, hash: vec![1; 32] }, AgcChainPoint { height: 0, hash: vec![2; 32] }];
+        let before = other_genesis_count();
+        let request = mock.request_with_context(node, AgcFindChainSplitRequest { points });
+        assert!(!svc.find_agc_chain_split(request).await.unwrap().into_message().found);
+        assert!(other_genesis_count() > before);
     }
 
     /// The RPC methods 8 and 9 hand the admission what the server read from the session, not a default: with the general slots held, only

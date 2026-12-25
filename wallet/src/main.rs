@@ -457,6 +457,16 @@ fn unlock_for(io: &mut Io, path: &PathBuf, network: Network) -> Result<Store, St
     Ok(store)
 }
 
+/// **Story 28.9:** a file whose note tree starts from another genesis than this program's holds the record of a chain that is gone. Nothing of it is shown or
+/// used; the one command to run is named. `scan`'s own refusal (`ScanError::OtherLaunch`) is the same fact, without the file's path.
+fn refuse_other_genesis(store: &Store, path: &std::path::Path, node: Option<&str>) -> Result<(), String> {
+    let Ok(network) = store.network() else { return Ok(()) };
+    if store.tree_starts_from_another_leaf(&agc_constants::agc_network_leaf(network)) {
+        return Err(wallet::words::other_genesis_wallet(network, path, node));
+    }
+    Ok(())
+}
+
 /// The keys of this wallet file: its seed, on its own network.
 fn keys_of(store: &Store, h: &mut Hasher) -> Result<Keys, String> {
     let entropy = store.entropy().map_err(|e| e.to_string())?;
@@ -703,6 +713,7 @@ fn restore(io: &mut Io, path: &PathBuf, network: Network) -> Result<(), String> 
 /// nullifier is recorded as spent. `--all` lists every held note, spent ones included.
 fn list(io: &mut Io, path: &PathBuf, diagnostic: bool, all: bool, epoch: Option<u32>, network: Network) -> Result<(), String> {
     let store = unlock_for(io, path, network)?;
+    refuse_other_genesis(&store, path, None)?;
     // Story 18.2 (DR-16): notes a payment in the outbox spends (waiting for a block, or mined and not yet deep enough to forget) are not coins this
     // balance counts; they are said apart, with their change pending until a block holds the payment and a scan finds it.
     let mut in_flight: Vec<wallet::note::Note> = Vec::new();
@@ -809,6 +820,7 @@ fn list(io: &mut Io, path: &PathBuf, diagnostic: bool, all: bool, epoch: Option<
 /// of it. It asks no node and changes nothing.
 fn sent_cmd(io: &mut Io, path: &PathBuf) -> Result<(), String> {
     let store = unlock(io, path)?;
+    refuse_other_genesis(&store, path, None)?;
     let records = store.sent_records().map_err(|e| e.to_string())?;
     let own = store.address().map_err(|e| e.to_string())?;
     let files = store.local_key().map_err(|e| e.to_string()).and_then(|k| wallet::inclusion::PaymentWatch::load(store.path(), &[], Some(&k)));
@@ -842,6 +854,7 @@ fn sent_cmd(io: &mut Io, path: &PathBuf) -> Result<(), String> {
 /// this wallet has no record of, one its own scan never recorded in a block, and one it holds no evidence for. It asks no node.
 fn receipt_cmd(io: &mut Io, path: &PathBuf, payment: &str) -> Result<(), String> {
     let store = unlock(io, path)?;
+    refuse_other_genesis(&store, path, None)?;
     let r = wallet::receipt::Receipt::build(&store, payment).map_err(|e| e.to_string())?;
     let dir = match path.parent() {
         Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
@@ -943,6 +956,7 @@ fn scan_cmd(io: &mut Io, path: &PathBuf, node: Option<&str>, second: Option<&str
     let pass = io.passphrase("Passphrase: ")?;
     let mut store = Store::open(path, pass.as_str()).map_err(|e: StoreError| e.to_string())?;
     store.require_network(network).map_err(|e| e.to_string())?;
+    refuse_other_genesis(&store, path, Some(node))?;
     let mut h = Hasher::new().map_err(|e| e.to_string())?;
     let keys = keys_of(&store, &mut h)?;
     // The second node's address is judged BEFORE anything is scanned: a plaintext address beyond this machine is refused without a connection to either node.
@@ -1165,6 +1179,7 @@ fn spend_keys(store: &Store, keys: &Keys) -> Result<Vec<Field>, String> {
 fn status_cmd(io: &mut Io, path: &PathBuf, network: Network, node: Option<&str>, second: Option<&str>, allow_plaintext: bool) -> Result<(), String> {
     let node = node.ok_or("status needs --node HOST:PORT")?;
     let mut store = unlock_for(io, path, network)?;
+    refuse_other_genesis(&store, path, Some(node))?;
     let first = wallet::grpc::GrpcTransport::new_with(node, allow_plaintext).map_err(transport_text)?.with_network(network);
     let other = second
         .map(|n| wallet::grpc::GrpcTransport::new_with(n, allow_plaintext).map(|t| t.with_network(network)).map_err(transport_text))
@@ -1271,6 +1286,7 @@ fn send(
         Some(s) => s,
         None => unlock_for(io, path, network)?,
     };
+    refuse_other_genesis(&store, path, node)?;
     let now = epoch.unwrap_or_else(|| view::epoch_of_height(network, store.last_scanned_height()));
     let plan = submit::plan_spend(store.default_city(), override_city, recipient.clone(), amount, now).map_err(|e| e.to_string())?;
     let roster = Roster::embedded().map_err(|e| e.to_string())?;
@@ -1552,6 +1568,7 @@ fn award_pk(io: &mut Io, path: &PathBuf, c: Option<String>, network: Network, de
 /// same term check as `send`'s, before anything is proved.
 fn sweep(io: &mut Io, path: &PathBuf, epoch: Option<u32>, network: Network, node: Option<&str>, allow_plaintext: bool, despite_node_claim: bool, bucket: u64) -> Result<(), String> {
     let mut store = unlock_for(io, path, network)?;
+    refuse_other_genesis(&store, path, node)?;
     let mut h = Hasher::new().map_err(|e| e.to_string())?;
     let roster = Roster::embedded().map_err(|e| e.to_string())?;
     let Some(node) = node else {

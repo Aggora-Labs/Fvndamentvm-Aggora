@@ -2364,3 +2364,50 @@ mod story_20_19 {
         assert_eq!(ranges.seen_len(), MAX_PEERS_SEEN);
     }
 }
+
+/// A peer whose split search finds nothing, not even the genesis: what a peer of another genesis answers.
+struct NoSharedBlock;
+
+#[async_trait::async_trait]
+impl AgcSyncPeer for NoSharedBlock {
+    async fn tip(&self) -> Result<Option<(u64, FixedHash)>, AgcSyncError> {
+        Ok(Some((100, hash(9))))
+    }
+    async fn tip_claim(&self) -> Result<Option<AgcTipClaim>, AgcSyncError> {
+        Ok(Some(AgcTipClaim { height: 100, hash: hash(9), work: Some(1_000), pruned_below: None, floor_advertised: true }))
+    }
+    async fn find_split(&self, _: Vec<(u64, FixedHash)>) -> Result<Option<u64>, AgcSyncError> {
+        Ok(None)
+    }
+    async fn headers(&self, _: u64, _: u64) -> Result<Vec<tari_core::proto::core::AgcBlockHeader>, AgcSyncError> {
+        unreachable!("no split, no headers")
+    }
+    async fn blocks(&self, _: u64, _: u64) -> Result<Vec<tari_core::proto::core::AgcBlock>, AgcSyncError> {
+        unreachable!("no split, no blocks")
+    }
+}
+
+/// Story 28.9: the sync with such a peer is counted, and the count makes one console notice, not one per poll.
+#[tokio::test]
+async fn story_28_9_a_peer_sharing_not_even_the_genesis_is_said_on_the_console_once_an_hour() {
+    use std::time::Instant;
+
+    use tari_core::base_node::sync::agc_sync::other_genesis_count;
+
+    use crate::agc_state_ops::OtherGenesisNotice;
+
+    let driver: Arc<dyn ChainModelDriver> = Arc::new(GenesisOnly);
+    let theirs = NoSharedBlock.tip_claim().await.unwrap();
+    let before = other_genesis_count();
+    AgcSynchronizer::new(driver).sync_with_claim(&NoSharedBlock, theirs).await.expect_err("no common block");
+    assert!(other_genesis_count() > before);
+
+    let mut notice = OtherGenesisNotice::default();
+    let t = Instant::now();
+    assert!(notice.due(0, t).is_none(), "nothing seen, nothing said");
+    let said = notice.due(1, t).expect("the first sighting");
+    assert!(said.contains("another genesis") && said.contains("`git pull && make node`"), "{said}");
+    assert!(notice.due(2, t + Duration::from_secs(60)).is_none(), "not again within the hour");
+    assert!(notice.due(2, t + Duration::from_secs(7_200)).is_none(), "nothing new");
+    assert!(notice.due(3, t + Duration::from_secs(7_200)).is_some(), "still happening");
+}
