@@ -1,7 +1,7 @@
 // Copyright 2026. The AggoraCoin Project
 //
 // Story 4.8 (T2): the tip line. One structured `info!` line, `AGC_BLOCK_TIP height=.. hash=.. bytes=.. payments=.. source=..`, where a block becomes this node's
-// tip: the one place (`publish_applied_block`) that an apply and a reorg both end in. Node-local: no peer and no block can observe it.
+// tip: the one place (`block_to_offer`) that an apply and a reorg both pass through. Node-local: no peer and no block can observe it.
 //   cd node && cargo test --release -p tari_core --lib story_4_8_tip_line -- --test-threads=1
 use std::sync::{Arc, Mutex};
 
