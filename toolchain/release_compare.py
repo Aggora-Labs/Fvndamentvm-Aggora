@@ -5,7 +5,7 @@
 
 DIR_A and DIR_B are what toolchain/release_build.sh wrote. Every file of each, and every entry of each archive (its bytes and its header), is compared.
 The exit status is 0 if all are identical, 1 if anything differs. For a program that differs the report names the ELF sections that differ."""
-import struct, sys, tarfile
+import struct, sys, tarfile, zlib
 from pathlib import Path
 
 
@@ -81,7 +81,11 @@ def compare(dir_a, dir_b):
             continue
         out += describe(n, x, y)
         if n.endswith(".tar.gz"):
-            ea, eb = entries(a[n]), entries(b[n])
+            try:
+                ea, eb = entries(a[n]), entries(b[n])
+            except (tarfile.TarError, zlib.error, OSError, EOFError) as e:
+                out.append(f"- `{n}`: one of the two cannot be read as an archive, so its entries were not compared ({e})")
+                continue
             out += [f"- entry `{e}` is in one archive only" for e in sorted(set(ea) ^ set(eb))]
             if list(ea) != list(eb):
                 out.append("- the archives list their entries in different orders")
