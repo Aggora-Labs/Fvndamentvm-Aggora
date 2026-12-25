@@ -456,6 +456,7 @@ ALLOWLIST = {
     "rewriter_leg.py:AMOUNT": "harness-owned: an amount the leg pays, in base units",
     "rewriter_leg.py:FIRST_BLOCKS": "harness-owned: the blocks mined before the first payment",
     "rewriter_leg.py:DEEP_BLOCKS": "harness-owned: a depth past the rewind cap; a larger cap leaves the payment undecided and the leg says so",
+    "silent_switch.py:DEFAULT_DEPTH": "harness-owned: the depth measured, near the node's branch cap; the run reads the cap from the node and refuses past it",
     "spy_run.py:PAYMENT_BATCHES": "harness-owned: how the payments are spread over blocks",
     "spy_run.py:MIN_PAYMENTS": "the story's least volume",
     "spy_run.py:MIN_BLOCKS": "the story's least volume",

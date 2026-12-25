@@ -41,8 +41,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / "testnet" / "scripts"
 RESULTS = ROOT / "testnet" / "results" / "story-25-8"
-# The most blocks the node judges as one branch (`MAX_BRANCH_LEN` = `MAX_REWIND_DEPTH`): the node's own figure, held to its source by the test.
-MAX_BRANCH_LEN = 1_440
 DEFAULT_DEPTH = 1_420
 CHAIN_PROBES = ("http_tip", "grpc_tip")          # both wait for the chain model
 CONTROL_PROBE = "grpc_version"                   # reads no chain
@@ -398,9 +396,22 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
     a = ap.parse_args(argv)
     if a.depth < 1 or a.extra < 1 or a.common < 1:
         ap.error("--depth, --extra and --common must be at least 1")
-    if a.depth + a.extra > MAX_BRANCH_LEN:
-        ap.error(f"--depth + --extra must be at most {MAX_BRANCH_LEN}: a longer branch is judged by its first {MAX_BRANCH_LEN} blocks alone")
     return a
+
+
+def depth_problem(depth: int, extra: int, cap: int) -> str | None:
+    """Why this switch cannot be measured, or None. `cap` is the node's `MAX_BRANCH_LEN`."""
+    if depth + extra > cap:
+        return f"--depth + --extra must be at most {cap}: a longer branch is judged by its first {cap} blocks alone"
+    return None
+
+
+def branch_cap() -> int:
+    """The most blocks the node judges as one branch, read from the node that is about to be measured."""
+    sys.path.insert(0, str(SCRIPTS))
+    import liveness      # reads AGC_TESTNET_RUN through agcnet, set by main()
+    node = Path(os.environ.get("AGC_NODE_BIN_DIR", ROOT / "node" / "target" / "release")) / "agc_node"
+    return liveness.node_constants(node)["MAX_BRANCH_LEN"]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -408,6 +419,13 @@ def main(argv: list[str] | None = None) -> int:
     os.environ.setdefault("AGC_TESTNET_SESSION", "agc-silent-switch")
     os.environ["AGC_TESTNET_RUN"] = str(Path(os.environ.get("AGC_TESTNET_RUN", ROOT / "testnet" / "run" / "silent-switch")).resolve())
     out = a.out or RESULTS / f"switch-{a.depth}.json"
+    try:
+        problem = depth_problem(a.depth, a.extra, branch_cap())
+    except Exception as e:  # noqa: BLE001 - without the node's own figure nothing is measured
+        problem = f"the node's branch cap could not be read: {e}"
+    if problem:
+        say(f"NOT RUN: {problem}")
+        return 2
     run = Run(a)
     try:
         result = guarded(run.body, run.teardown)
