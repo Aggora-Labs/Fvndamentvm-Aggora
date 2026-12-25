@@ -342,10 +342,10 @@ fn body(height: u64) -> AgcBlockBody {
 }
 
 /// **The scripted chain**, ten blocks. Block 1 holds three awards (one expiring with the epoch) and the first sync of
-/// one (awards go before stage actions). Block 5 releases a tranche of that award and cancels the rest of it (stage
-/// actions before cancellations) and pays from the Foundation. Block 6 carries the term decision for epoch 300. Block
-/// 10 opens epoch 1: the epoch is opened, the Foundation's spill reaches the city, a payment credits it, the expired
-/// award is pruned and a new one registered. The other blocks hold a coinbase alone.
+/// one (awards go before stage actions). Block 6 carries the term decision for epoch 300. Block 10 opens epoch 1: the
+/// epoch is opened, the Foundation's balance decays and spills to the city, a payment credits it, the expired award is
+/// pruned, a new one is registered, a tranche of the first is released and the rest cancelled (stage actions before
+/// cancellations), and the Foundation pays (after the boundary's decay). The other blocks hold a coinbase alone.
 pub(crate) fn kat_block_apply(k: &mut Kat) {
     let _ = script(k);
 }
@@ -394,7 +394,8 @@ fn script(k: &mut Kat) -> Option<AgcChainState<PaymentValidator>> {
                 ];
                 block.stage_actions = vec![sync.clone()];
             },
-            5 => {
+            6 => block.term_items = vec![TermItem::Seal(seal.clone()), TermItem::Chunk(chunk.clone())],
+            BOUNDARY => {
                 block.stage_actions = vec![StageAction::Release {
                     c: a.c,
                     k_i: a.k2,
@@ -405,9 +406,6 @@ fn script(k: &mut Kat) -> Option<AgcChainState<PaymentValidator>> {
                     signature: array("cancel_a "),
                 }];
                 block.foundation_payments = vec![pay.clone()];
-            },
-            6 => block.term_items = vec![TermItem::Seal(seal.clone()), TermItem::Chunk(chunk.clone())],
-            BOUNDARY => {
                 block.payments = vec![payment.clone()];
                 block.awards = vec![signed(CODE_D, d.c, EXPIRY_NEXT, "award_d ")];
             },
@@ -416,7 +414,7 @@ fn script(k: &mut Kat) -> Option<AgcChainState<PaymentValidator>> {
         if !state.kat_next(block, k) {
             return None;
         }
-        if matches!(height, 1 | 5 | BOUNDARY) {
+        if matches!(height, 1 | BOUNDARY) {
             state.kat_state(&cities, &awards, k);
         }
         if height == 6 {

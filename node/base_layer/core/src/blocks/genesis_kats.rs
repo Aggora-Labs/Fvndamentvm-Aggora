@@ -1290,7 +1290,7 @@ mod story_26_9 {
         // heights at which no rule holds yet
         ("fork.retirement", 21),
         // awards not settled, not found or with no payee yet: no block of the script is refused
-        ("block.apply", 11),
+        ("block.apply", 7),
         // chain counts and varints outside the legal ones
         ("aux.params", 33),
         // branches of a wrong length

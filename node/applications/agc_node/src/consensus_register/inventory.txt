@@ -632,4 +632,6 @@ consensus | node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | fn:get
 #     agc_state_a_block_one_over_each_mechanism_3_limit_is_refused_as_the_blocks_fault_and_one_at_the_limit_is_not.
 #   seed age: agc_state_a_version_a_timestamp_past_the_ftl_and_an_old_seed_are_each_refused_by_name and
 #     agc_state_a_reorg_judges_seed_age_from_the_branch_and_not_from_the_chain_it_is_about_to_discard.
+#   a block's payment credits before its items: the scripted chain's city starts with 1,000 coins of collected demurrage, so
+#     kat.block.apply does not show it: agc_state_the_judging_pass_replays_a_payments_credit_before_the_items.
 #   zero header nonce: test_check_pow_data_randomxm_nonce_must_be_zero.
