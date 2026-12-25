@@ -1754,3 +1754,62 @@ fn story_22_14_the_stores_payment_id_is_not_the_file_name() {
     let (ok, out, err) = cli(&w, &["sent"]);
     assert!(ok && out.contains(&id), "`sent` prints the id: {out} {err}");
 }
+
+/// **Story 28.9:** a wallet file from before a test network reset (its note tree starts from another first leaf) shows none of what it recorded, names the one
+/// command, and that command keeps the seed, the keys and the address. The command is run as printed.
+#[test]
+fn story_28_9_a_wallet_of_another_genesis_shows_nothing_old_and_names_the_command_that_keeps_the_keys() {
+    let w = wallet("reset", Some(6));
+    let old_note = {
+        let mut s = Store::open(&w.path, "pw").unwrap();
+        let mut h = Hasher::new().unwrap();
+        let note = Note { leaf_index: Some(1), ..Note::new(&mut h, w.addr.pk, 7_777 * COIN, from_u64(77), 0).unwrap() };
+        s.apply_scanned_block_with_tree(&mut h, 1, &[0x11; 32], std::slice::from_ref(&note), 1, &[note.commitment], Some(&from_u64(0x01D1))).unwrap();
+        s.mark_tree_verified().unwrap();
+        s.flush().unwrap();
+        assert_eq!(s.notes().unwrap().len(), 1, "control: the old file holds a coin");
+        note.commitment
+    };
+    let before = std::fs::read(&w.path).unwrap();
+    let (ok, address_before, err) = cli(&w, &["address", "--network", "local"]);
+    assert!(ok, "{err}");
+
+    let (addr, log) = node(chain_for(&w.addr.pk), Node { log: Default::default(), state: 0, submit: Submit::Accept });
+    let with_node = |cmd: &'static str| vec![cmd, "--node", addr.as_str(), "--network", "local"];
+    let path = w.path.to_str().unwrap();
+    for (args, names) in [
+        (vec!["list", "--network", "local"], "HOST:PORT"),
+        (vec!["sweep", "--network", "local"], "HOST:PORT"),
+        (vec!["sent"], "HOST:PORT"),
+        (vec!["receipt", "0123456789abcdef"], "HOST:PORT"),
+        (with_node("scan"), addr.as_str()),
+        (with_node("status"), addr.as_str()),
+        (send_args(&w.pair.to_text(Network::LocalNet), &addr), addr.as_str()),
+    ] {
+        let (ok, out, err) = cli(&w, &args);
+        let command = format!("agc-wallet --wallet {path} rescan --network local --node {names}");
+        assert!(!ok && err.contains("another genesis") && err.contains("test network reset") && err.contains(&command), "{args:?}: {out}{err}");
+        assert!(!out.contains("7,777") && !out.contains("7777"), "{args:?}: no old coin is shown: {out}");
+    }
+    assert!(log.lock().unwrap().is_empty(), "no node was asked anything");
+    assert!(std::fs::read(&w.path).unwrap() == before, "and the file was not written");
+
+    // The command, as printed.
+    let (_, _, err) = cli(&w, &with_node("scan"));
+    let printed = err.lines().find_map(|l| l.trim().strip_prefix("agc-wallet ")).expect("a command line");
+    let args: Vec<&str> = printed.split(' ').collect();
+    assert_eq!(args[..2], ["--wallet", path], "{printed}");
+    let (ok, out, err) = cli(&w, &args[2..]);
+    assert!(ok, "{out} {err}");
+
+    let (ok, address_after, err) = cli(&w, &["address", "--network", "local"]);
+    assert!(ok, "{err}");
+    assert_eq!(address_after, address_before, "the same keys");
+    let (ok, out, err) = cli(&w, &["list", "--network", "local"]);
+    assert!(ok, "{out} {err}");
+    let s = Store::open(&w.path, "pw").unwrap();
+    let notes = s.notes().unwrap();
+    assert_eq!(notes.len(), HEIGHT as usize, "this chain's coins");
+    assert!(notes.iter().all(|n| n.commitment != old_note), "and none of the old chain's");
+}
+

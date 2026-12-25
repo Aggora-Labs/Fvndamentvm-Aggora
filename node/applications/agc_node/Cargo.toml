@@ -79,6 +79,8 @@ rustyline = "9.0"
 rustyline-derive = "0.5"
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
+# Story 29.2: reads `seeds.toml`.
+toml = { version = "0.5" }
 # Story 10.6 (the wire round-trip test) and Story 21.13 (`lying_node.rs` sizes and hashes the requests it records) encode the node's own messages
 # (`prost::Message`); the same version `minotari_app_grpc` uses, already in the lock.
 prost = "0.13.3"
@@ -177,7 +179,6 @@ agc-constants = { path = "../../../constants" }
 # Story 9.3: `examples/agc_pay.rs` signs Mechanism 3 items with the LocalNet city key (published secret) and `k1`: Ed25519 over SHA-256 digests,
 # the same crates tari_core uses.
 ed25519-dalek = { version = "2.2", default-features = false, features = ["std"] }
-toml = { version = "0.5" }
 serde_json = "1.0.108"
 tempfile = "3.1.0"
 # Story 18.10: `examples/agc_hostile_peer.rs` builds throwaway `tari_comms` identities over the node's own peer-storage type, each with an
