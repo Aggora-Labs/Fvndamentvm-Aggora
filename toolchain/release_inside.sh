@@ -10,7 +10,7 @@ ROOT=/tmp/agc-release
 # Start again with an empty environment: no RUSTFLAGS, CFLAGS, network choice or cargo setting of the caller survives.
 if [ "${AGC_RELEASE_CLEAN:-}" != 1 ]; then
   exec env -i AGC_RELEASE_CLEAN=1 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME="$ROOT/home" LANG=C.UTF-8 LC_ALL=C TZ=UTC \
-    HOST_UID="${HOST_UID:-0}" HOST_GID="${HOST_GID:-0}" ${CARGO_BUILD_JOBS:+CARGO_BUILD_JOBS="$CARGO_BUILD_JOBS"} bash "$0"
+    HOST_UID="${HOST_UID:-0}" HOST_GID="${HOST_GID:-0}" ${CARGO_BUILD_JOBS:+CARGO_BUILD_JOBS="$CARGO_BUILD_JOBS"} ${AGC_SIGN_ONLY:+AGC_SIGN_ONLY="$AGC_SIGN_ONLY"} bash "$0"
 fi
 umask 022
 mkdir -p "$HOME"
@@ -51,6 +51,8 @@ chmod +x "$dl/rustup-init"
 "$dl/rustup-init" -y -q --no-modify-path --profile minimal --default-toolchain "$RUST_VERSION"
 export PATH="$CARGO_HOME/bin:$PATH"
 
+# Story 26.4: AGC_SIGN_ONLY (set by toolchain/build_agc_sign.sh) builds the signing tool alone, which needs neither Go nor the setup points.
+if [ -z "${AGC_SIGN_ONLY:-}" ]; then
 say "Go $GO_VERSION"
 fetch -o "$dl/go.tgz" "$GO_URL"
 check "$GO_TARBALL_SHA256" "$dl/go.tgz"
@@ -67,6 +69,7 @@ else
 fi
 check "$BN254_CRS_SHA256" "$crs/bn254_g1.dat"
 check "$BN254_G2_SHA256" "$crs/bn254_g2.dat"
+fi
 
 say "the source"
 git config --global --add safe.directory '*'
@@ -87,6 +90,27 @@ export CONST_RANDOM_SEED=agc-release
 export TARI_TARGET_NETWORK=testnet
 export GOTOOLCHAIN=local GOAMD64=v1
 
+# Story 26.4: the founder's signing tool alone, in the same system and the same environment as a release, so that two machines can compare one sha256.
+if [ -n "${AGC_SIGN_ONLY:-}" ]; then
+  say "agc_sign (no feature flag: every test feature is off)"
+  (cd "$src/node" && cargo build --locked --release -p agc_node --bin agc_sign)
+  bash "$src/testnet/scripts/check_no_localnet_seed.sh" "$src/node/target/release/agc_sign"
+  install -m 0755 "$src/node/target/release/agc_sign" /out/agc_sign
+  {
+    echo "commit $commit"
+    echo "image $RELEASE_IMAGE"
+    echo "apt_snapshot $RELEASE_APT_SNAPSHOT"
+    rustc -vV | sed 's/^/rustc: /'
+    echo "needs: agc_sign: $(readelf -d /out/agc_sign | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' | sort | tr '\n' ' ')"
+  } > /out/MANIFEST.txt
+  dpkg-query -W -f='${Package} ${Version}\n' | sort > /out/packages.txt
+  (cd /out && sha256sum agc_sign MANIFEST.txt packages.txt > SHA256SUMS)
+  chown "$HOST_UID:$HOST_GID" /out/*
+  say "done: commit $commit"
+  cat /out/SHA256SUMS
+  exit 0
+fi
+
 say "agc_node and agc_miner (no feature flag: every test feature is off)"
 (cd "$src/node" && cargo build --locked --release -p agc_node --bin agc_node --bin agc_miner)
 say "agc-wallet"
@@ -106,6 +130,7 @@ install -m 0755 "$assets/agc_prover" "$stage/plonk/"
 install -m 0644 "$assets/agc_payment.pk" "$assets/agc_payment.vk" "$assets/agc_payment2.pk" "$assets/agc_payment2.vk" "$stage/plonk/"
 install -m 0644 "$src/LICENSE" "$src/NOTICE" "$stage/"
 install -m 0755 "$src/toolchain/agc-report.sh" "$stage/"
+install -m 0644 "$src/node/applications/agc_node/deploy/seeds.toml" "$stage/"
 
 say "no published test seed or test-feature marker in any program"
 bash "$src/testnet/scripts/check_no_localnet_seed.sh" "$stage"/bin/* "$stage/plonk/agc_prover"
@@ -115,6 +140,7 @@ AGC (AggoraCoin), built from commit $commit. [CANDIDATE]: research-grade, not au
 
 bin/agc_node, bin/agc_miner, bin/agc-wallet    the node, the miner, the wallet (TestNet and LocalNet; not MainNet)
 plonk/                                         the prover and the proving keys the wallet uses
+seeds.toml                                     the first contacts of a node; it names none (docs/operations/seed-operator.md)
 
 A problem:        ./agc-report.sh writes a text file to read and then send; it sends nothing (docs/operations/report-a-problem.md).
 For the wallet:   export AGC_PLONK_DIR="\$PWD/plonk"   (an absolute path; keep it writable by you alone)

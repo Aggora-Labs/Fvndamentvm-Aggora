@@ -169,7 +169,7 @@ fn main_inner() -> Result<(), ExitError> {
         }
     })?;
     #[cfg(not(all(unix, feature = "libtor")))]
-    let config = ApplicationConfig::load_from(&cfg).map_err(|e| {
+    let mut config = ApplicationConfig::load_from(&cfg).map_err(|e| {
         if e.is_unknown_field_error() {
             eprintln!(
                 "⚠️  Configuration error: an environment variable or -p override references an unrecognized config \
@@ -211,6 +211,10 @@ fn main_inner() -> Result<(), ExitError> {
         println!("{text}");
         return Ok(());
     }
+
+    // Story 29.2: the first contacts named in `seeds.toml` beside the settings. A wrong file stops the start here, by name.
+    agc_node::seeds_file::add_from_file(&mut config.peer_seeds, &cli.common.config_path())
+        .map_err(|e| ExitError::new(ExitCode::ConfigError, e))?;
 
     // Load or create the Node identity
     let node_identity = setup_node_identity(

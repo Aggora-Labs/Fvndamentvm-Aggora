@@ -1,12 +1,12 @@
 {
   "blocks": 10,
   "city": 7,
-  "genesis_id": "0a0618226c78591f0d86ab0e458ee3f82a3b62f3d2098d426375364b0bbe189a",
+  "genesis_id": "28e925b6e0b91ffeab3b71eb7eece9ed107fbe395d6adb9c92e97ddd02371fa2",
   "network": "localnet",
   "one_input": {
     "fee": 1386594,
     "len": 1551,
-    "nullifier": "263ec9a33e2a69fd3d5d3efff09ff4aa2317aa62405765abcf276b4c80ca1e8f",
+    "nullifier": "049ed1412b60d66ceff34f08f83972be5dae00e22541c5ed4d51877d455c27be",
     "owed": 21990232556
   },
   "payment_epoch": 1,
@@ -23,8 +23,8 @@
   "two_input": {
     "fee": 1424142,
     "len": 1593,
-    "nullifier_a": "09c9191fe7af7f51307761ad939785de877839e05445b78fb42d4b1199530242",
-    "nullifier_b": "2faddfc26eec094d061f6a7d9b9676c4e954db8312da9e02d6ff6a67e0bd8ff1",
+    "nullifier_a": "10589fd8a21b3dde00bbd5867dfd266613b5c4fb0adadca0fb4dc18fea8bdd9d",
+    "nullifier_b": "1dcfc5a177c24123ea55dbc5363f787943aa4cdb41119a40873a16bca71be54b",
     "owed_a": 21990201099,
     "owed_b": 21990195856
   }

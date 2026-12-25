@@ -7,6 +7,9 @@ reference/phase1-math/k_table.bin.sha256       -text
 reference/phase1-math/city_permutation.bin        -text
 reference/phase1-math/city_permutation.bin.sha256 -text
 genesis/MANIFEST.*                             -text
+# Story 26.10 (D-919): files whose raw bytes the genesis manifest hashes: a CRLF checkout would give another genesis id.
+node/base_layer/core/tests/data/story_19_12/randomx_vectors.tsv -text
+node/base_layer/core/src/blocks/genesis_kat_vectors/*           -text
 # Story 23.1 (D-844): the vendored NIST ACVP vectors, pinned by sha256 in tests/hybrid_signature.rs.
 reference/phase1-math/tests/vectors/slh-dsa-sha2-128s/*.json -text
 

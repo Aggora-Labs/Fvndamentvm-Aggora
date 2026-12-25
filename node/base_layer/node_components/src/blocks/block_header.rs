@@ -140,8 +140,25 @@ impl BlockHeader {
     }
 
     pub fn hash(&self) -> FixedHash {
-        DomainSeparatedConsensusHasher::<BlocksHashDomain, Blake2b<U32>>::new("block_header")
-            .chain(&self.mining_hash())
+        self.hash_in(Self::hasher(), self.mining_hash())
+    }
+
+    /// [`hash`](Self::hash) under the domain of the network `network_byte` names, whatever network the process runs (Story 26.2).
+    pub fn hash_for_network_byte(&self, network_byte: u8) -> FixedHash {
+        self.hash_in(Self::hasher_of(network_byte), self.mining_hash_in(Self::hasher_of(network_byte)))
+    }
+
+    fn hasher() -> DomainSeparatedConsensusHasher<BlocksHashDomain, Blake2b<U32>> {
+        DomainSeparatedConsensusHasher::new("block_header")
+    }
+
+    fn hasher_of(network_byte: u8) -> DomainSeparatedConsensusHasher<BlocksHashDomain, Blake2b<U32>> {
+        DomainSeparatedConsensusHasher::new_with_network("block_header", network_byte)
+    }
+
+    fn hash_in(&self, hasher: DomainSeparatedConsensusHasher<BlocksHashDomain, Blake2b<U32>>, mining_hash: FixedHash) -> FixedHash {
+        hasher
+            .chain(&mining_hash)
             .chain(&self.pow)
             .chain(&self.nonce)
             .finalize()
@@ -220,7 +237,11 @@ impl BlockHeader {
     /// Provides a mining hash of the header, used for the mining.
     /// This differs from the normal hash by not hashing the nonce and kernel pow.
     pub fn mining_hash(&self) -> FixedHash {
-        DomainSeparatedConsensusHasher::<BlocksHashDomain, Blake2b<U32>>::new("block_header")
+        self.mining_hash_in(Self::hasher())
+    }
+
+    fn mining_hash_in(&self, hasher: DomainSeparatedConsensusHasher<BlocksHashDomain, Blake2b<U32>>) -> FixedHash {
+        hasher
             .chain(&self.version)
             .chain(&self.height)
             .chain(&self.prev_hash)

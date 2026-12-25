@@ -725,6 +725,7 @@ pub fn spawn_sampler(
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         // Story 27.9: the tip whose stamp was last taken
         let mut stamped = String::new();
+        let mut other_genesis = crate::agc_state_ops::OtherGenesisNotice::default();
         loop {
             tokio::select! {
                 _ = &mut shutdown => break,
@@ -759,6 +760,12 @@ pub fn spawn_sampler(
                 Err(e) => global().sample_read_failed(peers, &format!("unavailable: {e}"), faults),
             }
             node_clock::publish(global().clock());
+            // Story 28.9
+            let count = tari_core::base_node::sync::agc_sync::other_genesis_count();
+            if let Some(notice) = other_genesis.due(count, std::time::Instant::now()) {
+                warn!(target: LOG_TARGET, "{notice}");
+                eprintln!("\n{notice}\n");
+            }
         }
     })
 }

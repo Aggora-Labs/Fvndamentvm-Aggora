@@ -2038,12 +2038,26 @@ async fn story_20_16_dw_617_reserve_our_slot_reserves_only_for_dialled_or_named_
     let proven = gate.shared().proven.clone();
     assert_eq!(proven.outbound_len(), 0);
 
-    reserve_our_slot(false, &named, &forced, &gate, &driver).await;
+    reserve_our_slot(false, false, &named, &forced, &gate, &driver).await;
     assert_eq!(proven.outbound_len(), 1, "a NAMED peer takes a reserved slot even on an inbound connection");
-    reserve_our_slot(true, &dialled, &none, &gate, &driver).await;
+    reserve_our_slot(true, false, &dialled, &none, &gate, &driver).await;
     assert_eq!(proven.outbound_len(), 2, "a peer this node dialled takes one");
-    reserve_our_slot(false, &stranger, &forced, &gate, &driver).await;
+    reserve_our_slot(false, false, &stranger, &forced, &gate, &driver).await;
     assert_eq!(proven.outbound_len(), 2, "an inbound stranger takes none: the peer cannot ask for a reserved slot");
+}
+
+/// Story 27.8 (DW-1485): a peer in `pinned_peers` alone (not in `force_sync_peers`) takes the reserved slot on an inbound connection too. Which of two
+/// mutual dials survives is decided by node id, so an operator's named peer is often the inbound one.
+#[tokio::test]
+async fn story_27_8_a_pinned_peer_on_an_inbound_connection_takes_a_reserved_slot() {
+    use crate::agc_peer_sync::reserve_our_slot;
+    use std::collections::HashSet;
+
+    let driver: Arc<dyn ChainModelDriver> = Arc::new(GenesisOnly);
+    let gate = SyncGate::new(Arc::new(tari_core::agc_service::ProvenLedger::new()));
+    let proven = gate.shared().proven.clone();
+    reserve_our_slot(false, true, &node(24), &HashSet::new(), &gate, &driver).await;
+    assert_eq!(proven.outbound_len(), 1, "a PINNED peer takes a reserved slot even on an inbound connection");
 }
 
 // ---- Story 20.19 (D-834, E15): a penalty that follows the address range --------------------------------------------------------------------------
@@ -2363,4 +2377,51 @@ mod story_20_19 {
         assert!(ranges.last_seen_range(node(1_000 + MAX_PEERS_SEEN as u32 * 2 - 1).as_bytes(), t + Duration::from_secs(MAX_PEERS_SEEN as u64 * 2)).is_some());
         assert_eq!(ranges.seen_len(), MAX_PEERS_SEEN);
     }
+}
+
+/// A peer whose split search finds nothing, not even the genesis: what a peer of another genesis answers.
+struct NoSharedBlock;
+
+#[async_trait::async_trait]
+impl AgcSyncPeer for NoSharedBlock {
+    async fn tip(&self) -> Result<Option<(u64, FixedHash)>, AgcSyncError> {
+        Ok(Some((100, hash(9))))
+    }
+    async fn tip_claim(&self) -> Result<Option<AgcTipClaim>, AgcSyncError> {
+        Ok(Some(AgcTipClaim { height: 100, hash: hash(9), work: Some(1_000), pruned_below: None, floor_advertised: true }))
+    }
+    async fn find_split(&self, _: Vec<(u64, FixedHash)>) -> Result<Option<u64>, AgcSyncError> {
+        Ok(None)
+    }
+    async fn headers(&self, _: u64, _: u64) -> Result<Vec<tari_core::proto::core::AgcBlockHeader>, AgcSyncError> {
+        unreachable!("no split, no headers")
+    }
+    async fn blocks(&self, _: u64, _: u64) -> Result<Vec<tari_core::proto::core::AgcBlock>, AgcSyncError> {
+        unreachable!("no split, no blocks")
+    }
+}
+
+/// Story 28.9: the sync with such a peer is counted, and the count makes one console notice, not one per poll.
+#[tokio::test]
+async fn story_28_9_a_peer_sharing_not_even_the_genesis_is_said_on_the_console_once_an_hour() {
+    use std::time::Instant;
+
+    use tari_core::base_node::sync::agc_sync::other_genesis_count;
+
+    use crate::agc_state_ops::OtherGenesisNotice;
+
+    let driver: Arc<dyn ChainModelDriver> = Arc::new(GenesisOnly);
+    let theirs = NoSharedBlock.tip_claim().await.unwrap();
+    let before = other_genesis_count();
+    AgcSynchronizer::new(driver).sync_with_claim(&NoSharedBlock, theirs).await.expect_err("no common block");
+    assert!(other_genesis_count() > before);
+
+    let mut notice = OtherGenesisNotice::default();
+    let t = Instant::now();
+    assert!(notice.due(0, t).is_none(), "nothing seen, nothing said");
+    let said = notice.due(1, t).expect("the first sighting");
+    assert!(said.contains("another genesis") && said.contains("`git pull && make node`"), "{said}");
+    assert!(notice.due(2, t + Duration::from_secs(60)).is_none(), "not again within the hour");
+    assert!(notice.due(2, t + Duration::from_secs(7_200)).is_none(), "nothing new");
+    assert!(notice.due(3, t + Duration::from_secs(7_200)).is_some(), "still happening");
 }

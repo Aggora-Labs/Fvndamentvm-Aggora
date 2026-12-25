@@ -1,38 +1,34 @@
 #!/usr/bin/env bash
 # Story 26.4: build the signing tool `agc_sign` from ONE reviewed commit, so that two machines can compare one sha256.
 #
-#   toolchain/build_agc_sign.sh <the reviewed commit, all 40 hex characters>
+#   toolchain/build_agc_sign.sh <the reviewed commit, all 40 hex characters> OUTDIR
 #
-# The same on both machines, or the hashes mean nothing: the operating system release with the same updates (Ubuntu 24.04 LTS, the one the ceremony's live
-# system is made from), the same processor family (x86_64), and the Rust toolchain of the commit's `toolchain/pins.env`. It always builds in the SAME
-# directory, /tmp/agc-build, from a fresh clone with its own empty cargo home, with a cleared environment: the paths a compiler writes into a binary are
-# then the same, and no setting of the person's own shell or cargo reaches the build. Needs: git, rustup, build-essential, cmake, clang, libclang-dev,
-# pkg-config, protobuf-compiler, libsqlite3-dev, libssl-dev, libudev-dev. It needs the network (cargo fetches the locked crates): run it on an ORDINARY
-# machine, never on the machine or live system that makes keys.
-# ⚠️ Not proven: that two machines do give one hash (docs/operations/agc-sign-build.md says what may differ).
+# The build runs in the pinned release image, with Ubuntu's archive as it stood at the pinned moment (the commit's own toolchain/release.env and
+# pins.env), so the two machines' system packages cannot differ. It is the release build (toolchain/release_inside.sh) stopped after `agc_sign`.
+# OUTDIR must be empty or absent (with Docker Desktop, under the home directory); it receives agc_sign, MANIFEST.txt, packages.txt and SHA256SUMS. Needs git, docker and the network: run it on an
+# ORDINARY machine, never on the machine or live system that makes keys. docs/operations/agc-sign-build.md says what is and is not proven.
 set -euo pipefail
 die() { echo "FAIL: $*" >&2; exit 1; }
-commit="${1:-}"
-[[ "$commit" =~ ^[0-9a-f]{40}$ ]] || die "usage: $0 <commit, all 40 hex characters>"
+commit="${1:-}"; out="${2:-}"
+[[ $# -eq 2 && "$commit" =~ ^[0-9a-f]{40}$ && -n "$out" ]] || die "usage: $0 <commit, all 40 hex characters> OUTDIR"
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-work=/tmp/agc-build
-[ ! -e "$work" ] || die "$work exists: a build starts clean; remove it first"
-for stray in /tmp/.cargo /.cargo; do [ ! -e "$stray" ] || die "$stray exists: cargo would read its settings"; done
 git -C "$repo" cat-file -e "$commit^{commit}" 2>/dev/null || die "$repo does not hold commit $commit"
-mkdir "$work"
-git clone --quiet --no-local --no-checkout "$repo" "$work/src"
-git -C "$work/src" checkout --quiet --detach "$commit"
-rust="$(grep -E '^RUST_VERSION=' "$work/src/toolchain/pins.env" | cut -d= -f2)"
-[ -n "$rust" ] || die "no RUST_VERSION in toolchain/pins.env"
-clean=(env -i "HOME=$HOME" "PATH=$HOME/.cargo/bin:/usr/bin:/bin" "RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}" "RUSTUP_TOOLCHAIN=$rust" "CARGO_HOME=$work/cargo" "CARGO_TARGET_DIR=$work/target"
-       "SOURCE_DATE_EPOCH=$(git -C "$work/src" log -1 --format=%ct)" LC_ALL=C TZ=UTC)
-(cd "$work/src/node" && "${clean[@]}" cargo build --release --locked -j 4 -p agc_node --bin agc_sign)
-tool="$work/target/release/agc_sign"
+mkdir -p "$out"; out="$(cd "$out" && pwd)"
+[ -z "$(ls -A "$out")" ] || die "$out is not empty"
+# The clone the container reads lies beside OUTDIR, not in /tmp: Docker Desktop shares the home directory with a container and not /tmp.
+tmp="$(mktemp -d "$(dirname "$out")/.agc-sign-src.XXXXXX")"
+trap 'rm -rf "$tmp"' EXIT
+git -c core.autocrlf=false -c core.eol=lf clone --quiet --no-local --no-checkout "$repo" "$tmp/src"
+git -C "$tmp/src" -c core.autocrlf=false -c core.eol=lf checkout --quiet --detach "$commit"
+# A commit from before this option would build the whole release and leave no agc_sign: refused here.
+grep -q AGC_SIGN_ONLY "$tmp/src/toolchain/release_inside.sh" || die "commit $commit cannot build agc_sign alone: take a later one"
+# shellcheck disable=SC1091
+source "$tmp/src/toolchain/release.env"
+args=(--rm --platform linux/amd64 -v "$tmp/src:/src:ro" -v "$out:/out" -e "HOST_UID=$(id -u)" -e "HOST_GID=$(id -g)" -e AGC_SIGN_ONLY=1)
+# How many compilers run at once: it changes the speed and the memory used, not the bytes.
+[ -z "${CARGO_BUILD_JOBS:-}" ] || args+=(-e "CARGO_BUILD_JOBS=$CARGO_BUILD_JOBS")
+docker run "${args[@]}" "$RELEASE_IMAGE" bash /src/toolchain/release_inside.sh
 echo
 echo "commit: $commit"
-grep -E '^PRETTY_NAME=' /etc/os-release
-(cd "$work/src/node" && "${clean[@]}" rustc -vV | grep -E '^(release|commit-hash|host)')
-cc --version | head -n 1
-ld --version | head -n 1
-echo "tool: $tool"
-echo "sha256: $(sha256sum "$tool" | cut -d' ' -f1)"
+echo "tool:   $out/agc_sign"
+echo "sha256: $(sha256sum "$out/agc_sign" | cut -d' ' -f1)"

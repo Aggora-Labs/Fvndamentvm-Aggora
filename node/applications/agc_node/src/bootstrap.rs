@@ -180,6 +180,12 @@ impl BaseNodeBootstrapper<'_> {
             .take_handle::<UnspawnedCommsNode>()
             .expect("P2pInitializer was not added to the stack or did not add UnspawnedCommsNode");
 
+        // Story 29.2: the peer database remembers the seeds of earlier starts. Only those named now stay seeds. Before
+        // comms spawn, so that none of the others is dialled as one.
+        crate::seeds_file::retire_unnamed_seeds(&comms.peer_manager(), peer_seeds)
+            .await
+            .map_err(|e| ExitError::new(ExitCode::ConfigError, e))?;
+
         // Story 20.16: the policy sits in the peer manager the connection manager, the dialer and the DHT actor already share, and is set before comms
         // spawn, so connect-only holds from the first connection
         {
@@ -211,6 +217,8 @@ impl BaseNodeBootstrapper<'_> {
                 .chain(pinned.peers.iter().map(|p| &p.node_id))
                 .map(|id| tari_utilities::ByteArray::to_vec(id))
                 .collect(),
+            // Story 27.8: with `force_sync_peers` set only named peers take the chosen share of RandomX builds.
+            !force_sync_node_ids.is_empty(),
         )
         .await?;
 
@@ -282,6 +290,7 @@ impl BaseNodeBootstrapper<'_> {
         shutdown_signal: ShutdownSignal,
         http_cache_cfg: HttpCacheConfig,
         chosen_peers: Vec<Vec<u8>>,
+        force_sync_set: bool,
     ) -> Result<UnspawnedCommsNode, ExitError> {
         // Story 18.7: the same list the listener reads; a bad entry stops start-up, it never silently drops every exemption.
         let session_exempt_cidrs = tari_comms::utils::cidr::parse_cidrs(&p2p_config.listener_per_ip_exempt_cidrs).map_err(|e| {
@@ -326,7 +335,7 @@ impl BaseNodeBootstrapper<'_> {
 
         // Add your RPC services here ‍🏴‍☠️️☮️🌊
         // Story 16.25 (D-815 §3): `t/agcsync/2` is served beside `t/agcsync/1`, over the SAME service state (a block above one message is sent in pieces).
-        let (agc_sync_v1, agc_sync_v2) = tari_core::base_node::sync::agc_sync::create_agc_sync_rpc_services_for(chain_model.driver(), network, chosen_peers);
+        let (agc_sync_v1, agc_sync_v2) = tari_core::base_node::sync::agc_sync::create_agc_sync_rpc_services_for(chain_model.driver(), network, chosen_peers, force_sync_set);
         let rpc_server = rpc_server
             .add_service(dht.rpc_service())
             // Story 2.6j (D-105): AGC's peer sync protocol, `t/agcsync/1`. With the chain-model slot empty every method answers

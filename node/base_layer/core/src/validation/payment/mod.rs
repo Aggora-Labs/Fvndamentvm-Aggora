@@ -28,6 +28,7 @@
 // is exercised by a committed corpus of REAL payments under the real keys (`tests/story_14_8.rs`). `PaymentValidator::new()` builds the real one.
 mod mempool_priority;
 mod wire_pair;
+pub(crate) use wire_pair::genesis_values as wire_genesis_values;
 
 use agc_plonk_verifier::{Shape, VerifyingKey};
 use sha2::{Digest, Sha256};
@@ -35,6 +36,8 @@ use sha2::{Digest, Sha256};
 use crate::chain_storage::{nullifiers::NullifierSet, poseidon2::Field, roots::RootWindow};
 
 pub use mempool_priority::{AnyPayment, MempoolRejectReason, PaymentMempool, DEFAULT_MEMPOOL_MAX_BYTES};
+/// Story 26.9: the shape part of the `kat.block.wire` line.
+pub(crate) use wire_pair::kat_wire_shapes;
 /// Tests only (DW-2111, Story 24.7a P7b): the count of proof decodes this thread made, for a test of another module.
 #[cfg(test)]
 pub(crate) use wire_pair::PROOF_DECODES;
@@ -795,3 +798,77 @@ pub(crate) fn map_verify_error(e: agc_plonk_verifier::Error) -> RejectReason {
 pub(crate) use proof_check::{standin_proof, standin_proof_salted};
 #[cfg(test)]
 mod tests;
+
+/// Story 26.9: the fee floor and the order of the cheap checks, as the mempool and the block check ask them.
+pub(crate) fn kat_fee_floor(k: &mut crate::blocks::genesis_kats::Kat) {
+    use crate::blocks::genesis_kats::{golden, PAYMENT, PAYMENT_TWO};
+    let mut validator = PaymentValidator::new().expect("the pinned keys parse");
+    let one = PaymentTransaction::from_wire_bytes(&golden(PAYMENT).wire).expect("the committed payment decodes");
+    let two = TwoInputPayment::from_wire_bytes(&golden(PAYMENT_TWO).wire).expect("the committed payment decodes");
+    let roots_of = |root: &Field| {
+        let mut roots = RootWindow::in_memory();
+        roots.push(1, *root).expect("an empty window");
+        roots
+    };
+    // One variation of one field at a time; the refusal's KIND is recorded (its place in the order) as a fixed number.
+    fn number(reason: &RejectReason) -> u32 {
+        match reason {
+            RejectReason::FeeBelowFloor { .. } => 1,
+            RejectReason::NullifiersNotCanonical => 2,
+            RejectReason::Tuple { slot, reason } => {
+                let tuple: u32 = match slot {
+                    TupleSlot::A => 100,
+                    TupleSlot::B => 200,
+                };
+                tuple.saturating_add(number(reason))
+            },
+            RejectReason::NonCanonicalField { .. } => 3,
+            RejectReason::WrongEpoch { .. } => 4,
+            RejectReason::CityOutOfRange { .. } => 5,
+            RejectReason::CityNotOnRoster { .. } => 6,
+            RejectReason::CityNotYetAdmitted { .. } => 7,
+            RejectReason::CityRemoved { .. } => 8,
+            RejectReason::RootNotInWindow => 9,
+            RejectReason::NullifierAlreadySpent => 10,
+            RejectReason::ProofDecodeRejected(_) => 11,
+            RejectReason::ProofVerificationFailed => 12,
+            RejectReason::VerifierUnavailable(_) => 13,
+            RejectReason::Internal(_) => 14,
+        }
+    }
+    let outcome = |k: &mut crate::blocks::genesis_kats::Kat, verdict: Result<(), RejectReason>| {
+        k.code(verdict.err().map_or(0, |reason| number(&reason)));
+    };
+    // The floor of each golden payment, typed: a formula here would follow the function it checks.
+    let floor: u64 = 671_394;
+    for (fee, epoch, height, known, spent) in [
+        (floor, 0u32, 2u64, true, false),
+        (floor - 1, 0, 2, true, false),
+        (floor, 1, 2, true, false),
+        (floor, 0, 3, true, false),
+        (floor, 0, 2, false, false),
+        (floor, 0, 2, true, true),
+    ] {
+        let mut tx = one.clone();
+        tx.fee = fee;
+        tx.epoch = epoch;
+        let roots = roots_of(if known { &tx.root } else { &tx.out0 });
+        let mut nullifiers = NullifierSet::in_memory();
+        if spent {
+            nullifiers.begin_block(1).expect("an empty set");
+            nullifiers.insert_if_absent(tx.nullifier).expect("new");
+        }
+        outcome(k, validator.validate_cheap(&tx, height, &roots, &nullifiers));
+    }
+    let floor: u64 = 1_424_142;
+    for (fee, epoch, swapped) in [(floor, 0u32, false), (floor - 1, 0, false), (floor, 1, false), (floor, 0, true)] {
+        let mut tx = two.clone();
+        tx.fee = fee;
+        tx.epoch = epoch;
+        if swapped {
+            std::mem::swap(&mut tx.nf_a, &mut tx.nf_b);
+        }
+        let roots = roots_of(&tx.root);
+        outcome(k, validator.validate_two_input_cheap(&tx, 2, &roots, &NullifierSet::in_memory()));
+    }
+}

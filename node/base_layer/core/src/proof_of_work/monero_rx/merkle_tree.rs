@@ -448,6 +448,13 @@ pub fn create_merkle_proof(hashes: &[Hash], hash: &Hash) -> Option<MerkleProof> 
     }
 }
 
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub(crate) fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("MAX_MERKLE_TREE_PROOF_SIZE", MAX_MERKLE_TREE_PROOF_SIZE.to_string()),
+    ]
+}
+
 #[cfg(test)]
 mod test {
     #![allow(clippy::indexing_slicing)]

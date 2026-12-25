@@ -84,6 +84,16 @@ On the private network, node *i* answers the wallet on port 28201 + 10*i*. [`../
 
 **Sending needs the prover.** It uses the pinned Go toolchain and a 256 MB public setup file; [`../circuits/plonk/README.md`](../circuits/plonk/README.md) explains how to build and install it.
 
+## After a testnet reset
+
+A test network can be started again from a new genesis block. The old chain and its coins do not exist on the new one. A node or a wallet from before the reset says that the genesis differs.
+
+1. Update both programs, with your node stopped: `git pull`, `make node`, `make wallet`.
+2. Start the node as before. It does not start on the old data directory: it names one `mv` command that sets the old chain aside. Run it, then start the node again. The node's identity and settings stay.
+3. Use the wallet as before. It shows nothing from the old chain: it names one `agc-wallet ... rescan` command. Run it with your node's address. Your seed, keys and address stay.
+
+Nothing is deleted by either program. A payment made on the old chain that was still waiting can stay in the `refused` folder of the outbox and stop `send`; `agc-wallet abandon FILE` sets it aside.
+
 ## Next steps
 
 - [`architecture.md`](architecture.md) if you have not read it yet

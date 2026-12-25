@@ -215,3 +215,18 @@ pub fn parse_public_inputs(inputs: &[[u8; 32]]) -> Result<Vec<Fr>, Error> {
     }
     Ok(out)
 }
+
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("POINT_LEN", POINT_LEN.to_string()),
+        ("SCALAR_LEN", SCALAR_LEN.to_string()),
+        ("FLAG_MASK", FLAG_MASK.to_string()),
+        ("FLAG_UNCOMPRESSED", FLAG_UNCOMPRESSED.to_string()),
+        ("FLAG_SMALLEST", FLAG_SMALLEST.to_string()),
+        ("FLAG_LARGEST", FLAG_LARGEST.to_string()),
+        ("FLAG_INFINITY", FLAG_INFINITY.to_string()),
+        ("POINT_OFFSETS", POINT_OFFSETS.iter().map(ToString::to_string).collect::<Vec<_>>().join(",")),
+        ("SCALAR_OFFSETS", SCALAR_OFFSETS.iter().map(ToString::to_string).collect::<Vec<_>>().join(",")),
+    ]
+}

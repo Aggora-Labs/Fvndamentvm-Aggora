@@ -155,3 +155,45 @@ pub(super) fn reaches(
         _ => false,
     }
 }
+
+/// Story 26.10: the fork choice itself, under the comparer every node builds: equal, lighter and heavier branches, at every
+/// relation of height.
+pub(crate) fn kat_fork_choice(k: &mut crate::blocks::genesis_kats::Kat) {
+    let rules = crate::consensus::BaseNodeConsensusManager::for_kats(tari_common::configuration::Network::LocalNet);
+    let comparer = rules.chain_strength_comparer();
+    let block = AgcBlock { header: crate::blocks::genesis_kats::sample::header(), body: Default::default() };
+    let tip = Tip { height: 10, hash: [0x61; 32].into() };
+    let cases: [(u64, &[u64], &[u64]); 10] = [
+        (9, &[5], &[5]),
+        (9, &[5], &[6]),
+        (9, &[5], &[4]),
+        (9, &[6], &[3, 3]),
+        (8, &[3, 3], &[6]),
+        (8, &[3, 3], &[3, 4]),
+        (8, &[3, 3], &[2, 3]),
+        (8, &[u64::MAX, u64::MAX], &[u64::MAX, u64::MAX]),
+        (10, &[], &[1]),
+        (9, &[1], &[]),
+    ];
+    for (fork_height, replaced, branch) in cases {
+        let facts = branch
+            .iter()
+            // The adjusted target differs from the target, so a comparison that read the wrong one would show.
+            .map(|target| HeaderFacts { timestamp: 1, target: *target, adjusted: target.saturating_mul(3), seed: Vec::new(), seed_is_new: false })
+            .collect();
+        let blocks: Vec<AgcBlock> = branch.iter().map(|_| block.clone()).collect();
+        let hashes: Vec<FixedHash> = branch.iter().enumerate().map(|(i, _)| [i as u8 + 1; 32].into()).collect();
+        match decide(comparer, fork_height, tip, replaced, &blocks, hashes, facts, false) {
+            Ok(choice) => {
+                k.flag(true);
+                k.num(choice.fork_height());
+                k.num(choice.replaced_work());
+                k.num(choice.replacing_work());
+            },
+            Err(_) => k.flag(false),
+        }
+    }
+    for (current, refused) in [((10u64, 5u128), (10u64, 5u128)), ((10, 5), (11, 5)), ((11, 5), (10, 5)), ((10, 6), (20, 5)), ((10, 4), (10, 5))] {
+        k.flag(reaches(comparer, (current.0, [1; 32].into(), current.1), (refused.0, [2; 32].into(), refused.1)));
+    }
+}

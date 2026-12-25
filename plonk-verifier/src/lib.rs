@@ -21,6 +21,9 @@ mod vk;
 pub use codec::{parse_public_inputs, Proof, POINT_OFFSETS, POINT_SLOTS, PROOF_LEN, PUBLIC_INPUTS, PUBLIC_INPUTS_TWO, SCALAR_OFFSETS, SCALAR_SLOTS};
 pub use error::Error;
 pub use verify::verify;
+/// Story 26.9: the live transcript's challenges, for the genesis manifest's known-answer line.
+#[doc(hidden)]
+pub use verify::transcript_values;
 // DW-1020: `verify_parsed` (a proof built by hand, not by `Proof::from_bytes`) and the forger's `seam` are for the crate's own tests only: the feature
 // `internals` is off by default and enabled by the dev-dependency on this crate in Cargo.toml, so no downstream build sees them.
 #[cfg(feature = "internals")]
@@ -29,3 +32,8 @@ pub use verify::verify_parsed;
 #[doc(hidden)]
 pub use verify::seam;
 pub use vk::{Shape, VerifyingKey};
+
+/// Story 26.2 (D-919, D-925): the rules of this crate that the genesis manifest carries.
+pub fn genesis_values() -> Vec<(&'static str, String)> {
+    [codec::genesis_values(), verify::genesis_values()].concat()
+}

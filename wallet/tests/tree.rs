@@ -1108,6 +1108,31 @@ fn story_21_2_a_wrong_root_cannot_take_a_file_with_no_checked_copy_back_to_the_g
     assert_eq!(w.store.notes().unwrap().len(), 15, "the checked notes are still counted");
 }
 
+/// **Story 28.9:** a chain that was started again is short, below every block a long-scanned wallet still remembers. The refusal says another genesis, not that
+/// the node is behind (a `rescan` would not help a wallet or node from before the reset). CONTROL: a short chain of the SAME genesis is still a lagging node.
+#[test]
+fn story_28_9_a_short_chain_of_another_genesis_is_not_called_a_lagging_node() {
+    let this = agc_constants::agc_network_leaf(agc_constants::Network::LocalNet);
+    let mut w = wallet("28-9-short");
+    let pk = w.keys.address().pk;
+    let mut old = Chain { genesis: Some(this), ..Default::default() };
+    extend(&mut w.h, &mut old, &pk, 2_050, 500);
+    let mut node = Node::new(&mut w.h, old.keep(2_050));
+    sync(&mut w.store, &w.key, &mut node, &mut w.h).expect("the first scan");
+
+    let mut lagging = Node::new(&mut w.h, old.keep(5));
+    let e = sync(&mut w.store, &w.key, &mut lagging, &mut w.h).expect_err("behind");
+    assert!(matches!(e.error, ScanError::Stranded { tip: 5, last: 2_050 }), "{}", e.error);
+
+    let mut chain = old.keep(5);
+    chain.blocks[0].prev = [9; 32];
+    let mut other = Node::new(&mut w.h, chain);
+    let e = sync(&mut w.store, &w.key, &mut other, &mut w.h).expect_err("another genesis");
+    assert!(matches!(e.error, ScanError::WrongGenesis { .. }), "{}", e.error);
+    assert!(e.error.to_string().contains("test network was reset"), "{}", e.error);
+    assert_eq!((w.store.last_scanned_height(), w.store.notes().unwrap().len()), (2_050, 4), "nothing was changed");
+}
+
 // ---- Story 21.19 (D-835): a spend is a mark at a height, and a rollback below it undoes it ------------------------------------------------------------------
 
 /// The public note of block `k` of `chain` (one of this wallet's).

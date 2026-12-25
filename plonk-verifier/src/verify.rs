@@ -45,6 +45,17 @@ pub fn verify_parsed(vk: &VerifyingKey, proof: &Proof, public_inputs: &[[u8; 32]
     pairing_check(vk, proof, &s2)
 }
 
+/// Story 26.9: `gamma, beta, alpha, zeta`, the folding challenge's bytes and the batching challenge, from the same two stages a
+/// verification runs. `None` if the inputs or the proof do not parse. No check reads it.
+#[doc(hidden)]
+pub fn transcript_values(vk: &VerifyingKey, proof: &[u8], public_inputs: &[[u8; 32]]) -> Option<[[u8; 32]; 6]> {
+    let proof = Proof::from_bytes(proof).ok()?;
+    let w = parse_public_inputs(public_inputs).ok()?;
+    let s1 = stage1(vk, &proof, &w).ok()?;
+    let s2 = stage2(vk, &proof, &s1).ok()?;
+    Some([fr_to_be(&s1.gamma), fr_to_be(&s1.beta), fr_to_be(&s1.alpha), fr_to_be(&s1.zeta), s2.fold_raw, fr_to_be(&s2.lambda)])
+}
+
 /// Everything up to and including the constant term of the linearisation: the transcript, `PI(zeta)`, `L1(zeta)`.
 struct Stage1 {
     alpha: Fr,
@@ -256,13 +267,16 @@ fn msm(bases: &[G1Affine], scalars: &[Fr]) -> Result<G1Projective, Error> {
     G1Projective::msm(bases, scalars).map_err(|_| Error::Internal)
 }
 
+/// The domain of the batching challenge.
+const BATCH_CHALLENGE_DOMAIN: &[u8] = b"AGC-PLONK-BATCH-V1";
+
 /// gnark's `BatchVerifyMultiPoints` combines the two openings with a RANDOM `lambda` (`SetRandom`). A consensus rule cannot be random: this
 /// port derives `lambda` by hashing everything the two openings consist of, after all of it is fixed (the folding challenge, which binds
 /// zeta, the five folded digests, the claimed values and Z(w zeta), and the two KZG quotients and Z). In the random-oracle model that is as
 /// unpredictable to a prover as a fresh random value, and the two versions give the same verdict except with probability about 2^-254.
 fn batching_challenge(fold_raw: &[u8; 32], zeta: &Fr, h1: &G1Affine, h2: &G1Affine, z: &G1Affine) -> Fr {
     let mut h = Sha256::new();
-    h.update(b"AGC-PLONK-BATCH-V1");
+    h.update(BATCH_CHALLENGE_DOMAIN);
     h.update(fold_raw);
     h.update(fr_to_be(zeta));
     h.update(g1_raw(h1));
@@ -271,4 +285,11 @@ fn batching_challenge(fold_raw: &[u8; 32], zeta: &Fr, h1: &G1Affine, h2: &G1Affi
     let mut out = [0u8; 32];
     out.copy_from_slice(&h.finalize());
     fr_reduce_be(&out)
+}
+
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("BATCH_CHALLENGE_DOMAIN", BATCH_CHALLENGE_DOMAIN.iter().map(|b| format!("{b:02x}")).collect::<String>()),
+    ]
 }

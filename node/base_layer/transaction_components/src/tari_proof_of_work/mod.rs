@@ -36,3 +36,8 @@ pub use proof_of_work_algorithm::PowAlgorithm;
 /// Crates for proof of work difficulty
 pub(crate) mod accumulated_difficulty;
 pub use accumulated_difficulty::AccumulatedDifficulty;
+
+/// Story 26.2 (D-919, D-925): the rules of this module that the genesis manifest carries.
+pub fn genesis_values() -> Vec<(&'static str, String)> {
+    [difficulty::genesis_values(), proof_of_work::genesis_values()].concat()
+}

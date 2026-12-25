@@ -98,6 +98,7 @@ bash toolchain/release_smoke.sh ~/agc-build
 | `plonk/agc_prover` | the program that proves a payment; the wallet starts it |
 | `plonk/*.pk`, `plonk/*.vk` | the proving and verification keys |
 | `agc-report.sh` | writes a [problem report](report-a-problem.md) to read and send |
+| `seeds.toml` | the [first contacts](seed-operator.md#first-contacts) of a node; it names none |
 | `MANIFEST.txt` | the commit, the image, the compiler versions and the system libraries each program needs |
 | `SHA256SUMS` | the SHA-256 of every file |
 

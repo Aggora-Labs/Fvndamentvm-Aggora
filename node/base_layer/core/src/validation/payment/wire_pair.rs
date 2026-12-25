@@ -741,6 +741,9 @@ pub fn proof_digest(proof: &[u8]) -> [u8; 32] {
     Blake2b::<U32>::digest(proof).into()
 }
 
+/// The label of a one-input payment's transaction id.
+const TRANSACTION_LABEL: &str = "agc_transaction";
+
 fn id_of_parts(label: &'static str, network: Network, statement: &[u8], proof_digest: &[u8; 32]) -> FixedHash {
     let statement_digest: [u8; 32] = Blake2b::<U32>::digest(statement).into();
     DomainSeparatedConsensusHasher::<BlocksHashDomain, Blake2b<U32>>::new_with_network(label, network)
@@ -753,7 +756,7 @@ fn id_of_parts(label: &'static str, network: Network, statement: &[u8], proof_di
 /// The id from its two inputs: the statement bytes (trailer included) and `H(proof)`: `H(domain ‖ H(statement) ‖ H(proof))` (Story 13.9, D-225), under the
 /// label `agc_transaction` and the network's byte. This and [`transaction_id_of_wire_bytes`] are the ONLY places a one-input id is computed.
 pub fn transaction_id_of_parts(network: Network, statement: &[u8], proof_digest: &[u8; 32]) -> FixedHash {
-    id_of_parts("agc_transaction", network, statement, proof_digest)
+    id_of_parts(TRANSACTION_LABEL, network, statement, proof_digest)
 }
 
 /// The two-input id from its two inputs, under its own label `agc_transaction.two_input` (a new list has its own label, D-222 item 1).
@@ -772,6 +775,16 @@ pub fn transaction_id_of_wire_bytes(network: Network, wire: &[u8]) -> FixedHash 
 pub fn two_input_transaction_id_of_wire_bytes(network: Network, wire: &[u8]) -> FixedHash {
     let (statement, proof) = wire.split_at(wire.len().saturating_sub(PROOF_LEN));
     two_input_transaction_id_of_parts(network, statement, &proof_digest(proof))
+}
+
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub(crate) fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("CARRIED_LEN", CARRIED_LEN.to_string()),
+        ("FLAG_AT_ONE", FLAG_AT_ONE.to_string()),
+        ("FLAG_AT_TWO", FLAG_AT_TWO.to_string()),
+        ("TRANSACTION_LABEL", hex::encode(TRANSACTION_LABEL.as_bytes())),
+    ]
 }
 
 #[cfg(test)]
@@ -1228,5 +1241,26 @@ mod tests {
         // The two shapes' labels differ.
         let wire = one(false).to_wire_bytes().unwrap();
         assert_ne!(transaction_id_of_wire_bytes(net, &wire), two_input_transaction_id_of_wire_bytes(net, &wire));
+    }
+}
+
+/// Story 26.9: the shape checks every wire passes before any field is read, and the id of its parts.
+pub(crate) fn kat_wire_shapes(k: &mut crate::blocks::genesis_kats::Kat, one: &[u8], two: &[u8]) {
+    for (wire, flag_at, after) in [(one, FLAG_AT_ONE, PROOF_LEN), (two, FLAG_AT_TWO, PROOF_LEN)] {
+        for flag in [0u8, 1, 2] {
+            let mut bytes = wire.to_vec();
+            bytes[flag_at] = flag;
+            k.flag(check_shape(&bytes, flag_at, after).is_ok());
+            k.flag(PaymentTransaction::from_wire_bytes(&bytes).is_ok());
+            k.flag(TwoInputPayment::from_wire_bytes(&bytes).is_ok());
+        }
+        for len in [0, flag_at, wire.len() - 1, wire.len(), wire.len() + 1] {
+            let mut bytes = wire.to_vec();
+            bytes.resize(len, 0);
+            k.flag(check_shape(&bytes, flag_at, after).is_ok());
+        }
+    }
+    for network in [Network::MainNet, Network::TestNet, Network::LocalNet] {
+        k.bytes(id_of_parts("agc-kat", network, one, &[0x81; 32]).as_slice());
     }
 }

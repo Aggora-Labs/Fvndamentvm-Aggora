@@ -367,5 +367,15 @@ pub fn hash_mutated(inputs: &[Field], m: Mutation) -> Result<Field, Error> {
     Ok(to_field(spec.sponge(&fr)))
 }
 
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("DEFAULT_MDS", DEFAULT_MDS.iter().map(|r| r.iter().map(ToString::to_string).collect::<Vec<_>>().join(",")).collect::<Vec<_>>().join(";")),
+        ("TAG_CIPHERTEXT", TAG_CIPHERTEXT.as_bytes().iter().map(|b| format!("{b:02x}")).collect::<String>()),
+        ("TAG_TRAILER", TAG_TRAILER.as_bytes().iter().map(|b| format!("{b:02x}")).collect::<String>()),
+        ("EPK_LEN", EPK_LEN.to_string()),
+    ]
+}
+
 #[cfg(test)]
 mod tests;

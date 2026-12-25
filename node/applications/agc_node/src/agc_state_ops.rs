@@ -16,7 +16,10 @@
 // cutover's live wiring lands); this module reads and repairs the store a poisoned `AgcChainState` leaves behind. The start-up
 // check below reads the poison **sidecar** without opening the store (DW-166), which is also what makes it work when the store
 // itself is the thing that is broken.
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
 
 use log::*;
 use minotari_app_grpc::tari_rpc::readiness_status::State as ReadinessState;
@@ -26,9 +29,11 @@ use tari_common::{
 };
 use tari_core::{
     chain_storage::{
+        agc_selector::ChainModelError,
         agc_state::{
             operator::{self, RepairCommandError},
             sidecar::poison_note_in,
+            AgcStateError,
             StateHealth,
         },
         chain_model_driver::{ChainModelHandle, ChainModelStatus},
@@ -48,8 +53,75 @@ pub fn verifier_fault_count() -> u64 {
     tari_core::agc_service::mempool::verifier_fault_count()
 }
 
+/// Story 28.9: said at most this often while peers of another genesis keep being seen.
+const OTHER_GENESIS_NOTICE_EVERY: Duration = Duration::from_secs(3600);
+
+/// **Story 28.9:** the console notice for a sync peer whose chain starts from another genesis (the sync itself only writes a log file). The alert sampler
+/// asks it at each tick.
+#[derive(Default)]
+pub struct OtherGenesisNotice {
+    seen: u64,
+    said: Option<Instant>,
+}
+
+impl OtherGenesisNotice {
+    /// What to say now, given `count` (`agc_sync::other_genesis_count`): only for something new, and not again within the hour.
+    pub fn due(&mut self, count: u64, now: Instant) -> Option<&'static str> {
+        let new = count > self.seen;
+        self.seen = count;
+        if !new || self.said.is_some_and(|at| now.saturating_duration_since(at) < OTHER_GENESIS_NOTICE_EVERY) {
+            return None;
+        }
+        self.said = Some(now);
+        Some(
+            "A peer starts its chain from another genesis than this node, so one of the two is out of date. If a test network was reset, stop this node, \
+update it (`git pull && make node`) and start it: it then names the one command that sets the old chain aside. If this node is already up to date, the peer \
+is the old one and there is nothing to do here (a single peer can also say this falsely).",
+        )
+    }
+}
+
 pub fn agc_state_dir(config: &BaseNodeConfig) -> PathBuf {
     tari_core::chain_storage::agc_selector::agc_state_dir_in(&config.data_dir)
+}
+
+/// **Story 28.9: what an operator is told when the chain model does not open because the data directory was made under another genesis** (a test network that
+/// was reset) or in another store format, and the one command that starts again. It moves the whole `data_dir` aside and deletes nothing; the identity and the
+/// settings are in `config/`, not there. The node itself moves nothing.
+pub struct StartAgain {
+    /// Why the node did not start.
+    pub why: String,
+    /// The one command to run, on a stopped node.
+    pub command: String,
+}
+
+/// `None` for every other failure to open: moving the directory aside is not its cure.
+pub fn start_again(data_dir: &Path, error: &ChainModelError) -> Option<StartAgain> {
+    let (why, suffix) = match error {
+        ChainModelError::State(AgcStateError::GenesisMismatch { network, expected, found }) => {
+            let looks = if *network == Network::MainNet { "" } else { " This is what a test network reset looks like." };
+            (
+                format!(
+                    "Its data directory holds a chain that starts from another genesis ({found}) than this program's {network:?} chain ({expected}).{looks} \
+The old chain and its coins are not the chain this program follows. If you meant another network or another directory, check --network and --base-path instead."
+                ),
+                format!("genesis-{}", found.get(..8).unwrap_or(found)),
+            )
+        },
+        ChainModelError::State(AgcStateError::FormatMismatch { found, expected }) => {
+            let found = found.map_or_else(|| "none".to_string(), |v| v.to_string());
+            (
+                format!("Its data directory was written by another version of the node (store format {found}, this program writes {expected})."),
+                format!("format-{found}"),
+            )
+        },
+        _ => return None,
+    };
+    // Absolute, so that the command works from any directory. A symbolic link is not followed: the command moves the link, and the node makes a new directory.
+    let dir = std::path::absolute(data_dir).unwrap_or_else(|_| data_dir.to_path_buf()).display().to_string();
+    let dir = dir.trim_end_matches('/');
+    let quoted = |s: &str| format!("'{}'", s.replace('\'', "'\\''"));
+    Some(StartAgain { why, command: format!("mv -- {} {}", quoted(dir), quoted(&format!("{dir}.{suffix}"))) })
 }
 
 /// The start-up check (DW-165): `Err(reason)` if the AGC chain state in `dir` is poisoned and has not been repaired. Reads the
@@ -534,5 +606,14 @@ mod tests {
         assert!(e.to_string().contains("nothing to repair"), "{e}");
         assert!(matches!(e.exit_code, ExitCode::InputError), "a refusal is an input error: {e}");
         assert!(!missing.exists(), "a dry run over nothing creates nothing");
+    }
+
+    /// Story 28.9: another store format has the same cure; a failure that moving the directory aside does not cure names no command.
+    #[test]
+    fn story_28_9_only_another_genesis_or_format_names_the_command() {
+        let format = ChainModelError::State(AgcStateError::FormatMismatch { found: Some(15), expected: 16 });
+        let again = start_again(Path::new("/srv/agc/data"), &format).expect("a command");
+        assert_eq!(again.command, "mv -- '/srv/agc/data' '/srv/agc/data.format-15'");
+        assert!(start_again(Path::new("/srv/agc/data"), &ChainModelError::Unavailable("gone".into())).is_none());
     }
 }

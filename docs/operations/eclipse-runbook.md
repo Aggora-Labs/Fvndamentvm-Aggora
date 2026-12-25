@@ -100,14 +100,14 @@ Under `[p2p.seeds]`, or `[<network>.p2p.seeds]` for one network:
 ### 6.2 Adding a seed
 
 1. For a DNS seed, the zone must be signed with DNSSEC and its parent must hold the DS record. An unsigned zone yields no peers. Each peer is one TXT record on the name itself (or at the end of a CNAME chain from it). Check from another machine with `dig +dnssec TXT <name>` before you rely on it. **Put no wildcard record in a seed zone** (DW-1718).
-2. Add the name to `dns_seeds`, or the peer to `peer_seeds`. Name more than one, run by different people on different networks.
+2. Add the name to `dns_seeds`, or the peer to `peer_seeds`. A peer can also go in `seeds.toml` beside the settings file (Story 29.2; [`seed-operator.md`](seed-operator.md#first-contacts)). Name more than one, run by different people on different networks.
 3. Restart the node. Seeds are read at start only.
 
 ### 6.3 Retiring a seed
 
-1. Remove it from `dns_seeds` or `peer_seeds`, and for a DNS seed remove the peer's TXT record from the zone. A signed record that was already handed out stays valid until its signature expires, so use signature lifetimes you can wait out.
+1. Remove it from `dns_seeds`, `peer_seeds` and `seeds.toml`, and for a DNS seed remove the peer's TXT record from the zone. A signed record that was already handed out stays valid until its signature expires, so use signature lifetimes you can wait out.
 2. Restart.
-3. **Removing it from the configuration does not by itself make a node forget it.** The peer and its seed mark are stored in the peer database (`<base dir>/<network>/peer_db/`), nothing removes them because the configuration changed, and the node may ask it for peers again (by reading, not run: DW-1716). If the seed is hostile, run `ban-peer <public key>` in the console, or stop the node, delete the `peer_db` directory and start again (this forgets every peer you have learnt).
+3. **Removing it does not make a node forget it.** With `dns_seeds` empty, the start takes the seed mark off every stored peer that `peer_seeds` and `seeds.toml` no longer name (Story 29.2). With a name in `dns_seeds`, the marks stay. In both cases the peer stays in the peer database (`<base dir>/<network>/peer_db/`) and the node may still call it as an ordinary peer. If the seed is hostile, run `ban-peer <public key>` in the console, or stop the node, delete the `peer_db` directory and start again (this forgets every peer you have learnt).
 
 **When a seed disappears** the node logs it and goes on with the other seeds and the peers it already has. If no seed answers and it has no other peer, it stays alone: the `no_peers` alert is raised. A node that starts with seed peers only makes its first connection about two minutes after start (DW-1717).
 

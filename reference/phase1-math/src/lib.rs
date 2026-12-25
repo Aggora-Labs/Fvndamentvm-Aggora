@@ -389,7 +389,7 @@ pub fn deposit_in(annual_rate: u128, epoch_now: u32, admission_epoch: u32) -> Re
     // A city cannot accrue before it was admitted.
     let epochs = epoch_now.saturating_sub(admission_epoch) as u128;
     let numerator = epochs.checked_mul(annual_rate).ok_or("deposit_in: epochs * annual_rate overflows u128")?;
-    Ok(numerator / 12)
+    Ok(numerator / u128::from(foundation::EPOCHS_PER_YEAR))
 }
 
 /// One city's Foundation decisions across terms (D-208, Story 10.1): **sparse**, so a term with no entry accrues at the city's own
@@ -494,7 +494,7 @@ pub fn entitlement(
             .and_then(|added| numerator.checked_sub(overlap * genesis)?.checked_add(added))
             .ok_or("entitlement: term numerator overflows u128")?;
     }
-    Ok(numerator / 12)
+    Ok(numerator / u128::from(foundation::EPOCHS_PER_YEAR))
 }
 
 /// A city and the annual amount a decision gives it. ⛔ `amount` is `i128` on purpose: this is an untrusted wire value, and a negative
@@ -1158,9 +1158,9 @@ impl Award {
     pub fn advance(&mut self, bps: u16, epoch_now: u32) -> Result<u128, &'static str> {
         if self.settled { return Err("award is settled"); }
         if epoch_now > self.expiry_epoch { return Err("award has expired"); }
-        if bps > 10_000 { return Err("bps exceeds 100%"); }
+        if bps > FULL_BPS { return Err("bps exceeds 100%"); }
         if bps <= self.progress_bps { return Err("progress must strictly increase"); }
-        let cumulative = self.total * bps as u128 / 10_000;
+        let cumulative = self.total * bps as u128 / u128::from(FULL_BPS);
         let due = cumulative - self.released;
         self.released += due;
         self.progress_bps = bps;
@@ -1967,4 +1967,23 @@ impl CityKeyTable {
         }
         Ok(std::mem::replace(&mut self.keys[city as usize], new_key))
     }
+}
+
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("FEE_PRICE_PER_BYTE", FEE_PRICE_PER_BYTE.to_string()),
+        ("MEDIAN_FLOOR_BYTES", MEDIAN_FLOOR_BYTES.to_string()),
+        ("SHORT_WINDOW_BLOCKS", SHORT_WINDOW_BLOCKS.to_string()),
+        ("LONG_WINDOW_BLOCKS", LONG_WINDOW_BLOCKS.to_string()),
+        ("SURGE_FACTOR", SURGE_FACTOR.to_string()),
+        ("BLOCK_CEILING_BYTES", BLOCK_CEILING_BYTES.to_string()),
+        ("TAG_AWARD_COMMIT", TAG_AWARD_COMMIT.iter().map(|b| format!("{b:02x}")).collect::<String>()),
+        ("TAG_SYNC_SIGNATURE", TAG_SYNC_SIGNATURE.iter().map(|b| format!("{b:02x}")).collect::<String>()),
+        ("TAG_PROGRESS_LINK", TAG_PROGRESS_LINK.iter().map(|b| format!("{b:02x}")).collect::<String>()),
+        ("CHAIN_PREFIX_BYTES", CHAIN_PREFIX_BYTES.to_string()),
+        ("CHAIN_TAG_MAX_BYTES", CHAIN_TAG_MAX_BYTES.to_string()),
+        ("FULL_BPS", FULL_BPS.to_string()),
+        ("HYBRID_MESSAGE_BYTES", HYBRID_MESSAGE_BYTES.to_string()),
+    ]
 }

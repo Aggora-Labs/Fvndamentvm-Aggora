@@ -191,6 +191,17 @@ impl Poseidon2 {
     }
 }
 
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub(crate) fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("TAG_NODE_ASCII", hex::encode(TAG_NODE_ASCII.as_bytes())),
+        ("TAG_NOTE_ASCII", hex::encode(TAG_NOTE_ASCII.as_bytes())),
+        ("TAG_FOUNDATION_NOTE_ASCII", hex::encode(TAG_FOUNDATION_NOTE_ASCII.as_bytes())),
+        ("TAG_RELEASE_NOTE_ASCII", hex::encode(TAG_RELEASE_NOTE_ASCII.as_bytes())),
+        ("TAG_NETWORK_LEAF_ASCII", hex::encode(TAG_NETWORK_LEAF_ASCII.as_bytes())),
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

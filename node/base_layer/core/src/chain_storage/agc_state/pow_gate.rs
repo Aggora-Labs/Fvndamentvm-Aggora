@@ -16,7 +16,7 @@
 //
 // ⛔ Every constant below is OPERATIONAL, tunable, and appears nowhere in consensus. This file is their one definition site.
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::Mutex,
     time::{Duration, Instant},
 };
@@ -34,14 +34,16 @@ pub const SEED_REFILL: Duration = Duration::from_secs(90);
 pub const SEED_CREDIT_CAP: u8 = 2;
 /// How many credit-holding peers are remembered; past it the least recently used is forgotten. Only real, verified work enters it.
 pub const SEED_CREDIT_LEDGER: usize = 1_024;
-/// Story 12.26 (D-219 §1): the reserved slots for peers THIS node dialled (or names in `force_sync_peers`). No inbound earn evicts one.
+/// Story 12.26 (D-219 §1): the reserved slots for peers THIS node dialled (or the operator names, in `force_sync_peers` or `pinned_peers`). No inbound earn evicts one.
 /// The set is bounded by our own dial count, never by the number of keys a stranger can mint, so it is not a budget keyed on a free key.
 pub const SEED_CREDIT_OUTBOUND: usize = 16;
 /// Story 19.5 (D-834, the report's F5): **the build allowance of the peers this node dialled**, beside their sixteen reserved credit slots: ONE
 /// bucket they all share, this many builds at once... A fresh node's dialled peer holds no credit yet, and without this its first header drew on
 /// the strangers' bucket, which anyone can keep empty with junk headers on unseen keys. Derivation: one build starts a node (the verified header
 /// then earns the peer a credit); the second covers the other key live around a Monero key change. Only a peer in the reserved set can draw on it,
-/// and only this node's own dial (or `force_sync_peers`) puts a peer there, so no inbound identity can.
+/// and only this node's own dial (or `force_sync_peers` or `pinned_peers`) puts a peer there, so no other inbound identity can.
+/// Story 27.8 (DW-1485): dialled and named peers share it, and while the operator has named anyone its LAST build is the named peers': a dialled
+/// peer nobody named draws only when two are there. The total is unchanged. With `force_sync_peers` set, only named peers are put in the set.
 pub const SEED_DIALLED_BURST: u32 = 2;
 /// ...and one more per this long: the strangers' own rate ([`SEED_REFILL`]), so the allowance at most doubles the builds a node can be made to do
 /// without work (I-10: shared, not per peer, so the number of peers dialled does not move the bound).
@@ -146,8 +148,8 @@ struct DialledAllowance {
 }
 
 impl DialledAllowance {
-    /// Refill by the whole periods elapsed, then take one token if there is one.
-    fn take(&mut self, now: Instant) -> bool {
+    /// Refill by the whole periods elapsed, then take one token if there are more than `keep`.
+    fn take(&mut self, now: Instant, keep: u32) -> bool {
         let periods = now.saturating_duration_since(self.since).as_secs() / SEED_DIALLED_REFILL.as_secs();
         let periods = u32::try_from(periods).unwrap_or(u32::MAX);
         self.tokens = self.tokens.saturating_add(periods).min(SEED_DIALLED_BURST);
@@ -158,7 +160,7 @@ impl DialledAllowance {
             // Below the burst `periods` is below it too, so the product is small; the part period is kept.
             self.since += SEED_DIALLED_REFILL * periods;
         }
-        if self.tokens == 0 {
+        if self.tokens <= keep {
             return false;
         }
         self.tokens -= 1;
@@ -180,6 +182,8 @@ struct Inner {
     strangers: Option<Bucket>,
     /// Story 19.5: the allowance of the peers in `outbound`. Created full on first use.
     dialled: Option<DialledAllowance>,
+    /// Story 27.8: the peers the operator named (`force_sync_peers`, `pinned_peers`), set once at start from the node's own settings.
+    named: HashSet<Vec<u8>>,
     /// The seed (and why) refused earlier in the current command: asking again within it is answered without charging twice. The host
     /// gate and the engine both judge one pushed block, and one push must cost one token.
     denied: Option<(Vec<u8>, SeedRefusal)>,
@@ -235,9 +239,15 @@ impl SeedAdmission {
         self.inner.lock().unwrap_or_else(|e| e.into_inner()).outbound.len()
     }
 
-    /// Story 12.26: this node DIALLED `peer` (or `force_sync_peers` names it). It takes a reserved slot that no inbound earn can evict
+    /// **Story 27.8 (DW-1485):** the peers the operator named. While there is one, the last build of the dialled allowance is theirs. Naming a
+    /// peer puts it in no reserved set: [`Self::mark_outbound`] still does that.
+    pub fn set_named(&self, peers: Vec<Vec<u8>>) {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner()).named = peers.into_iter().collect();
+    }
+
+    /// Story 12.26: this node DIALLED `peer` (or `force_sync_peers` or `pinned_peers` names it). It takes a reserved slot that no inbound earn can evict
     /// (at [`SEED_CREDIT_OUTBOUND`] a zero-credit slot, else the least recently used, is demoted to the inbound LRU: Story 12.29). A credit it already holds in the inbound ledger moves with it.
-    /// Only the caller's own dial decides this: a peer cannot ask for it. Marking a marked peer changes nothing.
+    /// Only the caller's own dial or settings decide this: a peer cannot ask for it. Marking a marked peer changes nothing.
     pub fn mark_outbound(&self, peer: &[u8]) {
         let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let inner = &mut *guard;
@@ -359,7 +369,9 @@ impl SeedAdmission {
         // Story 19.5: a dialled peer with no credit has its own allowance, ahead of the memo and the strangers' bucket, so no stranger
         // can have used it up. Membership of `outbound` is the whole test: nothing a peer sends puts it there.
         if let Some(c) = inner.outbound.get_mut(id) {
-            if inner.dialled.get_or_insert(DialledAllowance { tokens: SEED_DIALLED_BURST, since: now }).take(now) {
+            // Story 27.8: a dialled peer nobody named leaves the last build to the named ones, when the operator has named any.
+            let keep = u32::from(!inner.named.is_empty() && !inner.named.contains(id));
+            if inner.dialled.get_or_insert(DialledAllowance { tokens: SEED_DIALLED_BURST, since: now }).take(now, keep) {
                 // A peer drawing on the allowance is in use: it is not the slot to evict next.
                 c.1 = tick;
                 #[cfg(test)]
@@ -660,6 +672,37 @@ mod tests {
         a.begin_command();
         assert!(a.admit(Some(b"p"), b"s1", t0).is_err(), "a spent reserved credit buys nothing more");
         assert_eq!(a.outbound_len(), 1, "though the slot stays");
+    }
+
+    /// Story 27.8 (DW-1485): while the operator has named anyone, a dialled peer nobody named draws only when two builds are there, so
+    /// dialled identities cannot use up the named peers' last one. The total stays two, then one per refill.
+    #[test]
+    fn story_27_8_the_last_build_of_the_dialled_allowance_is_kept_for_named_peers() {
+        let a = SeedAdmission::new();
+        let t0 = Instant::now();
+        a.set_named(vec![b"named".to_vec()]);
+        a.mark_outbound(b"dialled");
+        a.mark_outbound(b"named");
+        let drain_strangers = |now: Instant| {
+            for i in 0..SEED_BUCKET_BURST as u8 {
+                a.begin_command();
+                let _ = a.admit(Some(&[b's', i]), &[b'k', i], now);
+            }
+        };
+        let ask = |who: &[u8], seed: &[u8], now: Instant| {
+            a.begin_command();
+            a.admit(Some(who), seed, now).is_ok()
+        };
+        drain_strangers(t0);
+        assert!(ask(b"dialled", b"d1", t0), "two are there");
+        assert!(!ask(b"dialled", b"d2", t0), "the last one is not its own");
+        assert!(ask(b"named", b"n1", t0), "it is the named peer's");
+        assert!(!ask(b"named", b"n2", t0), "two in all, as before");
+        // one period gives one build back: still the named peer's alone
+        let later = t0 + SEED_DIALLED_REFILL + t(1);
+        drain_strangers(later);
+        assert!(!ask(b"dialled", b"d3", later), "one is there");
+        assert!(ask(b"named", b"n3", later));
     }
 
     // ---- Story 12.29 (D-220): a dial demotes, never destroys. Vikram's four (an internal security record (not published)) + two ----
