@@ -1951,9 +1951,16 @@ async fn story_20_15b_a_row_moves_to_tried_only_through_an_answered_feeler_that_
     assert!(!dht.random_pool.contains(&id) && !holds_handle(&dht, &id), "the feeler was pooled");
 
     // An unanswered feeler marks a row and moves nothing: three marks and it is no longer a candidate
-    let silent = unreached_peer_at("/ip4/62.1.0.1/tcp/18189");
-    let silent_id = silent.node_id.clone();
-    pm.add_or_update_peer(silent).await.unwrap();
+    // A feeler is not spent on a row whose tried slot a good row holds. Slots are random, so about one peer in 256 shares
+    // `id`'s: it stays in new, never a candidate, and another is taken
+    let silent_id = loop {
+        let silent = unreached_peer_at("/ip4/62.1.0.1/tcp/18189");
+        let silent_id = silent.node_id.clone();
+        pm.add_or_update_peer(silent).await.unwrap();
+        if pm.feeler_candidate(&[]).await.unwrap().is_some() {
+            break silent_id;
+        }
+    };
     for _ in 0..tari_comms::peer_manager::address_tables::MAX_FAILURES {
         async_assert!(
             dht.feeler.as_ref().is_none_or(|f| f.done.load(Ordering::Acquire)),
