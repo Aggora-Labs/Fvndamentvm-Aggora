@@ -7,40 +7,40 @@
     "localnet": {
       "one_input": {
         "len": 1551,
-        "nullifier": "026db29d598772c26ea913b9f556eac8ac4bef9f8c9c624d614131ca69d15a6b",
+        "nullifier": "0b08641c47a4294bc04bc84252c26112e159b46fe5c1a03eb8e7288cfca535a0",
         "owed": 0
       },
-      "root": "1a258f6a73113211d32dcbc13719b4adbd464e6612f40c1e66a2774165ab73f2",
+      "root": "2c358d6dd515b2f8a7e1cc7f69b38f54ab41fb5a319d80f344dab7fe53f32161",
       "two_input": {
         "len": 1593,
-        "nullifier_a": "287b8c820bcb6c5a12157189cc40d705bf916ed793762dc09069495f42d7d1c5",
-        "nullifier_b": "2a4dac1f065bca1fa073330d2704655208ad53d16fa067909cf07adacdd74231"
+        "nullifier_a": "1d98c2cafdcfecbdd081562ec81b8021498c9c1d84a21d977edc851bbb566e85",
+        "nullifier_b": "2e593537ab1df995e12674d4383f31190e3c7c565e9a50cc88e9eaef3ca172e8"
       }
     },
     "mainnet": {
       "one_input": {
         "len": 1551,
-        "nullifier": "026db29d598772c26ea913b9f556eac8ac4bef9f8c9c624d614131ca69d15a6b",
+        "nullifier": "0b08641c47a4294bc04bc84252c26112e159b46fe5c1a03eb8e7288cfca535a0",
         "owed": 0
       },
-      "root": "03aae1c0fb71471c80b2954d8f515da1f7306289c13db62cf16b0ee7571d49e1",
+      "root": "0fcda861f633e6069900a6ac25e227db38d846ab3035577f6b984edf1f336609",
       "two_input": {
         "len": 1593,
-        "nullifier_a": "287b8c820bcb6c5a12157189cc40d705bf916ed793762dc09069495f42d7d1c5",
-        "nullifier_b": "2a4dac1f065bca1fa073330d2704655208ad53d16fa067909cf07adacdd74231"
+        "nullifier_a": "1d98c2cafdcfecbdd081562ec81b8021498c9c1d84a21d977edc851bbb566e85",
+        "nullifier_b": "2e593537ab1df995e12674d4383f31190e3c7c565e9a50cc88e9eaef3ca172e8"
       }
     },
     "testnet": {
       "one_input": {
         "len": 1551,
-        "nullifier": "026db29d598772c26ea913b9f556eac8ac4bef9f8c9c624d614131ca69d15a6b",
+        "nullifier": "0b08641c47a4294bc04bc84252c26112e159b46fe5c1a03eb8e7288cfca535a0",
         "owed": 0
       },
-      "root": "163a365313b4b5db570bef134521fa5ee5f1a781b037b04878d732efd3d00e56",
+      "root": "19edba4e5901a59dc09c271fcbea5335b679a4ff576415726fed5ad94d5a9fd4",
       "two_input": {
         "len": 1593,
-        "nullifier_a": "287b8c820bcb6c5a12157189cc40d705bf916ed793762dc09069495f42d7d1c5",
-        "nullifier_b": "2a4dac1f065bca1fa073330d2704655208ad53d16fa067909cf07adacdd74231"
+        "nullifier_a": "1d98c2cafdcfecbdd081562ec81b8021498c9c1d84a21d977edc851bbb566e85",
+        "nullifier_b": "2e593537ab1df995e12674d4383f31190e3c7c565e9a50cc88e9eaef3ca172e8"
       }
     }
   },
