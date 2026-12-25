@@ -327,16 +327,8 @@ impl SeedStrapRetry {
     async fn arm(&mut self, context: &mut NetworkDiscoveryContext, after_seed_strap: bool) {
         self.waiting = None;
         let events = context.connectivity.get_event_subscription();
-        let seeds = match context.connectivity.get_seeds().await {
-            Ok(seeds) => seeds.into_iter().map(|p| p.node_id).collect::<Vec<_>>(),
-            Err(err) => {
-                warn!(target: LOG_TARGET, "Could not read the seed peers: {err}");
-                return;
-            },
-        };
-        if seeds.is_empty() {
-            return;
-        }
+        // Empty when there are none, or when they could not be read; they are then read again at `check_at`
+        let seeds = seed_ids(&mut context.connectivity).await;
         if after_seed_strap && holds_usable_peer(context, &seeds).await {
             self.last_retry = Some(time::Instant::now());
         }
@@ -373,6 +365,9 @@ impl SeedStrapRetry {
                         Err(broadcast::error::RecvError::Closed) => return future::pending().await,
                     },
                     _ = time::sleep_until(waiting.check_at) => {
+                        if waiting.seeds.is_empty() {
+                            waiting.seeds = seed_ids(&mut waiting.connectivity).await;
+                        }
                         waiting.reached = seed_connected(&mut waiting.connectivity, &waiting.seeds).await;
                         waiting.check_at = one_interval_from_now();
                     },
@@ -407,6 +402,16 @@ async fn holds_usable_peer(context: &NetworkDiscoveryContext, seeds: &[NodeId]) 
         Err(err) => {
             warn!(target: LOG_TARGET, "Could not read the peer table: {err}");
             false
+        },
+    }
+}
+
+async fn seed_ids(connectivity: &mut ConnectivityRequester) -> Vec<NodeId> {
+    match connectivity.get_seeds().await {
+        Ok(seeds) => seeds.into_iter().map(|p| p.node_id).collect(),
+        Err(err) => {
+            warn!(target: LOG_TARGET, "Could not read the seed peers: {err}");
+            vec![]
         },
     }
 }
