@@ -443,8 +443,9 @@ mod seed_reached_late {
     }
 
     /// `start` as `me`. With `other` there is a second seed, whose dial never ends if the flag is set: the node is
-    /// then returned while SeedStrap still waits. With `answer` the dial of SeedStrap opens a connection to the first seed, which gives those
-    /// rows. With a `table` of rows the node starts with those, and enough of them make it skip SeedStrap.
+    /// then returned while SeedStrap still waits. With `answer` the dial of SeedStrap opens a connection to the first
+    /// seed, which gives those rows. With a `table` of rows the node starts with those, and enough of them make it
+    /// skip SeedStrap.
     async fn start_with(
         me: Arc<NodeIdentity>,
         other: Option<(Arc<NodeIdentity>, bool)>,
@@ -662,7 +663,14 @@ mod seed_reached_late {
         let other = make_node_identity();
         let mut row = other.to_peer();
         row.add_flags(PeerFlags::SEED);
-        let node = start_with(make_node_identity(), Some((other, false)), Some(vec![row]), vec![], true).await;
+        let node = start_with(
+            make_node_identity(),
+            Some((other, false)),
+            Some(vec![row]),
+            vec![],
+            true,
+        )
+        .await;
         assert!(asked_again(&node).await);
     }
 
@@ -767,12 +775,13 @@ mod seed_reached_late {
     #[tokio::test(start_paused = true)]
     async fn story_27_3_seeds_that_could_not_be_read_are_read_again() {
         let node = start_with(make_node_identity(), None, None, vec![], false).await;
-        node.connectivity.set_seeds(vec![{
-            let mut peer = node.seed.to_peer();
-            peer.add_flags(PeerFlags::SEED);
-            peer
-        }])
-        .await;
+        node.connectivity
+            .set_seeds(vec![{
+                let mut peer = node.seed.to_peer();
+                peer.add_flags(PeerFlags::SEED);
+                peer
+            }])
+            .await;
         let known = make_node_identity().to_peer();
         let (conn, _server) = serving_seed(&node.seed, std::slice::from_ref(&known)).await;
         node.connectivity.add_active_connection(conn).await;

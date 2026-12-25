@@ -488,7 +488,8 @@ async fn get_peers(
                     continue;
                 }
                 seed_source = peer_source_key(conn.address(), conn.peer_node_id());
-                if opened_by_us && let Err(e) = conn.disconnect(Minimized::Yes, "SeedStrap disconnect seed on Ok").await {
+                if opened_by_us && let Err(e) = conn.disconnect(Minimized::Yes, "SeedStrap disconnect seed on Ok").await
+                {
                     warn!(target: LOG_TARGET, "SeedStrap: Failed to disconnect from seed peer '{seed_peer_node_id_str}': {e}");
                 } else if opened_by_us {
                     debug!(target: LOG_TARGET, "SeedStrap: Successfully disconnected from seed peer '{seed_peer_node_id_str}'" );
