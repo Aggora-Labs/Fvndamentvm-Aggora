@@ -39,6 +39,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Test scripts: `testnet/scripts/two_host_session.py` runs the attack legs between two machines with one command, refuses to start on a busy machine, and runs on one machine as a dry run (Story 27.6). The gate-chaining leg has no two-machine mode yet, and one two-machine session is recorded in `testnet/results/two-host/` (8 of 8 runs passed, one LAN with shaped links). `[CANDIDATE]`.
 
 ### Fixed
+- Node: two places for admitting relayed items are kept for the peers the node dialled or the operator named, as one already is for a pushed block. It changes no rule of the chain. `[CANDIDATE]`.
 - Node: a peer that answers "busy" to a relayed payment or item is offered it again, at most three sends in all. Before, a busy answer ended the sending, so the item was not offered to that peer again. It changes no rule of the chain. `[CANDIDATE]`.
 - Node: a warning at start when DHT forwarding or Join propagation is turned on; neither is safe to run yet.
 - Node: a Join, Discovery or DiscoveryResponse message with a body over 32 KiB is dropped.
