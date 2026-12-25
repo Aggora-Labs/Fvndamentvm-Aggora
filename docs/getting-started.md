@@ -2,6 +2,8 @@
 
 By the end of this page you will have built the node and the wallet, and run a small private network on your machine.
 
+To run one node and join a network that others run, follow [install and join](install-and-join.md) instead.
+
 ## Requirements
 
 - Linux on x86-64. Other platforms are untested.

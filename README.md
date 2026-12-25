@@ -40,6 +40,7 @@ In plain words: the first nodes to receive your payment may learn which internet
 |---|---|
 | Understand the system in 15 minutes | [`docs/architecture.md`](docs/architecture.md) |
 | Build it and run a local network | [`docs/getting-started.md`](docs/getting-started.md) |
+| Run one node and join a network | [`docs/install-and-join.md`](docs/install-and-join.md) |
 | Contribute | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 | Read the specification | [`docs/mechanisms.md`](docs/mechanisms.md) (normative), [`docs/design.md`](docs/design.md) (authority for everything else) |
 | Read the white paper | [`docs/AggoraCoin-whitepaper.pdf`](docs/AggoraCoin-whitepaper.pdf) (23 pages) |
