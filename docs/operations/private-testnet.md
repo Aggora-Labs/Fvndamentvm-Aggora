@@ -787,7 +787,7 @@ founder checkpoint can be signed. The drivers that need one refuse a TestNet net
 
 ## 7p. One sitting on two machines (Story 27.6) `[CANDIDATE]`
 
-`testnet/scripts/two_host_session.py` runs the attack legs between two machines with one command. **No two-machine run is recorded yet.** The one honest peer is a node on the machine the command runs on, behind `link_shaper.py` (profiles LAN, HOME, THIN, FAR); the victim and the attackers are the containers of §7c on the other machine, and the legs are those of §7d with `attack_matrix.py --honest-peer`. Without `--victim-ssh`, both sides are one machine: the dry run.
+`testnet/scripts/two_host_session.py` runs the attack legs between two machines with one command. One two-machine run is recorded, `testnet/results/two-host/20261225-174951/`: 8 of 8 runs passed (stream-pin and outbound-eviction, four links each, over a LAN); the four gate-chaining runs are NOT RUN. The one honest peer is a node on the machine the command runs on, behind `link_shaper.py` (profiles LAN, HOME, THIN, FAR); the victim and the attackers are the containers of §7c on the other machine, and the legs are those of §7d with `attack_matrix.py --honest-peer`. Without `--victim-ssh`, both sides are one machine: the dry run.
 
 ```
 cd node && cargo build --release --locked --no-default-features -p agc_node --bins --example agc_hostile_peer && cd ..
