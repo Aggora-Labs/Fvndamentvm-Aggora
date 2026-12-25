@@ -25,6 +25,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Node: when two nodes dial each other at once, a message is no longer lost because the older of two streams was taken for the newer.
 - Node: a peer that quickly answers "retry later" is asked again after 30 s, not 240 s (DW-1770).
 - Node: a data directory is held by one process at a time. A second node, or the repair command beside a running node, is refused by name (DW-1072).
+- Node: the first contacts are a file, `seeds.toml`, beside the settings. The node reads it at each start, refuses a wrong one by name, and never writes or fetches it; the release archive carries an empty one. A seed that is no longer named stops being treated as a seed after a restart (not while `dns_seeds` is set). No seed is named yet (Story 29.2). `[CANDIDATE]`.
 - Test network: a command that gives first test coins, `agc-tap`, from a wallet funded by mining, with a limit per address and per day, a record that survives a restart, and no listener; it refuses MainNet. How to ask and how to run it: [`docs/operations/test-coins.md`](docs/operations/test-coins.md) (Story 28.4). No rule of the chain changes. Not yet tried against a running network. `[CANDIDATE]`.
 
 ### Fixed
