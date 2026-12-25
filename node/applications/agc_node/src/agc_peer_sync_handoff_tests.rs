@@ -117,10 +117,10 @@ async fn claim_pinning_the_poll_handoff_bans_a_peer_that_claims_on_the_poll_only
     assert!(bans.is_banned(peer.as_bytes()), "ClaimNotMet from the pinned poll claim is a ban");
 }
 
-/// Discovery and the reapers leave a strongly held connection alone, so a poll holds it from its first request to its
-/// end.
+/// The reaper never takes a strongly held connection, so a peer that is slow to answer the tip request must not be
+/// held.
 #[tokio::test]
-async fn a_poll_holds_its_connection_strongly_until_it_ends() {
+async fn a_peer_that_stalls_its_tip_answer_is_not_held_against_the_reaper() {
     let peer = node(5);
     let (conn, mut requests) = tari_comms::test_utils::mocks::create_dummy_peer_connection(peer.clone());
     let driver: Arc<dyn ChainModelDriver> = Arc::new(GenesisOnly);
