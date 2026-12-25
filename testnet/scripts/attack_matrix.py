@@ -12,6 +12,10 @@ It runs the existing tools and adds none: `addr_net.py` (20.7, real addresses), 
 
 Story 20.22b adds the connection legs (`connection_legs.py`): their rows carry a `runner`.
 
+Story 27.6: `--honest-peer JSON --out DIR` puts the ONE honest peer outside the containers (on this or another machine, behind a link shaper); all
+ten containers but the victim are stopped. `two_host_session.py` starts that peer and writes the JSON. Only `stream-pin`, `stream-drip` and
+`identity-churn` take it; the leg then also fails when the victim bans or boxes that peer.
+
 Results: testnet/results/story-20-22/<leg>.json. Exit status of a run: 0 every leg passed, 1 a leg failed, 2 a leg was invalid, was not run or broke.
 
 TWO KINDS OF NETWORK, and a result is only what its kind can show.
@@ -28,6 +32,7 @@ import ipaddress
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import threading
@@ -55,7 +60,8 @@ WHY_LOOPBACK = ("the launcher needs three processes: a donor whose chain prefix 
 # This tool's own numbers (test_liveness.Guard reads module-level integer literals as node-owned: they live in dicts).
 CFG = {"nodes": 10, "chain": 1500, "hostile_addresses": 4, "streams_per_address": 4, "sample_every_s": 3, "setup_wait_s": 240, "dial_lasts_s": 10, "probe_early_s": 2,
        "probe_mid_s": 40, "probe_late_s": 75, "drip_last_probe_s": 175, "drip_period_s": 59, "never_read_period_s": 100000, "after_probe_s": 20,
-       "gate_blocks": 5, "stream_blocks": 1, "history_blocks": 5, "loopback_timeout_s": 1500, "rpc_client_deadline_s": 120, "probe_slack_s": 5}
+       "gate_blocks": 5, "stream_blocks": 1, "history_blocks": 5, "loopback_timeout_s": 1500, "rpc_client_deadline_s": 120, "probe_slack_s": 5,
+       "external_setup_wait_s": 900}      # Story 27.6: the victim syncs the whole chain across a slowed link
 
 SOURCES = {"gate": REPO / "node" / "applications" / "agc_node" / "src" / "agc_sync_gate.rs",
            "poll": REPO / "node" / "applications" / "agc_node" / "src" / "agc_peer_sync.rs",
@@ -261,6 +267,58 @@ def leftovers(containers: list[str], networks: list[str], tmux_sessions: list[st
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
+# Story 27.6: the one honest peer outside the containers
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+BOX_LINE = re.compile(r"sync\.no_work_box|claims read NotHeavier")
+NOT_A_BAN = re.compile(r"(?i)not (be )?banned|never banned")
+
+
+def external_peer(text: str) -> dict:
+    """PURE. The honest peer's record as the leg uses one (`pk`, `v4`, `grpc`, `i`, as a node of the address network has). Its advertised port is the
+    containers' p2p port, so that every reading of the victim's sockets holds; a loopback address is refused. `from`: the addresses its own calls may
+    come from."""
+    try:
+        d = json.loads(text)
+        out = {k: str(d[k]) for k in ("pk", "node_id", "v4", "grpc", "http")}
+        ip = ipaddress.ip_address(out["v4"])
+    except (ValueError, KeyError, TypeError) as e:
+        raise AN.Fail(f"--honest-peer is not a peer record: {type(e).__name__}: {e}") from e
+    if ip.is_loopback or ip.is_unspecified:
+        raise AN.Fail(f"--honest-peer: {ip} is loopback or unspecified: the honest peer needs a real address")
+    return {**out, "from": [out["v4"], *d.get("from", [])], "profile": d.get("profile"), "i": 0, "name": "honest-peer", "external": True}
+
+
+def takes_external_peer(r: dict) -> bool:
+    return r["network"] == "addr" and r.get("runner") in (None, "churn") and not r.get("setting")
+
+
+def honest_tip(honest: dict) -> dict | None:
+    return AN.tip_at(honest["http"]) if honest.get("external") else AN.http_tip(honest["v4"])
+
+
+def peer_standing(text: str, peer: dict) -> dict:
+    """PURE. What the victim's own logs say of this one peer: the lines that name it, those that ban it, those that box it, and the drop table's count
+    of boxes (of any peer)."""
+    names = (peer["node_id"][:16], peer["pk"], f"/ip4/{peer['v4']}/")
+    lines = [ln for ln in text.splitlines() if any(n in ln for n in names)]
+    boxes = re.search(r"sync\.no_work_box=(\d+)", parse_status(text).get("drops", ""))
+    return {"named_lines": len(lines), "ban_lines": ban_lines("\n".join(ln for ln in lines if not NOT_A_BAN.search(ln))),
+            "box_lines": [ln[:400] for ln in lines if BOX_LINE.search(ln)][-10:], "no_work_box_drops": int(boxes[1]) if boxes else 0}
+
+
+def standing_verdict(s: dict) -> dict:
+    """PURE. An honest peer banned or boxed is a failure, whatever the block's time. A log that never names the peer says nothing."""
+    bad = [f"the victim {word} the honest peer: {s[key][-1]}" for key, word in (("ban_lines", "banned"), ("box_lines", "boxed")) if s[key]]
+    if bad:
+        return {"verdict": "fail", "reasons": bad}
+    if not s["named_lines"]:
+        return {"verdict": "invalid", "reasons": ["the victim's logs never name the honest peer: its standing could not be read"]}
+    if s["no_work_box_drops"]:
+        return {"verdict": "invalid", "reasons": [f"the victim boxed {s['no_work_box_drops']} peer(s) and no log line says which"]}
+    return {"verdict": "pass", "reasons": ["the honest peer was neither banned nor boxed"]}
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
 # measuring
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 class Sampler:
@@ -401,7 +459,7 @@ def recreate_until_it_dials(victim: dict, honest: dict, extra: list[str]) -> int
                     if saved is None:
                         raise AN.Fail(f"the victim saved no anchor and proven peer within {history_s:.0f} s: there is no history to restart with")
                 return n + 1
-            if any(lp == AN.PORTS["p2p"] and ph == honest["v4"] for _lh, lp, ph, _pp in conns):
+            if any(lp == AN.PORTS["p2p"] and ph in honest.get("from", (honest["v4"],)) for _lh, lp, ph, _pp in conns):
                 break      # the honest node was first
             time.sleep(1)
         else:
@@ -409,26 +467,29 @@ def recreate_until_it_dials(victim: dict, honest: dict, extra: list[str]) -> int
     raise AN.Fail(f"the recreated victim did not dial its honest peer in {n + 1} tries: the honest node dialled first, or neither did")
 
 
-def setup_one_honest_peer(setting: str | None) -> tuple[dict, dict, dict]:
+def setup_one_honest_peer(setting: str | None, peer: dict | None = None) -> tuple[dict, dict, dict]:
     """The ten-container network, then: eight nodes stopped, a chain long enough that an unread header stream cannot be buffered away, and the victim
-    recreated (with `setting` naming the honest peer) so that it DIALS its one honest peer. Returns (victim, honest, record)."""
+    recreated (with `setting` naming the honest peer) so that it DIALS its one honest peer. Returns (victim, honest, record). With `peer` (Story 27.6)
+    the honest node is outside the containers: node 0 is stopped too, and the victim gets the chain only once it has dialled that peer."""
     if AN.cmd_up(argparse.Namespace(nodes=CFG["nodes"], force=False)) != 0:
         raise AN.Fail("the address network did not come up")
     rec = AN.read_record()
-    honest, victim = rec["node"][0], rec["node"][-1]
+    honest, victim = peer or rec["node"][0], rec["node"][-1]
     require_address_victim(victim)
-    others = [n["name"] for n in rec["node"][1:-1]]
+    others = [n["name"] for n in rec["node"][0 if peer else 1:-1]]
     with ThreadPoolExecutor(len(others)) as pool:      # at once: each takes its whole stop grace
         list(pool.map(stop_ours, others))
     AN.mine(honest, CFG["chain"])
-    tip = AN.http_tip(honest["v4"])
-    if not tip or AN.wait_tip(victim, tip["hash"], CFG["setup_wait_s"]) is None:
+    tip = honest_tip(honest)
+    if not tip or (not peer and AN.wait_tip(victim, tip["hash"], CFG["setup_wait_s"]) is None):
         raise AN.Fail("the victim did not reach the honest node's chain before the leg")
     log_the_status_line(victim)
     extra = []
     if setting:
         extra = ["-p", f'base_node.{setting}=["{honest["pk"]}::/ip4/{honest["v4"]}/tcp/{AN.PORTS["p2p"]}"]']
     tries = recreate_until_it_dials(victim, honest, extra)
+    if peer and AN.wait_tip(victim, tip["hash"], CFG["external_setup_wait_s"]) is None:
+        raise AN.Fail("the victim did not reach the honest peer's chain before the leg")
     took = None
     if setting:
         needle = {"force_sync_peers": "force_sync_peers names", "pinned_peers": "Pinned peers: 1 named"}[setting]
@@ -439,7 +500,7 @@ def setup_one_honest_peer(setting: str | None) -> tuple[dict, dict, dict]:
                 if time.monotonic() > end:
                     raise AN.Fail(f"the victim's log never says {needle!r}: the setting {setting} did not take effect")
                 time.sleep(1)
-    return victim, honest, {"nodes_up": CFG["nodes"], "stopped_for_one_honest_peer": [n["name"] for n in rec["node"][1:-1]], "chain_height": CFG["chain"],
+    return victim, honest, {"nodes_up": CFG["nodes"], "stopped_for_one_honest_peer": others, "chain_height": CFG["chain"],
                             "setting": setting, "setting_took_effect": took, "victim_dialled_the_honest_peer": True, "tries_until_it_dialled": tries}
 
 
@@ -464,7 +525,7 @@ def teardown() -> None:
         AN.cmd_down(argparse.Namespace())
 
 
-def run_stream_leg(r: dict, numbers: dict, consts: dict) -> dict:
+def run_stream_leg(r: dict, numbers: dict, consts: dict, peer: dict | None = None) -> dict:
     places = numbers["stranger_places"]
     idle = numbers["STREAM_IDLE_LIMIT"]
     drip = r["period"] == "drip"
@@ -479,7 +540,7 @@ def run_stream_leg(r: dict, numbers: dict, consts: dict) -> dict:
     if existing:
         raise AN.Fail("an address network (or its remains) exists already: " + "; ".join(existing))
     try:
-        victim, honest, out["setup"] = setup_one_honest_peer(r.get("setting"))
+        victim, honest, out["setup"] = setup_one_honest_peer(r.get("setting"), peer)
         with Sampler(lambda: read_container(victim["name"])) as sampler:
             control_s = mine_and_time(honest, victim, bound["bound_s"])
             baseline = stranger_probe(victim)
@@ -525,6 +586,7 @@ def run_stream_leg(r: dict, numbers: dict, consts: dict) -> dict:
             server = AT.parse_serve_spent(log_since(victim, marks))
             status = parse_status(log_since(victim, marks))
             bans = ban_lines(log_since(victim, {}))
+            standing = peer_standing(log_since(victim, {}), honest) if peer else None
         out["resources"] = resources(sampler.samples)
     finally:
         for p in procs:
@@ -538,6 +600,9 @@ def run_stream_leg(r: dict, numbers: dict, consts: dict) -> dict:
     control = honest_block_verdict(control_s, bound["bound_s"])
     red = inside_limit_control(SD.probe_ok(baseline), server, probes, places, idle, release_by)
     verdict = stream_leg_verdict(release, block, control, red, [d.get("held_s", 0) for d in done], probes[-1][0], max(late_by))
+    if standing:
+        verdict = combine(verdict, standing_verdict(standing))
+        out["honest_peer_standing"] = standing
     out.update({"honest_control": {"baseline_probe": baseline, "block_s_no_attack": control_s}, "red_control": red,
                 "honest_block": {"seconds": under_s, "control_seconds": control_s, **bound},
                 "streams": {"asked": r["hostile_ids"], "client_said_opened": sum(o.get("streams_opened", 0) for o in opened), "stranger_places": places,
@@ -679,11 +744,14 @@ def node_numbers() -> dict:
     return out
 
 
-def run_leg(name: str) -> int:
+def run_leg(name: str, peer: dict | None = None, results: Path | None = None) -> int:
     r = row(name)
+    results = results or RESULTS
     result = {"leg": name, "story": r.get("story", "20.22a"), **{k: r[k] for k in ("network", "network_note", "hostile_ids", "hostile_addresses")},
               "judge": r["verdict"], "red_control_is": r["red_control"], "honest_control_is": r["honest_control"], "started": time.strftime("%Y-%m-%d %H:%M:%S %z"),
               "repo_head": HS.git("rev-parse", "HEAD"), "scope": "one machine, one operator: not propagation, not independence. [CANDIDATE]"}
+    if peer:
+        result.update({"honest_peer": {k: peer[k] for k in ("pk", "node_id", "profile")}, "scope": "one operator; the honest peer is outside the containers, the victim and attackers are not. [CANDIDATE]"})
     for key in ("ids_fixed", "not_covered", "one_address_because", "ids_note"):
         if r.get(key):
             result[key] = r[key]
@@ -694,20 +762,22 @@ def run_leg(name: str) -> int:
             result.setdefault("sha256", {})[f.name] = HS.sha256(f)
         numbers = node_numbers()
         consts = LV.node_constants(AN.BIN / "agc_node")
+        if peer and not takes_external_peer(r):
+            raise AN.Fail(f"the leg {name} has no honest-peer mode")
         if r.get("runner"):
             import connection_legs      # Story 20.22b; imported here, as it imports this module
             runner = connection_legs.run
         else:
             runner = run_stream_leg if r["network"] == "addr" else run_loopback_leg
-        result.update(runner(r, numbers, consts))
+        result.update(runner(r, numbers, consts, *([peer] if peer else [])))
     except Exception as e:      # noqa: BLE001. A leg that broke is NOT RUN, never passed
         result.update({"verdict": "not_run", "reasons": [f"{type(e).__name__}: {e}"[:600]]})
-    RESULTS.mkdir(parents=True, exist_ok=True)
-    target = RESULTS / r["result"]
+    results.mkdir(parents=True, exist_ok=True)
+    target = results / r["result"]
     if result["verdict"] == "not_run" and target.exists():      # a leg that broke does not erase an earlier measurement
         target = target.with_suffix(".not-run.json")
     else:
-        (RESULTS / r["result"]).with_suffix(".not-run.json").unlink(missing_ok=True)      # superseded by this run
+        (results / r["result"]).with_suffix(".not-run.json").unlink(missing_ok=True)      # superseded by this run
     target.write_text(json.dumps(result, indent=1, default=str) + "\n")
     AN.say(f"{name}: {result['verdict']}: {result.get('reasons')}")
     return {"pass": 0, "fail": 1}.get(result["verdict"], 2)
@@ -750,6 +820,8 @@ def main() -> int:
     g.add_argument("--all", action="store_true")
     g.add_argument("--list", action="store_true")
     g.add_argument("--summary", action="store_true")
+    ap.add_argument("--honest-peer", metavar="JSON", help="Story 27.6: the one honest peer is this node outside the containers; needs --out")
+    ap.add_argument("--out", type=Path, help="the directory the result goes to (default testnet/results/story-20-22)")
     a = ap.parse_args()
     bad = table_problems()
     if bad:
@@ -765,7 +837,17 @@ def main() -> int:
             doc["later_not_run"] = (RESULTS / row(name)["result"]).with_suffix(".not-run.json").exists()
         print("\n".join(summary_lines(found)))
         return 0
-    codes = [run_leg(name) for name in (AT.ATTACK_MATRIX_TIER if a.all else a.leg)]
+    peer = None
+    if a.honest_peer:
+        if not a.out or not a.leg:
+            ap.error("--honest-peer needs --leg and --out: it must not overwrite the one-machine results")
+        try:
+            peer = external_peer(a.honest_peer)
+        except AN.Fail as e:
+            ap.error(str(e))
+        for sig in (signal.SIGTERM, signal.SIGINT):      # the session stops a leg with a signal: the leg's own teardown must still run
+            signal.signal(sig, signal.default_int_handler)
+    codes = [run_leg(name, peer, a.out) for name in (AT.ATTACK_MATRIX_TIER if a.all else a.leg)]
     return 1 if 1 in codes else max(codes)
 
 

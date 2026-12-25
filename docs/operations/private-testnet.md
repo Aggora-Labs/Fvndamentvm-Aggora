@@ -785,6 +785,25 @@ founder checkpoint can be signed. The drivers that need one refuse a TestNet net
 | `partition_heal.sh`, `orphan_baseline.sh`, `assert_single_tip.sh` with mining | not needed: they mine through the merge-mining proxy removed in Story 2.6x, on either network |
 | `fetch_*`, `build_dual_aux_pool.sh`, `check_*`, `audit_gate*`, `make_*`, `city_ceremony_rehearsal.sh`, `lmdb_stat.py`, `l0_bulk.py`, `link_shaper.py`, `hostplan.py`, `monero_release_check.py`, `pool_share_report*` | not needed: no running private network |
 
+## 7p. One sitting on two machines (Story 27.6) `[CANDIDATE]`
+
+`testnet/scripts/two_host_session.py` runs the attack legs between two machines with one command. **No two-machine run is recorded yet.** The one honest peer is a node on the machine the command runs on, behind `link_shaper.py` (profiles LAN, HOME, THIN, FAR); the victim and the attackers are the containers of §7c on the other machine, and the legs are those of §7d with `attack_matrix.py --honest-peer`. Without `--victim-ssh`, both sides are one machine: the dry run.
+
+```
+cd node && cargo build --release --locked --no-default-features -p agc_node --bins --example agc_hostile_peer && cd ..
+python3 testnet/scripts/two_host_session.py plan                                  # starts nothing
+python3 testnet/scripts/two_host_session.py run                                   # the dry run, on one machine
+python3 testnet/scripts/two_host_session.py run --victim-ssh NAME --victim-repo PATH   # between two machines
+```
+
+- **What it needs.** The build on both machines (the same `agc_node` binary), and on the victim's machine Docker and the image of §7c (`agc-l0:1`, with `ss`, `ip` and `python3`; `AGC_ADDR_IMAGE` names another).
+- **Before anything starts** it refuses a busy machine (load, free memory, a miner, a node, a build, another leg, a tmux session of the harness), leftover containers, a missing image or binary, clones at different commits and different `agc_node` binaries. `--require-file PATH` also refuses until the owner of the victim's machine has made that file.
+- **While a leg runs** it samples the machine it runs on: a load over the limit three times in a row, or free memory under the floor, stops the leg, which is then NOT RUN.
+- **Across two machines** only one needs to log in to the other: the peer's gRPC and HTTP ports are led there with `ssh -R`. The victim must reach the peer on TCP 28110, so a firewall there must let it in (also on one machine, for the containers).
+- **The end** prints `schedule: OK` when each planned run started and stopped and nothing was left, and a table beside the one-machine figures. Exit status 0: schedule and legs good; 1: a leg failed; 2: refused, a leg invalid or not run, or the schedule not kept. An honest peer banned or boxed by the victim is a failure.
+- **Not run:** the gate-chaining leg has no two-machine mode yet and is listed as NOT RUN; it is never run on loopback in its place.
+- **Before publishing a result:** ban and box lines copied from the victim's log can hold the peer's address.
+
 ## 8. Reproduce
 
 Needs `node/target/release/{agc_node,minotari_merge_mining_proxy}` at the tree under test (`up.sh --build`, ~10 min cold; the machine needs `libsqlite3-dev`, or `AGC_SQLITE_LIBDIR` pointing at a lib dir that has `libsqlite3.so`),

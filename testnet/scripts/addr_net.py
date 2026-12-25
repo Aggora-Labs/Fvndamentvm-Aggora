@@ -389,12 +389,34 @@ def safe_run_dir(run_dir: Path | None = None) -> None:
 
 
 def http_tip(ip: str, timeout: float = 3.0) -> dict | None:
+    return tip_at(f"http://{ip}:{PORTS['http']}", timeout)
+
+
+def tip_at(base: str, timeout: float = 3.0) -> dict | None:
+    """The tip a node's query service at `base` gives, or None."""
     try:
-        with urllib.request.urlopen(f"http://{ip}:{PORTS['http']}/get_agc_tip", timeout=timeout) as r:
+        with urllib.request.urlopen(f"{base}/get_agc_tip", timeout=timeout) as r:
             d = json.load(r)
         return d if "health" in d else None
     except Exception:      # noqa: BLE001
         return None
+
+
+def init_node(nd: Path) -> str:
+    """Write `nd`'s LocalNet config from the presets, run `agc_node --init` there, and return the new identity's public key."""
+    presets = REPO / "node" / "common" / "config" / "presets"
+    cfg = nd / "localnet" / "config" / "config.toml"
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    cfg.write_text("".join((presets / f"{f}.toml").read_text() + "\n" for f in PRESETS))
+    try:
+        subprocess.run([str(BIN / "agc_node"), "-b", str(nd), "--network", "localnet", "--init", "--disable-splash-screen"],
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+    except (subprocess.TimeoutExpired, OSError) as e:
+        raise Fail(f"`agc_node --init` for {nd} failed: {type(e).__name__}: {e}") from e
+    idf = nd / "localnet" / "config" / "base_node_id.json"
+    if not idf.exists():
+        raise Fail(f"agc_node --init did not create {idf}")
+    return json.loads("\n".join(ln for ln in idf.read_text().splitlines() if not ln.lstrip().startswith("//")))["public_key"]
 
 
 def node_args(n: dict, seed: dict | None) -> list[str]:
@@ -449,23 +471,11 @@ def cmd_up(a) -> int:
     ensure_network()
     started = False
     try:
-        presets = REPO / "node" / "common" / "config" / "presets"
         nodes = []
         for n in plan:
             nd = RUN / f"node{n['i']}"
-            cfg = nd / "localnet" / "config" / "config.toml"
-            cfg.parent.mkdir(parents=True, exist_ok=True)
-            cfg.write_text("".join((presets / f"{f}.toml").read_text() + "\n" for f in PRESETS))
-            try:
-                subprocess.run([str(BIN / "agc_node"), "-b", str(nd), "--network", "localnet", "--init", "--disable-splash-screen"],
-                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
-            except (subprocess.TimeoutExpired, OSError) as e:
-                raise Fail(f"`agc_node --init` for {nd} failed: {type(e).__name__}: {e}") from e
-            idf = nd / "localnet" / "config" / "base_node_id.json"
-            if not idf.exists():
-                raise Fail(f"agc_node --init did not create {idf}")
-            pk = json.loads("\n".join(ln for ln in idf.read_text().splitlines() if not ln.lstrip().startswith("//")))["public_key"]
-            nodes.append({**n, "dir": str(nd), "pk": pk, "host_grpc": PORTS["host_grpc_base"] + n["i"], "config": str(cfg)})
+            pk = init_node(nd)
+            nodes.append({**n, "dir": str(nd), "pk": pk, "host_grpc": PORTS["host_grpc_base"] + n["i"], "config": str(nd / "localnet" / "config" / "config.toml")})
         started = True
         for n in nodes:
             run_node_container(n, node_args(n, nodes[0] if n["i"] else None))

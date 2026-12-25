@@ -26,6 +26,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Node: a peer that quickly answers "retry later" is asked again after 30 s, not 240 s (DW-1770).
 - Node: a data directory is held by one process at a time. A second node, or the repair command beside a running node, is refused by name (DW-1072).
 - Test network: a command that gives first test coins, `agc-tap`, from a wallet funded by mining, with a limit per address and per day, a record that survives a restart, and no listener; it refuses MainNet. How to ask and how to run it: [`docs/operations/test-coins.md`](docs/operations/test-coins.md) (Story 28.4). No rule of the chain changes. Not yet tried against a running network. `[CANDIDATE]`.
+- Test scripts: `testnet/scripts/two_host_session.py` runs the attack legs between two machines with one command, refuses to start on a busy machine, and runs on one machine as a dry run (Story 27.6). The gate-chaining leg has no two-machine mode yet, and no two-machine result is recorded. `[CANDIDATE]`.
 
 ### Fixed
 - Node: a warning at start when DHT forwarding or Join propagation is turned on; neither is safe to run yet.
