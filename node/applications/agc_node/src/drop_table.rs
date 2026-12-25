@@ -42,6 +42,7 @@ const TABLE: &[Row] = &[
     Row { site: "agc_block_relay.rs::over_frame (more than one RPC frame; the poll's sync carries it)", reason: "block_relay.over_frame", kind: Kind::Deferral, test: "story_16_30_a_block_over_one_frame_is_a_deferral" },
     Row { site: "agc_peer_sync.rs::run (connectivity.get_active_connections fails)", reason: "sync.no_connection_list", kind: Kind::Drop, test: "story_16_30_a_poll_round_with_no_connection_list_is_counted" },
     Row { site: "agc_peer_sync.rs::sync_and_report (End::NoWork, the peer is boxed)", reason: "sync.no_work_box", kind: Kind::Drop, test: "story_16_30_a_zero_work_box_is_counted" },
+    Row { site: "agc_peer_sync.rs::sync_and_report (a branch that cannot be taken: the peer is asked again after the short period)", reason: "sync.set_aside", kind: Kind::Deferral, test: "a_branch_past_the_rewind_cap_costs_no_body_and_sets_the_peer_aside" },
     Row { site: "agc_peer_sync.rs::sync_and_report (End::Ceiling)", reason: "sync.ceiling", kind: Kind::Drop, test: "story_16_30_a_sync_that_reaches_its_ceiling_is_counted" },
     Row { site: "agc_peer_sync.rs::poll_one (Decision::GateBusy: another sync holds the gate; the next poll asks again)", reason: "sync.gate_busy", kind: Kind::Deferral, test: "story_20_25_a_poll_turned_away_by_the_gate_is_counted" },
     Row { site: "junk_defence.rs::admit_verification_for (the peer over its quota)", reason: "junk.peer_over_quota", kind: Kind::Drop, test: "story_16_30_junk_peer_over_quota_counts" },

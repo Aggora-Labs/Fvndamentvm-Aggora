@@ -1067,6 +1067,20 @@ pub trait ChainModelDriver: Send + Sync {
         self.check_headers_bytes(fork_height, headers)
     }
 
+    /// **A branch this node will not switch to, told from its headers alone** (the sync asks for no body of one). `headers` are what
+    /// [`check_headers_bytes_from`](Self::check_headers_bytes_from) passed up to the bound's refusal; `longer` says the peer's chain
+    /// goes on past the last of them. The model weighs them and reports itself stuck if it should (D-82). It decides no fork and
+    /// changes no chain state. The default keeps no report.
+    fn report_unfollowable(
+        &self,
+        _fork_height: u64,
+        _headers: Vec<Vec<u8>>,
+        _longer: bool,
+        _from_peer: Option<Vec<u8>>,
+    ) -> Result<(), DriverError> {
+        Ok(())
+    }
+
     /// **Story 12.26 (D-219 §1):** tell the model that THIS node dialled `peer` (or `force_sync_peers` or `pinned_peers` names it), so the seed
     /// credits that peer earns live in a reserved set no inbound relay can flush. Only the node's own dial or settings may call it. The default
     /// does nothing.
