@@ -7,6 +7,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 ## [Unreleased]
 
 ### Changed
+- The front page says what a payment does not hide, that a wallet believes the node it reads, and that a test network can stop or be reset (D-928).
 - Genesis: the genesis id now covers what the rules do, not only their constants. Each formula, check and wire format, and the order in which a block is applied, is run on fixed inputs and the result is part of the id (Stories 26.1 to 26.10). A program that calculates differently gets another id and is refused at the handshake. No rule and no constant changes. The id of all three networks changes, so start with an empty data directory. Approved by the founder before genesis, without an AIP. `[CANDIDATE]`.
 
 ### Added
