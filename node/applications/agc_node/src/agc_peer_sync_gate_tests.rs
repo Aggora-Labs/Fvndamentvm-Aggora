@@ -1967,10 +1967,14 @@ async fn story_20_14_the_standing_task_writes_a_change_each_interval_and_once_mo
     let (proven, bans, nh) = (Arc::new(ProvenLedger::new()), Arc::new(BanPolicy::new()), Arc::new(NotHeavierBox::new()));
     let (a, b) = (node(11), node(12));
     // does the file now hold `peer` as proven? (read into fresh tables, as a restart would)
+    // ⚠️ It reads a COPY. `load` is the start-up read: it first removes the temp files beside the file, and beside the task's own file that is the
+    // task's half-written one. Its rename then fails, it retries only a SAVE_INTERVAL later, and this test failed about one run in twelve.
     let holds = |peer: &NodeId| {
+        let copy = tempfile::tempdir().unwrap();
+        std::fs::copy(dir.path().join(agc_standing::FILE_NAME), copy.path().join(agc_standing::FILE_NAME)).unwrap();
         let fresh = Arc::new(ProvenLedger::new());
         let t = standing_tables_of(&fresh, &Arc::new(BanPolicy::new()), &Arc::new(NotHeavierBox::new()));
-        let r = StandingFile::in_data_dir(dir.path(), net).load(&t);
+        let r = StandingFile::in_data_dir(copy.path(), net).load(&t);
         r.refused.is_none() && fresh.contains(peer.as_bytes())
     };
     let shutdown = tari_shutdown::Shutdown::new();
