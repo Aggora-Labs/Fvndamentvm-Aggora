@@ -36,9 +36,9 @@ const fn hex32(s: &[u8; 64]) -> Field {
 
 /// **The genesis block hash of each network**, a copy of `genesis/MANIFEST.derived`'s `<network>.genesis_id` (a test here holds it to that file, and a test in
 /// `agc_node` to the node's own genesis function).
-const MAINNET_GENESIS: Field = hex32(b"463ebc4d68ca1b7a241d8d7f36f793dc0aaae08dbc7c749e612f7c7b9093cc70");
-const TESTNET_GENESIS: Field = hex32(b"5dbe92c8396e6d93daf5c3195a6b3aac406f1a8f942bb145448cab6d029e36d5");
-const LOCALNET_GENESIS: Field = hex32(b"7b871e9b86d330fca493ab4ff5a867cce9eedc0cb69d529d9481fb868961dc13");
+const MAINNET_GENESIS: Field = hex32(b"445dcec31107286ac61802e11bdf9611e654b613283211b853684b25f3f14c50");
+const TESTNET_GENESIS: Field = hex32(b"315d285d1691bdc555dbb963583e1fa5977df3b8f56a1b6db0b968ce152b7efe");
+const LOCALNET_GENESIS: Field = hex32(b"2a89a5dd7107ba4f2bb815578bf13aea5d173eceae178862181d8b6d375a2c23");
 
 /// The hash block 1 of `network` names as its parent.
 pub const fn genesis_id(network: Network) -> Field {

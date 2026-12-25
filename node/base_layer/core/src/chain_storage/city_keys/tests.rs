@@ -730,10 +730,10 @@ fn story_6_7a_testnet_and_mainnet_tables_are_the_placeholder_and_the_manifest_do
     assert_eq!(local.get("artifact.city_keys.status"), Some("PUBLISHED-WORTHLESS (secrets published on purpose, LocalNet only; D-129)"));
     // `MANIFEST.sha256` as at the parent: the digest of each generated file, none of which this story may move.
     for (line, want) in [
-        ("MANIFEST.mainnet.inputs", "28fdc5fb653f4ffbbfe911299c08743a38dff0b8559dd293fc6d264e3f03254b"),
-        ("MANIFEST.testnet.inputs", "760fd8a6b68550f51b1e2674e201a96593190cc27cd9e65fd0b32eb42703173c"),
-        ("MANIFEST.localnet.inputs", "9e94b1fb0e13d7d6cbc7316f94dd60c978132ec6071ee9102c58da245c8257b2"),
-        ("MANIFEST.derived", "21996111134ddddf059432a4672c63e1d802cac24f4751f8b02435612a5f8711"),
+        ("MANIFEST.mainnet.inputs", "a48db6d54439f343f1b0ccaf7b2b67487144241222aa0340f845056ec4b954e4"),
+        ("MANIFEST.testnet.inputs", "ef2cb80662d0b011888fa4b6054753f1165f61630073d1839adc6dfa7dc575f4"),
+        ("MANIFEST.localnet.inputs", "92fbc04d1b63c917feebb263fa5c73f96ef4e9df278eb430f1d3dac90744f410"),
+        ("MANIFEST.derived", "d045dc874128a14eb0d017a4abc3e99a81376c44cc9859b2110147e429dacd23"),
     ] {
         let found = MANIFEST_SHA.lines().find(|l| l.ends_with(line)).unwrap_or_else(|| panic!("MANIFEST.sha256 has no line for {line}"));
         assert_eq!(found.split_whitespace().next(), Some(want), "{line} moved: the table split moves no genesis (D-921 (c)); this is a finding, not something to re-pin");

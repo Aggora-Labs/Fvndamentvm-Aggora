@@ -188,7 +188,8 @@ ts = int(datetime.datetime(2026, 9, 18, 6, 0, 0, tzinfo=datetime.timezone.utc).t
 # Story 19.3 (the rise cap's constant and Story 19.2c's per-height RandomX entry moved the manifest) again (it was 1ef8b314...53877a).
 # Story 26.2 (the manifest gained the rule lines) again (it was 03c25eac...5e4c0c).
 # Story 26.9 (the manifest gained the known-answer lines) again (it was 19aeb8a0...1e434c).
-note_root = bytes.fromhex("084744005a24a2c9e9f5973feeedde26837b7267ace0d876dcf9aedbfdc6ba6f")
+# Story 26.10 (the manifest gained the block order lines) again (it was 08474400...c6ba6f).
+note_root = bytes.fromhex("12d5463f03e95a4c03eb85cb1f2be11fa3ee235658dd8a8465d8d649b56cca8c")
 ebr = body_root("localnet", None, [])
 d = h("agc_block_header.mining", "localnet")
 d.update(struct.pack("<H", 0) + struct.pack("<Q", 0) + bytes(32) + struct.pack("<Q", ts) + note_root + ebr); gm = d.digest()
