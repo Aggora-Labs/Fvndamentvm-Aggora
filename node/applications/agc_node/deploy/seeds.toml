@@ -1,0 +1,6 @@
+# First contacts: the nodes this node calls first. Put this file beside the node's settings file (config.toml).
+# The node reads it at each start. It never writes it and never fetches it. The program names no first contact.
+#
+# The project names no seed yet, so this list is empty. Add only addresses from someone you trust.
+# Each entry is "<public key in hex>::<address>", for example "PUBLIC_KEY::/ip4/YOUR.ADDRESS/tcp/18189".
+peer_seeds = []

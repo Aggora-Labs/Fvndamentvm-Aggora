@@ -9,7 +9,7 @@ A **seed** is the first node that a new node speaks to. It has a public address 
 - **No public testnet runs yet, and no testnet seed is named.** Your node will start and stand alone. That is expected. Do not add addresses that you found somewhere: none is the project's. There is also no way yet to apply or register as a seed operator.
 - **No release is published.** You build the programs from the source.
 - Coins of a test network are worth nothing. The software and the start of the test chain may still change, and then you rebuild and start the chain again.
-- Steps 2 to the end were walked through once on a clean Ubuntu 24.04 virtual machine, with an archive built earlier; building (step 1) is checked separately. If a command fails, [report it](#report-a-problem).
+- Steps 2 to the end were walked through once on a clean Ubuntu 24.04 virtual machine, with an archive built earlier, before `seeds.toml` existed: its commands have not been walked through. Building (step 1) is checked separately. If a command fails, [report it](#report-a-problem).
 
 ## What you need
 
@@ -57,9 +57,10 @@ sudo tar -xzf ~/agc-build/agc-*.tar.gz -C /opt/agc --strip-components=1 --no-sam
 sudo useradd --system --create-home --home-dir /var/lib/agc --shell /usr/sbin/nologin agc
 sudo chmod 700 /var/lib/agc
 sudo -u agc /opt/agc/bin/agc_node --network testnet --base-path /var/lib/agc --init --non-interactive-mode
+sudo -u agc cp -n /opt/agc/seeds.toml /var/lib/agc/testnet/config/seeds.toml
 ```
 
-`sha256sum` prints nothing when all is well. The last command makes the settings file and the node's identity, then stops.
+`sha256sum` prints nothing when all is well. The last two commands make the settings file and the node's identity, and put the list of [first contacts](#first-contacts), which is empty, beside the settings file.
 
 ## 3. Set the address and keep every block
 
@@ -117,7 +118,7 @@ sudo grep -h "Your node's public key" /var/lib/agc/testnet/log/base_node/network
 On the second machine, do steps 1 to 4 (there the address of step 3 may be left out), then:
 
 ```sh
-sudo -u agc sed -i '/^\[testnet.p2p.seeds\]$/a peer_seeds = ["PUBLIC_KEY::/ip4/YOUR.ADDRESS/tcp/18189"]' /var/lib/agc/testnet/config/config.toml
+echo 'peer_seeds = ["PUBLIC_KEY::/ip4/YOUR.ADDRESS/tcp/18189"]' | sudo -u agc tee /var/lib/agc/testnet/config/seeds.toml
 sudo systemctl restart agc_node
 ```
 
@@ -133,6 +134,23 @@ systemctl is-active agc_node                      # active
 systemctl show agc_node -p NRestarts              # one more than before
 ```
 
+## First contacts
+
+A node's first contacts are in `/var/lib/agc/testnet/config/seeds.toml`, beside the settings file. The programs name none.
+
+```toml
+peer_seeds = [
+  "PUBLIC_KEY::/ip4/FIRST.ADDRESS/tcp/18189",
+  "OTHER_PUBLIC_KEY::/dns4/NAME/tcp/18189",
+]
+```
+
+- The node reads the file at each start. After a change, `sudo systemctl restart agc_node`.
+- Nothing writes the file or fetches it, and an upgrade does not touch it. Change it only on the word of someone you trust.
+- A file that the node cannot read or understand stops the start (exit code 101), and the message names the file. A missing file is the same as an empty list.
+- `peer_seeds` in `config.toml` still works; both lists are used.
+- A seed that you remove is no longer treated as one after the restart. The node may still know it as an ordinary peer, and if its address changed the old one is kept beside the new one. To shut a hostile one out, see [`eclipse-runbook.md`](eclipse-runbook.md) §6.3.
+
 ## Every day
 
 | To | Do |
@@ -146,11 +164,21 @@ A stop ends the process at once; the node has no orderly shutdown on the signal 
 If it stays down:
 
 - `sudo journalctl -u agc_node -n 50` shows why. `systemctl show agc_node -p ExecMainStatus` shows the exit code.
-- **101**: a setting is wrong, or the identity file cannot be read. It is not restarted. Correct it, then `sudo systemctl start agc_node`.
+- **101**: a setting or `seeds.toml` is wrong, or the identity file cannot be read. It is not restarted. Correct it, then `sudo systemctl start agc_node`.
 - **115**: the saved chain state is damaged. It is not restarted. See [`incident-runbook.md`](incident-runbook.md) §2.
 - After ten restarts in ten minutes `systemd` gives up: fix the cause, then `sudo systemctl reset-failed agc_node` and start it.
 
 To change the programs later: build again, stop the node, unpack over `/opt/agc` as in step 2, start it. Nothing tells you yet that a new version exists.
+
+## After a testnet reset
+
+The testnet can be started again from a new genesis block. A seed that is not updated keeps serving the old chain, and may say nothing about it.
+
+1. Build the new version and unpack it over `/opt/agc`, as in steps 1 and 2 (`git pull` first), with the node stopped.
+2. Start it. It stops again, and `sudo journalctl -u agc_node -n 50` shows one `mv` command for the old data directory (exit code 114).
+3. Stop the service, run that command as the node's user (`sudo -u agc mv -- ...`), and start the service: `sudo systemctl reset-failed agc_node && sudo systemctl start agc_node`.
+
+The identity and the settings are in `config/`, so the seed keeps its public key and its address. The old chain stays in the directory the command made; delete it yourself when you no longer want it.
 
 ## Back up the identity
 

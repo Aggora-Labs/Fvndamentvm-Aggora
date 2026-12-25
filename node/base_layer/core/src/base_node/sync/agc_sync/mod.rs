@@ -288,6 +288,19 @@ pub fn decode_work(bytes: &[u8]) -> Result<Option<u128>, String> {
     Ok(Some(u128::from_be_bytes(be)))
 }
 
+/// **Story 28.9:** how many times this node saw a sync peer whose chain does not even share its genesis, in either direction. A peer's word: it decides
+/// nothing (no verdict, no ban), it is only said to the operator.
+static OTHER_GENESIS_SEEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn note_other_genesis() {
+    OTHER_GENESIS_SEEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The count [`OTHER_GENESIS_SEEN`] holds.
+pub fn other_genesis_count() -> u64 {
+    OTHER_GENESIS_SEEN.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// The most bytes a claimed work takes on the wire: a `u128`.
 pub const MAX_CLAIMED_WORK_BYTES: usize = 16;
 

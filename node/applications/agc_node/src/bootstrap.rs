@@ -180,6 +180,12 @@ impl BaseNodeBootstrapper<'_> {
             .take_handle::<UnspawnedCommsNode>()
             .expect("P2pInitializer was not added to the stack or did not add UnspawnedCommsNode");
 
+        // Story 29.2: the peer database remembers the seeds of earlier starts. Only those named now stay seeds. Before
+        // comms spawn, so that none of the others is dialled as one.
+        crate::seeds_file::retire_unnamed_seeds(&comms.peer_manager(), peer_seeds)
+            .await
+            .map_err(|e| ExitError::new(ExitCode::ConfigError, e))?;
+
         // Story 20.16: the policy sits in the peer manager the connection manager, the dialer and the DHT actor already share, and is set before comms
         // spawn, so connect-only holds from the first connection
         {

@@ -106,6 +106,7 @@ install -m 0755 "$assets/agc_prover" "$stage/plonk/"
 install -m 0644 "$assets/agc_payment.pk" "$assets/agc_payment.vk" "$assets/agc_payment2.pk" "$assets/agc_payment2.vk" "$stage/plonk/"
 install -m 0644 "$src/LICENSE" "$src/NOTICE" "$stage/"
 install -m 0755 "$src/toolchain/agc-report.sh" "$stage/"
+install -m 0644 "$src/node/applications/agc_node/deploy/seeds.toml" "$stage/"
 
 say "no published test seed or test-feature marker in any program"
 bash "$src/testnet/scripts/check_no_localnet_seed.sh" "$stage"/bin/* "$stage/plonk/agc_prover"
@@ -115,6 +116,7 @@ AGC (AggoraCoin), built from commit $commit. [CANDIDATE]: research-grade, not au
 
 bin/agc_node, bin/agc_miner, bin/agc-wallet    the node, the miner, the wallet (TestNet and LocalNet; not MainNet)
 plonk/                                         the prover and the proving keys the wallet uses
+seeds.toml                                     the first contacts of a node; it names none (docs/operations/seed-operator.md)
 
 A problem:        ./agc-report.sh writes a text file to read and then send; it sends nothing (docs/operations/report-a-problem.md).
 For the wallet:   export AGC_PLONK_DIR="\$PWD/plonk"   (an absolute path; keep it writable by you alone)

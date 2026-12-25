@@ -327,7 +327,36 @@ pub const NO_WORK_CHECKED: &str = "The wallet does not check proof of work: a ch
 pub const WRONG_GENESIS_LEAD: &str = "this node serves a chain whose genesis is not ";
 
 pub fn wrong_genesis(network: agc_constants::Network) -> String {
-    format!("{WRONG_GENESIS_LEAD}{network:?}'s: check --network")
+    // Story 28.9: a test network can be started again, and a program from before that has the old genesis.
+    let reset = if network == agc_constants::Network::MainNet {
+        ""
+    } else {
+        ". If the test network was reset, this wallet or the node is from before the reset: update the older one (`git pull`, then `make wallet` or `make node`). \
+The updated wallet names the command to run; your seed and keys stay as they are"
+    };
+    format!("{WRONG_GENESIS_LEAD}{network:?}'s: check --network{reset}")
+}
+
+/// **Story 28.9:** the wallet file was last scanned on a chain of this network that starts from another genesis than this program's. It names the one command to
+/// run, with this file and this network; `node` is the `--node` the user gave, if any. Said instead of anything the file recorded on that chain.
+pub fn other_genesis_wallet(network: agc_constants::Network, wallet: &std::path::Path, node: Option<&str>) -> String {
+    let looks = if network == agc_constants::Network::MainNet { "" } else { " (this is what a test network reset looks like)" };
+    format!(
+        "This wallet file was last scanned on a {network:?} chain that starts from another genesis than this program's{looks}. The coins and payments it recorded \
+there do not exist on the chain this program follows, so none of them is shown. Nothing was changed. Your seed and keys are in this file and stay.\n\
+Run this one command, then go on as before:\n\n    agc-wallet --wallet {} rescan --network {} --node {}\n",
+        shell_quote(&wallet.display().to_string()),
+        crate::keys::network_flag(network),
+        node.map_or_else(|| "HOST:PORT".to_string(), shell_quote),
+    )
+}
+
+/// `text` as one word of a POSIX shell: as it is where nothing in it is special, else in single quotes.
+fn shell_quote(text: &str) -> String {
+    if !text.is_empty() && text.bytes().all(|b| b.is_ascii_alphanumeric() || b"/._-:".contains(&b)) {
+        return text.to_string();
+    }
+    format!("'{}'", text.replace('\'', "'\\''"))
 }
 
 pub fn tip_from_the_future(height: u64, ahead: u64, limit: u64) -> String {

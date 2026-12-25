@@ -1597,6 +1597,14 @@ impl Store {
         }
     }
 
+    /// **Story 28.9: whether the tree shows a first leaf, and it is another than `genesis_leaf`**: the file records a chain of another genesis. Narrower than
+    /// [`Store::tree_is_of_another_launch`], which a scan uses and which also refuses a tree with no first leaf at all (no build that could meet a reset
+    /// writes one). Changes nothing: for commands that only read the file.
+    pub fn tree_starts_from_another_leaf(&self, genesis_leaf: &Field) -> bool {
+        let last = self.state.last_scanned_height;
+        matches!(self.state.tree.as_ref().map(|t| t.first_leaf(last)), Some(FirstLeaf::Is(leaf)) if leaf != *genesis_leaf)
+    }
+
     /// Story 3.7: the saved size of the tree in bytes, and its journal's heights (what a rollback can still undo).
     pub fn tree_saved_size(&self) -> usize {
         self.state.tree.as_ref().map_or(0, NoteTree::saved_size)
