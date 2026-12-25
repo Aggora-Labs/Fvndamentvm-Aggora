@@ -20,6 +20,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Operations: the seed operator's page after its first walk-through: the reachability check, the crash test command, the order of the restore steps, and the `no_outbound` alert.
 - Node: the alert `clock_wrong` and a `Clock` word on the status line when this computer's clock is more than two minutes off the blocks that arrive (DW-1248). The node only says it. The getting-started page asks for time synchronisation.
 - Node: unfinished session handshakes from strangers can no longer shut out the peers a node chose. A quarter of the slots is kept for those peers, and one network holds at most a quarter of the rest (DW-2045).
+- Node: after a deep reorganisation the new tip is announced to peers. It was offered while the node could not yet answer for it, and was skipped (DW-2388).
 - Node: when two nodes dial each other at once, a message is no longer lost because the older of two streams was taken for the newer.
 - Node: a peer that quickly answers "retry later" is asked again after 30 s, not 240 s (DW-1770).
 - Node: a data directory is held by one process at a time. A second node, or the repair command beside a running node, is refused by name (DW-1072).
