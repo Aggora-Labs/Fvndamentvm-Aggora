@@ -468,7 +468,7 @@ pub(crate) async fn reserve_our_slot(
 
 /// One peer, one poll: ask for its tip (own short deadline); only if it claims more work than ours, take the sync gate (or skip until next tick)
 /// and sync from it (own, longer deadline).
-async fn poll_one(
+pub(crate) async fn poll_one(
     mut conn: tari_comms::connection_manager::PeerConnection,
     peer: NodeId,
     outbound: bool,
@@ -552,11 +552,23 @@ async fn poll_one(
             return;
         },
     };
+    // Held only once the gate is granted: before that the peer has earned nothing, and a handle held over the tip request would keep
+    // the reaper off any stranger that is slow to answer it. A connection lost meanwhile ends the poll with no judgement of the peer.
+    let Some(_in_use) = pin_for_sync(&conn) else {
+        debug!(target: LOG_TARGET, "peer {peer}: its connection closed before the sync started");
+        return;
+    };
     // ⭐ Story 4.7 (DW-517): the poll takes a short gap through compact relay (announcements rebuilt from THIS node's pool, read as one snapshot through the
     // host: `DriverPool`) and a longer catch-up through method 4 (`COMPACT_POLL_MAX_BLOCKS`, the rule beside it). The synchronizer runs unchanged over it.
     let compact = CompactSyncPeer::new(Arc::new(rpc), Arc::new(DriverPool::new(pool_driver)), network);
     sync_and_report(&peer, &compact, theirs, synchronizer, &ours, started, bans, gate.lease()).await;
     drop(gate);
+}
+
+/// The strong handle a sync holds while it runs (a sync is many requests, and between two of them nothing else shows the
+/// connection in use), or `None` if the connection is already gone.
+pub(crate) fn pin_for_sync(conn: &tari_comms::connection_manager::PeerConnection) -> Option<tari_comms::connection_manager::PeerConnection> {
+    conn.is_connected().then(|| conn.clone_strong())
 }
 
 /// Story 20.25: a poll the gate turned away is a counted deferral (`sync.gate_busy`), so a gate held for long with no progress is visible and alarmed (`gate_held`).
