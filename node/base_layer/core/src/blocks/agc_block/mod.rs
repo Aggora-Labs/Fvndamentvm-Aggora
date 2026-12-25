@@ -1081,10 +1081,7 @@ pub(crate) fn kat_header(k: &mut crate::blocks::genesis_kats::Kat, network: Netw
 /// Story 26.9: the root of each list of the body and the fold of the roots, each list empty and one at a time non-empty. The body
 /// with every list filled is Story 26.10's.
 pub(crate) fn kat_body_root(k: &mut crate::blocks::genesis_kats::Kat, network: Network) {
-    use crate::{
-        blocks::genesis_kats::sample,
-        chain_storage::foundation::term::TermItem,
-    };
+    use crate::blocks::genesis_kats::sample;
     let mut put = |root: Result<FixedHash, AgcBlockError>| k.opt(root.ok().map(|r| r.to_vec()));
     let ids: [FixedHash; 3] = [[1; 32].into(), [2; 32].into(), [3; 32].into()];
     for n in 0..=ids.len() {

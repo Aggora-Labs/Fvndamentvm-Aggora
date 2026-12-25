@@ -1602,6 +1602,10 @@ fn agc_block_there_is_no_note_model_flag_on_any_network() {
 }
 
 pub(crate) const BLOCK_REACHABILITY_ALLOWED: &[&str] = &[
+    // Stories 26.9 and 26.10: the known answers of the genesis manifest. They call the live functions, and the state they open is a
+    // memory store that lives for one line; no node is served from it. NAMED BY EXACT FILE.
+    "base_layer/core/src/blocks/genesis_kats.rs",
+    "base_layer/core/src/proof_of_work/monero_rx/kats.rs",
     "base_layer/core/src/blocks/agc_block/",
     // Story 2.6b: the state that applies these blocks. It is itself reachable from no live path
     // (`agc_state_is_reachable_from_no_live_path` scans for it), so exempting it opens nothing.
