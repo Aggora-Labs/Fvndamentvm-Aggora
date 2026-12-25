@@ -22,6 +22,7 @@ import argparse
 import json
 import queue
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -337,6 +338,8 @@ install -m 0755 target/release/agc_miner "$HOME/agc_miner"
             say(f"--keep: containers {PREFIX}* and network {NET} are left; remove with: docker rm -f $(docker ps -aq --filter label={LABEL})")
         else:
             cleanup()
+        for copied in ("bin", "agc.git"):     # the programs and the repository copy are large; the log stays
+            shutil.rmtree(work / copied, ignore_errors=True)
         say(f"log: {log}")
 
 

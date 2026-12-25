@@ -7,7 +7,7 @@
 ## What you need
 
 - A fresh **Ubuntu 24.04** on x86-64 (a machine, a virtual machine or a container) with internet access.
-- About 4 GB of memory and 10 GB of free disk. The first build took half an hour on eight processors.
+- About 4 GB of memory and 10 GB of free disk. The first build took 20 to 30 minutes on eight processors.
 - A correct clock: a node refuses blocks stamped too far ahead of it. On a machine with `systemd`, `timedatectl` must say `System clock synchronized: yes`.
 - No open port. Your node calls the others.
 
@@ -15,7 +15,7 @@ Run the blocks in order, in one terminal.
 
 ## 1. Install the packages, as root
 
-Run this one block as root (`sudo -i`, then `exit` when it is done). Run everything after it as your own user.
+Run this one block as root (`sudo -i`, then `exit` when it is done). Run everything after it as your own user. A new container has only root: make a user with `useradd -m -s /bin/bash me`, then `su - me`.
 
 <!-- join:packages -->
 ```sh
@@ -129,7 +129,7 @@ while kill -0 "$(cat "$NODE_DIR/node.pid")" 2>/dev/null; do sleep 1; done
 rm -rf "$NODE_DIR/$NETWORK/data"
 ```
 
-**Update:** stop the node, run `git pull` in the clone, then the `cargo build` and `cp` lines of step 2, and start it. After a testnet reset the node tells you what to move aside: see [after a testnet reset](getting-started.md#after-a-testnet-reset).
+**Update:** stop the node, run `git pull` in the clone, then in its `node` folder the `cargo build` and `cp` lines of step 2, and start it. After a testnet reset the node tells you what to move aside: see [after a testnet reset](getting-started.md#after-a-testnet-reset).
 
 ## What this page does not cover
 
