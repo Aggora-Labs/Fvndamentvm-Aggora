@@ -41,7 +41,9 @@ fn supply_check_the_same_chain_has_the_same_tip_and_root_with_and_without_the_fe
 // pair-key encoding, so the tip and the root moved; it was "0365e119...1e4d" with the root [09, b7, .., 26, fe].
 // Story 19.3 (D-857 (a)): the genesis moved once with Story 19.2c (the rise cap's constant and the per-height RandomX entry in the manifests), so the tip and the root
 // moved (read from the whole-suite run of 2026-12-10); it was "d3f1e857...8a93" with the root [10, 57, .., fe, 22].
-const PINNED_TIP_AND_ROOT: &str = "4febf486595ed56efc80e382e107fc462f5cf8167208205ea338314d16e386e4 [03, bc, 2a, 34, a0, 19, 28, 98, 2b, 88, ff, 65, c2, 64, 44, 63, 7e, 5d, e2, bc, 23, 8a, bb, e6, 98, c9, 21, a5, 79, 79, a2, c5]";
+// Stories 26.1 to 26.10 (D-919): the genesis id covers what the rules do, so it moved; it was "4febf486...86e4" with the root [03, bc, .., a2, c5]. Checked: with
+// the old manifest text put under the same code, the LocalNet genesis is the old one and this chain gives the old pin.
+const PINNED_TIP_AND_ROOT: &str = "57b5c4b4d70c446ca0bcef26e1d7120ce49a77ee13f5849a8ebb1fcb66b9ba23 [08, ce, 3e, 95, 17, 9c, eb, 37, 9a, 6a, 01, 3c, ef, dc, 3c, dc, 95, 41, 8d, c0, 4f, 22, fc, d5, 02, 3c, ce, 84, ae, db, b7, ae]";
 
 #[test]
 fn supply_check_is_off_in_every_default_and_release_feature_set() {

@@ -1,27 +1,27 @@
 # DERIVED, never inside the digest (a manifest listing G inside its own digest would be circular). Generated; never hand-edited.
 # G = the AGC genesis hash, which carries the digest of genesis/MANIFEST.<network>.inputs in its not-before bytes (D-215 item 5).
 # aux_chain_id = the hash of the LEGACY Tari-format genesis the consensus manager holds (DW-334). It does NOT carry the digest and so does
-# not move with the parameters. Decided by evidence (Story 7.4a): it only has to be unique per chain (no AGC network's id equals another's
+# not move with the parameters (it is one of the manifest's inputs, merge_mining.aux_chain_id, so G covers it). Decided by evidence (Story 7.4a): it only has to be unique per chain (no AGC network's id equals another's
 # or a Tari network's, tested), it is deleted with the legacy genesis (DW-334), and re-pinning it would fork every merge miner's slot.
 # genesis_note_root = the genesis block's note_root: the depth-40 root of a tree whose ONE leaf, index 0, is network_leaf (Story 16.38, D-824 section 1,
 # DW-1024), so G covers it. network_leaf = H(TAG_NETWORK_LEAF, network byte, pre_leaf_genesis_id as two 128-bit halves). pre_leaf_genesis_id (G0) = the hash
 # of the genesis block with note_root set to the EMPTY tree's root: a derivation input with one use, NEVER a chain prefix (G is the identity).
 # STATUS: DRAFT [CANDIDATE]. Not a published genesis; Story 7.4b records the final hashes.
 mainnet.aux_chain_id = e1896a922241badfefc54912ee49ee1b22974cb97cdf5041ad07be5262dc496f
-mainnet.genesis_id = e77a8bb11d357072c53ad7559ea1314ec6348c8ac5fb9ac372d0dbaa934f62b2
-mainnet.genesis_note_root = 051123ecbc93e544d9545e30418bc7590275411455b458e5123c0ee1a04e3753
-mainnet.inputs_digest = a992a395565e5b68242947e7f30ea0a295e23572b0468132ae5f1518809e59c8
-mainnet.network_leaf = 29d9417c369020f03baa176ac3993002bb3d31b56a9cc1fe8b7cbb7489faf00d
-mainnet.pre_leaf_genesis_id = bbcf3a4eb7a86521236c1f4b70270d46726778367eca358819775bde3d9163ea
+mainnet.genesis_id = ed1754813a0affc64af56ec4b742090f7d8b834c8d4540b3e1edd61f0870d3d7
+mainnet.genesis_note_root = 21a8f06c8b93ea093efd8e9a90080abec9055de8d69937fdf642c4bdc40b72ce
+mainnet.inputs_digest = 29366a49a200ff5ed87afae1f679d7ceda1ce6af9872b0f58337cfb715520635
+mainnet.network_leaf = 1757c38fe85bcfee3d2d2549b4c03856a7d1c03d9df4294a8538d9e6e4693791
+mainnet.pre_leaf_genesis_id = c2eff6cfe0653eeb2dd63af73469e1ef244d212f8dddafb9093d4a2d661eba9e
 testnet.aux_chain_id = 85526fe49ec0d276bb5416b79b6e65342e955f97ae90b6c12a2b3db096962a05
-testnet.genesis_id = c01d46b188fcd18363aa08418791219d015b79ecf3d582ad9c912ed48d1479f7
-testnet.genesis_note_root = 0bb7ee7f3a8cc96eff7be29ebec109c15614b298b38d65e7e4a2246064798d00
-testnet.inputs_digest = ef3c901d9ce7d403cff83be2e339e0c4fd99836491078b7ba3677fddb6b570e9
-testnet.network_leaf = 0370f61bee3bed048a916d0ef0c74893e98d320920bd34229ee36491ab036ffb
-testnet.pre_leaf_genesis_id = fa9f676e9f9a4da09d8cdcb66b422397f2b305f62a14850828a44c0caa3a5131
+testnet.genesis_id = d8483500d82966419f949aae5b512dd87f8b07400b510b81f9311ea900e4b5c2
+testnet.genesis_note_root = 1b76f78a79d24c6415ff71ef5704dad21fcdbe3fa535015d590fddac027b12cc
+testnet.inputs_digest = 4b2c47e0b2158877d1514917d60cf1dd4d73d45c421a87c4199d79c570b74904
+testnet.network_leaf = 276875d7e509e913b17b269d3b051c85f83723bbe4f07579ad6df2c29a766722
+testnet.pre_leaf_genesis_id = 7602687a3a62198fa03884c9bb3f4584ec4a642e2ad682685d81913101f22847
 localnet.aux_chain_id = b53fa8337bcc51ede3d68ac64f89e8a30200c923759bc586f223d714a1094aa7
-localnet.genesis_id = 0a0618226c78591f0d86ab0e458ee3f82a3b62f3d2098d426375364b0bbe189a
-localnet.genesis_note_root = 03c25eacedb6b5d9407a825dc9cbfa822ca99ceb11dc79dbf3f900adbe5e4c0c
-localnet.inputs_digest = 9f69036deb472ed2b86438f035a0ec741aa0d6a84a838220703c4f86121e4cdc
-localnet.network_leaf = 0617a43c23d4f56a6f579088d5505cd0881f0ddbe60352d4cf6c3a1b089beef9
-localnet.pre_leaf_genesis_id = 9883493e3bf9ca7f8251f1d05a8d2f6ae381a69685cc60a987d1acf7d46e09c5
+localnet.genesis_id = 28e925b6e0b91ffeab3b71eb7eece9ed107fbe395d6adb9c92e97ddd02371fa2
+localnet.genesis_note_root = 2d5f4c2aeafea9cb437878971cccce909c727835f72912f5d5c96b7f8deba7ab
+localnet.inputs_digest = 7858e69a806f1f82d8621220ccacedca7c46abc79feaf3d5d799fa882acd3c4a
+localnet.network_leaf = 16c9e0bbed0db3eaabf32f25805d8481e97ac59eec9c1c29c97caaac904671f7
+localnet.pre_leaf_genesis_id = bb569f516813c0a35d343c5b08d4144a6914b259d4e2180d3cbabe49ba2d451f

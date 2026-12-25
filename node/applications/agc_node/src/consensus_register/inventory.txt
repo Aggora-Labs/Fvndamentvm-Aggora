@@ -1,0 +1,637 @@
+# The constants of the consensus directories that have no register row of their own name (Story 26.1, D-919, D-925).
+# Read by the test `story_1_27_every_pub_const_under_the_consensus_directories_has_a_register_row_or_a_reasoned_exemption`
+# (inventory.rs beside this file). The directories are those of docs/consensus-paths.txt.
+#
+# One line each: class | file | name | link | reason (one sentence)
+#   class      local-policy, inert, circuit, external: an exemption, no rule of the chain; the link is `-`.
+#              derived: follows from a rule that has a home; the link is `<source> <proof>`, and the test checks the proof.
+#              consensus: a rule, already carried: `line:<genesis manifest line>[@word the manifest code must use]`, `value:constant.<name>` (a line the file's own `genesis_values` fills), `kat:kat.<name>` (a known-answer line of `genesis_kats` that calls the function), or `row:<register row>`.
+#   name       the constant, with its enclosing module, impl or function; `inline:<source text>` for a literal that has no name yet.
+#
+# A rule of the chain that no genesis line carries yet is NOT here: it is in owed_carrier.txt.
+
+local-policy | node/base_layer/core/src/blocks/accumulated_data.rs | LOG_TARGET | - | It is only a log target.
+
+derived | node/base_layer/core/src/blocks/agc_block/codec.rs | MAX_BLOCK_BYTES | item:BLOCK_CEILING_BYTES is:phase1_math::BLOCK_CEILING_BYTES as usize | It is the block byte ceiling under another name.
+
+local-policy | node/base_layer/core/src/blocks/agc_block/items.rs | SECTION_AWARDS | - | It is a list name used only in error messages.
+local-policy | node/base_layer/core/src/blocks/agc_block/items.rs | SECTION_STAGE_ACTIONS | - | It is a list name used only in error messages.
+local-policy | node/base_layer/core/src/blocks/agc_block/items.rs | SECTION_CANCELS | - | It is a list name used only in error messages.
+local-policy | node/base_layer/core/src/blocks/agc_block/items.rs | SECTION_FOUNDATION | - | It is a list name used only in error messages.
+local-policy | node/base_layer/core/src/blocks/agc_block/items.rs | SECTION_TERM | - | It is a list name used only in error messages.
+local-policy | node/base_layer/core/src/blocks/agc_block/items.rs | SignedAward::SECTION | - | It is a list name used only in error messages.
+local-policy | node/base_layer/core/src/blocks/agc_block/items.rs | SignedCancel::SECTION | - | It is a list name used only in error messages.
+local-policy | node/base_layer/core/src/blocks/agc_block/items.rs | FoundationPayment::SECTION | - | It is a list name used only in error messages.
+local-policy | node/base_layer/core/src/blocks/agc_block/items.rs | TermItem::SECTION | - | It is a list name used only in error messages.
+local-policy | node/base_layer/core/src/blocks/agc_block/items.rs | StageAction::SECTION | - | It is a list name used only in error messages.
+inert | node/base_layer/core/src/blocks/agc_block/items.rs | LABEL_TEST_SEVENTH | - | It exists only under the test-list7 feature, which no release profile enables.
+inert | node/base_layer/core/src/blocks/agc_block/items.rs | SECTION_TEST_SEVENTH | - | It exists only under the test-list7 feature, which no release profile enables.
+inert | node/base_layer/core/src/blocks/agc_block/items.rs | TEST_LIST_MAX_ITEMS | - | It exists only under the test-list7 feature, which no release profile enables.
+inert | node/base_layer/core/src/blocks/agc_block/items.rs | TestSeventhItem::MIN_WIRE | - | It exists only under the test-list7 feature, which no release profile enables.
+inert | node/base_layer/core/src/blocks/agc_block/items.rs | TestSeventhItem::SECTION | - | It exists only under the test-list7 feature, which no release profile enables.
+
+inert | node/base_layer/core/src/blocks/agc_block/lists.rs | VERSION_1_TEST_LIST7 | - | It exists only under the test-list7 feature, which no release profile enables.
+inert | node/base_layer/core/src/blocks/agc_block/lists.rs | TEST_LIST7_VERSION | - | It exists only under the test-list7 feature, which no release profile enables.
+inert | node/base_layer/core/src/blocks/agc_block/lists.rs | TEST_LIST7_MARKER | - | It exists only under the test-list7 feature, which no release profile enables.
+
+local-policy | node/base_layer/core/src/blocks/agc_block/pruned.rs | PRUNED_MAGIC | - | It lays out the pruned record this node writes to its own store, and no peer path parses that record.
+local-policy | node/base_layer/core/src/blocks/agc_block/pruned.rs | PRUNED_HEADER_BYTES | - | It lays out the pruned record this node writes to its own store, and no peer path parses that record.
+derived | node/base_layer/core/src/blocks/agc_block/pruned.rs | PRUNED_PAYMENT_BYTES | row:PAIR_STATEMENT_LEN is:32 + PAIR_STATEMENT_LEN | It is computed from the statement length.
+derived | node/base_layer/core/src/blocks/agc_block/pruned.rs | PRUNED_FIRST_PAYMENT_BYTES | row:PAIR_TRAILER_LEN is:PRUNED_PAYMENT_BYTES + crate::validation::payment::PAIR_TRAILER_LEN | It adds the trailer length to the pruned payment size.
+derived | node/base_layer/core/src/blocks/agc_block/pruned.rs | PRUNED_TWO_INPUT_BYTES | row:PAIR_TWO_INPUT_STATEMENT_LEN is:32 + PAIR_TWO_INPUT_STATEMENT_LEN | It is computed from the two-input statement length.
+derived | node/base_layer/core/src/blocks/agc_block/pruned.rs | PRUNED_FIRST_TWO_INPUT_BYTES | row:PAIR_TRAILER_LEN is:PRUNED_TWO_INPUT_BYTES + crate::validation::payment::PAIR_TRAILER_LEN | It adds the trailer length to the pruned two-input size.
+
+consensus | node/base_layer/core/src/blocks/genesis_manifest.rs | K_TABLE_SHA256 | line:artifact.k_table.sha256@K_TABLE_SHA256 | The manifest writes it as the k table hash.
+consensus | node/base_layer/core/src/blocks/genesis_manifest.rs | ALLOCATION_INPUTS_SHA256 | line:artifact.allocation_inputs.sha256@ALLOCATION_INPUTS_SHA256 | The manifest writes it as the allocation inputs hash.
+consensus | node/base_layer/core/src/blocks/genesis_manifest.rs | FORMAT | line:manifest.format@FORMAT | The manifest writes it as its format name.
+consensus | node/base_layer/core/src/blocks/genesis_manifest.rs | STATUS | line:manifest.status@STATUS | The manifest writes it as its status.
+derived | node/base_layer/core/src/blocks/genesis_manifest.rs | DIGEST_LEN | line:manifest.format text:[u8; DIGEST_LEN] | It is the width of the manifest digest the genesis block carries, so another width is another genesis block.
+inert | node/base_layer/core/src/blocks/genesis_manifest.rs | NETWORKS | - | It lists the networks or the rows the manifest does not compare, and no rule reads it.
+inert | node/base_layer/core/src/blocks/genesis_manifest.rs | SECTION2_NOT_COMPARED | - | It lists the networks or the rows the manifest does not compare, and no rule reads it.
+local-policy | node/base_layer/core/src/blocks/genesis_manifest.rs | inputs_digest::CACHE | - | It is a process cache or the comment at the top of a generated file.
+local-policy | node/base_layer/core/src/blocks/genesis_manifest.rs | DERIVED_NOTE | - | It is a process cache or the comment at the top of a generated file.
+
+inert | node/base_layer/core/src/blocks/pre_mine/mod.rs | BLOCKS_PER_DAY | - | It belongs to the inherited premine schedule, which no AGC network uses.
+
+local-policy | node/base_layer/core/src/chain_storage/agc_selector.rs | HELD_BESIDE_REASON | - | It is text for a reply or a log line.
+local-policy | node/base_layer/core/src/chain_storage/agc_selector.rs | TIP_LOG_TARGET | - | It is text for a reply or a log line.
+local-policy | node/base_layer/core/src/chain_storage/agc_selector.rs | MAX_PRUNES_PER_CALL | - | It bounds how much old body data one pruning call removes.
+
+local-policy | node/base_layer/core/src/chain_storage/agc_state/audit.rs | POOL_CSV_HEADER | - | Only the offline supply audit reads it.
+local-policy | node/base_layer/core/src/chain_storage/agc_state/audit.rs | AnchorSnapshot::FIRST_LINE | - | Only the offline supply audit reads it.
+local-policy | node/base_layer/core/src/chain_storage/agc_state/audit.rs | MAX_ADDED_CITIES | - | Only the offline supply audit reads it.
+
+local-policy | node/base_layer/core/src/chain_storage/agc_state/bad_blocks.rs | MAX_BAD_BLOCKS | - | It belongs to the in-memory list of blocks this node refused.
+local-policy | node/base_layer/core/src/chain_storage/agc_state/bad_blocks.rs | KEY_DOMAIN | - | It belongs to the in-memory list of blocks this node refused.
+
+inert | node/base_layer/core/src/chain_storage/agc_state/mod.rs | ALGO | - | It names the one proof-of-work algorithm there is.
+derived | node/base_layer/core/src/chain_storage/agc_state/mod.rs | ROOT_RETENTION | row:MAX_REWIND_DEPTH is:ROOT_WINDOW_LEN + MAX_REWIND_DEPTH | It is the sum of the root window and the rewind depth, both carried.
+local-policy | node/base_layer/core/src/chain_storage/agc_state/mod.rs | META_TIP | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/agc_state/mod.rs | META_FORMAT | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/agc_state/mod.rs | META_POISON | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/agc_state/mod.rs | META_JOURNALS_EVICTED | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/agc_state/mod.rs | SEED_PREFIX | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/agc_state/mod.rs | MAX_JOURNAL_EVICTIONS_PER_BLOCK | - | It bounds how many old undo journals one applied block deletes, which changes no verdict.
+local-policy | node/base_layer/core/src/chain_storage/agc_state/mod.rs | inline:b"agc-seed-key" | - | It prefixes a local database key of the seed budget.
+
+local-policy | node/base_layer/core/src/chain_storage/agc_state/operator.rs | render_plan::ALL_UP_TO | - | It shapes text printed for an operator.
+local-policy | node/base_layer/core/src/chain_storage/agc_state/operator.rs | render_plan::EDGE | - | It shapes text printed for an operator.
+
+local-policy | node/base_layer/core/src/chain_storage/agc_state/sidecar.rs | SIDECAR_FILE_NAME | - | It names or marks a local file beside the database.
+local-policy | node/base_layer/core/src/chain_storage/agc_state/sidecar.rs | MAGIC | - | It names or marks a local file beside the database.
+local-policy | node/base_layer/core/src/chain_storage/agc_state/sidecar.rs | STUCK_FILE_NAME | - | It names or marks a local file beside the database.
+local-policy | node/base_layer/core/src/chain_storage/agc_state/sidecar.rs | STUCK_MAGIC | - | It names or marks a local file beside the database.
+
+local-policy | node/base_layer/core/src/chain_storage/authority_sig.rs | ADDRND_BYTES | - | It is the randomness a signer adds, and a verifier never reads it.
+consensus | node/base_layer/core/src/chain_storage/authority_sig.rs | HYBRID_PARAMETER_SET | row:HYBRID_SLH_DSA_PARAMETER_SET | The register row of this name reads it through `city_keys`.
+local-policy | node/base_layer/core/src/chain_storage/authority_sig.rs | SIGNATURE_MEMORY_DOMAIN | - | It belongs to the in-process cache of verified signatures and its counters.
+local-policy | node/base_layer/core/src/chain_storage/authority_sig.rs | SIGNATURE_MEMORY_ENTRIES | - | It belongs to the in-process cache of verified signatures and its counters.
+local-policy | node/base_layer/core/src/chain_storage/authority_sig.rs | SIGNATURE_MEMORY | - | It belongs to the in-process cache of verified signatures and its counters.
+local-policy | node/base_layer/core/src/chain_storage/authority_sig.rs | SIGNATURE_VERIFIED | - | It belongs to the in-process cache of verified signatures and its counters.
+local-policy | node/base_layer/core/src/chain_storage/authority_sig.rs | SIGNATURE_HITS | - | It belongs to the in-process cache of verified signatures and its counters.
+inert | node/base_layer/core/src/chain_storage/authority_sig.rs | inline:b"AGC/v1/localnet-city-key" | - | It derives published worthless LocalNet city keys, whose table the manifest carries by sha256.
+inert | node/base_layer/core/src/chain_storage/authority_sig.rs | inline:b"AGC/v1/localnet-city-slh" | - | It derives published worthless LocalNet city keys, whose table the manifest carries by sha256.
+
+local-policy | node/base_layer/core/src/chain_storage/awards.rs | AWARD_TABLE_DIGEST_TAG | - | It labels the award table digest a node reports to a reader, and no block commits to that digest.
+local-policy | node/base_layer/core/src/chain_storage/awards.rs | AWARD_PREFIX | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/awards.rs | JOURNAL_PREFIX | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/awards.rs | LIVE_INDEX_PREFIX | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/awards.rs | SETTLED_INDEX_PREFIX | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/awards.rs | TOMBSTONE_INDEX_PREFIX | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/awards.rs | TOMBSTONE_INDEX_KEY_BYTES | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/awards.rs | AWARD_KEY_BYTES | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/awards.rs | C_INDEX_PREFIX | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/awards.rs | REV_INDEX_PREFIX | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/awards.rs | REV_INDEX_KEY_BYTES | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/awards.rs | META_TIP_HEIGHT | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/awards.rs | RELEASE_COUNT_KEY | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/awards.rs | TOMBSTONE_BYTES | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/awards.rs | MIN_RECORD_BYTES | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/awards.rs | MAX_RECORD_BYTES | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/awards.rs | KEY_REVISION_BYTES | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/awards.rs | CHAIN_BYTES | - | It is a key or record layout of this node local store and no block or commitment carries it.
+
+inert | node/base_layer/core/src/chain_storage/block_width.rs | WIDTH_PRESET_ENV | - | It exists only for the LocalNet width preset feature, which no release profile enables.
+inert | node/base_layer/core/src/chain_storage/block_width.rs | LOCALNET_WIDTH_PRESET_MARKER | - | It exists only for the LocalNet width preset feature, which no release profile enables.
+inert | node/base_layer/core/src/chain_storage/block_width.rs | LOCALNET_WIDTH_PRESET_PREFILL | - | It exists only for the LocalNet width preset feature, which no release profile enables.
+inert | node/base_layer/core/src/chain_storage/block_width.rs | active_prefill::ACTIVE | - | It exists only for the LocalNet width preset feature, which no release profile enables.
+local-policy | node/base_layer/core/src/chain_storage/block_width.rs | META_PRESET | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/block_width.rs | META_TIP_HEIGHT | - | It is a key or record layout of this node local store and no block or commitment carries it.
+inert | node/base_layer/core/src/chain_storage/block_width.rs | MAX_WIDTH_VALUE | - | Only tests read it, and the bound on a stored width is the `u32::try_from` in `narrow`.
+
+local-policy | node/base_layer/core/src/chain_storage/chain_binding.rs | CACHE_LIMIT | - | It belongs to an in-process cache.
+local-policy | node/base_layer/core/src/chain_storage/chain_binding.rs | cache::CACHE | - | It belongs to an in-process cache.
+
+local-policy | node/base_layer/core/src/chain_storage/chain_model_driver.rs | CITY_COUNTERS_PAGE | - | It limits one read answer this node serves to a wallet.
+local-policy | node/base_layer/core/src/chain_storage/chain_model_driver.rs | MAX_PUBLIC_NOTE_RANGE | - | It limits one read answer this node serves to a wallet.
+local-policy | node/base_layer/core/src/chain_storage/chain_model_driver.rs | MAX_ENCRYPTED_RANGE | - | It limits one read answer this node serves to a wallet.
+local-policy | node/base_layer/core/src/chain_storage/chain_model_driver.rs | MAX_PASS_ONE_ANSWER_BYTES | - | It limits one read answer this node serves to a wallet.
+local-policy | node/base_layer/core/src/chain_storage/chain_model_driver.rs | PASS_ONE_ANSWER_FIXED_BYTES | - | It limits one read answer this node serves to a wallet.
+local-policy | node/base_layer/core/src/chain_storage/chain_model_driver.rs | PASS_ONE_BLOCK_BYTES | - | It limits one read answer this node serves to a wallet.
+local-policy | node/base_layer/core/src/chain_storage/chain_model_driver.rs | PASS_ONE_NULLIFIER_BYTES | - | It limits one read answer this node serves to a wallet.
+local-policy | node/base_layer/core/src/chain_storage/chain_model_driver.rs | MAX_CIPHERTEXT_POSITIONS | - | It limits one read answer this node serves to a wallet.
+local-policy | node/base_layer/core/src/chain_storage/chain_model_driver.rs | FOUNDATION_STATE_DIGEST_DOMAIN | - | It labels a digest of a read answer that no block commits to.
+local-policy | node/base_layer/core/src/chain_storage/chain_model_driver.rs | HEALTH_TIMEOUT | - | It is about node health reporting and process exit.
+local-policy | node/base_layer/core/src/chain_storage/chain_model_driver.rs | HEALTH_BUSY_PREFIX | - | It is about node health reporting and process exit.
+local-policy | node/base_layer/core/src/chain_storage/chain_model_driver.rs | FATAL_EXIT_CODE_DEFAULT | - | It is about node health reporting and process exit.
+local-policy | node/base_layer/core/src/chain_storage/chain_model_driver.rs | FATAL_EXIT_CODE_POISONED | - | It is about node health reporting and process exit.
+
+local-policy | node/base_layer/core/src/chain_storage/chain_model_watchdog.rs | CHAIN_MODEL_STALL | - | It belongs to the watchdog of the node own worker thread.
+local-policy | node/base_layer/core/src/chain_storage/chain_model_watchdog.rs | CURRENT | - | It belongs to the watchdog of the node own worker thread.
+
+derived | node/base_layer/core/src/chain_storage/city_counters.rs | ROSTER_CSV | line:artifact.roster.sha256 text:verify_and_parse(ROSTER_CSV) | It is the embedded roster file, which the node checks against the carried sha256.
+consensus | node/base_layer/core/src/chain_storage/city_counters.rs | ROSTER_SHA256 | line:artifact.roster.sha256@ROSTER_SHA256 | The manifest writes it as the roster hash.
+consensus | node/base_layer/core/src/chain_storage/city_counters.rs | ROSTER_LEN | line:roster.len@ROSTER_LEN | The manifest writes it as the roster length.
+local-policy | node/base_layer/core/src/chain_storage/city_counters.rs | RECORD_BYTES | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/city_counters.rs | ROSTER_KEY | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/city_counters.rs | ROSTER_HASH_KEY | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/city_counters.rs | META_TIP_HEIGHT | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/city_counters.rs | ROW_BYTES | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/city_counters.rs | FLAG_AT | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/city_counters.rs | REMOVED_ROW_BYTES | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/city_counters.rs | Roster::frozen::ROSTER | - | It is a process-wide cache of the parsed roster file.
+
+derived | node/base_layer/core/src/chain_storage/city_keys.rs | CITY_KEYS_BIN | row:CITY_KEYS_SHA256 text:CITY_KEYS_BIN | It is the embedded key table, which the node checks against the carried sha256.
+derived | node/base_layer/core/src/chain_storage/city_keys.rs | CITY_KEYS_TESTNET_BIN | row:CITY_KEYS_TESTNET_SHA256 text:CITY_KEYS_TESTNET_BIN | It is the embedded key table, which the node checks against the carried sha256.
+derived | node/base_layer/core/src/chain_storage/city_keys.rs | CITY_KEYS_LOCALNET_BIN | row:CITY_KEYS_LOCALNET_SHA256 text:CITY_KEYS_LOCALNET_BIN | It is the embedded key table, which the node checks against the carried sha256.
+local-policy | node/base_layer/core/src/chain_storage/city_keys.rs | KEYS_KEY | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/city_keys.rs | KEYS_HASH_KEY | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/city_keys.rs | CityKeySet::frozen::SET | - | It is a process-wide cache of a parsed key table.
+local-policy | node/base_layer/core/src/chain_storage/city_keys.rs | CityKeySet::testnet::SET | - | It is a process-wide cache of a parsed key table.
+local-policy | node/base_layer/core/src/chain_storage/city_keys.rs | CityKeySet::localnet::SET | - | It is a process-wide cache of a parsed key table.
+
+local-policy | node/base_layer/core/src/chain_storage/foundation.rs | SIGNERS_KEY | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/foundation.rs | BALANCE_KEY | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/foundation.rs | SETTLED_KEY | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/foundation.rs | PAID_KEY | - | It is a key or record layout of this node local store and no block or commitment carries it.
+derived | node/base_layer/core/src/chain_storage/foundation.rs | PERMUTATION_BYTES_EMBEDDED | line:artifact.city_permutation.sha256 text:PERMUTATION_BYTES_EMBEDDED | It is the embedded permutation file, which the node checks against the carried sha256.
+consensus | node/base_layer/core/src/chain_storage/foundation.rs | PERMUTATION_SHA256 | line:artifact.city_permutation.sha256@PERMUTATION_SHA256 | The manifest writes it as the permutation hash.
+consensus | node/base_layer/core/src/chain_storage/foundation.rs | MAX_SIGNERS | line:mechanisms.MAX_SIGNERS@MAX_SIGNERS | `section2()` renders it.
+consensus | node/base_layer/core/src/chain_storage/foundation.rs | MAX_FOUNDATION_SIGNATURES | line:mechanisms.MAX_FOUNDATION_SIGNATURES@MAX_FOUNDATION_SIGNATURES | `section2()` renders it.
+consensus | node/base_layer/core/src/chain_storage/foundation.rs | FOUNDATION_PURPOSE_MAX_BYTES | line:mechanisms.FOUNDATION_PURPOSE_MAX_BYTES@FOUNDATION_PURPOSE_MAX_BYTES | `section2()` renders it.
+consensus | node/base_layer/core/src/chain_storage/foundation.rs | GENESIS_THRESHOLD | line:foundation.signer_threshold@GENESIS_THRESHOLD | The manifest writes it as the signer threshold.
+consensus | node/base_layer/core/src/chain_storage/foundation.rs | FOUNDATION_GENESIS_SIGNER_KEY | line:foundation.signer_key@genesis_signer_key | The manifest writes the signer key of each network, and MainNet uses this half.
+consensus | node/base_layer/core/src/chain_storage/foundation.rs | FOUNDATION_GENESIS_SIGNER_KEY_TESTNET | line:foundation.signer_key@genesis_signer_key | The manifest writes the signer key of each network, and TestNet uses this half.
+derived | node/base_layer/core/src/chain_storage/foundation.rs | PLACEHOLDER_SLH_LABEL | line:foundation.signer_key text:PLACEHOLDER_SLH_LABEL | It builds the placeholder half of the signer key that the manifest writes whole.
+derived | node/base_layer/core/src/chain_storage/foundation.rs | inline:b"AGC foundation placeholder signer v1" | line:foundation.signer_key text:placeholder_signer() | It builds the LocalNet placeholder signer key that the manifest writes.
+local-policy | node/base_layer/core/src/chain_storage/foundation.rs | frozen_permutation::PERM | - | It is a process-wide cache of the parsed permutation file.
+
+inert | node/base_layer/core/src/chain_storage/foundation/localnet_signer.rs | LOCALNET_SIGNER_SEED | - | It exists only under a LocalNet signer feature that no release profile enables.
+inert | node/base_layer/core/src/chain_storage/foundation/localnet_signer.rs | LOCALNET_SLH_LABEL | - | It exists only under a LocalNet signer feature that no release profile enables.
+inert | node/base_layer/core/src/chain_storage/foundation/localnet_signer.rs | LOCALNET_SIGNER_SEED_2 | - | It exists only under a LocalNet signer feature that no release profile enables.
+inert | node/base_layer/core/src/chain_storage/foundation/localnet_signer.rs | LOCALNET_SIGNER_SEED_3 | - | It exists only under a LocalNet signer feature that no release profile enables.
+inert | node/base_layer/core/src/chain_storage/foundation/localnet_signer.rs | MULTISIG_THRESHOLD | - | It exists only under a LocalNet signer feature that no release profile enables.
+
+local-policy | node/base_layer/core/src/chain_storage/foundation/rekey.rs | LATEST_ROW_BYTES | - | It is a local store layout or an in-process cache and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/foundation/rekey.rs | PREVIOUS_ROW_BYTES | - | It is a local store layout or an in-process cache and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/foundation/rekey.rs | RECORD_KEY | - | It is a local store layout or an in-process cache and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/foundation/rekey.rs | NAMED_KEY | - | It is a local store layout or an in-process cache and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/foundation/rekey.rs | genesis_key_set::LOCALNET | - | It is a local store layout or an in-process cache and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/foundation/rekey.rs | genesis_key_set::OTHER | - | It is a local store layout or an in-process cache and no block or commitment carries it.
+inert | node/base_layer/core/src/chain_storage/foundation/rekey.rs | REKEY_MAX_BATCH_WIRE | - | Only compile-time assertions read it.
+
+local-policy | node/base_layer/core/src/chain_storage/foundation/term.rs | SEAL_KEY | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/foundation/term.rs | PROGRESS_KEY | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/foundation/term.rs | CHUNK_KEY | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/foundation/term.rs | TERM_JOURNAL_KEY | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/foundation/term.rs | TERM_FEE_KEY | - | It is a key or record layout of this node local store and no block or commitment carries it.
+
+inert | node/base_layer/core/src/chain_storage/free_difficulty.rs | FREE_DIFFICULTY_MARKER | - | It exists only for the LocalNet free difficulty feature, which no release profile enables.
+
+local-policy | node/base_layer/core/src/chain_storage/kv.rs | DISK_FULL_TOKEN | - | It is about the local database, its error tokens or its table names.
+local-policy | node/base_layer/core/src/chain_storage/kv.rs | CORRUPT_TOKEN | - | It is about the local database, its error tokens or its table names.
+local-policy | node/base_layer/core/src/chain_storage/kv.rs | registry::OPEN | - | It is about the local database, its error tokens or its table names.
+local-policy | node/base_layer/core/src/chain_storage/kv.rs | AgcTable::ALL | - | It is about the local database, its error tokens or its table names.
+local-policy | node/base_layer/core/src/chain_storage/kv.rs | TABLE_NAMES | - | It is about the local database, its error tokens or its table names.
+
+derived | node/base_layer/core/src/chain_storage/notes.rs | TREE_DEPTH | row:GO_TREE_DEPTH equals | It is the node copy of the circuit tree depth, and `genesis_note_root` hashes up this many levels, so another value is another genesis id.
+consensus | node/base_layer/core/src/chain_storage/notes.rs | TAG_FIELD_LEN | line:note_encryption.tag_field_len@TAG_FIELD_LEN | The manifest writes it as the tag field length.
+local-policy | node/base_layer/core/src/chain_storage/notes.rs | MAX_VIEW_TAG_RANGE | - | It limits one view tag read this node serves.
+local-policy | node/base_layer/core/src/chain_storage/notes.rs | META_NEXT_INDEX | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/notes.rs | META_TIP_HEIGHT | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/notes.rs | META_DEPTH | - | It is a key or record layout of this node local store and no block or commitment carries it.
+
+local-policy | node/base_layer/core/src/chain_storage/nullifiers.rs | META_TIP_HEIGHT | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/nullifiers.rs | META_COUNT | - | It is a key or record layout of this node local store and no block or commitment carries it.
+
+derived | node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_CIPHERTEXT_ASCII | item:TAG_CIPHERTEXT equals-item:poseidon2/src/lib.rs#TAG_CIPHERTEXT | It is a second copy of the ciphertext tag that only tests hash with.
+derived | node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_AWARD_COMMIT_ASCII | item:TAG_AWARD_COMMIT is:ascii(phase1_math::TAG_AWARD_COMMIT) | It is converted from the model tag.
+derived | node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_PROGRESS_LINK_ASCII | item:TAG_PROGRESS_LINK is:ascii(phase1_math::TAG_PROGRESS_LINK) | It is converted from the model tag.
+
+local-policy | node/base_layer/core/src/chain_storage/roots.rs | META_TIP_HEIGHT | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/roots.rs | INDEX_PREFIX | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/roots.rs | JOURNAL_PREFIX | - | It is a key or record layout of this node local store and no block or commitment carries it.
+local-policy | node/base_layer/core/src/chain_storage/roots.rs | META_EVICTED | - | It is a key or record layout of this node local store and no block or commitment carries it.
+
+inert | node/base_layer/core/src/chain_storage/smt_hasher.rs | OutputSmtHashDomain | - | It is the domain of an inherited output tree that no AGC block rule reads.
+
+local-policy | node/base_layer/core/src/consensus/checkpoint_file.rs | LOG_TARGET | - | It is about the local file that keeps checkpoints this node already accepted.
+local-policy | node/base_layer/core/src/consensus/checkpoint_file.rs | FILE_NAME | - | It is about the local file that keeps checkpoints this node already accepted.
+local-policy | node/base_layer/core/src/consensus/checkpoint_file.rs | MAGIC | - | It is about the local file that keeps checkpoints this node already accepted.
+local-policy | node/base_layer/core/src/consensus/checkpoint_file.rs | VERSION | - | It is about the local file that keeps checkpoints this node already accepted.
+local-policy | node/base_layer/core/src/consensus/checkpoint_file.rs | HEADER_BYTES | - | It is about the local file that keeps checkpoints this node already accepted.
+local-policy | node/base_layer/core/src/consensus/checkpoint_file.rs | MAX_FILE_BYTES | - | It is about the local file that keeps checkpoints this node already accepted.
+local-policy | node/base_layer/core/src/consensus/checkpoint_file.rs | temp_path_for::COUNTER | - | It is about the local file that keeps checkpoints this node already accepted.
+
+local-policy | node/base_layer/core/src/consensus/checkpoints.rs | LOG_TARGET | - | It is only a log target.
+
+inert | node/base_layer/core/src/consensus/localnet_checkpoint_signer.rs | LOCALNET_CHECKPOINT_SEED | - | It exists only under a LocalNet signer feature that no release profile enables.
+inert | node/base_layer/core/src/consensus/localnet_checkpoint_signer.rs | LOCALNET_CHECKPOINT_SLH_LABEL | - | It exists only under a LocalNet signer feature that no release profile enables.
+inert | node/base_layer/core/src/consensus/localnet_checkpoint_signer.rs | public_key::PUBLIC | - | It exists only under a LocalNet signer feature that no release profile enables.
+
+local-policy | node/base_layer/core/src/proof_of_work/lwma_diff.rs | LOG_TARGET | - | It is only a log target.
+local-policy | node/base_layer/core/src/proof_of_work/lwma_diff.rs | MAX_SANE_TARGET_TIME | - | It is only a sanity assertion on the target time, which is carried.
+
+local-policy | node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | LOG_TARGET | - | It is only a log target.
+local-policy | node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | MONERO_MAJOR_VERSION_KNOWN_MAX | - | It only warns about an unknown Monero version and refuses at start a constants entry that would contradict itself, never a block of an accepted schedule.
+local-policy | node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | UNKNOWN_MONERO_VERSIONS_REMEMBERED | - | It bounds what this process remembers for its warnings.
+local-policy | node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | UNKNOWN_MONERO_VERSIONS_SEEN | - | It bounds what this process remembers for its warnings.
+
+local-policy | node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | decode_coinbase_outputs::WHAT | - | It is a word in an error message.
+
+derived | node/base_layer/core/src/proof_of_work/pow_backoff.rs | MAX_BACKOFF_RUN_EXPONENT | item:MAX_POW_BACKOFF_MODIFIER is:MAX_POW_BACKOFF_MODIFIER.ilog2() | It is the base two logarithm of the largest modifier.
+derived | node/base_layer/core/src/proof_of_work/pow_backoff.rs | MAX_BACKOFF_RUN_LOOKBACK | item:MAX_POW_BACKOFF_MODIFIER is:MAX_BACKOFF_RUN_EXPONENT as usize | It is the backoff exponent, itself computed from the largest modifier.
+
+local-policy | node/base_layer/core/src/proof_of_work/randomx_factory.rs | LOG_TARGET | - | It is a log target or a switch for how this machine computes the same hash.
+local-policy | node/base_layer/core/src/proof_of_work/randomx_factory.rs | NO_JIT_ENV | - | It is a log target or a switch for how this machine computes the same hash.
+
+local-policy | node/base_layer/core/src/validation/header/header_full_validator.rs | LOG_TARGET | - | It is only a log target.
+
+local-policy | node/base_layer/core/src/validation/helpers.rs | LOG_TARGET | - | It is only a log target.
+
+local-policy | node/base_layer/core/src/validation/payment/mempool_priority.rs | DEFAULT_MEMPOOL_MAX_BYTES | - | It bounds this node mempool.
+
+local-policy | node/base_layer/core/src/validation/payment/mod.rs | VERIFIER_FAULTS | - | It counts verifier faults for this process.
+
+local-policy | node/base_layer/core/src/validation/payment/proof_memory.rs | PROOF_MEMORY_DOMAIN | - | It belongs to the in-process cache of verified proofs.
+local-policy | node/base_layer/core/src/validation/payment/proof_memory.rs | PAYMENT_WIRE_BYTES | - | It belongs to the in-process cache of verified proofs.
+local-policy | node/base_layer/core/src/validation/payment/proof_memory.rs | PROOF_MEMORY_ENTRIES | - | It belongs to the in-process cache of verified proofs.
+
+external | node/base_layer/transaction_components/src/consensus/consensus_constants.rs | MONERO_TARGET_BLOCK_TIME | - | It is Monero block target, a fact of Monero, and the carried seed height limit is computed from it.
+derived | node/base_layer/transaction_components/src/consensus/consensus_constants.rs | AGC_MAX_RANDOMX_SEED_HEIGHT | row:max_randomx_seed_height text:max_randomx_seed_height: AGC_MAX_RANDOMX_SEED_HEIGHT | It is the value of the carried seed height field.
+derived | node/base_layer/transaction_components/src/consensus/consensus_constants.rs | AGC_FUTURE_TIME_LIMIT | row:future_time_limit text:future_time_limit: AGC_FUTURE_TIME_LIMIT | It is the value of the carried future time limit field.
+derived | node/base_layer/transaction_components/src/consensus/consensus_constants.rs | MONERO_COINBASE_PREFIX_FIXED_MAX_SIZE | row:MAX_MONERO_COINBASE_PREFIX_SIZE text:MONERO_COINBASE_PREFIX_FIXED_MAX_SIZE + | It is a term of the carried coinbase prefix bound.
+derived | node/base_layer/transaction_components/src/consensus/consensus_constants.rs | MONERO_COINBASE_OUTPUT_MAX_SIZE | row:MAX_MONERO_COINBASE_PREFIX_SIZE text:MONERO_COINBASE_PREFIX_FIXED_MAX_SIZE + | It is a term of the carried coinbase prefix bound.
+derived | node/base_layer/transaction_components/src/consensus/consensus_constants.rs | MONERO_COINBASE_MAX_OUTPUTS | row:MAX_MONERO_COINBASE_PREFIX_SIZE text:MONERO_COINBASE_PREFIX_FIXED_MAX_SIZE + | It is a term of the carried coinbase prefix bound.
+inert | node/base_layer/transaction_components/src/consensus/consensus_constants.rs | ConsensusConstants::MAINNET_MAX_WEIGHT_V1 | - | It fills only the inherited weight field, which the register classes inert.
+inert | node/base_layer/transaction_components/src/consensus/consensus_constants.rs | ConsensusConstants::TEST_LIST7_HEIGHT_ENV | - | It names a variable read only under a LocalNet test feature.
+inert | node/base_layer/transaction_components/src/consensus/consensus_constants.rs | ConsensusConstants::FREE_DIFFICULTY_ENV | - | It names a variable read only under a LocalNet test feature.
+
+derived | plonk-verifier/src/codec.rs | PUBLIC_INPUTS | row:PAIR_PUBLIC_INPUTS equals | It is the verifier copy of the one-input circuit public input count.
+derived | plonk-verifier/src/codec.rs | PUBLIC_INPUTS_TWO | row:PAIR_TWO_INPUT_PUBLIC_INPUTS equals | It is the verifier copy of the two-input circuit public input count.
+derived | plonk-verifier/src/codec.rs | PROOF_LEN | row:PROOF_LEN equals | It is the verifier copy of the proof length.
+local-policy | plonk-verifier/src/codec.rs | POINT_SLOTS | - | It holds slot names used only in error messages.
+local-policy | plonk-verifier/src/codec.rs | SCALAR_SLOTS | - | It holds slot names used only in error messages.
+
+circuit | plonk-verifier/src/vk.rs | KEY_VERSION | - | It bounds the parse of the compiled-in verification key, whose bytes the manifest pins by sha256.
+circuit | plonk-verifier/src/vk.rs | LINES_LEN | - | It bounds the parse of the compiled-in verification key, whose bytes the manifest pins by sha256.
+circuit | plonk-verifier/src/vk.rs | MAX_LOG_SIZE | - | It bounds the parse of the compiled-in verification key, whose bytes the manifest pins by sha256.
+
+circuit | poseidon2/src/constants.rs | EXTERNAL_RC_FIRST | - | `genesis_note_root` hashes with these round constants, so another value is another genesis id, and the register row POSEIDON2_CONSTANTS_SHA256 pins the file.
+circuit | poseidon2/src/constants.rs | EXTERNAL_RC_LAST | - | `genesis_note_root` hashes with these round constants, so another value is another genesis id, and the register row POSEIDON2_CONSTANTS_SHA256 pins the file.
+circuit | poseidon2/src/constants.rs | INTERNAL_RC | - | `genesis_note_root` hashes with these round constants, so another value is another genesis id, and the register row POSEIDON2_CONSTANTS_SHA256 pins the file.
+circuit | poseidon2/src/constants.rs | INTERNAL_DIAG | - | `genesis_note_root` hashes with these round constants, so another value is another genesis id, and the register row POSEIDON2_CONSTANTS_SHA256 pins the file.
+
+circuit | poseidon2/src/lib.rs | NODE_6_7 | - | It is the known answer of the start-up self-check, which only compares and changes no hash.
+local-policy | poseidon2/src/lib.rs | spec::SPEC | - | It is a process-wide cache of the hash parameters.
+derived | poseidon2/src/lib.rs | HANDSHAKE_TRAILER_LEN | row:PAIR_TRAILER_LEN equals | It is a second copy of the handshake trailer length.
+derived | poseidon2/src/lib.rs | CT_LEN | row:CT_LEN equals | It is a second copy of the ciphertext length.
+derived | poseidon2/src/lib.rs | PAIR_TAG_LEN | row:PAIR_TAG_LEN equals | It is a second copy of the view tag length.
+derived | poseidon2/src/lib.rs | BN254_FR_MODULUS_BE | row:BN254_FR_MODULUS_BE equals-item:node/base_layer/core/src/validation/payment/wire_pair.rs#BN254_FR_MODULUS_BE | It is a second copy of the BN254 scalar field modulus.
+derived | poseidon2/src/lib.rs | PAIR_BLOB_LEN | row:CT_LEN is:CT_LEN + PAIR_TAG_LEN | It is computed from the ciphertext and view tag lengths.
+circuit | poseidon2/src/lib.rs | inline:b"AGC/v1/node" | - | It is the node tag written again for the start-up self-check beside the `NODE_6_7` answer, which only compares and changes no hash.
+
+consensus | reference/phase1-math/src/foundation.rs | FOUNDATION_MINT | line:mechanisms.FOUNDATION_MINT@FOUNDATION_MINT | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.FOUNDATION_MINT`.
+consensus | reference/phase1-math/src/foundation.rs | EPOCHS_PER_YEAR | line:mechanisms.EPOCHS_PER_YEAR@EPOCHS_PER_YEAR | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.EPOCHS_PER_YEAR`.
+
+circuit | reference/phase1-math/src/k_tree.rs | K_TREE_DEPTH | - | It is the depth of the k tree the circuit proves against, so a change is a new verification key.
+derived | reference/phase1-math/src/k_tree.rs | KTree::LEAVES | item:K_TREE_DEPTH is:1 << DEPTH | It is computed from the k tree depth.
+
+consensus | reference/phase1-math/src/lib.rs | STEP_NUM | line:mechanisms.DEMURRAGE_NUM/DEMURRAGE_DEN@STEP_NUM | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.DEMURRAGE_NUM/DEMURRAGE_DEN`.
+consensus | reference/phase1-math/src/lib.rs | STEP_DEN | line:mechanisms.DEMURRAGE_NUM/DEMURRAGE_DEN@STEP_DEN | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.DEMURRAGE_NUM/DEMURRAGE_DEN`.
+consensus | reference/phase1-math/src/lib.rs | COIN | line:mechanisms.COIN@coin | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.COIN`.
+consensus | reference/phase1-math/src/lib.rs | BLOCKS_PER_EPOCH | line:mechanisms.EPOCH_BLOCKS@BLOCKS_PER_EPOCH | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.EPOCH_BLOCKS`.
+consensus | reference/phase1-math/src/lib.rs | ANNUAL_DEPOSIT | line:mechanisms.ZONE_DEPOSIT[1..5]@zone_amount | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.ZONE_DEPOSIT[1..5]`.
+consensus | reference/phase1-math/src/lib.rs | ZONE_MIN_POPULATION | line:mechanisms.ZONE_POPULATION_FLOOR[1..4]@ZONE_MIN_POPULATION | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.ZONE_POPULATION_FLOOR[1..4]`.
+consensus | reference/phase1-math/src/lib.rs | COUNTRY_CAP_NUM | line:mechanisms.COUNTRY_CAP@COUNTRY_CAP_NUM | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.COUNTRY_CAP`.
+consensus | reference/phase1-math/src/lib.rs | COUNTRY_CAP_DEN | line:mechanisms.COUNTRY_CAP@COUNTRY_CAP_DEN | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.COUNTRY_CAP`.
+consensus | reference/phase1-math/src/lib.rs | ALLOCATION_WEIGHT_LAND | line:mechanisms.ALLOCATION_WEIGHTS@ALLOCATION_WEIGHT_LAND | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.ALLOCATION_WEIGHTS`.
+consensus | reference/phase1-math/src/lib.rs | ALLOCATION_WEIGHT_GDP | line:mechanisms.ALLOCATION_WEIGHTS@ALLOCATION_WEIGHT_GDP | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.ALLOCATION_WEIGHTS`.
+consensus | reference/phase1-math/src/lib.rs | ALLOCATION_SCORE_MAX | line:mechanisms.ALLOCATION_SCORE_MAX@ALLOCATION_SCORE_MAX | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.ALLOCATION_SCORE_MAX`.
+consensus | reference/phase1-math/src/lib.rs | ALLOCATION_ADJUSTMENT | line:mechanisms.ALLOCATION_ADJUSTMENT@ALLOCATION_ADJUSTMENT | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.ALLOCATION_ADJUSTMENT`.
+consensus | reference/phase1-math/src/lib.rs | ALLOCATION_CUT_PROTECTION | line:mechanisms.ALLOCATION_CUT_PROTECTION@ALLOCATION_CUT_PROTECTION | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.ALLOCATION_CUT_PROTECTION`.
+consensus | reference/phase1-math/src/lib.rs | M3_BLOCK_SHARE_PERCENT | line:mechanisms.M3_BLOCK_SHARE@M3_BLOCK_SHARE_PERCENT | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.M3_BLOCK_SHARE`.
+consensus | reference/phase1-math/src/lib.rs | CITY_COUNT | line:mechanisms.CITY_COUNT@CITY_COUNT | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.CITY_COUNT`.
+consensus | reference/phase1-math/src/lib.rs | DECISION_TERM_EPOCHS | line:mechanisms.DECISION_TERM_EPOCHS@DECISION_TERM_EPOCHS | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.DECISION_TERM_EPOCHS`.
+consensus | reference/phase1-math/src/lib.rs | CITY_ACCRUAL_CEILING | line:mechanisms.CITY_ACCRUAL_CEILING@CITY_ACCRUAL_CEILING | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.CITY_ACCRUAL_CEILING`.
+consensus | reference/phase1-math/src/lib.rs | DECISION_NOTICE_EPOCHS | line:mechanisms.DECISION_NOTICE_EPOCHS@DECISION_NOTICE_EPOCHS | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.DECISION_NOTICE_EPOCHS`.
+consensus | reference/phase1-math/src/lib.rs | REMOVAL_WINDOW_EPOCHS | line:mechanisms.REMOVAL_WINDOW_EPOCHS@REMOVAL_WINDOW_EPOCHS | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.REMOVAL_WINDOW_EPOCHS`.
+consensus | reference/phase1-math/src/lib.rs | REMOVAL_REASON_MAX_BYTES | line:mechanisms.REMOVAL_REASON_MAX_BYTES@REMOVAL_REASON_MAX_BYTES | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.REMOVAL_REASON_MAX_BYTES`.
+consensus | reference/phase1-math/src/lib.rs | CITY_ID_BOUND | line:mechanisms.CITY_ID_BOUND@CITY_ID_BOUND | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.CITY_ID_BOUND`.
+consensus | reference/phase1-math/src/lib.rs | TERM_CHUNKS_PER_BLOCK | line:mechanisms.TERM_CHUNKS_PER_BLOCK@TERM_CHUNKS_PER_BLOCK | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.TERM_CHUNKS_PER_BLOCK`.
+consensus | reference/phase1-math/src/lib.rs | TERM_CHUNK_MAX_BYTES | line:mechanisms.TERM_CHUNK_MAX_BYTES@TERM_CHUNK_MAX_BYTES | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.TERM_CHUNK_MAX_BYTES`.
+consensus | reference/phase1-math/src/lib.rs | TERM_SEAL_MAX_REVISIONS | line:mechanisms.TERM_SEAL_MAX_REVISIONS@TERM_SEAL_MAX_REVISIONS | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.TERM_SEAL_MAX_REVISIONS`.
+consensus | reference/phase1-math/src/lib.rs | TERM_MAX_CHUNKS | line:mechanisms.TERM_MAX_CHUNKS@TERM_MAX_CHUNKS | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.TERM_MAX_CHUNKS`.
+consensus | reference/phase1-math/src/lib.rs | TERM_SEAL_MAX_BYTES | line:mechanisms.TERM_SEAL_MAX_BYTES@TERM_SEAL_MAX_BYTES | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.TERM_SEAL_MAX_BYTES`.
+consensus | reference/phase1-math/src/lib.rs | REKEY_DELAY_EPOCHS | line:mechanisms.REKEY_DELAY_EPOCHS@REKEY_DELAY_EPOCHS | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.REKEY_DELAY_EPOCHS`.
+consensus | reference/phase1-math/src/lib.rs | REKEY_BATCH_MAX_ENTRIES | line:mechanisms.REKEY_BATCH_MAX_ENTRIES@REKEY_BATCH_MAX_ENTRIES | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.REKEY_BATCH_MAX_ENTRIES`.
+consensus | reference/phase1-math/src/lib.rs | REKEY_ITEM_MAX_BYTES | line:mechanisms.REKEY_ITEM_MAX_BYTES@REKEY_ITEM_MAX_BYTES | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.REKEY_ITEM_MAX_BYTES`.
+consensus | reference/phase1-math/src/lib.rs | REKEY_ITEMS_PER_BLOCK | line:mechanisms.REKEY_ITEMS_PER_BLOCK@REKEY_ITEMS_PER_BLOCK | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.REKEY_ITEMS_PER_BLOCK`.
+consensus | reference/phase1-math/src/lib.rs | REKEY_VALID_EPOCHS | line:mechanisms.REKEY_VALID_EPOCHS@REKEY_VALID_EPOCHS | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.REKEY_VALID_EPOCHS`.
+consensus | reference/phase1-math/src/lib.rs | MAX_CHECKPOINTS | line:mechanisms.MAX_CHECKPOINTS@MAX_CHECKPOINTS | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.MAX_CHECKPOINTS`.
+consensus | reference/phase1-math/src/lib.rs | MIN_AWARD_TOTAL | line:mechanisms.MIN_AWARD_TOTAL@MIN_AWARD_TOTAL | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.MIN_AWARD_TOTAL`.
+consensus | reference/phase1-math/src/lib.rs | FOUNDATION_MAX_PAYMENTS_PER_BLOCK | line:mechanisms.FOUNDATION_MAX_PAYMENTS_PER_BLOCK@FOUNDATION_MAX_PAYMENTS_PER_BLOCK | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.FOUNDATION_MAX_PAYMENTS_PER_BLOCK`.
+consensus | reference/phase1-math/src/lib.rs | MIN_FOUNDATION_PAYMENT | line:mechanisms.MIN_FOUNDATION_PAYMENT@MIN_FOUNDATION_PAYMENT | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.MIN_FOUNDATION_PAYMENT`.
+consensus | reference/phase1-math/src/lib.rs | FOUNDATION_PAYMENT_MAX_EXPIRY_BLOCKS | line:mechanisms.FOUNDATION_PAYMENT_MAX_EXPIRY_BLOCKS@FOUNDATION_PAYMENT_MAX_EXPIRY_BLOCKS | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.FOUNDATION_PAYMENT_MAX_EXPIRY_BLOCKS`.
+consensus | reference/phase1-math/src/lib.rs | M3_BLOCK_FLOOR_BYTES | line:mechanisms.M3_BLOCK_FLOOR_BYTES@M3_BLOCK_FLOOR_BYTES | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.M3_BLOCK_FLOOR_BYTES`.
+consensus | reference/phase1-math/src/lib.rs | MAX_AWARDS_PER_BLOCK | line:mechanisms.MAX_AWARDS_PER_BLOCK@MAX_AWARDS_PER_BLOCK | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.MAX_AWARDS_PER_BLOCK`.
+consensus | reference/phase1-math/src/lib.rs | MAX_AWARDS_PER_CITY_PER_BLOCK | line:mechanisms.MAX_AWARDS_PER_CITY_PER_BLOCK@MAX_AWARDS_PER_CITY_PER_BLOCK | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.MAX_AWARDS_PER_CITY_PER_BLOCK`.
+consensus | reference/phase1-math/src/lib.rs | MAX_STAGE_ITEMS_PER_CITY_PER_BLOCK | line:mechanisms.MAX_STAGE_ITEMS_PER_CITY_PER_BLOCK@MAX_STAGE_ITEMS_PER_CITY_PER_BLOCK | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.MAX_STAGE_ITEMS_PER_CITY_PER_BLOCK`.
+consensus | reference/phase1-math/src/lib.rs | MAX_AWARD_EXPIRY_EPOCHS | line:mechanisms.MAX_AWARD_EXPIRY_EPOCHS@MAX_AWARD_EXPIRY_EPOCHS | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.MAX_AWARD_EXPIRY_EPOCHS`.
+consensus | reference/phase1-math/src/lib.rs | MAX_PRUNE_PER_BLOCK | line:mechanisms.MAX_PRUNE_PER_BLOCK@MAX_PRUNE_PER_BLOCK | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.MAX_PRUNE_PER_BLOCK`.
+consensus | reference/phase1-math/src/lib.rs | MONEY_SUPPLY | line:emission.money_supply_base_units@MONEY_SUPPLY | `section2()` or the emission lines of the genesis manifest render it into `emission.money_supply_base_units`.
+consensus | reference/phase1-math/src/lib.rs | EMISSION_SHIFT | line:emission.shift@EMISSION_SHIFT | `section2()` or the emission lines of the genesis manifest render it into `emission.shift`.
+consensus | reference/phase1-math/src/lib.rs | TAIL_REWARD | line:emission.tail_reward_base_units@TAIL_REWARD | `section2()` or the emission lines of the genesis manifest render it into `emission.tail_reward_base_units`.
+derived | reference/phase1-math/src/lib.rs | WIDTH_PENALTY_C1 | item:FEE_PRICE_PER_BYTE is:FEE_PRICE_PER_BYTE | It is defined as the fee price, so it moves with that rule.
+derived | reference/phase1-math/src/lib.rs | TAG_CITY_PERMUTATION | line:artifact.city_permutation.sha256 textin:reference/phase1-math/src/permutation.rs#TAG_CITY_PERMUTATION.to_vec() | It only builds the city permutation, which the node reads as a committed file that the manifest carries by sha256.
+derived | reference/phase1-math/src/lib.rs | HASH_FIELD_MODULUS_BE | row:BN254_FR_MODULUS_BE equals-item:node/base_layer/core/src/validation/payment/wire_pair.rs#BN254_FR_MODULUS_BE | It is a second copy of the BN254 scalar field modulus.
+inert | reference/phase1-math/src/lib.rs | BLOCKS_PER_YEAR | - | No validation path reads it: only tests use it.
+circuit | reference/phase1-math/src/lib.rs | SCALE | - | It is the fixed point scale of the demurrage factors, which the node does not compute and the circuit and the k table fix.
+local-policy | reference/phase1-math/src/lib.rs | ERR_CODE_NOT_CANONICAL | - | It is the text of an error message and no verdict depends on its wording.
+local-policy | reference/phase1-math/src/lib.rs | ERR_UNHASHABLE | - | It is the text of an error message and no verdict depends on its wording.
+local-policy | reference/phase1-math/src/lib.rs | ERR_FIRST_RELEASE_TOO_SHALLOW | - | It is the text of an error message and no verdict depends on its wording.
+derived | reference/phase1-math/src/lib.rs | HYBRID_KEY_BYTES | row:CITY_KEY_BYTES textin:node/base_layer/core/src/chain_storage/city_keys.rs#CITY_KEY_BYTES: usize = HYBRID_KEY_BYTES | The carried city key width is defined as it.
+derived | reference/phase1-math/src/lib.rs | HYBRID_SIGNATURE_BYTES | row:CITY_SIGNATURE_BYTES textin:node/base_layer/core/src/chain_storage/city_keys.rs#CITY_SIGNATURE_BYTES: usize = HYBRID_SIGNATURE_BYTES | The carried city signature width is defined as it.
+external | reference/phase1-math/src/lib.rs | HYBRID_ED25519_KEY_BYTES | - | It is a size fixed by the Ed25519 or SLH-DSA standard, and the sums of these sizes are carried.
+external | reference/phase1-math/src/lib.rs | HYBRID_SLH_DSA_KEY_BYTES | - | It is a size fixed by the Ed25519 or SLH-DSA standard, and the sums of these sizes are carried.
+external | reference/phase1-math/src/lib.rs | HYBRID_ED25519_SIGNATURE_BYTES | - | It is a size fixed by the Ed25519 or SLH-DSA standard, and the sums of these sizes are carried.
+external | reference/phase1-math/src/lib.rs | HYBRID_SLH_DSA_SIGNATURE_BYTES | - | It is a size fixed by the Ed25519 or SLH-DSA standard, and the sums of these sizes are carried.
+
+consensus | reference/phase1-math/src/permutation.rs | FOUNDATION_SPILL_CITIES | line:mechanisms.FOUNDATION_SPILL_CITIES@FOUNDATION_SPILL_CITIES | `section2()` or the emission lines of the genesis manifest render it into `mechanisms.FOUNDATION_SPILL_CITIES`.
+derived | reference/phase1-math/src/permutation.rs | PERMUTATION_BYTES | item:CITY_COUNT is:CITY_COUNT * 2 | It is computed from the city count.
+external | reference/phase1-math/src/permutation.rs | K | - | It is the table of SHA-256 round constants of FIPS 180-4.
+# Story 26.2: the rules carried by a `rule_inputs` line of their own.
+consensus | node/base_layer/core/src/blocks/agc_block/codec.rs | TWO_INPUT_COUNT_BYTES | value:constant.TWO_INPUT_COUNT_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+consensus | node/base_layer/core/src/blocks/agc_block/codec.rs | AGC_HEADER_FIXED_BYTES | value:constant.AGC_HEADER_FIXED_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+consensus | node/base_layer/core/src/blocks/agc_block/codec.rs | MONERO_BLOCK_HEADER_MAX_BYTES | value:constant.MONERO_BLOCK_HEADER_MAX_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+consensus | node/base_layer/core/src/blocks/agc_block/codec.rs | RANDOMX_KEY_MAX_BYTES | value:constant.RANDOMX_KEY_MAX_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+consensus | node/base_layer/core/src/blocks/agc_block/codec.rs | MONERO_COUNT_AND_ROOT_BYTES | value:constant.MONERO_COUNT_AND_ROOT_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+consensus | node/base_layer/core/src/blocks/agc_block/codec.rs | MONERO_MERKLE_PROOF_MAX_BYTES | value:constant.MONERO_MERKLE_PROOF_MAX_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+consensus | node/base_layer/core/src/blocks/agc_block/codec.rs | AGC_MAX_COINBASE_EXTRA_BYTES | value:constant.AGC_MAX_COINBASE_EXTRA_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+consensus | node/base_layer/core/src/blocks/agc_block/codec.rs | MAX_AGC_POW_DATA_BYTES | value:constant.MAX_AGC_POW_DATA_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+consensus | node/base_layer/core/src/blocks/agc_block/codec.rs | MAX_AGC_HEADER_BYTES | value:constant.MAX_AGC_HEADER_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+consensus | node/base_layer/core/src/blocks/agc_block/codec.rs | EMPTY_BODY_BYTES | value:constant.EMPTY_BODY_BYTES | It is part of the header or body size bound that block decoding and block acceptance apply.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | LABEL_AWARDS | value:constant.LABEL_AWARDS | It is the label of a list root inside `body_root`.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | LABEL_STAGE_ACTIONS | value:constant.LABEL_STAGE_ACTIONS | It is the label of a list root inside `body_root`.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | LABEL_CANCELS | value:constant.LABEL_CANCELS | It is the label of a list root inside `body_root`.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | LABEL_FOUNDATION | value:constant.LABEL_FOUNDATION | It is the label of a list root inside `body_root`.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | LABEL_TERM | value:constant.LABEL_TERM | It is the label of a list root inside `body_root`.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | SignedAward::MIN_WIRE | value:constant.SignedAward::MIN_WIRE | The block parser bounds an item count with this smallest item width.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | SignedCancel::MIN_WIRE | value:constant.SignedCancel::MIN_WIRE | The block parser bounds an item count with this smallest item width.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | FoundationPayment::MIN_WIRE | value:constant.FoundationPayment::MIN_WIRE | The block parser bounds an item count with this smallest item width.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | TermItem::MIN_WIRE | value:constant.TermItem::MIN_WIRE | The block parser bounds an item count with this smallest item width.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | StageAction::MIN_WIRE | value:constant.StageAction::MIN_WIRE | The block parser bounds an item count with this smallest item width.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | TAG_SYNC | value:constant.TAG_SYNC | The stage action parser reads this byte as the kind of the action.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | TAG_RELEASE | value:constant.TAG_RELEASE | The stage action parser reads this byte as the kind of the action.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | EMPTY_LISTS_WIRE_BYTES | value:constant.EMPTY_LISTS_WIRE_BYTES | It is part of the empty body size the block size rule counts.
+consensus | node/base_layer/core/src/blocks/agc_block/lists.rs | ALL_LISTS | value:constant.LIST_SETS | It decides which body lists a block of a version carries and commits to.
+consensus | node/base_layer/core/src/blocks/agc_block/lists.rs | GENESIS_VERSION | value:constant.GENESIS_VERSION | It decides which body lists a block of a version carries and commits to.
+consensus | node/base_layer/core/src/blocks/agc_block/lists.rs | VERSION_0 | value:constant.VERSION_0 | It decides which body lists a block of a version carries and commits to.
+consensus | node/base_layer/core/src/blocks/agc_block/lists.rs | LIST_SETS | value:constant.LIST_SETS | It decides which body lists a block of a version carries and commits to.
+consensus | node/base_layer/core/src/blocks/agc_block/mod.rs | LABEL_HEADER | value:constant.LABEL_HEADER | It is a label of a block header hash preimage.
+consensus | node/base_layer/core/src/blocks/agc_block/mod.rs | LABEL_MINING | value:constant.LABEL_MINING | It is a label of a block header hash preimage.
+consensus | node/base_layer/core/src/blocks/agc_block/mod.rs | LABEL_POW_DATA | value:constant.LABEL_POW_DATA | It is a label of a block header hash preimage.
+consensus | node/base_layer/core/src/blocks/agc_block/mod.rs | LABEL_BODY | value:constant.LABEL_BODY | It is a label of the body root preimage.
+consensus | node/base_layer/core/src/blocks/agc_block/mod.rs | LABEL_TWO_INPUT | value:constant.LABEL_TWO_INPUT | It is a label of the body root preimage.
+consensus | node/base_layer/core/src/blocks/agc_block/notes.rs | EMPTY_NOTE_ROOT_DEPTH_40 | value:constant.EMPTY_NOTE_ROOT_DEPTH_40 | It is the root the node takes for an empty note tree, a literal no other value derives at run time.
+consensus | node/base_layer/core/src/chain_storage/agc_state/retirement.rs | MEDIAN_EPOCHS | value:constant.MEDIAN_EPOCHS | The checkpoint retirement rule computes its median with it, which decides whether a reorg is refused.
+consensus | node/base_layer/core/src/chain_storage/agc_state/retirement.rs | UPPER_MEDIAN_INDEX | value:constant.UPPER_MEDIAN_INDEX | The checkpoint retirement rule computes its median with it, which decides whether a reorg is refused.
+consensus | node/base_layer/core/src/chain_storage/awards.rs | AWARD_DIGEST_TAG | value:constant.AWARD_DIGEST_TAG | It is the domain of the message a city signature is verified over.
+consensus | node/base_layer/core/src/chain_storage/awards.rs | CANCEL_DIGEST_TAG | value:constant.CANCEL_DIGEST_TAG | It is the domain of the message a city signature is verified over.
+consensus | node/base_layer/core/src/chain_storage/city_counters.rs | GENESIS_ADMISSION_EPOCH | value:constant.GENESIS_ADMISSION_EPOCH | Accrual reads the admission epoch of every genesis city, which is set from it.
+consensus | node/base_layer/core/src/chain_storage/foundation.rs | FOUNDATION_SIGNATURE_WIRE_BYTES | value:constant.FOUNDATION_SIGNATURE_WIRE_BYTES | The Foundation item parser reads a signature of this width.
+consensus | node/base_layer/core/src/chain_storage/foundation.rs | FOUNDATION_PAYMENT_DOMAIN | value:constant.FOUNDATION_PAYMENT_DOMAIN | It is the domain of the message a Foundation payment signature is verified over.
+consensus | node/base_layer/core/src/chain_storage/foundation/rekey.rs | REKEY_FOUNDATION_DOMAIN | value:constant.REKEY_FOUNDATION_DOMAIN | It is the domain of a message a re-key signature is verified over.
+consensus | node/base_layer/core/src/chain_storage/foundation/rekey.rs | REKEY_FOUNDER_DOMAIN | value:constant.REKEY_FOUNDER_DOMAIN | It is the domain of a message a re-key signature is verified over.
+consensus | node/base_layer/core/src/chain_storage/foundation/rekey.rs | TAG_REKEY | value:constant.TAG_REKEY | The term item parser reads this byte as the kind of the item.
+consensus | node/base_layer/core/src/chain_storage/foundation/rekey.rs | REKEY_ENTRY_WIRE | value:constant.REKEY_ENTRY_WIRE | The re-key item parser reads with this width.
+consensus | node/base_layer/core/src/chain_storage/foundation/rekey.rs | REKEY_FIXED_WIRE | value:constant.REKEY_FIXED_WIRE | The re-key item parser reads with this width.
+consensus | node/base_layer/core/src/chain_storage/foundation/rekey.rs | FOUNDER_SIGNATURE_WIRE_BYTES | value:constant.FOUNDER_SIGNATURE_WIRE_BYTES | The re-key item parser reads with this width.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | TERM_SEAL_DOMAIN | value:constant.TERM_SEAL_DOMAIN | It is a domain of the term decision signature or Merkle preimages the node verifies.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | TERM_LEAF_DOMAIN | value:constant.TERM_LEAF_DOMAIN | It is a domain of the term decision signature or Merkle preimages the node verifies.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | TERM_NODE_DOMAIN | value:constant.TERM_NODE_DOMAIN | It is a domain of the term decision signature or Merkle preimages the node verifies.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | TERM_EMPTY_DOMAIN | value:constant.TERM_EMPTY_DOMAIN | It is a domain of the term decision signature or Merkle preimages the node verifies.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | TAG_SEAL | value:constant.TAG_SEAL | The term item parser reads this byte as a kind.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | TAG_CHUNK | value:constant.TAG_CHUNK | The term item parser reads this byte as a kind.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | ENTRY_RATE | value:constant.ENTRY_RATE | The term item parser reads this byte as a kind.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | ENTRY_ADD | value:constant.ENTRY_ADD | The term item parser reads this byte as a kind.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | RATE_ENTRY_WIRE | value:constant.RATE_ENTRY_WIRE | The term item parser reads with it or refuses past it.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | ADD_ENTRY_WIRE | value:constant.ADD_ENTRY_WIRE | The term item parser reads with it or refuses past it.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | CHUNK_FIXED_WIRE | value:constant.CHUNK_FIXED_WIRE | The term item parser reads with it or refuses past it.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | TERM_ITEM_MIN_WIRE | value:constant.TERM_ITEM_MIN_WIRE | The term item parser reads with it or refuses past it.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | SEAL_FIXED_WIRE | value:constant.SEAL_FIXED_WIRE | The term item parser reads with it or refuses past it.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | MAX_PATH_LEN | value:constant.MAX_PATH_LEN | The term item parser reads with it or refuses past it.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | MAX_ENTRIES_PER_CHUNK | value:constant.MAX_ENTRIES_PER_CHUNK | The term item parser reads with it or refuses past it.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | REMOVAL_FIXED_WIRE | value:constant.REMOVAL_FIXED_WIRE | The term item parser reads with it or refuses past it.
+consensus | node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_NODE_ASCII | value:constant.TAG_NODE_ASCII | The node recomputes the note tree with it.
+consensus | node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_NOTE_ASCII | value:constant.TAG_NOTE_ASCII | The node recomputes a note commitment with it.
+consensus | node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_FOUNDATION_NOTE_ASCII | value:constant.TAG_FOUNDATION_NOTE_ASCII | The node derives a minted note with it.
+consensus | node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_RELEASE_NOTE_ASCII | value:constant.TAG_RELEASE_NOTE_ASCII | The node derives a minted note with it.
+consensus | node/base_layer/core/src/chain_storage/poseidon2.rs | TAG_NETWORK_LEAF_ASCII | value:constant.TAG_NETWORK_LEAF_ASCII | The node computes the first leaf of the note tree with it.
+consensus | node/base_layer/core/src/proof_of_work/lwma_diff.rs | LWMA_MAX_BLOCK_TIME_RATIO | value:constant.LWMA_MAX_BLOCK_TIME_RATIO | The difficulty calculation that header validation checks against clips each solve time with it.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/fixed_array.rs | MAX_ARR_SIZE | value:constant.MAX_ARR_SIZE | The merge-mining data parser refuses a RandomX key longer than it.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/merkle_tree.rs | MAX_MERKLE_TREE_PROOF_SIZE | value:constant.MAX_MERKLE_TREE_PROOF_SIZE | The merge-mining Merkle proof parser refuses a longer branch.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | MONERO_OUTPUT_TAG_TO_KEY | value:constant.MONERO_OUTPUT_TAG_TO_KEY | The Monero coinbase parser accepts or refuses a header by this tag, a value fixed by Monero format.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | MONERO_OUTPUT_TAG_TO_TAGGED_KEY | value:constant.MONERO_OUTPUT_TAG_TO_TAGGED_KEY | The Monero coinbase parser accepts or refuses a header by this tag, a value fixed by Monero format.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | MONERO_COINBASE_INPUT_TAG | value:constant.MONERO_COINBASE_INPUT_TAG | The Monero coinbase parser accepts or refuses a header by this tag, a value fixed by Monero format.
+consensus | node/base_layer/core/src/proof_of_work/pow_backoff.rs | MAX_POW_BACKOFF_MODIFIER | value:constant.MAX_POW_BACKOFF_MODIFIER | The difficulty window that header validation reads is bounded by it.
+consensus | node/base_layer/core/src/validation/payment/wire_pair.rs | CARRIED_LEN | value:constant.CARRIED_LEN | The payment parser reads the carried fields and the flag byte at this position.
+consensus | node/base_layer/core/src/validation/payment/wire_pair.rs | FLAG_AT_ONE | value:constant.FLAG_AT_ONE | The payment parser reads the carried fields and the flag byte at this position.
+consensus | node/base_layer/core/src/validation/payment/wire_pair.rs | FLAG_AT_TWO | value:constant.FLAG_AT_TWO | The payment parser reads the carried fields and the flag byte at this position.
+consensus | node/base_layer/core/src/validation/payment/wire_pair.rs | TRANSACTION_LABEL | value:constant.TRANSACTION_LABEL | It is the label of the one-input transaction id, which `body_root` covers.
+consensus | node/base_layer/transaction_components/src/tari_proof_of_work/difficulty.rs | MIN_DIFFICULTY | value:constant.MIN_DIFFICULTY | No difficulty below it can be built, so it bounds what header validation accepts.
+consensus | node/base_layer/transaction_components/src/tari_proof_of_work/proof_of_work.rs | NOT_BEFORE_PROOF_BYTES_SIZE | value:constant.NOT_BEFORE_PROOF_BYTES_SIZE | A header holding more proof-of-work data than this cannot be decoded.
+consensus | plonk-verifier/src/codec.rs | POINT_LEN | value:constant.POINT_LEN | The strict proof parser reads it, so it decides which proof bytes are accepted.
+consensus | plonk-verifier/src/codec.rs | SCALAR_LEN | value:constant.SCALAR_LEN | The strict proof parser reads it, so it decides which proof bytes are accepted.
+consensus | plonk-verifier/src/codec.rs | FLAG_MASK | value:constant.FLAG_MASK | The strict proof parser reads it, so it decides which proof bytes are accepted.
+consensus | plonk-verifier/src/codec.rs | FLAG_UNCOMPRESSED | value:constant.FLAG_UNCOMPRESSED | The strict proof parser reads it, so it decides which proof bytes are accepted.
+consensus | plonk-verifier/src/codec.rs | FLAG_SMALLEST | value:constant.FLAG_SMALLEST | The strict proof parser reads it, so it decides which proof bytes are accepted.
+consensus | plonk-verifier/src/codec.rs | FLAG_LARGEST | value:constant.FLAG_LARGEST | The strict proof parser reads it, so it decides which proof bytes are accepted.
+consensus | plonk-verifier/src/codec.rs | FLAG_INFINITY | value:constant.FLAG_INFINITY | The strict proof parser reads it, so it decides which proof bytes are accepted.
+consensus | plonk-verifier/src/codec.rs | POINT_OFFSETS | value:constant.POINT_OFFSETS | The strict proof parser reads it, so it decides which proof bytes are accepted.
+consensus | plonk-verifier/src/codec.rs | SCALAR_OFFSETS | value:constant.SCALAR_OFFSETS | The strict proof parser reads it, so it decides which proof bytes are accepted.
+consensus | plonk-verifier/src/verify.rs | BATCH_CHALLENGE_DOMAIN | value:constant.BATCH_CHALLENGE_DOMAIN | It is the domain of the batching challenge inside proof verification.
+consensus | poseidon2/src/lib.rs | DEFAULT_MDS | value:constant.DEFAULT_MDS | Every Poseidon2 hash the node recomputes multiplies by this matrix, and no manifest line carries it.
+consensus | poseidon2/src/lib.rs | TAG_CIPHERTEXT | value:constant.TAG_CIPHERTEXT | `framed` hashes it into the ciphertext or trailer hash that payment validation recomputes.
+consensus | poseidon2/src/lib.rs | TAG_TRAILER | value:constant.TAG_TRAILER | `framed` hashes it into the ciphertext or trailer hash that payment validation recomputes.
+consensus | poseidon2/src/lib.rs | EPK_LEN | value:constant.EPK_LEN | It fixes the layout of the handshake trailer the payment parser reads.
+consensus | reference/phase1-math/src/lib.rs | FEE_PRICE_PER_BYTE | value:constant.FEE_PRICE_PER_BYTE | The fee floor that block and payment validation apply is priced with it.
+consensus | reference/phase1-math/src/lib.rs | MEDIAN_FLOOR_BYTES | value:constant.MEDIAN_FLOOR_BYTES | `effective_median` reads it in the block width and fee rule that block acceptance applies.
+consensus | reference/phase1-math/src/lib.rs | SHORT_WINDOW_BLOCKS | value:constant.SHORT_WINDOW_BLOCKS | It sets a median window of the block width rule that block acceptance applies.
+consensus | reference/phase1-math/src/lib.rs | LONG_WINDOW_BLOCKS | value:constant.LONG_WINDOW_BLOCKS | It sets a median window of the block width rule that block acceptance applies.
+consensus | reference/phase1-math/src/lib.rs | SURGE_FACTOR | value:constant.SURGE_FACTOR | `effective_median` caps the median with it, so it bounds the width of an accepted block.
+consensus | reference/phase1-math/src/lib.rs | BLOCK_CEILING_BYTES | value:constant.BLOCK_CEILING_BYTES | `max_block_bytes` and the node byte ceiling refuse a block with it.
+consensus | reference/phase1-math/src/lib.rs | TAG_AWARD_COMMIT | value:constant.TAG_AWARD_COMMIT | It is the domain of the award commitment preimage the node recomputes.
+consensus | reference/phase1-math/src/lib.rs | TAG_SYNC_SIGNATURE | value:constant.TAG_SYNC_SIGNATURE | It is the domain of the message the node verifies for a first sync signature.
+consensus | reference/phase1-math/src/lib.rs | TAG_PROGRESS_LINK | value:constant.TAG_PROGRESS_LINK | It is the domain of the progress link preimage the node recomputes for a release.
+consensus | reference/phase1-math/src/lib.rs | CHAIN_PREFIX_BYTES | value:constant.CHAIN_PREFIX_BYTES | It fixes the layout of the chain prefix inside a signed message the node verifies.
+consensus | reference/phase1-math/src/lib.rs | CHAIN_TAG_MAX_BYTES | value:constant.CHAIN_TAG_MAX_BYTES | It fixes the layout of the chain prefix inside a signed message the node verifies.
+consensus | reference/phase1-math/src/lib.rs | FULL_BPS | value:constant.FULL_BPS | Award validation requires a payment schedule to end at it.
+consensus | reference/phase1-math/src/lib.rs | HYBRID_MESSAGE_BYTES | value:constant.HYBRID_MESSAGE_BYTES | It is the width of the digest an authority signature is verified over.
+consensus | node/base_layer/core/src/blocks/agc_block/codec.rs | fn:AgcBlock::to_bytes | kat:kat.block.wire | It fixes the wire order of a block.
+consensus | node/base_layer/core/src/blocks/agc_block/codec.rs | fn:AgcBlock::decode_body | kat:kat.block.wire | It fixes the wire order of a block.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | fn:item_fee | kat:kat.fee.floor | It prices an item by its wire length.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | fn:list_root | kat:kat.block.body_root | It fixes how a list root is built.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | fn:FoundationPayment::write_wire | kat:kat.block.wire | It fixes the wire order of one kind of list item.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | fn:SignedAward::write_wire | kat:kat.block.wire | It fixes the wire order of one kind of list item.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | fn:SignedCancel::write_wire | kat:kat.block.wire | It fixes the wire order of one kind of list item.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | fn:StageAction::write_wire | kat:kat.block.wire | It fixes the wire order of one kind of list item.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | fn:TermItem::write_wire | kat:kat.block.wire | It fixes the wire order of one kind of list item.
+consensus | node/base_layer/core/src/blocks/agc_block/items.rs | fn:WireItem::write_wire | kat:kat.block.wire | It fixes the wire order of one kind of list item.
+consensus | node/base_layer/core/src/blocks/agc_block/mod.rs | fn:body_root_fold | kat:kat.block.body_root | It fixes the order of coinbase, payment ids and list roots under the body root.
+consensus | node/base_layer/core/src/blocks/agc_block/mod.rs | fn:two_input_root_from_ids | kat:kat.block.body_root | It fixes the order of coinbase, payment ids and list roots under the body root.
+consensus | node/base_layer/core/src/blocks/agc_block/mod.rs | fn:AgcBlockHeader::mining_hash_of_parts | kat:kat.block.header | It fixes the field order of the mining hash and of the header hash.
+consensus | node/base_layer/core/src/blocks/agc_block/mod.rs | fn:AgcBlockHeader::header_hash_of_parts | kat:kat.block.header | It fixes the field order of the mining hash and of the header hash.
+consensus | node/base_layer/core/src/blocks/agc_block/mod.rs | fn:AgcBlockHeader::pow_data_digest_for_network | kat:kat.block.header | It fixes the field order of the mining hash and of the header hash.
+consensus | node/base_layer/core/src/blocks/agc_block/notes.rs | fn:note_leaves_with_two_input | kat:kat.block.notes | It derives a minted note or fixes the order of the leaves of a block.
+consensus | node/base_layer/core/src/blocks/agc_block/notes.rs | fn:derive_coinbase_note | kat:kat.block.notes | It derives a minted note or fixes the order of the leaves of a block.
+consensus | node/base_layer/core/src/blocks/agc_block/notes.rs | fn:release_note_opening | kat:kat.block.notes | It derives a minted note or fixes the order of the leaves of a block.
+consensus | node/base_layer/core/src/chain_storage/agc_state/mod.rs | fn:check_block_size | kat:kat.width.limits | It refuses a block over the fee weight cap or the byte ceiling.
+consensus | node/base_layer/core/src/chain_storage/authority_sig.rs | fn:HybridStrict::verify | kat:kat.signature.verify | It runs the Ed25519 and SLH-DSA halves of an authority signature.
+consensus | node/base_layer/core/src/chain_storage/awards.rs | fn:AwardDigest::canonical_bytes | kat:kat.signature.message | It fixes the field order of what a city signs.
+consensus | node/base_layer/core/src/chain_storage/awards.rs | fn:AwardTerms::canonical_bytes | kat:kat.signature.message | It fixes the field order of what a city signs.
+consensus | node/base_layer/core/src/chain_storage/awards.rs | fn:CancelDigest::canonical_bytes | kat:kat.signature.message | It fixes the field order of what a city signs.
+consensus | node/base_layer/core/src/chain_storage/awards.rs | fn:CancelTerms::canonical_bytes | kat:kat.signature.message | It fixes the field order of what a city signs.
+consensus | node/base_layer/core/src/chain_storage/awards.rs | fn:AwardDigest::digest | kat:kat.signature.message | It fixes the field order of what a city signs.
+consensus | node/base_layer/core/src/chain_storage/awards.rs | fn:AwardTerms::digest | kat:kat.signature.message | It fixes the field order of what a city signs.
+consensus | node/base_layer/core/src/chain_storage/awards.rs | fn:CancelDigest::digest | kat:kat.signature.message | It fixes the field order of what a city signs.
+consensus | node/base_layer/core/src/chain_storage/awards.rs | fn:CancelTerms::digest | kat:kat.signature.message | It fixes the field order of what a city signs.
+consensus | node/base_layer/core/src/chain_storage/block_width.rs | fn:OrderStat::monero_median | kat:kat.width.median | The node takes the median of its stored windows with its own order statistics.
+consensus | node/base_layer/core/src/chain_storage/block_width.rs | fn:BlockWidthWindows::effective_median | kat:kat.width.median | The node takes the median of its stored windows with its own order statistics.
+consensus | node/base_layer/core/src/chain_storage/city_keys.rs | fn:Ed25519Strict::verify | kat:kat.signature.verify | It checks a signature with `verify_strict` or hands it to the hybrid check.
+consensus | node/base_layer/core/src/chain_storage/city_keys.rs | fn:RememberedHybrid::verify | kat:kat.signature.verify | It checks a signature with `verify_strict` or hands it to the hybrid check.
+consensus | node/base_layer/core/src/chain_storage/foundation.rs | fn:foundation_note_opening | kat:kat.block.notes | It derives the note of a Foundation payment.
+consensus | node/base_layer/core/src/chain_storage/foundation.rs | fn:FoundationPayment::digest | kat:kat.signature.message | It fixes the field order of a signed Foundation payment.
+consensus | node/base_layer/core/src/chain_storage/foundation/rekey.rs | fn:CityRekeyBatch::digest_under | kat:kat.signature.message | It fixes the field order of a signed city re-key.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | fn:leaf_hash | kat:kat.term.tree | It fixes the shape of the term decision Merkle tree.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | fn:node_hash | kat:kat.term.tree | It fixes the shape of the term decision Merkle tree.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | fn:merkle_root | kat:kat.term.tree | It fixes the shape of the term decision Merkle tree.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | fn:verify_path | kat:kat.term.tree | It fixes the shape of the term decision Merkle tree.
+consensus | node/base_layer/core/src/chain_storage/foundation/term.rs | fn:TermDecisionSeal::digest | kat:kat.signature.message | It fixes the field order of a signed term seal.
+consensus | node/base_layer/core/src/consensus/checkpoints.rs | fn:work_parity_honours | kat:kat.fork.checkpoint | A founder checkpoint is honoured only at a share of the heaviest work.
+consensus | node/base_layer/core/src/consensus/checkpoints.rs | fn:checkpoint_digest | kat:kat.signature.message | It fixes the field order of a signed checkpoint.
+consensus | node/base_layer/core/src/proof_of_work/lwma_diff.rs | fn:LinearWeightedMovingAverage::raw_difficulty | kat:kat.difficulty.lwma | It is the whole averaging and scaling of the difficulty calculation, the timestamp rule included.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | fn:aux_hash_position | kat:kat.aux.slot | It places this chain in the merge-mining tree and checks the depth-0 case, the branch length, the position and the root.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | fn:check_aux_chains | kat:kat.aux.slot | It places this chain in the merge-mining tree and checks the depth-0 case, the branch length, the position and the root.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | fn:verify_header_at_rules_height | kat:kat.merge.header | It accepts or refuses a merge-mined header: one tag, the tolerant extra field parser and the Monero version rule.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | fn:try_parse_extra_bounded_counting | kat:kat.merge.header | It accepts or refuses a merge-mined header: one tag, the tolerant extra field parser and the Monero version rule.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | fn:check_monero_major_version | kat:kat.merge.header | It accepts or refuses a merge-mined header: one tag, the tolerant extra field parser and the Monero version rule.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/merkle_tree.rs | fn:expected_branch_len | kat:kat.aux.slot | It gives the branch length, the position and the root of an aux-chain proof.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/merkle_tree.rs | fn:MerkleProof::get_position_from_path | kat:kat.aux.slot | It gives the branch length, the position and the root of an aux-chain proof.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/merkle_tree.rs | fn:MerkleProof::checked_position | kat:kat.aux.slot | It gives the branch length, the position and the root of an aux-chain proof.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/merkle_tree.rs | fn:MerkleProof::calculate_root | kat:kat.aux.slot | It gives the branch length, the position and the root of an aux-chain proof.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/merkle_tree_parameters.rs | fn:MerkleTreeParameters::from_varint | kat:kat.aux.params | It decodes the merge-mining tag and refuses a non-canonical encoding.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/merkle_tree_parameters.rs | fn:MerkleTreeParameters::to_varint | kat:kat.aux.params | It decodes the merge-mining tag and refuses a non-canonical encoding.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | fn:MoneroPowData::deserialize_with_mode | kat:kat.merge.header | It decodes the Monero proof-of-work data and derives the coinbase hash from raw bytes.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | fn:MoneroPowData::from_header_at_rules_height | kat:kat.merge.header | It decodes the Monero proof-of-work data and derives the coinbase hash from raw bytes.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | fn:MoneroPowData::is_coinbase_valid_merkle_root | kat:kat.merge.header | It decodes the Monero proof-of-work data and derives the coinbase hash from raw bytes.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | fn:decode_coinbase_inputs | kat:kat.merge.header | It decodes the Monero proof-of-work data and derives the coinbase hash from raw bytes.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | fn:check_coinbase_prefix_bytes | kat:kat.merge.header | It decodes the Monero proof-of-work data and derives the coinbase hash from raw bytes.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/pow_data.rs | fn:CoinbasePrefix::seeded_hasher | kat:kat.merge.header | It decodes the Monero proof-of-work data and derives the coinbase hash from raw bytes.
+consensus | node/base_layer/core/src/proof_of_work/pow_backoff.rs | fn:PowBackoffTracker::modifier_for | kat:kat.difficulty.retarget | It gives the backoff modifier of a run of blocks.
+consensus | node/base_layer/core/src/proof_of_work/pow_backoff.rs | fn:PowBackoffTracker::push | kat:kat.difficulty.retarget | It gives the backoff modifier of a run of blocks.
+consensus | node/base_layer/core/src/proof_of_work/target_difficulty_window.rs | fn:capped_rise | kat:kat.difficulty.retarget | It applies the rise cap, then the clamp, then the modifier, in this order.
+consensus | node/base_layer/core/src/proof_of_work/target_difficulty_window.rs | fn:adjust | kat:kat.difficulty.retarget | It applies the rise cap, then the clamp, then the modifier, in this order.
+consensus | node/base_layer/core/src/proof_of_work/target_difficulty_window.rs | fn:TargetDifficultyWindow::capped_base | kat:kat.difficulty.retarget | It applies the rise cap, then the clamp, then the modifier, in this order.
+consensus | node/base_layer/core/src/proof_of_work/target_difficulty_window.rs | fn:TargetDifficultyWindow::calculate_pair | kat:kat.difficulty.retarget | It applies the rise cap, then the clamp, then the modifier, in this order.
+consensus | node/base_layer/core/src/validation/header/header_full_validator.rs | fn:check_timestamp_ftl | kat:kat.time | It refuses a header too far in the future.
+consensus | node/base_layer/core/src/validation/helpers.rs | fn:calc_median_timestamp | kat:kat.time | It averages the two middle timestamps of an even count and refuses a header not after the median.
+consensus | node/base_layer/core/src/validation/helpers.rs | fn:check_header_timestamp_greater_than_median | kat:kat.time | It averages the two middle timestamps of an even count and refuses a header not after the median.
+consensus | node/base_layer/core/src/validation/payment/mod.rs | fn:PaymentValidator::validate_cheap | kat:kat.fee.floor | It refuses a payment whose fee is under the price of its bytes.
+consensus | node/base_layer/core/src/validation/payment/mod.rs | fn:PaymentValidator::validate_two_input_cheap | kat:kat.fee.floor | It refuses a payment whose fee is under the price of its bytes.
+consensus | node/base_layer/core/src/validation/payment/wire_pair.rs | fn:id_of_parts | kat:kat.block.body_root | It fixes how a transaction id is built.
+consensus | node/base_layer/core/src/validation/payment/wire_pair.rs | fn:check_shape | kat:kat.block.wire | It fixes the wire layout of a payment and the flag values it takes.
+consensus | node/base_layer/core/src/validation/payment/wire_pair.rs | fn:PaymentTransaction::to_statement_bytes | kat:kat.block.wire | It fixes the wire layout of a payment and the flag values it takes.
+consensus | node/base_layer/core/src/validation/payment/wire_pair.rs | fn:TwoInputPayment::to_statement_bytes | kat:kat.block.wire | It fixes the wire layout of a payment and the flag values it takes.
+consensus | node/base_layer/transaction_components/src/consensus/consensus_manager.rs | fn:ConsensusManager::calculate_agc_coinbase | kat:kat.width.penalty | Block acceptance reads the coinbase amount through it.
+consensus | node/base_layer/transaction_components/src/tari_proof_of_work/difficulty.rs | fn:Difficulty::little_endian_difficulty | kat:kat.difficulty.hash | It turns a proof-of-work hash into a difficulty.
+consensus | node/base_layer/transaction_components/src/tari_proof_of_work/difficulty.rs | fn:Difficulty::u256_scalar_to_difficulty | kat:kat.difficulty.hash | It turns a proof-of-work hash into a difficulty.
+consensus | node/base_layer/transaction_components/src/tari_proof_of_work/proof_of_work_algorithm.rs | fn:PowAlgorithm::as_u64 | kat:kat.difficulty.hash | It reads the algorithm byte, whose discriminant a header hashes and carries.
+consensus | plonk-verifier/src/verify.rs | fn:stage1 | kat:kat.proof | It names the transcript challenges and accepts or refuses a proof.
+consensus | plonk-verifier/src/verify.rs | fn:batching_challenge | kat:kat.proof | It names the transcript challenges and accepts or refuses a proof.
+consensus | plonk-verifier/src/verify.rs | fn:verify | kat:kat.proof | It names the transcript challenges and accepts or refuses a proof.
+consensus | poseidon2/src/lib.rs | fn:Spec::sponge | kat:kat.sponge | It fixes the sponge: the length in the capacity, and the framing of bytes.
+consensus | poseidon2/src/lib.rs | fn:framed | kat:kat.sponge | It fixes the sponge: the length in the capacity, and the framing of bytes.
+consensus | poseidon2/src/lib.rs | fn:trailer_hash | kat:kat.sponge | It fixes the sponge: the length in the capacity, and the framing of bytes.
+consensus | reference/phase1-math/src/foundation.rs | fn:FoundationState::settle_epoch | kat:kat.foundation.settle | It mints, then decays, then splits the Foundation balance at an epoch.
+consensus | reference/phase1-math/src/lib.rs | fn:monero_median | kat:kat.width.median | It takes a median or the effective median of the block width rule.
+consensus | reference/phase1-math/src/lib.rs | fn:long_term_median | kat:kat.width.median | It takes a median or the effective median of the block width rule.
+consensus | reference/phase1-math/src/lib.rs | fn:effective_median | kat:kat.width.median | It takes a median or the effective median of the block width rule.
+consensus | reference/phase1-math/src/lib.rs | fn:max_block_bytes | kat:kat.width.limits | It bounds a block weight, with its own literal factors.
+consensus | reference/phase1-math/src/lib.rs | fn:clamp_long_term_weight | kat:kat.width.limits | It bounds a block weight, with its own literal factors.
+consensus | reference/phase1-math/src/lib.rs | fn:width_penalty | kat:kat.width.penalty | It gives the width penalty and the coinbase a block may claim.
+consensus | reference/phase1-math/src/lib.rs | fn:width_penalty_within_fees_above_median | kat:kat.width.penalty | It gives the width penalty and the coinbase a block may claim.
+consensus | reference/phase1-math/src/lib.rs | fn:coinbase_with_width_penalty | kat:kat.width.penalty | It gives the width penalty and the coinbase a block may claim.
+consensus | reference/phase1-math/src/lib.rs | fn:m3_block_budget | kat:kat.width.m3 | It bounds the bytes of the Mechanism 3 items of a block.
+consensus | reference/phase1-math/src/lib.rs | fn:block_reward | kat:kat.emission.reward | It gives the reward of a block from what was already generated.
+consensus | reference/phase1-math/src/lib.rs | fn:entitlement | kat:kat.treasury.entitlement | It floors once over all terms what a city has accrued.
+consensus | reference/phase1-math/src/lib.rs | fn:deposit_in | kat:kat.treasury.entitlement | It floors once over all terms what a city has accrued.
+consensus | reference/phase1-math/src/lib.rs | fn:mint_at_payout | kat:kat.treasury.payout | It decides what a fee or a release draws from collected demurrage and what it mints.
+consensus | reference/phase1-math/src/lib.rs | fn:Treasury::charge_fee_inner | kat:kat.treasury.payout | It decides what a fee or a release draws from collected demurrage and what it mints.
+consensus | reference/phase1-math/src/lib.rs | fn:Treasury::release_tranche_minting | kat:kat.treasury.payout | It decides what a fee or a release draws from collected demurrage and what it mints.
+consensus | reference/phase1-math/src/lib.rs | fn:Award::advance | kat:kat.treasury.advance | It gives the tranche a progress figure releases.
+consensus | reference/phase1-math/src/lib.rs | fn:verify_hybrid | kat:kat.signature.verify | It accepts a hybrid signature only if both halves verify and the two keys differ.
+consensus | reference/phase1-math/src/lib.rs | fn:sync_message | kat:kat.signature.message | It fixes the field order of a signed message or of a hashed preimage.
+consensus | reference/phase1-math/src/lib.rs | fn:link_ctx | kat:kat.signature.message | It fixes the field order of a signed message or of a hashed preimage.
+consensus | reference/phase1-math/src/lib.rs | fn:award_commitment | kat:kat.signature.message | It fixes the field order of a signed message or of a hashed preimage.
+consensus | reference/phase1-math/src/lib.rs | fn:progress_link | kat:kat.signature.message | It fixes the field order of a signed message or of a hashed preimage.
+consensus | reference/phase1-math/src/permutation.rs | fn:positions_for_epoch | kat:kat.foundation.settle | It chooses the cities of an epoch from the permutation.
+inert | node/base_layer/core/src/blocks/genesis_kats.rs | GENESIS | - | It is a fixed input of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/blocks/genesis_kats.rs | HYBRID_VECTOR | - | It is a fixed input of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/blocks/genesis_kats.rs | PAYMENT | - | It is a fixed input of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/blocks/genesis_kats.rs | PAYMENT_FIRST | - | It is a fixed input of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/blocks/genesis_kats.rs | PAYMENT_TWO | - | It is a fixed input of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/proof_of_work/monero_rx/kats.rs | MERGE_BLOCK | - | It is a fixed input of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/proof_of_work/monero_rx/kats.rs | AUX_CHAIN_ID | - | It is a fixed input of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/proof_of_work/monero_rx/kats.rs | AUX_HASH | - | It is a fixed input of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+local-policy | node/base_layer/core/src/blocks/genesis_kats.rs | kats::SHARED | - | It only caches the lines that are the same on every network, for one process.
+consensus | node/base_layer/core/src/chain_storage/agc_state/fork_choice.rs | fn:decide | kat:kat.fork.choice | A branch replaces the chain only if strictly stronger over the summed base targets.
+consensus | node/base_layer/core/src/chain_storage/agc_state/retirement.rs | fn:compute | kat:kat.fork.retirement | It decides when checkpoints retire: a median over epochs, or 90 percent of the main curve.
+consensus | node/base_layer/core/src/chain_storage/agc_state/retirement.rs | fn:r_b_holds | kat:kat.fork.retirement | It decides when checkpoints retire: a median over epochs, or 90 percent of the main curve.
+consensus | node/base_layer/core/src/chain_storage/awards.rs | fn:AwardStore::prune_touched | kat:kat.awards.prune | It decides which awards a block prunes, and in what order.
+consensus | node/base_layer/core/src/chain_storage/awards.rs | fn:AwardStore::drop_tombstones | kat:kat.awards.prune | It decides which awards a block prunes, and in what order.
+consensus | node/base_layer/core/src/chain_storage/awards.rs | fn:AwardStore::prune_and_drop | kat:kat.awards.prune | It decides which awards a block prunes, and in what order.
+consensus | node/base_layer/core/src/consensus/base_node_consensus_manager.rs | fn:BaseNodeConsensusManagerBuilder::build | kat:kat.fork.choice | It builds the comparer: work, then height, then Monero difficulty.
+consensus | node/base_layer/core/src/chain_storage/agc_state/mod.rs | fn:AgcChainState::plan_block | kat:kat.block.apply | The lists of a block are judged and applied in this order.
+consensus | node/base_layer/core/src/chain_storage/agc_state/mod.rs | fn:AgcChainState::stage_and_commit | kat:kat.block.apply | The lists of a block are judged and applied in this order.
+consensus | node/base_layer/core/src/chain_storage/agc_state/mod.rs | fn:AgcChainState::judge_items | kat:kat.block.apply | The lists of a block are judged and applied in this order.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | CITY | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | CODE_A | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | CODE_B | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | EXPIRY | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | NETWORK | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | PAYEE | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | VECTORS | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | CODE_D | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | EXPIRY_FIRST | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | EXPIRY_NEXT | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | BOUNDARY | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | TERM | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/blocks/agc_block/items.rs | fn:TestSeventhItem::write_wire | - | It exists only under the test-list7 feature, refused at start-up outside LocalNet (lists.rs, check_test_list7_network) and kept out of the release binary by the marker check in ci.yml.
+consensus | node/base_layer/core/src/chain_storage/agc_state/mod.rs | fn:AgcChainState::target_for | kat:kat.difficulty.window | It builds the difficulty window a block is checked against, from the chain's own headers.
+consensus | node/base_layer/core/src/chain_storage/roots.rs | fn:RootWindow::contains | kat:kat.root.window | It decides which note tree roots a payment may still be proved against.
+consensus | node/base_layer/core/src/validation/payment/wire_pair.rs | fn:PaymentTransaction::statement_words | kat:kat.statement.words | It fixes the public inputs of a proof and their order.
+consensus | node/base_layer/core/src/validation/payment/wire_pair.rs | fn:TwoInputPayment::statement_words | kat:kat.statement.words | It fixes the public inputs of a proof and their order.
+consensus | node/base_layer/core/src/proof_of_work/monero_rx/helpers.rs | fn:get_random_x_difficulty | kat:kat.randomx.vectors | It reads the difficulty of a RandomX hash through the little-endian reading kat.difficulty.hash carries, and is tested on the vectors this line pins.
+
+# Behaviour NOT carried by the genesis id: no known-answer line holds it, a test does (a change shows there, not in G).
+#   reorg and undo: story_14_8a_both_tuples_are_credited_as_phase1_math_computes_across_a_reorg and
+#     story_16_24_a_reorg_across_the_seal_and_across_the_switch_restores_the_foundation_and_award_tables_exactly.
+#   city re-key effects: story_16_24_a_re_key_freezes_from_the_next_block_switches_three_epochs_on_and_voids_the_old_keys_awards.
+#   ">" against ">=" on the per-block count limits:
+#     agc_state_a_block_one_over_each_mechanism_3_limit_is_refused_as_the_blocks_fault_and_one_at_the_limit_is_not.
+#   seed age: agc_state_a_version_a_timestamp_past_the_ftl_and_an_old_seed_are_each_refused_by_name and
+#     agc_state_a_reorg_judges_seed_age_from_the_branch_and_not_from_the_chain_it_is_about_to_discard.
+#   a block's payment credits before its items: the scripted chain's city starts with 1,000 coins of collected demurrage, so
+#     kat.block.apply does not show it: agc_state_the_judging_pass_replays_a_payments_credit_before_the_items.
+#   zero header nonce: test_check_pow_data_randomxm_nonce_must_be_zero.

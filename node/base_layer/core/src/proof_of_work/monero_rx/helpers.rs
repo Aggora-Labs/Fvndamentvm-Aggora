@@ -186,7 +186,7 @@ pub fn monero_randomx_difficulty_at_rules_height<H: HeaderFields + ?Sized>(
 }
 
 /// Calculate the RandomX mining hash using the virtual machine together with the achieved difficulty
-fn get_random_x_difficulty(input: &[u8], vm: &RandomXVMInstance) -> Result<(Difficulty, Vec<u8>), MergeMineError> {
+pub(super) fn get_random_x_difficulty(input: &[u8], vm: &RandomXVMInstance) -> Result<(Difficulty, Vec<u8>), MergeMineError> {
     let hash = vm.calculate_hash(input)?;
     debug!(target: LOG_TARGET, "RandomX Hash: {hash:?}");
     let difficulty = Difficulty::little_endian_difficulty(&hash)?;
@@ -3507,6 +3507,45 @@ mod test {
             assert_eq!(ExtraField::try_parse(&raw), try_parse_extra_bounded(&raw), "same accept/refuse and same partial parse for {c:02x?}");
             let (_, peak) = try_parse_extra_bounded_counting(&raw);
             assert!(peak <= 2 * c.len() + 8, "capacity {peak} exceeds twice the {} bytes present (+8) for {c:02x?}", c.len());
+        }
+    }
+}
+
+/// Story 26.9: the one-tag chain check of a real proof, and every way to miss it.
+pub(crate) fn kat_aux_chains(
+    k: &mut crate::blocks::genesis_kats::Kat,
+    data: &MoneroPowData,
+    params: VarInt,
+    root: &monero::Hash,
+    aux_hash: &FixedHash,
+    aux_chain_id: &FixedHash,
+) {
+    let other = FixedHash::from([0x54; 32]);
+    let mut check = |params: VarInt, root: &monero::Hash, hash: &FixedHash, id: &FixedHash| {
+        k.flag(check_aux_chains(data, params, root, hash, id, 1).is_ok());
+    };
+    check(params.clone(), root, aux_hash, aux_chain_id);
+    check(VarInt(params.0 | (1 << 62)), root, aux_hash, aux_chain_id);
+    check(VarInt(0), root, aux_hash, aux_chain_id);
+    check(VarInt(1), root, aux_hash, aux_chain_id);
+    check(params.clone(), &monero::Hash::from_slice(&[0x55; 32]), aux_hash, aux_chain_id);
+    check(params.clone(), root, &other, aux_chain_id);
+    check(params.clone(), root, aux_hash, &other);
+    check(VarInt(0), &monero::Hash::from_slice(aux_hash.as_slice()), aux_hash, aux_chain_id);
+}
+
+/// Story 26.9: the bounded extra-field parser: what it keeps and whether it refused.
+pub(crate) fn kat_extra_field(k: &mut crate::blocks::genesis_kats::Kat, real: &RawExtraField) {
+    use monero::consensus::serialize;
+    let mut trailing = real.0.clone();
+    trailing.extend_from_slice(&[0x02, 0xff]);
+    for raw in [real.0.clone(), vec![], trailing, vec![0x00, 0x00], vec![0x02, 3, 1, 2, 3], vec![0x99], vec![0x04, 0xff, 0x01]] {
+        let parsed = try_parse_extra_bounded(&RawExtraField(raw));
+        k.flag(parsed.is_ok());
+        let fields = parsed.unwrap_or_else(|kept| kept);
+        k.num(fields.0.len() as u128);
+        for field in &fields.0 {
+            k.bytes(serialize(field));
         }
     }
 }

@@ -16,8 +16,13 @@
 // is carried by a line here: a `constant.<row>` line ([`constant_inputs`]) or a line that already carried it. The table that says which is
 // `CARRIERS` in `agc_node`'s `consensus_register.rs`, whose test fails by name for a row with none. None of them gained a `mechanisms.md`
 // section 2 row. The values are those in force at HEIGHT 0: a later constants entry is an activation of the running chain, and a manifest that
-// read it would give that chain another `G`. So two builds that differ only in a LATER entry share `G`; and a rule with no `consensus` row is
-// not covered (DW-1252).
+// read it would give that chain another `G`. So two builds that differ only in a LATER entry share `G`. A constant with
+// no `consensus` row is carried by [`rule_inputs`] (below); behaviour that is no constant has no line yet (`owed_carrier.txt`).
+//
+// **The rules with no register row (Story 26.2)** are lines of [`rule_inputs`], and the merge-mining aux-chain id is `merge_mining.aux_chain_id`.
+// **An activation is not in `G`.** Only the constants entry at height 0 is read. MainNet's later entries differ from it in
+// `effective_from_height` and in the coinbase maturity of the legacy Tari outputs, which no AGC rule reads (tested in
+// `agc_node`'s `consensus_register`); a later entry that changed any other field would need its own line.
 //
 // **Extending it.** One line per input: add the line in `Inputs::for_network`, re-render the committed files
 // (`genesis/render.sh`, which says how), and re-pin the genesis hashes. A new `mechanisms.md` section 2 row fails
@@ -48,7 +53,7 @@ use tari_transaction_components::{
 
 use crate::{
     chain_storage::{
-        agc_state::MAX_BRANCH_LEN,
+        agc_state::{MAX_BRANCH_BYTES, MAX_BRANCH_LEN},
         city_counters::{ROSTER_LEN, ROSTER_SHA256},
         city_keys,
         roots::ROOT_WINDOW_LEN,
@@ -194,6 +199,7 @@ fn constant_inputs(network: Network, c: &ConsensusConstants) -> Vec<(&'static st
         ("K1_KEY_BYTES", city_keys::K1_KEY_BYTES.to_string()),
         ("K1_SIGNATURE_BYTES", city_keys::K1_SIGNATURE_BYTES.to_string()),
         ("LABEL_TWO_INPUT_TRANSACTION", LABEL_TWO_INPUT_TRANSACTION.to_string()),
+        ("MAX_BRANCH_BYTES", MAX_BRANCH_BYTES.to_string()),
         ("MAX_BRANCH_LEN", MAX_BRANCH_LEN.to_string()),
         ("MAX_CHECKPOINT_SIGNATURES", MAX_CHECKPOINT_SIGNATURES.to_string()),
         ("MAX_CHECKPOINT_WIRE_BYTES", MAX_CHECKPOINT_WIRE_BYTES.to_string()),
@@ -213,9 +219,7 @@ fn constant_inputs(network: Network, c: &ConsensusConstants) -> Vec<(&'static st
         ("ROOT_WINDOW_LEN", ROOT_WINDOW_LEN.to_string()),
         ("WORK_PARITY_PERCENT", WORK_PARITY_PERCENT.to_string()),
         // The inherited `ConsensusConstants` fields, at height 0.
-        ("aux_chain_merkle_proof_depth_binding", c.aux_chain_merkle_proof_depth_binding().to_string()),
         ("blockchain_version", format!("{:?}", c.blockchain_version())),
-        ("derive_monero_coinbase_hasher", c.derive_monero_coinbase_hasher().to_string()),
         ("difficulty_block_window", c.difficulty_block_window().to_string()),
         ("effective_from_height", c.effective_from_height().to_string()),
         ("future_time_limit", c.future_time_limit_seconds().to_string()),
@@ -232,10 +236,38 @@ fn constant_inputs(network: Network, c: &ConsensusConstants) -> Vec<(&'static st
         // `PowVariant::RANDOMX_V2_FIRST_MAJOR_VERSION`); `none` at height 0 on every network. Read from the entry at height 0 only, so a later
         // entry that names a number does not move G.
         ("randomx_v2_first_major_version", c.randomx_v2_first_major_version().map_or_else(|| "none".to_string(), |n| n.to_string())),
-        ("strict_merkle_tree_parameter_decoding", c.strict_merkle_tree_parameter_decoding().to_string()),
         ("target_time", c.pow_target_block_interval(algo).to_string()),
         ("valid_blockchain_version_range", format!("{}..={}", versions.start(), versions.end())),
     ]
+}
+
+/// **Story 26.2 (D-919, D-925): the rules the chain had in code and in no manifest line.** Each file hands over its own values
+/// (its `genesis_values` function), so no value is typed a second time. A name is used once across these and [`constant_inputs`]
+/// (`put` panics otherwise). `agc_node`'s `consensus_register` test holds the list of names against this one.
+pub fn rule_inputs() -> Vec<(&'static str, String)> {
+    use crate::{
+        chain_storage::{agc_state::retirement, awards, city_counters, foundation, poseidon2},
+        proof_of_work::{lwma_diff, monero_rx, pow_backoff},
+    };
+    [
+        crate::blocks::agc_block::all_genesis_values(),
+        retirement::genesis_values(),
+        awards::genesis_values(),
+        city_counters::genesis_values(),
+        foundation::genesis_values(),
+        foundation::rekey::genesis_values(),
+        foundation::term::genesis_values(),
+        poseidon2::genesis_values(),
+        lwma_diff::genesis_values(),
+        monero_rx::genesis_values(),
+        pow_backoff::genesis_values(),
+        crate::validation::payment::wire_genesis_values(),
+        tari_transaction_components::tari_proof_of_work::genesis_values(),
+        agc_plonk_verifier::genesis_values(),
+        agc_poseidon2::genesis_values(),
+        phase1_math::genesis_values(),
+    ]
+    .concat()
 }
 
 impl Inputs {
@@ -315,6 +347,16 @@ impl Inputs {
         put("network.agc_blocks_per_epoch", ConsensusConstants::agc_blocks_per_epoch(network).to_string());
         put("network.agc_coinbase_maturity", ConsensusConstants::agc_coinbase_maturity(network).to_string());
         put("network.agc_first_release_depth", ConsensusConstants::agc_first_release_depth(network).to_string());
+        // Story 26.2 (D-919, D-925): the merge-mining aux-chain id of this network, from the function the node calls.
+        put("merge_mining.aux_chain_id", hex::encode(crate::blocks::genesis_block::aux_chain_id_of_network(network).as_slice()));
+        // Story 26.2: every rule that has no register row of its own, each read from the constant in the file that uses it.
+        for (name, value) in rule_inputs() {
+            put(&format!("constant.{name}"), value);
+        }
+        // Story 26.9: the known answers of the live functions (`genesis_kats`).
+        for (name, value) in crate::blocks::genesis_kats::kats(network) {
+            put(&format!("kat.{name}"), value);
+        }
         // Story 17.24 (D-828, DW-897): every other consensus constant of the register.
         for (name, value) in constant_inputs(network, c) {
             put(&format!("constant.{name}"), value);
@@ -439,7 +481,7 @@ pub const DERIVED_NOTE: &str = "\
 # DERIVED, never inside the digest (a manifest listing G inside its own digest would be circular). Generated; never hand-edited.\n\
 # G = the AGC genesis hash, which carries the digest of genesis/MANIFEST.<network>.inputs in its not-before bytes (D-215 item 5).\n\
 # aux_chain_id = the hash of the LEGACY Tari-format genesis the consensus manager holds (DW-334). It does NOT carry the digest and so does\n\
-# not move with the parameters. Decided by evidence (Story 7.4a): it only has to be unique per chain (no AGC network's id equals another's\n\
+# not move with the parameters (it is one of the manifest's inputs, merge_mining.aux_chain_id, so G covers it). Decided by evidence (Story 7.4a): it only has to be unique per chain (no AGC network's id equals another's\n\
 # or a Tari network's, tested), it is deleted with the legacy genesis (DW-334), and re-pinning it would fork every merge miner's slot.\n\
 # genesis_note_root = the genesis block's note_root: the depth-40 root of a tree whose ONE leaf, index 0, is network_leaf (Story 16.38, D-824 section 1,\n\
 # DW-1024), so G covers it. network_leaf = H(TAG_NETWORK_LEAF, network byte, pre_leaf_genesis_id as two 128-bit halves). pre_leaf_genesis_id (G0) = the hash\n\

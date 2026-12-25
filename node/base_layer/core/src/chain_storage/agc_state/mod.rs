@@ -124,6 +124,11 @@ pub mod pow_gate;
 pub mod retirement;
 pub mod sidecar;
 pub mod supply_check;
+// Story 26.10: the genesis manifest's lines for these two.
+pub(crate) use fork_choice::kat_fork_choice;
+pub(crate) use retirement::kat_retirement;
+mod kats;
+pub(crate) use kats::{kat_block_apply, kat_difficulty_window};
 
 use pow_gate::{majority_seed, PIN_WINDOW, SeedAdmission, SeedRefusal, VerifiedHeaders, VERIFIED_HEADERS_CAPACITY};
 use bad_blocks::BadBlockKey;
@@ -1089,7 +1094,20 @@ impl Engines {
         hasher: &mut Poseidon2,
         blocks_per_epoch: u64,
         network: Network,
+        kat: Option<&kats::KatChain>,
     ) -> Result<Self, AgcStateError> {
+        let genesis_id = match kat {
+            Some(kat) => kat.genesis,
+            None => crate::blocks::genesis_block::agc_genesis_id(network),
+        };
+        let signers = match kat {
+            Some(kat) => kat.signers.clone(),
+            None => crate::chain_storage::foundation::FoundationSignerSet::genesis_for(network)?,
+        };
+        let foundation_account = || {
+            let store = staged.table(AgcTable::Foundation);
+            FoundationAccount::load_for_chain(store, &signers, network, blocks_per_epoch, genesis_id)
+        };
         let notes = NoteTree::new(
             NoteTreeStorage::from_stores(
                 staged.table(AgcTable::NotesCells),
@@ -1109,13 +1127,11 @@ impl Engines {
         // Story 10.3 (D-208): a city's entitlement is resolved across terms from the decision store of Story 10.2 (the Foundation table),
         // read through the staged overlay so a rewind and a half-staged block are seen as the store sees them. A second, read-only view:
         // only its term reads are used. An empty store resolves every city to the genesis schedule.
-        cities.set_term_source(crate::chain_storage::term_resolver::TermResolver::new(FoundationAccount::from_store_for_epoch(
-            staged.table(AgcTable::Foundation),
-            network,
-            blocks_per_epoch,
-        )?));
-        let mut city_keys = CityKeys::from_store(staged.table(AgcTable::CityKeys), network)?;
-        // Story 10.4: an added city's key is read from the same decision store, through the SAME resolver as the counters.
+        cities.set_term_source(crate::chain_storage::term_resolver::TermResolver::new(foundation_account()?));
+        let mut city_keys = match kat {
+            Some(kat) => CityKeys::for_kats(staged.table(AgcTable::CityKeys), network, kat.city, kat.city_key)?,
+            None => CityKeys::from_store(staged.table(AgcTable::CityKeys), network)?,
+        };
         if let Some(resolver) = cities.term_source() {
             city_keys.set_term_source(resolver);
         }
@@ -1124,7 +1140,7 @@ impl Engines {
         if cities.tip_height().is_some() && !city_keys.is_written() {
             return Err(CityKeyStoreError::KeysMissing.into());
         }
-        let foundation = FoundationAccount::from_store_for_epoch(staged.table(AgcTable::Foundation), network, blocks_per_epoch)?;
+        let foundation = foundation_account()?;
         if cities.tip_height().is_some() && !foundation.is_written() {
             return Err(FoundationStoreError::AccountMissing.into());
         }
@@ -1133,7 +1149,7 @@ impl Engines {
         // Story 9.12 (D-204 P-2): a first release waits until its sync is this deep; a function of the network and nothing else.
         awards.set_first_release_depth(ConsensusConstants::agc_first_release_depth(network));
         // D-212 (Story 12.1): every award, cancellation and first-sync signature is bound to this chain's AGC genesis hash.
-        awards.set_chain_genesis(crate::blocks::genesis_block::agc_genesis_id(network));
+        awards.set_chain_genesis(genesis_id);
         Ok(Engines {
             notes,
             roots: RootWindow::from_store_retaining(staged.table(AgcTable::Roots), ROOT_RETENTION)?,
@@ -1141,7 +1157,11 @@ impl Engines {
                 staged.table(AgcTable::Nullifiers),
                 staged.table(AgcTable::NullifiersByHeight),
             )?,
-            widths: BlockWidthWindows::from_store(staged.table(AgcTable::BlockWidths))?,
+            widths: match kat {
+                // No LocalNet preset on the manifest's chain.
+                Some(_) => BlockWidthWindows::from_store_with_prefill(staged.table(AgcTable::BlockWidths), phase1_math::MEDIAN_FLOOR_BYTES)?,
+                None => BlockWidthWindows::from_store(staged.table(AgcTable::BlockWidths))?,
+            },
             cities,
             city_keys,
             awards,
@@ -1445,6 +1465,9 @@ pub struct AgcChainState<V: PaymentCheck = PaymentValidator> {
     origin: std::sync::Arc<std::sync::Mutex<Option<Vec<u8>>>>,
     #[cfg(test)]
     pub(crate) hooks: TestHooks,
+    /// The manifest's scripted chain (`kats.rs`): its parts are not the network's, so it is never reopened from its
+    /// store (that would ask for the genesis id while it is being made).
+    scripted: bool,
 }
 
 /// Clears the command's origin (and the seed budget's refusal memo) on drop. See [`AgcChainState::origin_scope`].
@@ -1566,7 +1589,7 @@ impl<V: PaymentCheck> AgcChainState<V> {
         validator: V,
         randomx: RandomXFactory,
     ) -> Result<Self, AgcStateError> {
-        Self::open_inner(network, rules, base, validator, randomx, false)
+        Self::open_inner(network, rules, base, validator, randomx, false, None)
     }
 
     /// `open_with`, or (`repairing`) the open that `repair_rewind` uses: the durable poison marker is read and **not** refused,
@@ -1578,6 +1601,7 @@ impl<V: PaymentCheck> AgcChainState<V> {
         mut validator: V,
         randomx: RandomXFactory,
         repairing: bool,
+        kat: Option<&kats::KatChain>,
     ) -> Result<Self, AgcStateError> {
         // Story 8.7a: the N-2 check and every boundary read ONE epoch length, this network's; a validator cannot hold another.
         let blocks_per_epoch = ConsensusConstants::agc_blocks_per_epoch(network);
@@ -1647,7 +1671,10 @@ impl<V: PaymentCheck> AgcChainState<V> {
         let mut hasher = Poseidon2::new()?;
         // Story 9.3: a store holding another network's chain is refused for THAT, first. The key table differs by network now (LocalNet
         // has its own set), so the engines would otherwise refuse such a store with a key mismatch that names the wrong cause.
-        let genesis_hash = get_agc_genesis_block(network).hash_for_network(network);
+        let genesis_hash: FixedHash = match kat {
+            Some(kat) => kat.genesis.into(),
+            None => get_agc_genesis_block(network).hash_for_network(network),
+        };
         {
             let early = staged.table(AgcTable::Chain);
             if read_tip_in(&*early)?.is_some() {
@@ -1661,13 +1688,17 @@ impl<V: PaymentCheck> AgcChainState<V> {
                 }
             }
         }
-        let engines = Engines::open(&staged, &mut hasher, blocks_per_epoch, network)?;
+        let engines = Engines::open(&staged, &mut hasher, blocks_per_epoch, network, kat)?;
         // A fresh store: the note tree stages its depth marker on first open. That is initialisation, not a block, so it
         // is its own (tiny) batch; a crash before it leaves a store that opens fresh again.
         if staged.staged_len() > 0 {
             staged.commit()?;
         }
-        let aux_chain_id = aux_chain_id(&rules.get_genesis_block());
+        // (The manifest's chain checks no proof of work, so it has no aux-chain id and may not ask for a genesis block.)
+        let aux_chain_id = match kat {
+            Some(_) => FixedHash::zero(),
+            None => aux_chain_id(&rules.get_genesis_block()),
+        };
         // A chain in the store has this network's genesis at height 0: checked above, before the engines were opened.
         let tip = read_tip_in(&*engines.chain)?;
         let mut state = AgcChainState {
@@ -1709,6 +1740,7 @@ impl<V: PaymentCheck> AgcChainState<V> {
             origin: std::sync::Arc::new(std::sync::Mutex::new(None)),
             #[cfg(test)]
             hooks: TestHooks::default(),
+            scripted: kat.is_some(),
         };
         if !repairing {
             state.check_aligned()?;
@@ -2326,8 +2358,11 @@ impl<V: PaymentCheck> AgcChainState<V> {
         if std::mem::take(&mut self.hooks.fail_reload) {
             return Err(AgcStateError::Unsupported("injected reload failure".into()));
         }
+        if self.scripted {
+            return Err(AgcStateError::Unsupported("a scripted chain is not reopened".into()));
+        }
         self.staged.discard();
-        let engines = Engines::open(&self.staged, &mut self.hasher, self.blocks_per_epoch, self.network)?;
+        let engines = Engines::open(&self.staged, &mut self.hasher, self.blocks_per_epoch, self.network, None)?;
         if self.staged.staged_len() > 0 {
             self.staged.commit()?;
         }
@@ -2375,6 +2410,16 @@ impl<V: PaymentCheck> AgcChainState<V> {
             return Err(AgcStateError::AlreadyInitialised);
         }
         let genesis = get_agc_genesis_block(self.network);
+        self.apply_genesis_block(genesis, get_agc_network_leaf(self.network), None)
+    }
+
+    /// The body of [`apply_genesis`](Self::apply_genesis): `genesis` as height 0 over a tree whose first leaf is `leaf`.
+    fn apply_genesis_block(
+        &mut self,
+        genesis: AgcBlock,
+        leaf: Field,
+        kat: Option<&kats::KatChain>,
+    ) -> Result<AppliedBlock, AgcStateError> {
         genesis.check_shape()?;
         genesis.check_body_root_for_network(self.network)?;
         let hash = genesis.hash_for_network(self.network);
@@ -2386,7 +2431,7 @@ impl<V: PaymentCheck> AgcChainState<V> {
             // Story 16.38 (D-824 §1, DW-1024): the genesis tree is NOT empty. Its one leaf, index 0, is this network's own first leaf (a tag field of 32
             // zero bytes: no view tag, no ciphertext, nothing to find), so every network's tree passes through roots no other network's does. The root
             // check just below is the guard: a genesis whose tree does not start with its network's leaf is refused by name (`NoteRootMismatch`).
-            self.notes.append_output(&mut self.hasher, get_agc_network_leaf(self.network), [0u8; crate::validation::payment::TAG_FIELD_LEN])?;
+            self.notes.append_output(&mut self.hasher, leaf, [0u8; crate::validation::payment::TAG_FIELD_LEN])?;
             let root = self.notes.root()?;
             if root != genesis.header.note_root {
                 self.notes.abort_block()?;
@@ -2399,12 +2444,25 @@ impl<V: PaymentCheck> AgcChainState<V> {
             // The roster, once, in the genesis batch (D-16): the only write to it, and its counters start at zero.
             self.cities.write_genesis_roster()?;
             // The key table, once, beside it (D-45 item 4, Story 5.1a): the only write to it, in the same batch.
-            self.city_keys.write_genesis_keys()?;
+            // (The manifest's scripted chain holds its keys in memory already, and brings its own signer set.)
+            if kat.is_none() {
+                self.city_keys.write_genesis_keys()?;
+            }
             // The Foundation account, once, beside them (Story 8.3, D-79): balance zero and the signer set; no block ever writes it.
-            self.foundation.write_genesis()?;
+            match kat {
+                Some(kat) => self.foundation.write_set(kat.signers.clone())?,
+                None => self.foundation.write_genesis()?,
+            }
             self.cities.begin_block(0)?;
             // Story 8.4: the genesis block is the first epoch boundary: the first mint, BEFORE the first decay (`mechanisms.md` §6.2).
+            // (The manifest's scripted chain gives its city collected demurrage and opens its cap, so that it can hold an award from block 1.)
+            if let Some(kat) = kat {
+                self.cities.credit(kat.city, phase1_math::COIN.saturating_mul(1_000))?;
+            }
             stage_epoch_boundary(&mut self.foundation, &mut self.cities, 0)?;
+            if let Some(kat) = kat {
+                self.cities.open_epoch(kat.city, 0)?;
+            }
             self.cities.commit_block()?;
             self.awards.begin_block(0)?;
             self.awards.commit_block()?;
@@ -3913,10 +3971,19 @@ impl<V: PaymentCheck> AgcChainState<V> {
 
     /// A Foundation account over a scratch view of the table as of the tip: reads fall through, writes stay in memory and are dropped.
     fn scratch_foundation(&self) -> Result<FoundationAccount, FoundationStoreError> {
-        FoundationAccount::from_store_for_epoch(
+        // The live account's own signer set and genesis hash (the set was checked against the network's when it was
+        // loaded): asking for the genesis hash again would rebuild the genesis, and the manifest's scripted chain, which
+        // has its own of both, may not ask for it at all.
+        let signers = match self.foundation.signer_set() {
+            Some(set) => set.clone(),
+            None => crate::chain_storage::foundation::FoundationSignerSet::genesis_for(self.network)?,
+        };
+        FoundationAccount::load_for_chain(
             Box::new(crate::chain_storage::kv::OverlayKvStore::over(self.staged.table(AgcTable::Foundation))),
+            &signers,
             self.network,
             self.blocks_per_epoch,
+            *self.foundation.chain_genesis(),
         )
     }
 
@@ -4890,7 +4957,7 @@ impl<V: PaymentCheck> AgcChainState<V> {
         target: u64,
         confirmation: &RepairConfirmation,
     ) -> Result<RepairReport, AgcStateError> {
-        let mut state = Self::open_inner(network, rules, base, validator, randomx, true)?;
+        let mut state = Self::open_inner(network, rules, base, validator, randomx, true, None)?;
         let (tip, marker) = state.repair_preflight(target)?;
         if confirmation.to_height != target {
             return Err(AgcStateError::RepairRefused(format!(
@@ -4960,7 +5027,7 @@ impl<V: PaymentCheck> AgcChainState<V> {
         randomx: RandomXFactory,
         target: u64,
     ) -> Result<RepairPlan, AgcStateError> {
-        let state = Self::open_inner(network, rules, base, validator, randomx, true)?;
+        let state = Self::open_inner(network, rules, base, validator, randomx, true, None)?;
         let (tip, marker) = state.repair_preflight(target)?;
         let mut discards = Vec::new();
         for height in (target + 1)..=tip.height {
@@ -5444,4 +5511,16 @@ struct JudgedRelease {
     c: [u8; 32],
     bps: u16,
     released: Released,
+}
+
+/// Story 26.9: the block's two size limits, as the block check asks them.
+pub(crate) fn kat_block_size(k: &mut crate::blocks::genesis_kats::Kat) {
+    let whole = |fee_weight: u128| crate::blocks::agc_block::max_whole_block_bytes(fee_weight);
+    for max in [0u128, 100_000, 1 << 25] {
+        for fee_weight in [0, max, max + 1] {
+            for size in [0, whole(max), whole(max) + 1] {
+                k.flag(check_block_size(fee_weight, size, max).is_ok());
+            }
+        }
+    }
 }

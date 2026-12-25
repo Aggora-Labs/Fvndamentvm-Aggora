@@ -494,3 +494,19 @@ fn split<'a>(bytes: &'a [u8], n: usize, section: &'static str) -> Result<(&'a [u
     }
     Ok(bytes.split_at(n))
 }
+
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub(crate) fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("TWO_INPUT_COUNT_BYTES", TWO_INPUT_COUNT_BYTES.to_string()),
+        ("AGC_HEADER_FIXED_BYTES", AGC_HEADER_FIXED_BYTES.to_string()),
+        ("MONERO_BLOCK_HEADER_MAX_BYTES", MONERO_BLOCK_HEADER_MAX_BYTES.to_string()),
+        ("RANDOMX_KEY_MAX_BYTES", RANDOMX_KEY_MAX_BYTES.to_string()),
+        ("MONERO_COUNT_AND_ROOT_BYTES", MONERO_COUNT_AND_ROOT_BYTES.to_string()),
+        ("MONERO_MERKLE_PROOF_MAX_BYTES", MONERO_MERKLE_PROOF_MAX_BYTES.to_string()),
+        ("AGC_MAX_COINBASE_EXTRA_BYTES", AGC_MAX_COINBASE_EXTRA_BYTES.to_string()),
+        ("MAX_AGC_POW_DATA_BYTES", MAX_AGC_POW_DATA_BYTES.to_string()),
+        ("MAX_AGC_HEADER_BYTES", MAX_AGC_HEADER_BYTES.to_string()),
+        ("EMPTY_BODY_BYTES", EMPTY_BODY_BYTES.to_string()),
+    ]
+}

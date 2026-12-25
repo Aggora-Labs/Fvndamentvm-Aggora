@@ -460,6 +460,22 @@ impl CityKeys {
 
     /// **The one write to the key table, anywhere** (D-45 item 4): the frozen key set, with the hash of the file it came
     /// from, written if and only if the table holds none. Called once, by the genesis, inside the genesis batch.
+    /// Story 26.10: the keys of the genesis manifest's scripted chain, held in memory and never stored: `key` for `city`, filler
+    /// that signs nothing for every other city. Loading a network's own set costs seconds, and the manifest must not.
+    pub(crate) fn for_kats(store: Box<dyn KvStore>, network: Network, city: u32, key: CityPublicKey) -> Result<Self, CityKeyStoreError> {
+        let mut keys = vec![[0u8; CITY_KEY_BYTES]; CITY_COUNT];
+        for (i, filler) in keys.iter_mut().enumerate() {
+            let tag = u32::try_from(i).unwrap_or(u32::MAX).to_le_bytes();
+            filler[..4].copy_from_slice(&tag);
+            filler[32..36].copy_from_slice(&tag);
+        }
+        if let Some(slot) = keys.get_mut(city as usize) {
+            *slot = key;
+        }
+        let set = CityKeySet { table: CityKeyTable::new(keys)? };
+        Ok(CityKeys { store, keys: Some(Arc::new(set)), network, terms: None })
+    }
+
     pub fn write_genesis_keys(&mut self) -> Result<(), CityKeyStoreError> {
         self.write_set(CityKeySet::frozen_for(self.network)?)
     }

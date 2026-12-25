@@ -567,3 +567,22 @@ impl StageAction {
 pub(crate) fn signed_sync(genesis: &[u8; 32], c: [u8; 32], k1_seed: &[u8; 32], payee: Field) -> StageAction {
     StageAction::first_sync(genesis, c, k1_seed, payee)
 }
+
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub(crate) fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("LABEL_AWARDS", hex::encode(LABEL_AWARDS.as_bytes())),
+        ("LABEL_STAGE_ACTIONS", hex::encode(LABEL_STAGE_ACTIONS.as_bytes())),
+        ("LABEL_CANCELS", hex::encode(LABEL_CANCELS.as_bytes())),
+        ("LABEL_FOUNDATION", hex::encode(LABEL_FOUNDATION.as_bytes())),
+        ("LABEL_TERM", hex::encode(LABEL_TERM.as_bytes())),
+        ("SignedAward::MIN_WIRE", SignedAward::MIN_WIRE.to_string()),
+        ("SignedCancel::MIN_WIRE", SignedCancel::MIN_WIRE.to_string()),
+        ("FoundationPayment::MIN_WIRE", FoundationPayment::MIN_WIRE.to_string()),
+        ("TermItem::MIN_WIRE", TermItem::MIN_WIRE.to_string()),
+        ("StageAction::MIN_WIRE", StageAction::MIN_WIRE.to_string()),
+        ("TAG_SYNC", TAG_SYNC.to_string()),
+        ("TAG_RELEASE", TAG_RELEASE.to_string()),
+        ("EMPTY_LISTS_WIRE_BYTES", EMPTY_LISTS_WIRE_BYTES.to_string()),
+    ]
+}

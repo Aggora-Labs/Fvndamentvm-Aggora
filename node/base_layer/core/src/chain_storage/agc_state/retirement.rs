@@ -104,3 +104,42 @@ pub fn compute(
     }
     Ok(out)
 }
+
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub(crate) fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("MEDIAN_EPOCHS", MEDIAN_EPOCHS.to_string()),
+        ("UPPER_MEDIAN_INDEX", UPPER_MEDIAN_INDEX.to_string()),
+    ]
+}
+
+/// Story 26.10: the two retirement clauses on scripted chain indexes: each threshold one below and at, and the median's index.
+pub(crate) fn kat_retirement(k: &mut crate::blocks::genesis_kats::Kat) {
+    let edge = AGC_MAIN_CURVE_TOTAL.saturating_mul(9) / 10;
+    for generated in [0, edge.saturating_sub(1), edge, edge.saturating_add(1), u128::MAX] {
+        k.flag(r_b_holds(generated));
+    }
+    // Ten blocks an epoch. Epoch `e` has a mean difficulty of `(e % 24) + 1` for `e` under 24, then 100.
+    let p = 10u64;
+    let mean = |e: u64| if e < 24 { u128::from((e * 7) % 24 + 1) } else { 100 };
+    let accumulated = |height: u64| {
+        let (full, rest) = (height.saturating_add(1) / p, height.saturating_add(1) % p);
+        let sum: u128 = (0..full).map(|e| mean(e) * u128::from(p)).sum();
+        Ok(Some(sum + mean(full) * u128::from(rest)))
+    };
+    let generated = |height: u64| Ok(Some((edge / 1_000).saturating_mul(u128::from(height))));
+    for (blocks_per_epoch, h, tip) in
+        [(p, 12, 239u64), (p, 13, 239), (p, 14, 239), (p, 14, 249), (p, 100, 500), (p, 101, 500), (p, 1, 238), (0, 1, 500), (p, 1, 999), (p, 1, 1_001)]
+    {
+        match compute(blocks_per_epoch, h, tip, accumulated, generated) {
+            Ok(r) => {
+                k.onum(r.r_a);
+                k.onum(r.r_b);
+                k.onum(r.height());
+            },
+            Err(_) => k.flag(false),
+        }
+    }
+    k.flag(compute(p, 1, 500, |_| Ok(None), generated).is_ok());
+    k.flag(compute(p, 1, 500, accumulated, |_| Ok(None)).is_ok());
+}

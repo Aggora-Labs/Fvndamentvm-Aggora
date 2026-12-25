@@ -328,13 +328,17 @@ fn every_payment_validator_in_non_test_code_is_listed() {
     got.sort();
     // agc_state/mod.rs x3: `open` and the two repair constructors. agc_selector.rs x2: `open_agc` (the state's) and the host's mempool.
     // agc_state_ops.rs x1: the operator's repair command (one-shot).
+    // agc_state/kats.rs x1 (Story 26.10): the genesis manifest's scripted chain, on an in-memory state no node opens, with the real compiled-in keys.
+    // validation/payment/mod.rs x1 (Story 26.9): the manifest's fee floor line asks the real checks about the committed payments; it applies nothing.
     let expected = [
         "chain_storage/agc_selector.rs",
         "chain_storage/agc_selector.rs",
+        "chain_storage/agc_state/kats.rs",
         "chain_storage/agc_state/mod.rs",
         "chain_storage/agc_state/mod.rs",
         "chain_storage/agc_state/mod.rs",
         "agc_state_ops.rs",
+        "validation/payment/mod.rs",
     ];
     let mut want: Vec<String> = expected.iter().map(|s| s.to_string()).collect();
     want.sort();

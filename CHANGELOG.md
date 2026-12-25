@@ -6,6 +6,9 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 
 ## [Unreleased]
 
+### Changed
+- Genesis: the genesis id now covers what the rules do, not only their constants. Each formula, check and wire format, and the order in which a block is applied, is run on fixed inputs and the result is part of the id (Stories 26.1 to 26.10). A program that calculates differently gets another id and is refused at the handshake. No rule and no constant changes. The id of all three networks changes, so start with an empty data directory. Approved by the founder before genesis, without an AIP. `[CANDIDATE]`.
+
 ### Added
 - Starting again after a testnet reset (Story 28.9). A node whose data directory holds a chain of another genesis, or of another store format, says so and names one `mv` command that sets the old chain aside and keeps the identity and the settings. The wallet shows nothing recorded on such a chain and names one `rescan` command that keeps the seed and the keys. A node says on its console when a peer starts from another genesis. Nothing is deleted. It changes no rule of the chain.
 - A problem report: `./agc-report.sh` in the release archive writes one text file to read before sending, with no key, address or amount, and sends nothing. `agc_node`, `agc_miner` and `agc-wallet` answer `--version` with their commit, and `agc_node --print-genesis-id` prints the genesis id (Story 28.7).

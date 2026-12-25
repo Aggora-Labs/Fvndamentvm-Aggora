@@ -902,6 +902,19 @@ impl FoundationAccount {
         network: Network,
         blocks_per_epoch: u64,
     ) -> Result<Self, FoundationStoreError> {
+        let genesis = crate::blocks::genesis_block::agc_genesis_id(network);
+        Self::load_for_chain(store, expected, network, blocks_per_epoch, genesis)
+    }
+
+    /// [`from_store_for_epoch`](Self::from_store_for_epoch) with the signer set and the chain's genesis hash given (Story 26.10: the
+    /// genesis manifest's scripted chain has its own of both, and may not ask for the real genesis hash).
+    pub(crate) fn load_for_chain(
+        store: Box<dyn KvStore>,
+        expected: &FoundationSignerSet,
+        network: Network,
+        blocks_per_epoch: u64,
+        genesis: [u8; 32],
+    ) -> Result<Self, FoundationStoreError> {
         assert!(blocks_per_epoch > 0, "an epoch of 0 blocks");
         let written = match (store.get(&SIGNERS_KEY)?, store.get(&BALANCE_KEY)?) {
             (None, None) => None,
@@ -945,7 +958,7 @@ impl FoundationAccount {
             perm: frozen_permutation()?,
             network,
             blocks_per_epoch,
-            genesis: crate::blocks::genesis_block::agc_genesis_id(network),
+            genesis,
         })
     }
 
@@ -990,7 +1003,7 @@ impl FoundationAccount {
         self.write_set(FoundationSignerSet::genesis_for(self.network)?)
     }
 
-    fn write_set(&mut self, set: FoundationSignerSet) -> Result<(), FoundationStoreError> {
+    pub(crate) fn write_set(&mut self, set: FoundationSignerSet) -> Result<(), FoundationStoreError> {
         if self.written.is_some() || self.store.get(&SIGNERS_KEY)?.is_some() || self.store.get(&BALANCE_KEY)?.is_some() {
             return Err(FoundationStoreError::AlreadyWritten);
         }
@@ -1253,6 +1266,14 @@ impl FoundationAccount {
         }
         Ok(())
     }
+}
+
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub(crate) fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("FOUNDATION_SIGNATURE_WIRE_BYTES", FOUNDATION_SIGNATURE_WIRE_BYTES.to_string()),
+        ("FOUNDATION_PAYMENT_DOMAIN", hex::encode(FOUNDATION_PAYMENT_DOMAIN)),
+    ]
 }
 
 #[cfg(test)]

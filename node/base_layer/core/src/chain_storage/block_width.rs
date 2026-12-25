@@ -250,6 +250,14 @@ impl OrderStat {
     /// root, once kept a second count of the same thing that nothing read: two authorities over one number, D-38. It is
     /// gone; a node's `count` is meaningful only for the nodes below the root.)
     fn insert(&mut self, v: u32) -> Result<(), BlockWidthError> {
+        self.insert_times(v, 1)
+    }
+
+    /// `times` inserts of `v` in one walk. The genesis prefill is half a million equal entries (Story 26.10: the manifest opens a chain).
+    fn insert_times(&mut self, v: u32, times: u64) -> Result<(), BlockWidthError> {
+        if times == 0 {
+            return Ok(());
+        }
         let mut node = 0usize;
         for bit in (0..32).rev() {
             let b = ((v >> bit) & 1) as usize;
@@ -259,9 +267,9 @@ impl OrderStat {
                 self.nodes[node].child[b] = next;
             }
             node = next as usize;
-            self.nodes[node].count += 1;
+            self.nodes[node].count += times;
         }
-        self.total += 1;
+        self.total += times;
         Ok(())
     }
 
@@ -391,10 +399,14 @@ impl BlockWidthWindows {
         let tip = self.tip_height.unwrap_or(0);
         let mut short = OrderStat::new();
         let mut long = OrderStat::new();
-        for h in window_start(tip, phase1_math::SHORT_WINDOW_BLOCKS)..=i128::from(tip) {
+        // The heights at and below 0 all read the prefill.
+        let floor = |window: u64| u64::try_from((1 - window_start(tip, window)).clamp(0, i128::from(window))).unwrap_or(window);
+        short.insert_times(narrow(self.prefill)?, floor(phase1_math::SHORT_WINDOW_BLOCKS))?;
+        for h in window_start(tip, phase1_math::SHORT_WINDOW_BLOCKS).max(1)..=i128::from(tip) {
             short.insert(narrow(self.entry_or_floor(h)?.raw)?)?;
         }
-        for h in window_start(tip, phase1_math::LONG_WINDOW_BLOCKS)..=i128::from(tip) {
+        long.insert_times(narrow(self.prefill)?, floor(phase1_math::LONG_WINDOW_BLOCKS))?;
+        for h in window_start(tip, phase1_math::LONG_WINDOW_BLOCKS).max(1)..=i128::from(tip) {
             long.insert(narrow(self.entry_or_floor(h)?.long_term)?)?;
         }
         self.short = short;

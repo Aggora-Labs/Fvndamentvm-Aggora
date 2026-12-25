@@ -234,3 +234,28 @@ pub fn check_test_list7_network(
     let _ = height_env;
     Ok(())
 }
+
+/// A list set as numbers: `list/state` of each slot, in the order of the set.
+fn slots(set: &[ListSlot]) -> String {
+    set.iter().map(|s| format!("{}/{}", s.list as u8, s.state as u8)).collect::<Vec<_>>().join(",")
+}
+
+/// The judging order ([`ALL_LISTS`]), then the set the genesis version names in [`LIST_SETS`]. The test-only list and the hypothetical
+/// sets of the unit tests are left out, so every build of a release and of its tests renders the same text.
+fn list_sets() -> String {
+    let all = ALL_LISTS.iter().copied();
+    #[cfg(feature = "test-list7")]
+    let all = all.filter(|l| *l != ListId::TestSeventh);
+    let order = all.map(|l| (l as u8).to_string()).collect::<Vec<_>>().join(",");
+    let genesis = LIST_SETS.iter().find(|(v, _)| *v == GENESIS_VERSION).map(|(_, set)| slots(set)).unwrap_or_default();
+    format!("{order};{genesis}")
+}
+
+/// Story 26.2 (D-919, D-925): the rules of this file that the genesis manifest carries, each read from the constant itself.
+pub(crate) fn genesis_values() -> Vec<(&'static str, String)> {
+    vec![
+        ("GENESIS_VERSION", GENESIS_VERSION.to_string()),
+        ("VERSION_0", slots(&VERSION_0)),
+        ("LIST_SETS", list_sets()),
+    ]
+}
