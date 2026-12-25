@@ -63,6 +63,7 @@ mod agc_anchors;
 mod agc_pinned;
 mod time_budgets;
 pub mod print_constants;
+pub mod seeds_file;
 mod agc_relay;
 pub mod critical_tasks;
 pub mod data_dir_lock;
