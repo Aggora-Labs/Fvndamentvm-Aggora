@@ -589,7 +589,7 @@ def merge_fleet(reports: list[dict]) -> dict:
 
 
 def mine(node: dict, blocks: int) -> list[dict]:
-    r = run([BIN / "agc_miner", "--grpc", f"http://{node['grpc']}", "--network", "localnet", "--miner-index", str(node["i"]), "--blocks", str(blocks), "--pause-ms", "50"],
+    r = run([BIN / "agc_miner", "--fail-fast", "--grpc", f"http://{node['grpc']}", "--network", "localnet", "--miner-index", str(node["i"]), "--blocks", str(blocks), "--pause-ms", "50"],
             check=False, timeout=60 + 20 * blocks)
     rows = [json.loads(x) for x in r.stdout.splitlines() if x.startswith("{")]
     if len(rows) != blocks:

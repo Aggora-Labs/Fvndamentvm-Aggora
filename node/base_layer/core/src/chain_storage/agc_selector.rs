@@ -596,10 +596,14 @@ impl ChainModelHost {
                                 let switched = matches!(outcome, Ok(ReorgOutcome::Switched(_)));
                                 // Story 9.10: a reorg this host took makes the new branch's last block its tip; that one is offered.
                                 // `Switched` holds the new branch's blocks in order, so the last of each is the new tip; the length is checked,
-                                // and `publish_applied_block` reads the height back from the bytes.
+                                // and `block_to_offer` reads the height back from the bytes.
+                                // DW-2388: it is logged here, at the switch, and queued only before the reply. The relay reads the tip before it
+                                // pushes, and that read waits behind this command: after a deep reorg the rest of it took up to 44 s and the
+                                // read gave up at 10 s.
+                                let mut offer = None;
                                 if let (Ok(ReorgOutcome::Switched(done)), Some(last)) = (&outcome, new_branch.last()) {
                                     if let (Some(a), true) = (done.last(), done.len() == new_branch.len()) {
-                                        publish_applied_block(&block_relay_for_thread, a.height, a.hash.as_slice(), last, None, TipSource::Reorg);
+                                        offer = block_to_offer(a.height, a.hash.as_slice(), last, None, TipSource::Reorg);
                                     } else {
                                         log::warn!(target: "agc::host", "a reorg switched but its new tip is not offered to peers: {} blocks applied for {} offered", done.len(), new_branch.len());
                                     }
@@ -615,6 +619,9 @@ impl ChainModelHost {
                                 }
                                 if let Ok(pool) = &mut mempool {
                                     revalidate_after_reorg(pool, state, &outcome, &old_branch);
+                                }
+                                if let Some(block) = offer {
+                                    block_relay_for_thread.push(block);
                                 }
                                 let _ = reply.send(outcome);
                             },
@@ -1429,6 +1436,7 @@ pub(crate) fn prune_kept_blocks<V: PaymentCheck>(blocks: &mut KeptBlockStore, st
             },
         }
         cursor += 1;
+        chain_model_watchdog::beat();
     }
     pruner.cursor = Some(cursor);
 }
@@ -2003,7 +2011,10 @@ fn stage_branch(
         .map(|bytes| {
             let hash = state.hash_of_block_bytes(bytes)?;
             let key = StageKey::Hash(hash.as_slice().try_into().ok()?);
-            matches!(stage_or_warn(blocks, key, bytes), StageOutcome::Staged).then_some(key)
+            let staged = matches!(stage_or_warn(blocks, key, bytes), StageOutcome::Staged);
+            // Story 25.4 (DW-2380): a block written and synced is progress.
+            chain_model_watchdog::beat();
+            staged.then_some(key)
         })
         .collect()
 }
@@ -2047,6 +2058,8 @@ fn resync_blocks(
             },
             (false, None) => {},
         }
+        // Story 25.4 (DW-2380): a block's served copy settled is progress.
+        chain_model_watchdog::beat();
     }
 }
 
@@ -2378,22 +2391,29 @@ pub(crate) fn tip_line(height: u64, hash: &[u8; 32], bytes: usize, payments: Opt
 /// **Story 4.8 (T2): and it is the one place that sees every block that becomes this node's tip** (an `Apply` and a `Reorg` both end here, only after the
 /// engine committed), so the tip line is logged here, once per tip change.
 fn publish_applied_block(queue: &BlockRelayQueue, height: u64, hash: &[u8], bytes: &[u8], from_peer: Option<Vec<u8>>, source: TipSource) {
+    if let Some(block) = block_to_offer(height, hash, bytes, from_peer, source) {
+        queue.push(block);
+    }
+}
+
+/// The applied block as the relay takes it, with its tip line logged; `None` (warned) if the hash or the bytes are not that block's.
+fn block_to_offer(height: u64, hash: &[u8], bytes: &[u8], from_peer: Option<Vec<u8>>, source: TipSource) -> Option<RelayBlock> {
     let Ok(hash) = <[u8; 32]>::try_from(hash) else {
         log::warn!(target: "agc::host", "block {height} was applied but its hash is {} bytes, not 32: it is not offered to peers", hash.len());
-        return;
+        return None;
     };
     match AgcChainState::block_bytes_height(bytes) {
         Some(h) if h == height => {},
         _ => {
             log::warn!(target: "agc::host", "block {height} was applied but the bytes to publish are not that block's: it is not offered to peers");
-            return;
+            return None;
         },
     }
     if log::log_enabled!(target: TIP_LOG_TARGET, log::Level::Info) {
         let payments = AgcChainState::block_bytes_payments(bytes);
         log::info!(target: TIP_LOG_TARGET, "{}", tip_line(height, &hash, bytes.len(), payments, source));
     }
-    queue.push(RelayBlock { height, hash, bytes: Arc::new(bytes.to_vec()), from_peer });
+    Some(RelayBlock { height, hash, bytes: Arc::new(bytes.to_vec()), from_peer })
 }
 
 pub(crate) fn classify_state(e: AgcStateError) -> DriverError {

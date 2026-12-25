@@ -1,0 +1,235 @@
+{
+ "leg": "serve-drain",
+ "story": "20.22b",
+ "network": "addr",
+ "network_note": "",
+ "hostile_ids": 16,
+ "hostile_addresses": 4,
+ "judge": "connection_legs.drain_leg_verdict",
+ "red_control_is": "the same drain with the newcomer a STRANGER (not pinned) must be held back",
+ "honest_control_is": "a newcomer with no attack, three times (the median), and the block with no attack",
+ "started": "2026-12-24 12:30:20 +0000",
+ "repo_head": "95c1439c2611984cce3f8318809339952879c9e1",
+ "scope": "one machine, one operator: not propagation, not independence. [CANDIDATE]",
+ "sha256": {
+  "agc_node": "84893935b96671d724dc1561a6ca98e607f1b38524f350c2d20d59a00f194326",
+  "agc_miner": "21a03ddfd4a73393ab53b3933dcb202c71f8b0f887d5b1054e0be339c8d2ce1c",
+  "agc_hostile_peer": "d6e3dfd11eff9c36ab6017e80dfbe7fbda87199d94981f35251bb4d53cda12bc"
+ },
+ "setup": {
+  "containers_brought_up": 10,
+  "nodes_running_in_the_leg": "the victim and one honest peer, plus a newcomer when one is measured",
+  "chain_height": 1500,
+  "victim_pins": "agc-addr-node1",
+  "pin_took_effect": "2026-12-24 12:34:35.045294820 [comms::dht::connectivity] [Thread:139633735026368] INFO  Pinned peers: 1 named, connect-only off // comms/dht/src/connectivity/mod.rs:628",
+  "victim_dialled_the_honest_peer": true,
+  "tries_until_it_dialled": 4
+ },
+ "resources": {
+  "rss_kb_start": 388596,
+  "rss_kb_end": 335748,
+  "rss_kb_peak_sampled": 396664,
+  "vmhwm_kb": 396664,
+  "cpu_s_start": 11.39,
+  "cpu_s_end": 11.62,
+  "cpu_s_used": 0.23,
+  "cpu_percent_of_one_core_peak": 37.9,
+  "window_s": 664.8,
+  "samples": 218
+ },
+ "stranger_places": 12,
+ "drained": "the strangers' sync STREAM PLACES. NOT drained: the serving bytes, the strangers' RandomX build bucket (see connection-legs.md)",
+ "honest_control": {
+  "block_s_no_attack": 0.32,
+  "newcomers": [
+   {
+    "node": "agc-addr-node3",
+    "address": "10.243.0.13",
+    "target_height": 1521,
+    "http_up_s": 1.93,
+    "first_block_s": 25.97,
+    "synced_s": 107.52,
+    "inbound_at_victim": true,
+    "first_block_after_up_s": 24.04
+   },
+   {
+    "node": "agc-addr-node3",
+    "address": "10.243.0.13",
+    "target_height": 1521,
+    "http_up_s": 2.0,
+    "first_block_s": 25.94,
+    "synced_s": 106.04,
+    "inbound_at_victim": true,
+    "first_block_after_up_s": 23.94
+   },
+   {
+    "node": "agc-addr-node3",
+    "address": "10.243.0.13",
+    "target_height": 1521,
+    "http_up_s": 1.91,
+    "first_block_s": 25.94,
+    "synced_s": 108.18,
+    "inbound_at_victim": true,
+    "first_block_after_up_s": 24.03
+   }
+  ]
+ },
+ "red_control": {
+  "read_red": true,
+  "what": "the same drain, the newcomer a stranger (not pinned)"
+ },
+ "chosen_round": {
+  "newcomer": {
+   "node": "agc-addr-node1",
+   "address": "10.241.0.11",
+   "target_height": 1522,
+   "http_up_s": 1.89,
+   "first_block_s": 29.86,
+   "synced_s": 145.2,
+   "inbound_at_victim": false,
+   "first_block_after_up_s": 27.97
+  },
+  "probes": [
+   {
+    "at_s": 2.0,
+    "served": false,
+    "answer": {
+     "first_item": "refused: Request failed: General: this node's serving budget is spent; retry later",
+     "first_item_within_5s": false,
+     "open_ms": 83.133881,
+     "opened": true
+    }
+   },
+   {
+    "at_s": 150.0,
+    "served": false,
+    "answer": {
+     "first_item": "refused: Request failed: General: this node's serving budget is spent; retry later",
+     "first_item_within_5s": false,
+     "open_ms": 82.790221,
+     "opened": true
+    }
+   }
+  ],
+  "client_said_opened": 16,
+  "block_s": 0.34,
+  "newcomer_started_at_s": 4.2,
+  "newcomer_own_log": [],
+  "server_lines": [
+   {
+    "why": "streams full",
+    "refusals": 1,
+    "bytes_left": 1073741824,
+    "streams_open": 12
+   },
+   {
+    "why": "streams full",
+    "refusals": 1,
+    "bytes_left": 1073741824,
+    "streams_open": 12
+   }
+  ],
+  "tables": {
+   "tip": "1524",
+   "connections": "2|16",
+   "peer_table": "in 18 out 0 addr 6 ranges 3 seen 9 unseen 4",
+   "banned": "0",
+   "rpc_sessions": "22/100"
+  },
+  "hostile_held_s": [
+   130,
+   130,
+   130,
+   130
+  ]
+ },
+ "stranger_round": {
+  "newcomer": {
+   "node": "agc-addr-node2",
+   "address": "10.242.0.12",
+   "target_height": 1524,
+   "http_up_s": 1.98,
+   "first_block_s": 88.34,
+   "synced_s": 171.14,
+   "inbound_at_victim": true,
+   "first_block_after_up_s": 86.36
+  },
+  "probes": [
+   {
+    "at_s": 2.0,
+    "served": false,
+    "answer": {
+     "first_item": "refused: Request failed: General: this node's serving budget is spent; retry later",
+     "first_item_within_5s": false,
+     "open_ms": 83.341099,
+     "opened": true
+    }
+   },
+   {
+    "at_s": 174.6,
+    "served": true,
+    "answer": {
+     "first_item": "an item",
+     "first_item_within_5s": true,
+     "open_ms": 83.90706,
+     "opened": true
+    }
+   }
+  ],
+  "client_said_opened": 16,
+  "newcomer_started_at_s": 3.0,
+  "newcomer_own_log": [
+   "2026-12-24 12:56:48.195540927 [agc::drops] [,] WARN  sync.no_work_box: 1 since the last warning (cumulative 1); last: peer 43f08f0a3b3e8039e1a13f1efb: its sync ended with no verified work (claim unmet: true); its claims read NotHeavier for 30s (not a ban) // applications/agc_node/src/drop_counters.rs:152",
+   "2026-12-24 12:57:20.113903517 [agc::drops] [,] WARN  sync.no_work_box: 1 since the last warning (cumulative 2); last: peer 43f08f0a3b3e8039e1a13f1efb: its sync ended with no verified work (claim unmet: true); its claims read NotHeavier for 30s (not a ban) // applications/agc_node/src/drop_counters.rs:152",
+   "2026-12-24 12:56:48.195240844 [comms::rpc::client] [Thread:140124603160256] DEBUG Remote service returned error: General: this node's serving budget is spent; retry later // comms/core/src/protocol/rpc/client/mod.rs:976",
+   "2026-12-24 12:57:20.113484689 [comms::rpc::client] [Thread:140124603160256] DEBUG Remote service returned error: General: this node's serving budget is spent; retry later // comms/core/src/protocol/rpc/client/mod.rs:976"
+  ],
+  "server_lines": [
+   {
+    "why": "streams full",
+    "refusals": 12,
+    "bytes_left": 1073741824,
+    "streams_open": 12
+   }
+  ],
+  "tables": {
+   "tip": "1524",
+   "connections": "1|0",
+   "peer_table": "in 1 out 0 addr 1 ranges 1 seen 9 unseen 5",
+   "banned": "0",
+   "rpc_sessions": "1/100"
+  },
+  "hostile_held_s": [
+   130,
+   130,
+   130,
+   130
+  ]
+ },
+ "honest_block": {
+  "seconds": 0.34,
+  "control_seconds": 0.32,
+  "bound_s": 275.0,
+  "grant_bound_s": 230.0,
+  "turn_assumed_s": 46,
+  "waiter_ttl_s": 32.0,
+  "blocks": 1,
+  "stated_in": "node/applications/agc_node/src/agc_sync_gate.rs `dialled_grant_bound` (Story 20.10, spec-20-10 change log); printed by `agc_node --print-constants`"
+ },
+ "tables": {
+  "status_line": {
+   "tip": "1524",
+   "connections": "2|16",
+   "peer_table": "in 18 out 0 addr 6 ranges 3 seen 9 unseen 4",
+   "banned": "0",
+   "rpc_sessions": "22/100"
+  }
+ },
+ "threshold_s": 53.06,
+ "chosen_first_block_s": 27.97,
+ "stranger_first_block_s": 86.36,
+ "verdict": "fail",
+ "reasons": [
+  "a fresh stranger probe was still refused after the places should have been free"
+ ]
+}

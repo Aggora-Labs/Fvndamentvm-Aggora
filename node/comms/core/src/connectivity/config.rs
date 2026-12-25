@@ -95,6 +95,10 @@ pub struct ConnectivityConfig {
     /// Maximum seed peer age
     /// Default: 15 minutes
     pub max_seed_peer_age: Duration,
+    /// Story 27.3: how long a connection to a seed must have lasted before the seed's redial schedule starts again. A
+    /// seed that accepts and soon drops connections is then backed off like one that is down.
+    /// Default: 5 minutes
+    pub seed_redial_reset_age: Duration,
 }
 
 impl ConnectivityConfig {
@@ -144,6 +148,7 @@ impl Default for ConnectivityConfig {
             circuit_breaker_failure_threshold: 3,
             circuit_breaker_retry_interval: Duration::from_secs(2 * 60),
             max_seed_peer_age: Duration::from_secs(15 * 60),
+            seed_redial_reset_age: Duration::from_secs(5 * 60),
         }
     }
 }

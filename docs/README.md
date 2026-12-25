@@ -37,13 +37,18 @@ These documents grew with the project and contain dated notes. The text marked a
 
 | Document | Covers |
 |---|---|
+| [`operations/testnet-key-sittings.md`](operations/testnet-key-sittings.md) | The founder's four sittings that make the testnet keys, step by step |
+| [`operations/agc-sign-build.md`](operations/agc-sign-build.md) | Building the signing tool so that two machines can compare it |
 | [`operations/private-testnet.md`](operations/private-testnet.md) | The ten-node private network, with measured results |
 | [`operations/mvp-acceptance.md`](operations/mvp-acceptance.md) | The end-to-end acceptance test, and what it does not prove |
+| [`operations/seed-operator.md`](operations/seed-operator.md) | Running a first-contact (seed) node, on one page |
 | [`operations/incident-runbook.md`](operations/incident-runbook.md) | What to do when something goes wrong |
 | [`operations/eclipse-runbook.md`](operations/eclipse-runbook.md) | Detecting and leaving an eclipse |
 | [`operations/merge-mining-beside-tari.md`](operations/merge-mining-beside-tari.md) | Mining AGC and Tari from one Monero coinbase |
 | [`operations/monero-p2pool-change-procedure.md`](operations/monero-p2pool-change-procedure.md) | Following changes in Monero and P2Pool |
 | [`second-node.md`](operations/second-node.md) | Choosing a second node that is really independent |
+| [`operations/report-a-problem.md`](operations/report-a-problem.md) | Making a report that holds no secret, and where to send it |
+| [`operations/verify-a-build.md`](operations/verify-a-build.md) | Checking a download, and building the release files yourself |
 | [`wallet/wallet-ux.md`](wallet/wallet-ux.md) | What the wallet does, shows and refuses |
 
 ## Contributing

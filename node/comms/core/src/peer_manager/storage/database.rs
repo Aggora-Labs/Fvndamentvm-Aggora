@@ -613,15 +613,28 @@ impl PeerDatabaseSql {
     pub fn add_or_update_peer_relayed_by(&self, peer: Peer, relayer: &NodeId) -> Result<PeerId, StorageError> {
         let mut conn = self.connection.get_pooled_connection()?;
         conn.immediate_transaction::<_, StorageError, _>(|conn| {
-            let source = diesel::sql_query("SELECT connected_from AS value FROM peers WHERE node_id = ?1")
-                .bind::<diesel::sql_types::Text, _>(relayer.to_hex())
+            let source = Self::connection_source_inner(relayer, conn)?;
+            self.add_or_update_from_source_inner(peer, &source, SupplyKind::Relayed, conn)
+        })
+    }
+
+    /// The source of the connection last recorded for `node_id` (see [`peer_source_key`]), or the peer itself if none
+    /// is.
+    pub fn connection_source(&self, node_id: &NodeId) -> Result<String, StorageError> {
+        let mut conn = self.connection.get_pooled_connection()?;
+        Self::connection_source_inner(node_id, &mut conn)
+    }
+
+    fn connection_source_inner(node_id: &NodeId, conn: &mut SqliteConnection) -> Result<String, StorageError> {
+        Ok(
+            diesel::sql_query("SELECT connected_from AS value FROM peers WHERE node_id = ?1")
+                .bind::<diesel::sql_types::Text, _>(node_id.to_hex())
                 .load::<OptionalTextRow>(conn)?
                 .into_iter()
                 .next()
                 .and_then(|row| row.value)
-                .unwrap_or_else(|| peer_only_source_key(relayer));
-            self.add_or_update_from_source_inner(peer, &source, SupplyKind::Relayed, conn)
-        })
+                .unwrap_or_else(|| peer_only_source_key(node_id)),
+        )
     }
 
     /// As [`Self::add_or_update_peer`], for a peer this node dialled: in the same transaction, records the source of

@@ -265,8 +265,18 @@ where
     /// Create a PeerConnection that can open a substream to this mock server, notifying the server of the given
     /// protocol_id.
     pub async fn create_connection(&self, peer: Peer, protocol_id: ProtocolId) -> PeerConnection {
+        self.create_connection_pair(peer, protocol_id).await.0
+    }
+
+    /// [`create_connection`](Self::create_connection), with the server's own handle on the same connection
+    pub async fn create_connection_pair(
+        &self,
+        peer: Peer,
+        protocol_id: ProtocolId,
+    ) -> (PeerConnection, PeerConnection) {
         let peer_node_id = peer.node_id.clone();
-        let (_, our_conn_mock, peer_conn, _) = create_peer_connection_mock_pair(peer, self.our_node.to_peer()).await;
+        let (our_conn, our_conn_mock, peer_conn, _) =
+            create_peer_connection_mock_pair(peer, self.our_node.to_peer()).await;
 
         let protocol_tx = self.protocol_tx.clone();
         task::spawn(async move {
@@ -279,7 +289,31 @@ where
             }
         });
 
-        peer_conn
+        (peer_conn, our_conn)
+    }
+
+    /// The connection `peer` dialled to `our_peer`, as `our_peer` holds it. This server answers at the far end.
+    pub async fn create_inbound_connection(
+        &self,
+        peer: Peer,
+        our_peer: Peer,
+        protocol_id: ProtocolId,
+    ) -> PeerConnection {
+        let caller = our_peer.node_id.clone();
+        let (our_conn, _, _, far_end) = create_peer_connection_mock_pair(our_peer, peer).await;
+
+        let protocol_tx = self.protocol_tx.clone();
+        task::spawn(async move {
+            while let Some(substream) = far_end.next_incoming_substream().await {
+                let proto_notif = ProtocolNotification::new(
+                    protocol_id.clone(),
+                    ProtocolEvent::NewInboundSubstream(caller.clone(), substream),
+                );
+                protocol_tx.send(proto_notif).await.unwrap();
+            }
+        });
+
+        our_conn
     }
 
     pub fn serve(&mut self) -> task::JoinHandle<Result<(), RpcServerError>> {

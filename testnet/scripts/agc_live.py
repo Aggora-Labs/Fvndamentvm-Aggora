@@ -104,6 +104,7 @@ import subprocess
 import sys
 import threading
 import time
+import contextlib
 import functools
 import hashlib
 import urllib.error
@@ -113,6 +114,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import agcnet as A  # noqa: E402  (the tmux helpers and the network description)
+import drop_counts as DC  # noqa: E402
 import liveness as LV  # noqa: E402  (Story 16.31: the six liveness checks, and the one reader of the node's own numbers)
 
 Fail = A.Fail
@@ -376,7 +378,7 @@ def mine(net: A.Net, node: int, blocks: int, pause_ms: int = 0, check: bool = Tr
     (Story 19.17b) raises the time limit of one miner call for blocks of real work (a block costs about its target in hashes); it never lowers the default."""
     if not MINER.exists():
         raise Fail(f"{MINER} is missing: build it (cd node && cargo build --release -p agc_node --bins)")
-    cmd = [str(MINER), "--grpc", f"http://127.0.0.1:{net.nodes[node]['grpc']}", "--network", "localnet", "--miner-index", str(node % 250),
+    cmd = [str(MINER), "--fail-fast", "--grpc", f"http://127.0.0.1:{net.nodes[node]['grpc']}", "--network", "localnet", "--miner-index", str(node % 250),
            "--blocks", str(blocks), "--monerod", net.monerod, "--xmr-addr", net.xmr_addr, "--pause-ms", str(pause_ms)]
     coinbase = coinbase or MVP_MINE_COINBASE
     if coinbase:
@@ -426,8 +428,24 @@ def node_log(net: A.Net, i: int) -> Path:
     return Path(net.nodes[i]["dir"]) / "localnet" / "log" / "base_node" / "base_layer.log"
 
 
+DROP_MARKS: dict[int, dict | None] = {}  # node -> its drop counters when the running leg began (counters run from the node's start)
+MINED_MARK: set[str] = set()             # the blocks mined before the running leg: what THIS leg mined bounds what an attack leg may skip
+
+
+def mined_hashes() -> set[str]:
+    """Every block this run mined. Run as a script this module is `__main__`, and agc_attack mines through a second `agc_live` with its own list: both are read."""
+    other = getattr(sys.modules.get("agc_live"), "MINED", [])
+    return {h for _, h in MINED} | {h for _, h in other}
+
+
 def mark_logs(net: A.Net) -> None:
+    """The leg's start: the size of each log (L4), each node's drop counters (L6) and the blocks mined so far."""
+    MINED_MARK.clear()
+    MINED_MARK.update(mined_hashes())
+    DROP_MARKS.clear()
+    A.STOPS.clear()
     for i in range(net.n):
+        DROP_MARKS[i] = drop_reading(net, i)
         p = node_log(net, i)
         try:
             LOG_MARKS[i] = p.stat().st_size if p.exists() else 0
@@ -448,17 +466,31 @@ def miner_running() -> bool:
     return subprocess.run(["pgrep", "-x", "agc_miner"], capture_output=True).returncode == 0
 
 
+def drop_reading(net: A.Net, i: int) -> dict | None:
+    """Node `i`'s drop counters since its start (drop_counts.read), or None when it does not answer or is too old to have them."""
+    try:
+        return DC.read(grpc_of(net, i))
+    except DC.NotAllowed as e:
+        raise Fail(str(e)) from e
+
+
 def read_drop_counters(net: A.Net, i: int) -> dict | None:
-    """Story 16.30's drop counters of node `i`, or None while the node has none (L6 then says `not available: no drop counters`). The single place the
-    counters plug in: L6 and its callers do not change when they exist."""
-    return None
+    """Story 16.30's drop counters of node `i` SINCE THE LEG BEGAN, or None (L6 then says `not available: no drop counters`)."""
+    now = drop_reading(net, i)
+    if now is None:
+        return None
+    moved, restarted = DC.since_mark(now, DROP_MARKS.get(i), log_since_mark(net, i))
+    if restarted:
+        say(f"  node {i} restarted during the leg: its counters are the new process's, the old one's from its log warnings only")
+    return moved
 
 
 def live_readers(net: A.Net) -> dict:
     return {"tips": lambda nodes: agc_tips(net, list(nodes)), "foundation": lambda i: foundation(net, i),
             "counters": lambda nodes: all_city_counters(net, list(nodes)),
             "status": lambda i, pid: pay("status", "--payment", pid, "--node", grpc_of(net, i)), "miner_active": miner_running,
-            "log": lambda i: log_since_mark(net, i), "drops": lambda i: read_drop_counters(net, i)}
+            "log": lambda i: log_since_mark(net, i), "drops": lambda i: read_drop_counters(net, i),
+            "stops": lambda: list(A.STOPS)}
 
 
 def last_mined() -> str | None:
@@ -475,9 +507,10 @@ def record_liveness(key: str, block: dict) -> None:
 def end_leg(a, net: A.Net, leg: str, checkpoint: str = "end") -> dict:
     """Run the liveness checks the leg has not skipped by name, record the block under `leg` (or `leg@checkpoint`), and raise a Fail naming each failed check."""
     inp = LEG_INPUT.get(leg, {})
+    bounds = LV.attack_bounds_for(leg, len(mined_hashes() - MINED_MARK), net.n) | inp.get("attack_bounds", {})
     block = LV.end_of_leg(leg, K, live_readers(net) | {"outer_timeout": getattr(a, "timeout", 30.0) * 4}, want=last_mined(), nodes=list(range(net.n)),
                           skips=inp.get("skips"), l1_excluded=inp.get("l1_excluded"), l3=inp.get("l3"), l2_row=inp.get("l2_row"), l2=inp.get("l2"),
-                          attack_bounds=inp.get("attack_bounds"), checkpoint=checkpoint)
+                          attack_bounds=bounds, checkpoint=checkpoint)
     record_liveness(leg if checkpoint == "end" else f"{leg}@{checkpoint}", block)
     if block["failed"]:
         raise Fail(LV.failure_line(block))
@@ -505,7 +538,9 @@ def ends_on_liveness(leg: str, checkpoint: str = "end"):
         def run(a, net, res, *rest):
             mark_logs(net)
             LEG_INPUT.pop(leg, None)
-            fn(a, net, res, *rest)
+            # the restart leg's own stops are recorded (L4/L6 excuse the boxes of them); pow-legs records those of C and E-reorg itself
+            with A.recording_stops(leg) if leg == "restart" else contextlib.nullcontext():
+                fn(a, net, res, *rest)
             end_leg(a, net, leg, checkpoint)
         run.liveness_leg = leg
         return run
@@ -793,6 +828,7 @@ KEPT_PROBLEM = re.compile(r"kept block store does not match[^\n]*")
 
 @ends_on_liveness("restart", "after restart")
 def cmd_restart(a: argparse.Namespace, net: A.Net, res: dict) -> None:
+    """This leg's node stops are recorded, and liveness L4/L6 excuse a `sync.no_work_box` naming that node from the stop to 2 s after its new process starts."""
     victim = a.node if a.node is not None else net.n - 1
     if not 0 <= victim < net.n:
         raise Fail(f"--node {victim} is not a node of this {net.n}-node network")
@@ -4942,7 +4978,7 @@ def mine_one_block(net: A.Net, node: int) -> dict:
     """One `agc_miner --blocks 1` against `node`, no retry: the row it printed, or {"error": ...}."""
     if not MINER.exists():
         raise Fail(f"{MINER} is missing: build it (cd node && cargo build --release -p agc_node --bins)")
-    cmd = [str(MINER), "--grpc", f"http://127.0.0.1:{net.nodes[node]['grpc']}", "--network", "localnet", "--miner-index", str(node % 250),
+    cmd = [str(MINER), "--fail-fast", "--grpc", f"http://127.0.0.1:{net.nodes[node]['grpc']}", "--network", "localnet", "--miner-index", str(node % 250),
            "--blocks", "1", "--monerod", net.monerod, "--xmr-addr", net.xmr_addr]
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)

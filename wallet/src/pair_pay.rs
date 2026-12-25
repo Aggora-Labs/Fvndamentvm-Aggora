@@ -1482,4 +1482,69 @@ mod tests {
             assert_eq!(statement2(w).wire(&vec![0; got]), Err(PairPayError::ProofLength(got)));
         }
     }
+
+    // Story 25.6: what the choice of two coins promises. The selector reads only each note's key, amount, stamp and commitment, so these notes are written by hand.
+    // Every note of age 1 owes 0.5 % of its amount rounded UP against the frozen k table, which is one atomic unit above the round figure: 200, 300 and 500 AGC owe
+    // 1_000_000_001, 1_500_000_001 and 2_500_000_001 (ceil(amount * (2^64 - k(1)) / 2^64), k(1) read from reference/phase1-math/k_table.bin).
+    const AGC: u64 = 1_000_000_000;
+    const NOW: u32 = 10;
+    const FEE: u64 = 1_000;
+
+    fn coin(id: u8, amount: u64, age: u32) -> Note {
+        Note { pk: [1; 32], amount, r: [0; 32], stamp: NOW - age, commitment: [id; 32], leaf_index: None }
+    }
+
+    fn choose(notes: &[Note], amount: u64) -> Result<PairSelection, SendError> {
+        select_pair_with(notes, NOW, amount, FEE, &[], SelectPolicy::AgeOneFirst)
+    }
+
+    /// The refusal's four figures: what is missing, what was needed, what the named coins hold, and the fee.
+    fn refusal(notes: &[Note], amount: u64) -> (u128, u128, u128, u64) {
+        match choose(notes, amount) {
+            Err(SendError::Insufficient { shortfall, needed, closest_covers, fee }) => (shortfall, needed, closest_covers, fee),
+            other => panic!("expected a shortfall, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn story_25_6_a_pair_covers_to_the_last_atomic_unit_and_not_one_below() {
+        let notes = [coin(1, 300 * AGC, 1), coin(2, 500 * AGC, 1)];
+        // 800 AGC held, less 1_500_000_001 and 2_500_000_001 owed and the fee of 1_000.
+        let most = 795_999_998_998;
+        assert_eq!(
+            choose(&notes, most).expect("an exact cover pays"),
+            PairSelection { a: 0, b: 1, age_a: 1, age_b: 1, owed_a: 1_500_000_001, owed_b: 2_500_000_001, fee: FEE, warning: None }
+        );
+        assert_eq!(refusal(&notes, most + 1), (1, u128::from(800 * AGC) + 1, u128::from(800 * AGC), FEE));
+    }
+
+    #[test]
+    fn story_25_6_the_refusal_names_the_pair_that_falls_short_by_least() {
+        // All received this epoch, so nothing is owed. The pairs hold 300, 400 and 500 AGC: the last one looked at is the nearest.
+        let notes = [coin(1, 100 * AGC, 0), coin(2, 200 * AGC, 0), coin(3, 300 * AGC, 0)];
+        assert_eq!(refusal(&notes, 1_000 * AGC), (500_000_001_000, 1_000_000_001_000, 500_000_000_000, FEE));
+    }
+
+    #[test]
+    fn story_25_6_of_two_pairs_equally_short_the_first_in_the_wallets_order_is_named() {
+        // The third coin is worth, after the 1_000_000_001 it owes, exactly what the second holds. So the pairs (0, 1) and (0, 2) are short by the same amount but
+        // hold and need different figures; which pair is named must not depend on anything but the wallet's order.
+        let notes = [coin(1, 300 * AGC, 0), coin(2, 198_999_999_999, 0), coin(3, 200 * AGC, 1)];
+        assert_eq!(refusal(&notes, 1_000 * AGC), (501_000_001_001, 1_000_000_001_000, 498_999_999_999, FEE));
+    }
+
+    #[test]
+    fn story_25_6_of_equal_pairs_the_first_in_the_wallets_order_is_chosen() {
+        let notes = [coin(1, 300 * AGC, 1), coin(2, 300 * AGC, 1), coin(3, 300 * AGC, 1)];
+        let sel = choose(&notes, 500 * AGC).expect("any two cover");
+        assert_eq!((sel.a, sel.b), (0, 1));
+    }
+
+    #[test]
+    fn story_25_6_with_no_two_coins_to_look_at_the_whole_amount_and_fee_are_short() {
+        // One coin (however large) is not a pair, and neither are none: nothing is counted as held.
+        let whole = u128::from(1_000 * AGC + FEE);
+        assert_eq!(refusal(&[], 1_000 * AGC), (whole, whole, 0, FEE));
+        assert_eq!(refusal(&[coin(1, 5_000 * AGC, 1)], 1_000 * AGC), (whole, whole, 0, FEE));
+    }
 }

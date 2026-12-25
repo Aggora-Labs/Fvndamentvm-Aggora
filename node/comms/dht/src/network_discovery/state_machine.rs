@@ -28,16 +28,22 @@ use std::{
         Arc,
         atomic::{AtomicUsize, Ordering},
     },
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use futures::{future, future::Either};
 use log::*;
-use tari_comms::{NodeIdentity, PeerManager, connectivity::ConnectivityRequester, peer_manager::NodeId};
+use tari_comms::{
+    NodeIdentity,
+    PeerManager,
+    connectivity::{ConnectivityEvent, ConnectivityRequester},
+    peer_manager::{NodeId, PeerFeatures},
+};
 use tari_shutdown::ShutdownSignal;
 use tokio::{
     sync::{RwLock, broadcast},
     task,
+    time,
 };
 
 use crate::{
@@ -284,6 +290,146 @@ impl NetworkDiscoveryContext {
     }
 }
 
+/// Story 27.3: the least time between two SeedStraps run again, and between two looks for a connected seed
+const SEED_STRAP_RETRY_INTERVAL: Duration = Duration::from_secs(10 * 60);
+
+/// Story 27.3: runs SeedStrap again when a seed is reached while this node has fewer outbound connections than the
+/// dialing floor. Nothing else would ask that seed: SeedStrap is otherwise entered at start only, and only with a thin
+/// peer table, and the later discovery rounds leave seeds out. This covers a seed that was down at start, a table of
+/// peers that are gone, and a long outage.
+#[derive(Default)]
+struct SeedStrapRetry {
+    /// Set once the node has a seed to wait for
+    waiting: Option<WaitingForSeed>,
+    /// When the seeds were last asked with success, or SeedStrap last run again
+    last_retry: Option<time::Instant>,
+}
+
+struct WaitingForSeed {
+    events: broadcast::Receiver<ConnectivityEvent>,
+    connectivity: ConnectivityRequester,
+    seeds: Vec<NodeId>,
+    /// A seed was reached; kept until the floor is looked at, however long the interval holds that back
+    reached: bool,
+    /// When to look for a connected seed again, in case no event tells of one
+    check_at: time::Instant,
+}
+
+fn one_interval_from_now() -> time::Instant {
+    let now = time::Instant::now();
+    now.checked_add(SEED_STRAP_RETRY_INTERVAL).unwrap_or(now)
+}
+
+impl SeedStrapRetry {
+    /// Starts waiting, when a SeedStrap ends or is skipped. After a SeedStrap that a seed answered and that left the
+    /// node a usable peer that is not a seed, the next is an interval away at least. A reply with rows is not enough
+    /// for that: the rows may all be seeds, this node itself or invalid. Nor is a peer in the table: it may be old, or
+    /// from a stranger.
+    async fn arm(&mut self, context: &mut NetworkDiscoveryContext, seed_answered: bool) {
+        self.waiting = None;
+        let events = context.connectivity.get_event_subscription();
+        // Empty when there are none, or when they could not be read; they are then read again at `check_at`
+        let seeds = seed_ids(&mut context.connectivity).await;
+        if seed_answered && holds_usable_peer(context, &seeds).await {
+            self.last_retry = Some(time::Instant::now());
+        }
+        // A seed may have been reached while SeedStrap was still dialling another one
+        let reached = seed_connected(&mut context.connectivity, &seeds).await;
+        self.waiting = Some(WaitingForSeed {
+            events,
+            connectivity: context.connectivity.clone(),
+            seeds,
+            reached,
+            check_at: one_interval_from_now(),
+        });
+    }
+
+    /// Returns when SeedStrap is to be run again, and never otherwise. Safe to drop and call again.
+    async fn due(&mut self) {
+        let Some(waiting) = self.waiting.as_mut() else {
+            return future::pending().await;
+        };
+        loop {
+            while !waiting.reached {
+                tokio::select! {
+                    event = waiting.events.recv() => match event {
+                        // In either direction: the handshake has proved who it is, and the request can be sent over
+                        // either. Which seeds are still dialled is another matter, for the connectivity manager.
+                        Ok(ConnectivityEvent::PeerConnected(conn)) => {
+                            waiting.reached = waiting.seeds.contains(conn.peer_node_id());
+                        },
+                        Ok(_) => {},
+                        // The event that was waited for may be among the lost ones
+                        Err(broadcast::error::RecvError::Lagged(_)) => {
+                            waiting.reached = seed_connected(&mut waiting.connectivity, &waiting.seeds).await;
+                        },
+                        Err(broadcast::error::RecvError::Closed) => return future::pending().await,
+                    },
+                    _ = time::sleep_until(waiting.check_at) => {
+                        if waiting.seeds.is_empty() {
+                            waiting.seeds = seed_ids(&mut waiting.connectivity).await;
+                        }
+                        waiting.reached = seed_connected(&mut waiting.connectivity, &waiting.seeds).await;
+                        waiting.check_at = one_interval_from_now();
+                    },
+                }
+            }
+            if let Some(at) = self.last_retry.and_then(|at| at.checked_add(SEED_STRAP_RETRY_INTERVAL)) {
+                time::sleep_until(at).await;
+            }
+            match waiting.connectivity.is_below_dialing_floor().await {
+                Ok(true) => break,
+                Ok(false) => {},
+                Err(err) => warn!(target: LOG_TARGET, "Could not count the connections: {err}"),
+            }
+            waiting.reached = false;
+            waiting.check_at = one_interval_from_now();
+        }
+        self.last_retry = Some(time::Instant::now());
+    }
+}
+
+/// Whether the peer table holds a peer this node could use that is not one of the `seeds` or itself
+async fn holds_usable_peer(context: &NetworkDiscoveryContext, seeds: &[NodeId]) -> bool {
+    match context.peer_manager.all(None).await {
+        Ok(peers) => peers.iter().any(|p| {
+            !p.is_seed() &&
+                !p.is_banned() &&
+                p.deleted_at.is_none() &&
+                p.features == PeerFeatures::COMMUNICATION_NODE &&
+                p.node_id != *context.node_identity.node_id() &&
+                !seeds.contains(&p.node_id)
+        }),
+        Err(err) => {
+            warn!(target: LOG_TARGET, "Could not read the peer table: {err}");
+            false
+        },
+    }
+}
+
+async fn seed_ids(connectivity: &mut ConnectivityRequester) -> Vec<NodeId> {
+    match connectivity.get_seeds().await {
+        Ok(seeds) => seeds.into_iter().map(|p| p.node_id).collect(),
+        Err(err) => {
+            warn!(target: LOG_TARGET, "Could not read the seed peers: {err}");
+            vec![]
+        },
+    }
+}
+
+/// Whether a connection to one of the `seeds` is up, dialled by either end
+async fn seed_connected(connectivity: &mut ConnectivityRequester, seeds: &[NodeId]) -> bool {
+    match connectivity.get_active_connections().await {
+        Ok(conns) => conns
+            .iter()
+            .any(|c| c.is_connected() && seeds.contains(c.peer_node_id())),
+        Err(err) => {
+            warn!(target: LOG_TARGET, "Could not read the connections: {err}");
+            false
+        },
+    }
+}
+
 pub struct DhtNetworkDiscovery {
     context: NetworkDiscoveryContext,
     shutdown_signal: ShutdownSignal,
@@ -439,14 +585,24 @@ impl DhtNetworkDiscovery {
 
         let mut state = State::Initializing;
         let mut bootstrap_completed = false;
+        let mut seed_retry = SeedStrapRetry::default();
 
         loop {
             let shutdown_signal = self.shutdown_signal.clone();
 
             let next_event = if bootstrap_completed {
-                let fut = self.get_next_event(&mut state);
-                futures::pin_mut!(fut);
-                or_shutdown(shutdown_signal, fut).await
+                let may_retry = !matches!(state, State::Initializing | State::SeedStrap(_));
+                let next_event = {
+                    let fut = self.get_next_event(&mut state);
+                    futures::pin_mut!(fut);
+                    event_or_retry(or_shutdown(shutdown_signal, fut), seed_retry.due(), may_retry).await
+                };
+                let Some(next_event) = next_event else {
+                    info!(target: LOG_TARGET, "A seed node was reached: asking the seeds for peers again");
+                    state = State::SeedStrap(SeedStrap::new(self.context.clone()));
+                    continue;
+                };
+                next_event
             } else {
                 // Create a separate context to avoid borrow issues
                 let context_clone = self.context.clone();
@@ -466,6 +622,15 @@ impl DhtNetworkDiscovery {
                 }
             };
 
+            if state.is_seed_strap() &&
+                let StateEvent::DiscoveryComplete(stats) = &next_event
+            {
+                seed_retry.arm(&mut self.context, stats.is_success()).await;
+            }
+            if matches!(next_event, StateEvent::InitialPeersSufficient) {
+                seed_retry.arm(&mut self.context, false).await;
+            }
+
             // Check if bootstrap completed with this event
             if matches!(next_event, StateEvent::DiscoveryComplete(_)) && state.is_seed_strap() {
                 bootstrap_completed = true;
@@ -479,6 +644,20 @@ impl DhtNetworkDiscovery {
                 break;
             }
         }
+    }
+}
+
+/// The next event of the state, or `None` when the SeedStrap retry is due first. The event is looked at first, so
+/// that one which is ready, a finished discovery round above all, is never dropped for the retry.
+async fn event_or_retry(
+    event: impl Future<Output = StateEvent>,
+    retry: impl Future<Output = ()>,
+    may_retry: bool,
+) -> Option<StateEvent> {
+    tokio::select! {
+        biased;
+        event = event => Some(event),
+        _ = retry, if may_retry => None,
     }
 }
 
@@ -551,5 +730,25 @@ impl Display for DhtNetworkDiscoveryRoundInfo {
             self.num_new_peers,
             self.num_duplicate_peers,
         )
+    }
+}
+
+#[cfg(test)]
+mod story_27_3_tests {
+    use super::*;
+
+    /// Promise: a finished round is not dropped for a retry that is due at the same moment
+    #[tokio::test]
+    async fn story_27_3_a_ready_event_is_taken_before_a_due_retry() {
+        for _ in 0..64 {
+            let round = future::ready(StateEvent::DiscoveryComplete(Default::default()));
+            let taken = event_or_retry(round, future::ready(()), true).await;
+            assert!(matches!(taken, Some(StateEvent::DiscoveryComplete(_))));
+        }
+        assert!(
+            event_or_retry(future::pending(), future::ready(()), true)
+                .await
+                .is_none()
+        );
     }
 }

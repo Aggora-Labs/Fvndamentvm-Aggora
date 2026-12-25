@@ -50,6 +50,8 @@ jobs:
           persist-credentials: false
       - name: The rules keep to the files the tests read
         run: python3 toolchain/test_ci_select.py && python3 toolchain/test_test_shards.py
+      - name: The problem report holds no secret (Story 28.7)
+        run: python3 toolchain/test_agc_report.py
       - name: Joining the parts of the honest corpus refuses anything but the whole
         run: python3 toolchain/test_join_honest_parts.py
       - name: Pick the jobs
@@ -185,6 +187,8 @@ jobs:
         run: python3 -m pip install --disable-pip-version-check cryptography==46.0.5
       - name: Verify the committed roster
         run: bash Resources/verify.sh
+      - name: A listed throwaway city table is refused by verify.sh and by genesis/build.sh (Story 26.4, DW-2337)
+        run: python3 toolchain/test_throwaway_tables.py
 
   genesis:
     needs: select
@@ -1099,14 +1103,25 @@ jobs:
         run: GOTOOLCHAIN=local GOFLAGS=-mod=vendor AGC_HONEST_DIR="$RUNNER_TEMP/honest" cargo test --locked --release --offline --no-fail-fast
 
   # Story 16.23 (N-4, category 19; DW-847's CI half): the mutation suites, in a job that exists. Run by hand on GitHub (workflow_dispatch only) and locally by
-  # `the assurance job of .github/workflows/ci.yml` (a MANUAL job there: no default selection and no `--all` starts it; `--scheduled` does). It took about 70 minutes on the server (timeout-minutes is 360: the wallet suite adds one module a run).
+  # `the assurance job of .github/workflows/ci.yml` (a MANUAL job there: no default selection and no `--all` starts it; `--scheduled` does). Each suite has its own machine, so that one that fails does not hide the next.
   # A missing input (the pinned Go, the Ignition files, a corpus, scratch space) is a FAILURE at the first step, never a skip; a surviving mutant that is not on a
   # suite's expected list fails the suite's own step, and the step's log keeps the suite's table. A passing suite is evidence about the TESTS, not about soundness (I-9).
   assurance:
+    needs: verifier-proofs   # the verifier's suite reads the 2,500 payments made there
     if: github.event_name == 'workflow_dispatch'
-    name: mutation suites (manual)
+    name: mutation suite - ${{ matrix.suite }}${{ matrix.part && format(', part {0}', matrix.part) }} (manual)
+    strategy:
+      fail-fast: false   # each suite says what it found, whatever the others did
+      matrix:
+        include:
+          - suite: circuits
+          - { suite: verifier, part: 1/3 }
+          - { suite: verifier, part: 2/3 }
+          - { suite: verifier, part: 3/3 }
+          - suite: constants
+          - suite: wallet
     runs-on: ubuntu-24.04
-    timeout-minutes: 360   # 70 min of the first three suites plus a wallet module's cap of 3 h
+    timeout-minutes: 360   # the circuits took 93 minutes; a wallet module is capped at 3 hours
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1158,6 +1173,18 @@ jobs:
           echo "$BN254_G2_SHA256  $HOME/.bb-crs/bn254_g2.dat" | sha256sum -c --quiet
       - name: Make the proving keys in ~/.agc-plonk (the cheating prover in suite 1 proves with them; never committed)
         run: GOTOOLCHAIN=local GOFLAGS=-mod=vendor bash circuits/plonk/cmd/agc_prover/install.sh
+      - name: Fetch the crates of the node, the wallet and the verifier
+        # The verifier's suite runs offline and reads the node's and the wallet's dependency trees with `cargo tree --offline` (tests/story_18_21_doors.rs).
+        if: matrix.suite == 'verifier'
+        run: for d in node wallet plonk-verifier; do cargo fetch --locked --manifest-path "$d/Cargo.toml"; done
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: matrix.suite == 'verifier'
+        with:
+          pattern: honest-part-*
+          path: ${{ runner.temp }}/parts
+      - name: Join the five parts into the honest corpus (a missing, repeated or mixed part fails)
+        if: matrix.suite == 'verifier'
+        run: python3 toolchain/join_honest_parts.py "$RUNNER_TEMP/parts" "$RUNNER_TEMP/honest"
       - name: cargo-mutants at its pinned version (toolchain/pins.env; the wallet suite, Story 21.17)
         run: |
           . toolchain/pins.env
@@ -1165,29 +1192,37 @@ jobs:
       - name: "Inputs present (MISSING <thing>, then the one command that makes it; any miss fails the job before a suite starts)"
         run: bash toolchain/check_assurance_inputs.sh "$RUNNER_TEMP"
       - name: Suite 1 - circuits/plonk/check.sh --all (constants, vectors, wire tables, vet, tests, real proofs, then the two circuit mutation suites, one-input and two-input)
+        if: matrix.suite == 'circuits'
         run: |
           set -o pipefail; mkdir -p "$RUNNER_TEMP/assurance"
           GOTOOLCHAIN=local GOFLAGS=-mod=vendor bash circuits/plonk/check.sh --all 2>&1 | tee "$RUNNER_TEMP/assurance/circuit.log"
       - name: Suite 2 - plonk-verifier/mutants.py (the verifier's mutation suite, Story 14.5; scratch under the runner temp, so no stale target is reused)
+        if: matrix.suite == 'verifier'
         env:
+          AGC_HONEST_DIR: ${{ runner.temp }}/honest
           MUTANT_SCRATCH: ${{ runner.temp }}/verifier-mutants
         run: |
           set -o pipefail; mkdir -p "$RUNNER_TEMP/assurance"
-          python3 plonk-verifier/mutants.py 2>&1 | tee "$RUNNER_TEMP/assurance/verifier.log"
+          python3 plonk-verifier/mutants.py --part "${{ matrix.part }}" 2>&1 | tee "$RUNNER_TEMP/assurance/verifier.log"
       - name: "Suite 3 - node/scripts/constants_coupling_mutants.py (Story 16.5; DW-847 CI half, the scratch root is OUTSIDE the repository)"
+        if: matrix.suite == 'constants'
         run: |
           set -o pipefail; mkdir -p "$RUNNER_TEMP/assurance"
           python3 node/scripts/constants_coupling_mutants.py "$RUNNER_TEMP/coupling" 2>&1 | tee "$RUNNER_TEMP/assurance/coupling.log"
       - name: "Suite 4 pre-check - the wallet runner's own logic (--self-test runs no mutant)"
+        if: matrix.suite == 'wallet'
         run: python3 wallet/scripts/wallet_mutants.py --self-test
       - name: "Suite 4 - wallet/scripts/wallet_mutants.py (Story 21.17, D-835: the wallet's trust code, submit, evidence, route, the scan's reconcile and words; a suite that ran no mutant fails: DW-911)"
+        if: matrix.suite == 'wallet'
         run: |
           set -o pipefail; mkdir -p "$RUNNER_TEMP/assurance"
           # ONE module a run, by the day of the year (the whole five would add hours: the measured times are in testnet/results/story-21-17/wallet-mutants.md);
           # `--modules submit,evidence,route,scan_reconcile,words` runs all of them by hand.
           CI_LOCAL_TMP="$RUNNER_TEMP/wallet-mutants" python3 wallet/scripts/wallet_mutants.py --rotate 2>&1 | tee "$RUNNER_TEMP/assurance/wallet.log"
-      - name: The four suites' mutant counts
+      - name: The suite's mutant count
         if: always()
+        env:
+          SUITE: ${{ matrix.suite }}
         run: |
           d="$RUNNER_TEMP/assurance"; bad=0
           show() { # <label> <log> <summary regex> [<how many summary lines>: default 1]
@@ -1195,10 +1230,21 @@ jobs:
             if [ "${have:-0}" -ge "$want" ]; then grep -E "$3" "$2" | sed "s|^|  $1: |"; else echo "  $1: ${have:-0} of $want SUMMARY LINE(S) (the suite did not finish, or one of its suites was skipped)"; bad=1; fi
           }
           echo "mutant counts:"
-          show "circuits/plonk (one-input, two-input)" "$d/circuit.log" ' mutants killed;' 2
-          show "plonk-verifier" "$d/verifier.log" '^[0-9]+ mutants: '
-          show "constants coupling" "$d/coupling.log" '^[0-9]+ mutants, '
-          show "wallet (submit, evidence, route, scan reconcile, words)" "$d/wallet.log" '^wallet mutants: [0-9]+ run, '
+          case "$SUITE" in
+            circuits)
+              show "circuits/plonk (one-input, two-input)" "$d/circuit.log" ' mutants killed;' 2
+              ;;
+            verifier)
+              show "plonk-verifier" "$d/verifier.log" '^[0-9]+ mutants: '
+              ;;
+            constants)
+              show "constants coupling" "$d/coupling.log" '^[0-9]+ mutants, '
+              ;;
+            wallet)
+              show "wallet (submit, evidence, route, scan reconcile, words)" "$d/wallet.log" '^wallet mutants: [0-9]+ run, '
+              ;;
+            *) echo "no such suite: $SUITE"; bad=1 ;;
+          esac
           echo "a passing mutation suite is evidence about the tests, not about soundness (I-9)"
           exit $bad
 

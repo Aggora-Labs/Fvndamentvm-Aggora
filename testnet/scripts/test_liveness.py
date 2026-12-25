@@ -281,7 +281,8 @@ class L6(unittest.TestCase):
         r = LV.l6_drops([0, 1], lambda i: None)
         self.assertEqual(r["status"], LV.NOT_AVAILABLE)
         self.assertIn("no drop counters", r["detail"])
-        self.assertEqual(L.read_drop_counters(None, 0), None)
+        with unittest_patch(L, "drop_reading", lambda net, i: None):
+            self.assertEqual(L.read_drop_counters(None, 0), None)
 
     def test_zero_passes_and_a_drop_is_red_unless_an_attack_leg_states_a_bound(self):
         self.assertEqual(LV.l6_drops([0, 1], lambda i: {"relay": 0})["status"], LV.PASS)

@@ -37,25 +37,44 @@
 // (the wallet's `coinbase-keys --from H --count N` writes it), so an address no longer lists what a wallet mined. The miner asks the node for its tip, asks for a
 // template with the key of the next height, and REFUSES to mine when the file has no key for that height. `[CANDIDATE]`; nothing clears I-9.
 //
+// KEEPING ON (Story 25.10): the loop, the faults it waits out and the ones that stop it are in `agc_node::miner_loop`; `--fail-fast` stops at the first.
+//
 // One JSON line per mined block goes to stdout, for the scripts that drive it; everything else goes to stderr.
 use std::process::ExitCode;
 
 use clap::Parser;
-use minotari_app_grpc::tari_rpc::base_node_client::BaseNodeClient;
-use serde_json::{Value, json};
+use minotari_app_grpc::tari_rpc::{self, base_node_client::BaseNodeClient};
+use serde_json::json;
 use tari_common::configuration::Network;
 use agc_node::{
+    miner_loop::{
+        BACKOFF_FIRST,
+        BACKOFF_MAX,
+        Fault,
+        LoopConfig,
+        MONEROD_TIMEOUT,
+        MinerNode,
+        Monerod,
+        NODE_TIMEOUT,
+        TIP_POLL,
+        TipSource,
+        Trouble,
+        mine_blocks,
+        template_fault,
+    },
     miner_pow::{MoneroTemplate, build_pow_data},
-    miner_solve::{MAX_THREADS, SolveMode, Solver, Work, mine_pow},
-    miner_stamp::{StampMode, TIP_MOVED, check_template_hash, now_secs, probe_line, read_parent_stamps, stamp_for, with_stamp_fields},
+    miner_solve::{MAX_THREADS, SolveMode, Solver},
+    miner_stamp::{StampMode, probe_line, read_parent_stamps},
 };
-use tari_core::{
-    consensus::BaseNodeConsensusManager,
-    proof_of_work::monero_rx::{MoneroBlock, deserialize_monero_block_from_hex, serialize_monero_block_to_hex},
+use tari_core::consensus::BaseNodeConsensusManager;
+use tonic::{
+    Status,
+    transport::{Channel, Endpoint},
 };
 
 #[derive(Parser, Debug)]
 #[clap(about = "Mine AGC blocks against an agc_node whose network runs the AGC note model (Story 2.6h)")]
+#[clap(name = "agc_miner", version = minotari_app_utilities::consts::APP_VERSION)]
 struct Args {
     /// The node's gRPC address, e.g. http://127.0.0.1:28111
     #[clap(long, required_unless_present = "hashrate_seconds")]
@@ -80,6 +99,10 @@ struct Args {
     /// `--miner-index`.
     #[clap(long)]
     coinbase_keys: Option<std::path::PathBuf>,
+    /// Stop at the first failure of any kind, as the test scripts expect. Without it the miner waits out what waiting can repair (a node that
+    /// restarts, a silent Monero daemon, a refused block) and drops its work when the tip moves (Story 25.10).
+    #[clap(long)]
+    fail_fast: bool,
     /// How many blocks to mine.
     #[clap(long, default_value_t = 1)]
     blocks: u32,
@@ -216,6 +239,15 @@ impl KeyFile {
         self.first.saturating_add(self.keys.len() as u64 - 1)
     }
 
+    /// Why no template could be paid at `height`: a height past the file's end never comes back; one below its start does.
+    fn fault(&self, height: u64, words: String) -> Fault {
+        if height > self.last() {
+            Fault::Fatal(words)
+        } else {
+            Fault::Retry(Trouble::Keys, words)
+        }
+    }
+
     /// The coinbase output of `height`, or the refusal that names that height and the last one the file covers.
     fn coinbase_for(&self, height: u64) -> Result<agc_node::ProtoCoinbase, String> {
         let slot = height.checked_sub(self.first).filter(|i| *i < self.keys.len() as u64);
@@ -235,8 +267,6 @@ impl KeyFile {
 
 /// How many times a template is asked for again when a block landed between the tip read and the template.
 const TEMPLATE_RETRIES: u32 = 3;
-/// Story 19.17a: how many times in a row a restamping miner asks again for a block whose parents moved under it (`TIP_MOVED`).
-const TIP_MOVED_RETRIES: u32 = 8;
 
 /// Story 22.12 (T8): the template for the next block, paid to the key of the height it turns out to have. `tip` reads the node's tip height; `ask` asks for a
 /// template with a coinbase and says the height of the template's header. A template for another height than the key was chosen for is asked for again with the
@@ -290,51 +320,103 @@ fn coinbase(index: u8) -> agc_node::ProtoCoinbase {
     agc_node::ProtoCoinbase { pk, tag_field: vec![index + 1; 32] }
 }
 
-async fn monero_template(http: &reqwest::Client, url: Option<&str>, addr: Option<&str>) -> Result<MoneroTemplate, String> {
-    let Some(url) = url else {
-        return MoneroTemplate::canned();
-    };
-    let addr = addr.ok_or("--xmr-addr is required with --monerod")?;
-    let body = json!({"jsonrpc": "2.0", "id": "0", "method": "get_block_template", "params": {"wallet_address": addr, "reserve_size": 60}});
-    let resp: Value = http
-        .post(format!("{}/json_rpc", url.trim_end_matches('/')))
-        .json(&body)
-        .send()
-        .await
-        .map_err(|e| format!("monerod: {e}"))?
-        .json()
-        .await
-        .map_err(|e| format!("monerod: {e}"))?;
-    if !resp["error"].is_null() {
-        return Err(format!("monerod get_block_template: {}", resp["error"]));
-    }
-    let blob = resp["result"]["blocktemplate_blob"].as_str().ok_or("monerod gave no blocktemplate_blob")?;
-    let seed_hex = resp["result"]["seed_hash"].as_str().ok_or("monerod gave no seed_hash")?.to_string();
-    let block = deserialize_monero_block_from_hex(blob).map_err(|e| e.to_string())?;
-    Ok(MoneroTemplate { block, seed_hex })
-}
-
-async fn submit_to_monerod(http: &reqwest::Client, url: &str, block: &MoneroBlock) -> Result<(), String> {
-    let hex = serialize_monero_block_to_hex(block).map_err(|e| e.to_string())?;
-    let body = json!({"jsonrpc": "2.0", "id": "0", "method": "submit_block", "params": [hex]});
-    let resp: Value = http
-        .post(format!("{}/json_rpc", url.trim_end_matches('/')))
-        .json(&body)
-        .send()
-        .await
-        .map_err(|e| e.to_string())?
-        .json()
-        .await
-        .map_err(|e| e.to_string())?;
-    if resp["error"].is_null() { Ok(()) } else { Err(resp["error"].to_string()) }
-}
-
 /// Story 19.17a: `--probe` reads the template as it stands; a stamp mode would be ignored, so it is refused (clap refuses the other two conflicts).
 fn check_probe_args(args: &Args) -> Result<(), String> {
     if args.probe && args.stamp.edits_the_block() {
         return Err(format!("--probe reads the template as it stands and mines nothing: --stamp {} is refused with it", args.stamp.name()));
     }
     Ok(())
+}
+
+/// The node over gRPC.
+struct GrpcNode {
+    client: BaseNodeClient<Channel>,
+    network: Network,
+    paid: agc_node::ProtoCoinbase,
+    keys: Option<KeyFile>,
+}
+
+/// The node's tip hash, asked while a solve runs: `GetAgcTip`, or `GetAgcPublicNotes` of no block where the first is not allowed.
+struct GrpcTip(BaseNodeClient<Channel>);
+
+impl TipSource for GrpcTip {
+    async fn tip_hash(&mut self) -> Option<Vec<u8>> {
+        match self.0.get_agc_tip(tari_rpc::AgcTipRequest {}).await {
+            Ok(r) => Some(r.into_inner().hash),
+            Err(_) => self
+                .0
+                .get_agc_public_notes(tari_rpc::AgcPublicNotesRequest { start_height: 0, end_height: 0 })
+                .await
+                .ok()
+                .map(|r| r.into_inner().tip_hash),
+        }
+    }
+}
+
+impl MinerNode for GrpcNode {
+    type Tip = GrpcTip;
+
+    async fn template(&mut self, had_template: bool) -> Result<agc_node::miner_loop::ProtoTemplate, Fault> {
+        let Some(keys) = &self.keys else {
+            return self
+                .client
+                .get_agc_block_template(self.paid.clone())
+                .await
+                .map(|r| r.into_inner())
+                .map_err(|e| template_fault(&e, had_template));
+        };
+        // `keyed_template` speaks in words; what the node refused and how high the chain is are kept beside it.
+        let refused: std::sync::Mutex<Option<Status>> = std::sync::Mutex::new(None);
+        let height = std::sync::atomic::AtomicU64::new(0);
+        let keep = |e: Status| {
+            let words = format!("{} ({})", e.message(), e.code());
+            *refused.lock().unwrap_or_else(|p| p.into_inner()) = Some(e);
+            words
+        };
+        let (keep, height_ref) = (&keep, &height);
+        let tip_node = self.client.clone();
+        let tip = move || {
+            let mut c = tip_node.clone();
+            async move {
+                let r = c
+                    .get_agc_public_notes(tari_rpc::AgcPublicNotesRequest { start_height: 0, end_height: 0 })
+                    .await
+                    .map_err(|e| format!("tip: {}", keep(e)))?;
+                let tip = r.into_inner().tip_height;
+                height_ref.store(tip.saturating_add(1), std::sync::atomic::Ordering::Relaxed);
+                Ok::<u64, String>(tip)
+            }
+        };
+        let ask_node = self.client.clone();
+        let ask = move |cb: agc_node::ProtoCoinbase| {
+            let mut c = ask_node.clone();
+            async move {
+                let a = c.get_agc_block_template(cb).await.map_err(|e| format!("template: {}", keep(e)))?.into_inner();
+                let h = a.block.as_ref().and_then(|b| b.header.as_ref()).map(|h| h.height).ok_or("the node sent a template with no block or no header")?;
+                height_ref.store(h, std::sync::atomic::Ordering::Relaxed);
+                Ok::<(u64, _), String>((h, a))
+            }
+        };
+        match keyed_template(keys, tip, ask).await {
+            Ok((_, template)) => Ok(template),
+            Err(words) => Err(match refused.lock().unwrap_or_else(|p| p.into_inner()).take() {
+                Some(status) => template_fault(&status, had_template),
+                None => keys.fault(height.load(std::sync::atomic::Ordering::Relaxed), words),
+            }),
+        }
+    }
+
+    async fn parent_stamps(&mut self, height: u64, prev_hash: &[u8], count: usize) -> Result<Vec<u64>, String> {
+        read_parent_stamps(&mut self.client, self.network, height, prev_hash, count).await
+    }
+
+    async fn submit(&mut self, block: agc_node::miner_loop::ProtoBlock) -> Result<tari_rpc::AgcSubmitResponse, Status> {
+        self.client.submit_agc_block(block).await.map(|r| r.into_inner())
+    }
+
+    fn tip_source(&self) -> GrpcTip {
+        GrpcTip(self.client.clone())
+    }
 }
 
 async fn run(args: Args) -> Result<(), String> {
@@ -349,12 +431,19 @@ async fn run(args: Args) -> Result<(), String> {
     let grpc = args.grpc.clone().ok_or("--grpc is required")?;
     let network: Network = args.network.parse().map_err(|e| format!("--network: {e:?}"))?;
     let rules = BaseNodeConsensusManager::builder(network).build().map_err(|e| e.to_string())?;
-    let mut node = BaseNodeClient::connect(grpc.clone()).await.map_err(|e| format!("cannot reach {grpc}: {e}"))?;
-    // A `monerod` that accepts the connection and never answers must not hang the miner (and with it a live test) for ever.
-    let http = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(60))
-        .build()
-        .map_err(|e| format!("cannot build the HTTP client: {e}"))?;
+    // Every call has a limit, so a node that accepts and never answers does not hang the miner.
+    let endpoint = Endpoint::from_shared(grpc.clone())
+        .map_err(|e| format!("--grpc {grpc}: {e}"))?
+        .connect_timeout(std::time::Duration::from_secs(10))
+        .timeout(NODE_TIMEOUT);
+    // With `--fail-fast` (and `--probe`) an absent node is an error at once; else the channel connects when it can, and again after a restart.
+    let channel = if args.fail_fast || args.probe {
+        endpoint.connect().await.map_err(|e| format!("cannot reach {grpc}: {e}"))?
+    } else {
+        endpoint.connect_lazy()
+    };
+    let mut client = BaseNodeClient::new(channel);
+    let monerod = Monerod::new(args.monerod.as_deref(), args.xmr_addr.as_deref(), MONEROD_TIMEOUT)?;
     let key_file = match &args.coinbase_keys {
         Some(path) => {
             let text = std::fs::read_to_string(path).map_err(|e| format!("--coinbase-keys {}: {e}", path.display()))?;
@@ -367,141 +456,30 @@ async fn run(args: Args) -> Result<(), String> {
     let paid = if key_file.is_some() { agc_node::ProtoCoinbase { pk: vec![], tag_field: vec![] } } else { coinbase_of(&args)? };
     // Story 19.17a: `--probe` (never with `--coinbase-keys`): one template, one line, before and whatever the block loop.
     if args.probe {
-        let answer = node.get_agc_block_template(paid.clone()).await.map_err(|e| format!("template: {} ({})", e.message(), e.code()))?.into_inner();
+        let answer = client.get_agc_block_template(paid.clone()).await.map_err(|e| format!("template: {} ({})", e.message(), e.code()))?.into_inner();
         let header = answer.block.as_ref().and_then(|b| b.header.as_ref()).ok_or("the node sent a template with no block or no header")?;
         let (height, template_stamp, prev_hash) = (header.height, header.timestamp, header.prev_hash.clone());
         let constants = rules.consensus_constants(height);
         let median_count = constants.median_timestamp_count();
-        let parents = read_parent_stamps(&mut node, network, height, &prev_hash, median_count).await?;
+        let parents = read_parent_stamps(&mut client, network, height, &prev_hash, median_count).await?;
         // The target the miner would solve to: the node's when it names one, else `--difficulty`.
         let target = if answer.target_difficulty > 0 { answer.target_difficulty } else { args.difficulty };
         println!("{}", probe_line(height, target, &prev_hash, template_stamp, &parents, constants.future_time_limit_seconds(), median_count));
         return Ok(());
     }
-    // Story 19.17a: a restamping miner reads the parents after the template; another miner can move the tip in between (`TIP_MOVED`), and then
-    // this block is asked for again, at most `TIP_MOVED_RETRIES` times in a row, never counted as mined.
-    let mut tip_moved = 0u32;
-    let mut n = 0u32;
-    while n < args.blocks {
-        let answer = match &key_file {
-            None => node
-                .get_agc_block_template(paid.clone())
-                .await
-                .map_err(|e| format!("template: {} ({})", e.message(), e.code()))?
-                .into_inner(),
-            Some(keys) => {
-                let tip_node = node.clone();
-                let tip = move || {
-                    let mut c = tip_node.clone();
-                    async move {
-                        let r = c
-                            .get_agc_public_notes(minotari_app_grpc::tari_rpc::AgcPublicNotesRequest { start_height: 0, end_height: 0 })
-                            .await
-                            .map_err(|e| format!("tip: {} ({})", e.message(), e.code()))?;
-                        Ok::<u64, String>(r.into_inner().tip_height)
-                    }
-                };
-                let ask_node = node.clone();
-                let ask = move |cb: agc_node::ProtoCoinbase| {
-                    let mut c = ask_node.clone();
-                    async move {
-                        let a = c.get_agc_block_template(cb).await.map_err(|e| format!("template: {} ({})", e.message(), e.code()))?.into_inner();
-                        let h = a.block.as_ref().and_then(|b| b.header.as_ref()).map(|h| h.height).ok_or("the node sent a template with no block or no header")?;
-                        Ok::<(u64, _), String>((h, a))
-                    }
-                };
-                keyed_template(keys, tip, ask).await?.1
-            },
-        };
-        let mut block = answer.block.ok_or("the node sent a template with no block")?;
-        let (height, template_stamp, prev_hash) =
-            block.header.as_ref().map(|h| (h.height, h.timestamp, h.prev_hash.clone())).ok_or("template has no header")?;
-        // Story 19.17a: the stamp rules of this height, from this miner's own rules (read, never typed).
-        let constants = rules.consensus_constants(height);
-        let (future_time_limit, median_count) = (constants.future_time_limit_seconds(), constants.median_timestamp_count());
-        let monero = monero_template(&http, args.monerod.as_deref(), args.xmr_addr.as_deref()).await?;
-        if answer.degraded {
-            eprintln!("note: the node DEGRADED this template to coinbase-only after dropping {} payment(s)", answer.payments_dropped);
-        }
-        // Story 19.11b: the template carries the merge-mining hash, the target and the chain id; this miner mines the template's hash unless it
-        // restamps the block (Story 19.17a), and only checks it otherwise.
-        let mut mm_hash = <[u8; 32]>::try_from(answer.merge_mining_hash.as_slice())
-            .map_err(|_| format!("the template's merge-mining hash is {} bytes, not 32 (an older node? it must serve Story 19.11b)", answer.merge_mining_hash.len()))?;
-        if answer.chain_id.len() != 32 {
-            return Err(format!("the template's chain id is {} bytes, not 32", answer.chain_id.len()));
-        }
-        // Story 19.17a: the miner's own merge-mining hash of the UNEDITED template must be the node's, or the two disagree on the network and a
-        // restamped block's hash would be this miner's alone.
-        check_template_hash(agc_node::merge_mining_hash_of(&block, network)?, &answer.merge_mining_hash)?;
-        // Story 19.17a: a mode other than `template` writes its stamp into the header, and the edited header has its own merge-mining hash.
-        let mut stamp = template_stamp;
-        if args.stamp.edits_the_block() {
-            let parents = match read_parent_stamps(&mut node, network, height, &prev_hash, median_count).await {
-                Err(e) if e.contains(TIP_MOVED) && tip_moved < TIP_MOVED_RETRIES => {
-                    tip_moved += 1;
-                    eprintln!("agc_miner: height {height}: {e} (a new template, {tip_moved} of {TIP_MOVED_RETRIES})");
-                    continue;
-                },
-                other => other?,
-            };
-            stamp = stamp_for(args.stamp, &parents, now_secs()?, future_time_limit, median_count, template_stamp)?;
-            mm_hash = agc_node::restamp_block!(block, stamp, network)?;
-        }
-        // The node's own target when it names one; `--difficulty` only picks the path (1: no hashing).
-        let target = if answer.target_difficulty > 0 { answer.target_difficulty } else { args.difficulty };
-        if solver.is_none() && target > 1 {
-            eprintln!("note: the node's target is {target}: the no-hashing path will not meet it (give --difficulty above 1 to solve)");
-        }
-        let pow_path = solver.as_ref().map_or("no-hashing", |s| s.mode().path_name());
-        let solving = std::time::Instant::now();
-        // The solve blocks this thread; `block_in_place` hands the runtime's other work (the gRPC connection) to another.
-        let pow = tokio::task::block_in_place(|| {
-            let work = match solver.as_mut() {
-                None => Work::NoHashing,
-                Some(solver) => Work::RandomX { solver, difficulty: target },
-            };
-            mine_pow(&rules, height, mm_hash, monero, work)
-        })?;
-        if let Some(s) = pow.solution {
-            eprintln!(
-                "agc_miner: height {height} solved: nonce {}, difficulty {} (target {}), {} hashes in {:.1} s",
-                s.nonce,
-                s.achieved,
-                target,
-                s.hashes,
-                solving.elapsed().as_secs_f64()
-            );
-        }
-        let mblock = pow.monero_block;
-        let mined = agc_node::with_pow_data(block, pow.pow_data)?;
-        // Story 14.9: the block's measured weight, by the tool that built it. Additive output only: nothing the node accepts changes. The block hash binds
-        // `body_root`, so one measurement covers every node's copy.
-        let measured = agc_node::measure_block(&mined)?;
-        let accepted = node
-            .submit_agc_block(mined)
-            .await
-            .map_err(|e| format!("submit at height {height}: {} ({})", e.message(), e.code()))?
-            .into_inner();
-        let monero_note = if let Some(url) = &args.monerod {
-            match submit_to_monerod(&http, url, &mblock).await {
-                Ok(()) => "accepted".to_string(),
-                Err(e) => format!("refused: {e}"),
-            }
-        } else {
-            "not submitted".to_string()
-        };
-        let line = json!({"pow_path": pow_path, "height": accepted.height, "hash": hex::encode(&accepted.block_hash), "degraded": answer.degraded, "payments_dropped": answer.payments_dropped, "monerod": monero_note,
-                   "block_bytes": measured.block_bytes, "header_bytes": measured.header_bytes, "payments": measured.payments, "two_input_payments": measured.two_input_payments,
-                   "other_list_items": measured.other_list_items});
-        // Story 19.17a: the stamp, its mode and the solver's achieved difficulty, added to the line.
-        println!("{}", with_stamp_fields(line, stamp, args.stamp, pow.solution.map(|s| s.achieved)));
-        if n + 1 < args.blocks && args.pause_ms > 0 {
-            tokio::time::sleep(std::time::Duration::from_millis(args.pause_ms)).await;
-        }
-        tip_moved = 0;
-        n += 1;
-    }
-    Ok(())
+    let config = LoopConfig {
+        network,
+        blocks: args.blocks,
+        difficulty: args.difficulty,
+        stamp: args.stamp,
+        pause: std::time::Duration::from_millis(args.pause_ms),
+        fail_fast: args.fail_fast,
+        backoff_first: BACKOFF_FIRST,
+        backoff_max: BACKOFF_MAX,
+        tip_poll: TIP_POLL,
+    };
+    let mut node = GrpcNode { client, network, paid, keys: key_file };
+    mine_blocks(&config, &rules, &mut node, &monerod, solver.as_mut(), |line| println!("{line}"), |words| eprintln!("agc_miner: {words}")).await
 }
 
 #[cfg(test)]
@@ -677,6 +655,17 @@ mod tests {
             assert_eq!(n.get(), 1 + TEMPLATE_RETRIES as u64);
             assert!(e.contains("keeps moving"), "{e}");
         });
+    }
+
+    #[test]
+    fn story_25_10_a_key_file_that_has_run_out_stops_and_one_not_yet_reached_is_waited_for() {
+        let tag = "00".repeat(32);
+        let kf = parse_key_file(&format!("5 {} {tag}\n6 {} {tag}\n", "01".repeat(32), "02".repeat(32))).unwrap();
+        assert!(matches!(kf.fault(7, "out".into()), Fault::Fatal(_)));
+        assert!(matches!(kf.fault(3, "not yet".into()), Fault::Retry(Trouble::Keys, _)));
+        // The scripts' switch; the default keeps mining.
+        assert!(!Args::try_parse_from(["agc_miner", "--grpc", "http://x"]).unwrap().fail_fast);
+        assert!(Args::try_parse_from(["agc_miner", "--grpc", "http://x", "--fail-fast"]).unwrap().fail_fast);
     }
 }
 

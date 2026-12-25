@@ -89,6 +89,7 @@ fi
 # ---- the drill, on a running LocalNet ------------------------------------------------------------------------
 inhibit_sleep --city "$CITY" --node "$NODE"
 [ -f "$RUN/testnet.json" ] || die "no network at $RUN: testnet/scripts/up.sh first (see the header for the build)"
+require_localnet rekey_drill.sh
 [ -x "$AGC_SIGN" ] && [ -x "$AGC_PAY" ] || die "missing $AGC_SIGN or $AGC_PAY (see the header for the build)"
 for seed in "$FOUNDATION_SEED" "$CHECKPOINT_SEED"; do
   grep -qa "$seed" "$AGC_NODE" || die "$AGC_NODE lacks a LocalNet signer ($seed): no re-key can verify on it (see the header for the build)"
@@ -119,7 +120,7 @@ field() { state | jq -r "$1"; }
 # mine N: N blocks on node 0 with agc_miner, the way agc_live.py mines (up.sh starts no merge-mining proxy since Story 2.6x, so the proxy path of
 # `agcnet.py mine` has nothing to talk to; the server's first live run of this drill, 2026-11-26, found it).
 mine() {
-  "$BIN/agc_miner" --grpc "http://$(grpc_of 0)" --network localnet --miner-index 0 --blocks "$1" --pause-ms 300 \
+  "$BIN/agc_miner" --fail-fast --grpc "http://$(grpc_of 0)" --network localnet --miner-index 0 --blocks "$1" --pause-ms 300 \
     --monerod "$(jq -er .monerod.rpc "$RUN/testnet.json")" --xmr-addr "$(jq -er .xmr_addr "$RUN/testnet.json")" \
     >>"$WORK/mine.log" 2>&1 || die "mining failed (see $WORK/mine.log)"
 }

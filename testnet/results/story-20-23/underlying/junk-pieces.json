@@ -1,0 +1,268 @@
+{
+ "leg": "junk-pieces",
+ "story": "20.22a",
+ "network": "loopback",
+ "network_note": "loopback: address limits exempt. Why loopback: the launcher needs three processes: a donor whose chain prefix is copied into the target and the honest node, and a console (tmux) in which the target is told to `dial-peer` the honest node only once the attack is armed; the address network's containers take no console command, and one tool process has one listen address",
+ "hostile_ids": 1,
+ "hostile_addresses": 1,
+ "judge": "agc_hostile_peer junk_verdict + push_squat.compare_control",
+ "red_control_is": "the HONEST node dials the target instead: an inbound stranger, so no defence for a peer the target chose applies to it",
+ "honest_control_is": "the same three-process network with NO hostile peer: the time to the honest block (one run, shared by the serving legs)",
+ "started": "2026-12-24 09:22:26 +0000",
+ "repo_head": "95c1439c2611984cce3f8318809339952879c9e1",
+ "scope": "one machine, one operator: not propagation, not independence. [CANDIDATE]",
+ "ids_fixed": "the tool plays junk pieces from ONE identity (no flag)",
+ "sha256": {
+  "agc_node": "84893935b96671d724dc1561a6ca98e607f1b38524f350c2d20d59a00f194326",
+  "agc_miner": "21a03ddfd4a73393ab53b3933dcb202c71f8b0f887d5b1054e0be339c8d2ce1c",
+  "agc_hostile_peer": "d6e3dfd11eff9c36ab6017e80dfbe7fbda87199d94981f35251bb4d53cda12bc"
+ },
+ "honest_control": {
+  "run": "the same network, no hostile peer (`hostile_serve.py --leg honest-alone`)",
+  "delivered_s": 1.79
+ },
+ "red_control": {
+  "effect": {
+   "effect": "not_shown",
+   "ratio": 1.0,
+   "reasons": [
+    "chosen peer 35.987215211 s, stranger 36.0121123 s (None: not delivered within the bound), 1.0x against a factor of 2.0"
+   ]
+  },
+  "delivered_s": 36.0121123,
+  "read_red": false
+ },
+ "honest_block": {
+  "seconds": 35.987215211,
+  "control_seconds": 1.79,
+  "stranger_seconds": 36.0121123,
+  "tool_bound_s": 111.0,
+  "tool_bound_from": "1 holder ahead x the junk hold bound + TIP_TIMEOUT + sync_ceiling(honest blocks)",
+  "bound_s": 295.0,
+  "grant_bound_s": 230.0,
+  "turn_assumed_s": 46,
+  "waiter_ttl_s": 32.0,
+  "blocks": 5,
+  "stated_in": "node/applications/agc_node/src/agc_sync_gate.rs `dialled_grant_bound` (Story 20.10, spec-20-10 change log); printed by `agc_node --print-constants`"
+ },
+ "tool_verdict": "pass",
+ "resources": {
+  "rss_kb_start": 30912,
+  "rss_kb_end": 315180,
+  "rss_kb_peak_sampled": 316640,
+  "vmhwm_kb": 316640,
+  "cpu_s_start": 0.12,
+  "cpu_s_end": 1.75,
+  "cpu_s_used": 1.63,
+  "cpu_percent_of_one_core_peak": 34.2,
+  "window_s": 144.4,
+  "samples": 48
+ },
+ "tables": {
+  "status_line": {
+   "tip": "47",
+   "connections": "1|2",
+   "peer_table": "in 3 out 0 addr 1 ranges 0 seen 1 unseen 0",
+   "banned": "0",
+   "rpc_sessions": "2/100",
+   "drops": "block_relay.send_failed=2 sync.ceiling=1 sync.gate_busy=2"
+  }
+ },
+ "verdict": "invalid",
+ "reasons": [
+  "the red control did not read red (not_shown: chosen peer 35.987215211 s, stranger 36.0121123 s (None: not delivered within the bound), 1.0x against a factor of 2.0): the block arrived in time, but nothing shows this leg could have failed"
+ ],
+ "run": {
+  "command": [
+   "hostile_serve.py",
+   "--leg",
+   "junk-pieces"
+  ],
+  "exit": 0,
+  "report": {
+   "advertised_as": "client",
+   "armed": true,
+   "armed_after_s": 4.512545963,
+   "bound_from": "1 holder ahead x the junk hold bound + TIP_TIMEOUT + sync_ceiling(honest blocks)",
+   "claim_height": 41,
+   "claimed_work": "u128::MAX",
+   "fork_height": 40,
+   "headers_claimed": 1,
+   "hold_s": 18,
+   "honest_blocks": 5,
+   "honest_peer": {
+    "bound_s": 111.0,
+    "delivered_s": 35.987215211,
+    "observed_s": 35.987320406
+   },
+   "hostile": [
+    {
+     "blocks_served": 0,
+     "headers_served": 1,
+     "junk_pieces": 10,
+     "split_asks": 1,
+     "tip_asks": 4,
+     "turns": 1
+    }
+   ],
+   "hostile_ids": 1,
+   "hostile_node_ids": [
+    "2a989e1f7f077ff560069c33d2"
+   ],
+   "identities_made": 1,
+   "junk": {
+    "a_hold_still_open": false,
+    "bytes_a_piece": 1,
+    "hold_bound_from": "SYNC_SLACK + PER_BLOCK_BUDGET x (headers + 1) + POLL_INTERVAL + the piece gap",
+    "hold_bound_s": 46,
+    "longest_hold_s": 36.01170802,
+    "piece_gap_s": 4,
+    "pieces": 10,
+    "sync_ceiling_s": 235
+   },
+   "node_numbers": {
+    "PER_BLOCK_BUDGET_s": 5,
+    "POLL_INTERVAL_s": 2,
+    "REQUEST_DEADLINE_s": 20,
+    "SYNC_SLACK_s": 30,
+    "TIP_TIMEOUT_s": 10,
+    "ZERO_WORK_LIMIT_s": 15
+   },
+   "reasons": [],
+   "script": "junk-pieces",
+   "verdict": "pass"
+  },
+  "leg_error": null,
+  "honest_link": {
+   "connected_share": 0.966,
+   "drops": 1,
+   "measured_s": 36.0,
+   "directions": [
+    "Outbound"
+   ],
+   "dial_commands": 12,
+   "dial_command_errors": []
+  },
+  "target_dialled_hostile": {
+   "of": 1,
+   "dialled": 0
+  },
+  "resources": {
+   "rss_kb_start": 30912,
+   "rss_kb_end": 315180,
+   "rss_kb_peak_sampled": 316640,
+   "vmhwm_kb": 316640,
+   "cpu_s_start": 0.12,
+   "cpu_s_end": 1.75,
+   "cpu_s_used": 1.63,
+   "cpu_percent_of_one_core_peak": 34.2,
+   "window_s": 144.4,
+   "samples": 48
+  },
+  "status_line": {
+   "tip": "47",
+   "connections": "1|2",
+   "peer_table": "in 3 out 0 addr 1 ranges 0 seen 1 unseen 0",
+   "banned": "0",
+   "rpc_sessions": "2/100",
+   "drops": "block_relay.send_failed=2 sync.ceiling=1 sync.gate_busy=2"
+  }
+ },
+ "red_control_run": {
+  "command": [
+   "hostile_serve.py",
+   "--leg",
+   "junk-pieces",
+   "--honest-dials"
+  ],
+  "exit": 0,
+  "report": {
+   "advertised_as": "client",
+   "armed": true,
+   "armed_after_s": 4.513872505,
+   "bound_from": "1 holder ahead x the junk hold bound + TIP_TIMEOUT + sync_ceiling(honest blocks)",
+   "claim_height": 41,
+   "claimed_work": "u128::MAX",
+   "fork_height": 40,
+   "headers_claimed": 1,
+   "hold_s": 18,
+   "honest_blocks": 5,
+   "honest_peer": {
+    "bound_s": 111.0,
+    "delivered_s": 36.0121123,
+    "observed_s": 36.01222273
+   },
+   "hostile": [
+    {
+     "blocks_served": 0,
+     "headers_served": 1,
+     "junk_pieces": 10,
+     "split_asks": 1,
+     "tip_asks": 4,
+     "turns": 1
+    }
+   ],
+   "hostile_ids": 1,
+   "hostile_node_ids": [
+    "550befd736beb28d46474855c0"
+   ],
+   "identities_made": 1,
+   "junk": {
+    "a_hold_still_open": false,
+    "bytes_a_piece": 1,
+    "hold_bound_from": "SYNC_SLACK + PER_BLOCK_BUDGET x (headers + 1) + POLL_INTERVAL + the piece gap",
+    "hold_bound_s": 46,
+    "longest_hold_s": 36.01274631,
+    "piece_gap_s": 4,
+    "pieces": 10,
+    "sync_ceiling_s": 235
+   },
+   "node_numbers": {
+    "PER_BLOCK_BUDGET_s": 5,
+    "POLL_INTERVAL_s": 2,
+    "REQUEST_DEADLINE_s": 20,
+    "SYNC_SLACK_s": 30,
+    "TIP_TIMEOUT_s": 10,
+    "ZERO_WORK_LIMIT_s": 15
+   },
+   "reasons": [],
+   "script": "junk-pieces",
+   "verdict": "pass"
+  },
+  "leg_error": null,
+  "honest_link": {
+   "connected_share": 0.969,
+   "drops": 1,
+   "measured_s": 36.0,
+   "directions": [
+    "Inbound"
+   ],
+   "dial_commands": 12,
+   "dial_command_errors": []
+  },
+  "target_dialled_hostile": {
+   "of": 1,
+   "dialled": 0
+  },
+  "resources": {
+   "rss_kb_start": 31532,
+   "rss_kb_end": 316680,
+   "rss_kb_peak_sampled": 316680,
+   "vmhwm_kb": 316680,
+   "cpu_s_start": 0.26,
+   "cpu_s_end": 1.84,
+   "cpu_s_used": 1.58,
+   "cpu_percent_of_one_core_peak": 29.1,
+   "window_s": 60.2,
+   "samples": 21
+  },
+  "status_line": {
+   "tip": "45",
+   "connections": "1|2",
+   "peer_table": "in 3 out 0 addr 1 ranges 0 seen 0 unseen 1",
+   "banned": "0",
+   "rpc_sessions": "4/100",
+   "drops": "block_relay.no_permit=2 block_relay.send_failed=9 sync.ceiling=1 sync.gate_busy=19"
+  }
+ }
+}

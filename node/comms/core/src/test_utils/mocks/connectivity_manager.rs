@@ -39,7 +39,7 @@ use crate::{
         ConnectivityRequester,
         ConnectivityStatus,
     },
-    peer_manager::NodeId,
+    peer_manager::{NodeId, Peer},
 };
 
 pub fn create_connectivity_mock() -> (ConnectivityRequester, ConnectivityManagerMock) {
@@ -68,6 +68,10 @@ struct State {
     /// Story 20.16: the allow list the actor under test asked for
     allow_list: Vec<NodeId>,
     connectivity_status: ConnectivityStatus,
+    /// Story 27.3: the seed peers the actor under test is told of
+    seeds: Vec<Peer>,
+    /// Story 27.3: the node has as many outbound connections as the dialing floor asks for
+    dialing_floor_met: bool,
 }
 
 impl ConnectivityManagerMockState {
@@ -168,6 +172,14 @@ impl ConnectivityManagerMockState {
             );
             time::sleep(Duration::from_millis(100)).await;
         }
+    }
+
+    pub async fn set_dialing_floor_met(&self, met: bool) {
+        self.with_state(|state| state.dialing_floor_met = met).await
+    }
+
+    pub async fn set_seeds(&self, seeds: Vec<Peer>) {
+        self.with_state(|state| state.seeds = seeds).await
     }
 
     pub async fn add_active_connection(&self, conn: PeerConnection) {
@@ -330,12 +342,22 @@ impl ConnectivityManagerMock {
             },
             GetActiveConnections(reply) => {
                 self.state
-                    .with_state(|state| reply.send(state.active_conns.values().cloned().collect()).unwrap())
+                    // A caller may have dropped the request, as the actor's callers may
+                    .with_state(|state| {
+                        let _result = reply.send(state.active_conns.values().cloned().collect());
+                    })
                     .await;
             },
             WaitStarted(reply) => reply.send(()).unwrap(),
             GetNodeIdentity(_) => unimplemented!(),
-            GetSeeds(_) => unimplemented!(),
+            IsBelowDialingFloor(reply) => {
+                let below = self.state.with_state(|state| !state.dialing_floor_met).await;
+                let _result = reply.send(below);
+            },
+            GetSeeds(reply) => {
+                let seeds = self.state.with_state(|state| state.seeds.clone()).await;
+                let _result = reply.send(seeds);
+            },
             GetAllowList(reply) => {
                 let list = self.state.with_state(|state| state.allow_list.clone()).await;
                 let _result = reply.send(list);

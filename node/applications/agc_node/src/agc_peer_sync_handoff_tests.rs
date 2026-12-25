@@ -116,3 +116,50 @@ async fn claim_pinning_the_poll_handoff_bans_a_peer_that_claims_on_the_poll_only
         .await;
     assert!(bans.is_banned(peer.as_bytes()), "ClaimNotMet from the pinned poll claim is a ban");
 }
+
+/// The reaper never takes a strongly held connection, so a peer that is slow to answer the tip request must not be
+/// held.
+#[tokio::test]
+async fn a_peer_that_stalls_its_tip_answer_is_not_held_against_the_reaper() {
+    let peer = node(5);
+    let (conn, mut requests) = tari_comms::test_utils::mocks::create_dummy_peer_connection(peer.clone());
+    let driver: Arc<dyn ChainModelDriver> = Arc::new(GenesisOnly);
+    let synchronizer = AgcSynchronizer::new(driver.clone());
+    let gate = crate::agc_sync_gate::SyncGate::new(Arc::new(tari_core::agc_service::ProvenLedger::new()));
+    let (forced, reservations, clients) = (Default::default(), Default::default(), Default::default());
+    let held = conn.clone_weak();
+    let poll = crate::agc_peer_sync::poll_one(
+        conn,
+        peer,
+        true,
+        false,
+        &synchronizer,
+        driver,
+        &gate,
+        &forced,
+        None,
+        &reservations,
+        &clients,
+        tari_common::configuration::Network::LocalNet,
+    );
+    tokio::pin!(poll);
+    let request = tokio::select! {
+        _ = &mut poll => panic!("the poll ended before it asked for a substream"),
+        request = requests.recv() => request.unwrap(),
+    };
+    assert!(!held.is_strongly_held());
+    // the request dropped unanswered ends the poll
+    drop(request);
+    poll.await;
+}
+
+#[tokio::test]
+async fn a_granted_sync_holds_a_live_connection_and_skips_a_closed_one() {
+    let (conn, requests) = tari_comms::test_utils::mocks::create_dummy_peer_connection(node(5));
+    let pin = crate::agc_peer_sync::pin_for_sync(&conn).unwrap();
+    assert!(conn.is_strongly_held());
+    drop(pin);
+    assert!(!conn.is_strongly_held());
+    drop(requests);
+    assert!(crate::agc_peer_sync::pin_for_sync(&conn).is_none());
+}

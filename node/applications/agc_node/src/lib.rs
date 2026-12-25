@@ -105,6 +105,9 @@ pub mod rewriter;
 pub mod surface;
 // Story 19.14 (D-834, D-858): the merge-mining JSON-RPC port P2Pool polls; off unless `merge_mining_rpc_listen_address` is set.
 pub mod merge_mining_rpc;
+// Story 25.10 (DW-1393): `agc_miner`'s loop, what it waits out and what stops it.
+pub mod miner_loop;
+pub mod node_clock;
 pub mod miner_pow;
 pub mod miner_solve;
 // Story 19.17a (D-834, D-914): the stamp `agc_miner --stamp` writes and the parents it is judged against (test tooling for the difficulty legs).
@@ -196,6 +199,7 @@ pub async fn run_base_node(
         disable_splash_screen: true,
         print_env: false,
         print_constants: false,
+        print_genesis_id: false,
         libtor_data_dir: None,
         repair_agc_state: None,
         confirm_repair: None,

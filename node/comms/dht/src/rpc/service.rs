@@ -167,10 +167,9 @@ impl DhtRpcService for DhtRpcServiceImpl {
             return Err(RpcStatus::general("get_peers budget spent, try again later"));
         }
         let excluded_peers = vec![request.context().peer_node_id().clone()];
-        let mut features = Some(PeerFeatures::COMMUNICATION_NODE);
-        if message.include_clients {
-            features = None;
-        }
+        // Only nodes, whatever `include_clients` says: a wallet is not dialled by anyone, and naming it to a stranger
+        // only says it exists (upstream Tari #8322). The field stays in the protocol and is ignored.
+        let features = Some(PeerFeatures::COMMUNICATION_NODE);
 
         let max_claims = message.max_claims.try_into().map_err(|_|
             // This can't happen on a >= 32-bit arch

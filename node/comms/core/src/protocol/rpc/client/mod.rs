@@ -84,7 +84,7 @@ use crate::{
     },
     stream_id,
     stream_id::StreamId,
-    utils::mpsc::ChannelByteBudget,
+    utils::{atomic_ref_counter::AtomicRefCounter, mpsc::ChannelByteBudget},
 };
 
 const LOG_TARGET: &str = "comms::rpc::client";
@@ -118,6 +118,31 @@ impl RpcClient {
     where
         TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId + 'static,
     {
+        Self::connect_counted(
+            config,
+            node_id,
+            framed,
+            protocol_name,
+            terminate_signal,
+            session_state,
+            AtomicRefCounter::new(),
+        )
+        .await
+    }
+
+    /// [`connect`](Self::connect), with each request in progress counted on `busy` (the connection's counter)
+    async fn connect_counted<TSubstream>(
+        config: RpcClientConfig,
+        node_id: NodeId,
+        framed: CanonicalFraming<TSubstream>,
+        protocol_name: ProtocolId,
+        terminate_signal: Option<OneshotSignal<NodeId>>,
+        session_state: Arc<AtomicBool>,
+        busy: AtomicRefCounter,
+    ) -> Result<Self, RpcError>
+    where
+        TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId + 'static,
+    {
         trace!(target: LOG_TARGET,"connect to {node_id:?} with {config:?}");
         let (request_tx, request_rx) = mpsc::channel(1);
         let shutdown = Shutdown::new();
@@ -131,7 +156,7 @@ impl RpcClient {
             let span = span!(Level::TRACE, "start_rpc_worker");
             span.follows_from(tracing_id);
 
-            RpcClientWorker::new(
+            let mut worker = RpcClientWorker::new(
                 config,
                 node_id,
                 request_rx,
@@ -142,9 +167,9 @@ impl RpcClient {
                 shutdown_signal,
                 terminate_signal,
                 session_state,
-            )
-            .run()
-            .instrument(span)
+            );
+            worker.busy = busy;
+            worker.run().instrument(span)
         });
         ready_rx
             .await
@@ -237,6 +262,7 @@ pub struct RpcClientBuilder<TClient> {
     node_id: Option<NodeId>,
     terminate_signal: Option<OneshotSignal<NodeId>>,
     session_state: Option<Arc<AtomicBool>>,
+    busy: Option<AtomicRefCounter>,
     _client: PhantomData<TClient>,
 }
 
@@ -248,6 +274,7 @@ impl<TClient> Default for RpcClientBuilder<TClient> {
             node_id: None,
             terminate_signal: None,
             session_state: None,
+            busy: None,
             _client: PhantomData,
         }
     }
@@ -333,6 +360,12 @@ impl<TClient> RpcClientBuilder<TClient> {
         self
     }
 
+    /// Count each request in progress on the connection's counter
+    pub(crate) fn with_busy_counter(mut self, busy: AtomicRefCounter) -> Self {
+        self.busy = Some(busy);
+        self
+    }
+
     /// Set a bool that can be set to false when this client terminates
     pub fn with_session_state(mut self, session_state: Arc<AtomicBool>) -> Self {
         self.session_state = Some(session_state);
@@ -346,7 +379,7 @@ where TClient: From<RpcClient> + NamedProtocolService
     /// Negotiates and establishes a session to the peer's RPC service
     pub async fn connect<TSubstream>(self, framed: CanonicalFraming<TSubstream>) -> Result<TClient, RpcError>
     where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId + 'static {
-        RpcClient::connect(
+        RpcClient::connect_counted(
             self.config,
             self.node_id.unwrap_or_default(),
             framed,
@@ -356,6 +389,7 @@ where TClient: From<RpcClient> + NamedProtocolService
                 .unwrap_or_else(|| ProtocolId::from_static(TClient::PROTOCOL_NAME)),
             self.terminate_signal,
             self.session_state.unwrap_or(Arc::new(AtomicBool::new(true))),
+            self.busy.unwrap_or_default(),
         )
         .await
         .map(Into::into)
@@ -495,6 +529,7 @@ struct RpcClientWorker<TSubstream> {
     shutdown_signal: ShutdownSignal,
     terminate_signal: Option<OneshotSignal<NodeId>>,
     session_state: Arc<AtomicBool>,
+    busy: AtomicRefCounter,
     /// Looked up once per connector rather than for every received message.
     #[cfg(feature = "metrics")]
     inbound_response_bytes: tari_metrics::Histogram,
@@ -529,6 +564,7 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
             shutdown_signal,
             terminate_signal,
             session_state,
+            busy: AtomicRefCounter::new(),
         }
     }
 
@@ -550,7 +586,22 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
         );
         let start = Instant::now();
         let mut handshake = Handshake::new(&mut self.framed).with_timeout(self.config.handshake_timeout());
-        match handshake.perform_client_handshake().await {
+        let mut closed_fut = self
+            .terminate_signal
+            .clone()
+            .map(|f| f.boxed())
+            .unwrap_or_else(|| future::pending::<Option<NodeId>>().boxed());
+        let handshake_result = tokio::select! {
+            biased;
+            _ = &mut closed_fut => {
+                if let Some(r) = self.ready_tx.take() {
+                    let _result = r.send(Err(RpcError::ConnectionClosedLocally));
+                }
+                return;
+            },
+            result = handshake.perform_client_handshake() => result,
+        };
+        match handshake_result {
             Ok(_) => {
                 let latency = start.elapsed();
                 debug!(
@@ -685,7 +736,8 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
             self.protocol_name(),
             start.elapsed()
         );
-        let mut reader = RpcResponseReader::new(&mut self.framed, self.config, 0);
+        let mut deadline = None;
+        let mut reader = RpcResponseReader::new(&mut self.framed, self.config, 0, &mut deadline);
         let resp = match reader.read_ack().await {
             Ok(resp) => resp,
             Err(RpcError::ReplyTimeout) => {
@@ -765,6 +817,8 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
         }
 
         let (response_tx, response_rx) = mpsc::channel(self.config.stream_buffer_size.max(1));
+        // Declared after `response_tx`, so that it is released before the caller sees the response end
+        let mut _in_progress = Some(self.busy.new_guard());
         if let Err(mut rx) = reply.send(response_rx) {
             warn!(
                 target: LOG_TARGET,
@@ -801,6 +855,9 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
         // Watched while waiting for each frame, so an explicit `close()` interrupts a stream that is waiting on a slow
         // frame rather than taking effect only once the next frame arrives.
         let mut close_signal = self.shutdown_signal.clone();
+        // Armed by the first read and cleared only when a response is accepted, so that frames which are ignored share
+        // the deadline instead of restarting it
+        let mut deadline = None;
         loop {
             // Only an explicit `close()` cuts a stream short. When the last client handle is dropped
             // (`ShutdownReason::Dropped`) the stream is still being read by its `ClientStreaming` receiver, so let it
@@ -826,7 +883,7 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
                 // caller has dropped the receiver, and then `closed_fut` below resolves, so this never waits forever.
                 let buffered = &mut buffered;
                 let response_tx_ref = &response_tx;
-                let read_fut = self.read_response(request_id);
+                let read_fut = self.read_response(request_id, &mut deadline);
                 let resp_fut = async move {
                     if buffered.wait_for_room(response_tx_ref).await.is_err() {
                         future::pending::<()>().await;
@@ -864,7 +921,12 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
                             node_id.unwrap_or_default(),
                             request_id,
                         );
-                        return Err(RpcError::ServerClosedRequest);
+                        // Without this a stream cut here would read to its caller as one that ended normally
+                        let response_tx = response_tx.clone();
+                        tokio::spawn(async move {
+                            let _result = response_tx.send(Err(RpcError::ConnectionClosedLocally)).await;
+                        });
+                        return Err(RpcError::ConnectionClosedLocally);
                     }
                     r = &mut resp_fut => Some(r),
                     _ = &mut closed_fut => None,
@@ -880,6 +942,8 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
 
             let resp = match resp_result {
                 Ok((resp, time_to_first_msg)) => {
+                    // Each streamed item gets its own deadline
+                    deadline = None;
                     if let Some(t) = time_to_first_msg {
                         let _ = self
                             .last_request_latency_tx
@@ -963,6 +1027,9 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
                         self.premature_close(request_id, method).await?;
                         break;
                     } else {
+                        if is_finished {
+                            _in_progress = None;
+                        }
                         let num_bytes = resp.payload.len();
                         if response_tx.send(Ok(resp)).await.is_ok() {
                             buffered.record_sent(num_bytes);
@@ -1032,10 +1099,11 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
     async fn read_response(
         &mut self,
         request_id: u16,
+        deadline: &mut Option<time::Instant>,
     ) -> Result<(proto::rpc::RpcResponse, Option<Duration>), RpcError> {
         let stream_id = self.stream_id();
 
-        let mut reader = RpcResponseReader::new(&mut self.framed, self.config, request_id);
+        let mut reader = RpcResponseReader::new(&mut self.framed, self.config, request_id, deadline);
         let mut num_ignored = 0usize;
         let resp = loop {
             match reader.read_response().await {
@@ -1119,6 +1187,7 @@ struct RpcResponseReader<'a, TSubstream> {
     framed: &'a mut CanonicalFraming<TSubstream>,
     config: RpcClientConfig,
     request_id: u16,
+    deadline: &'a mut Option<time::Instant>,
     bytes_read: usize,
     time_to_first_msg: Option<Duration>,
 }
@@ -1126,11 +1195,17 @@ struct RpcResponseReader<'a, TSubstream> {
 impl<'a, TSubstream> RpcResponseReader<'a, TSubstream>
 where TSubstream: AsyncRead + AsyncWrite + Unpin
 {
-    pub fn new(framed: &'a mut CanonicalFraming<TSubstream>, config: RpcClientConfig, request_id: u16) -> Self {
+    pub fn new(
+        framed: &'a mut CanonicalFraming<TSubstream>,
+        config: RpcClientConfig,
+        request_id: u16,
+        deadline: &'a mut Option<time::Instant>,
+    ) -> Self {
         Self {
             framed,
             config,
             request_id,
+            deadline,
             bytes_read: 0,
             time_to_first_msg: None,
         }
@@ -1193,9 +1268,16 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin
     }
 
     async fn next(&mut self) -> Result<proto::rpc::RpcResponse, RpcError> {
-        // Wait until the timeout, allowing an extra grace period to account for latency
-        let next_msg_fut = match self.config.timeout_with_grace_period() {
-            Some(timeout) => Either::Left(time::timeout(timeout, self.framed.next())),
+        // Wait until the timeout, allowing an extra grace period to account for latency. The first read arms the
+        // deadline and later reads reuse it until the caller clears it.
+        if self.deadline.is_none() {
+            *self.deadline = self
+                .config
+                .timeout_with_grace_period()
+                .and_then(|timeout| time::Instant::now().checked_add(timeout));
+        }
+        let next_msg_fut = match *self.deadline {
+            Some(deadline) => Either::Left(time::timeout_at(deadline, self.framed.next())),
             None => Either::Right(self.framed.next().map(Ok)),
         };
 

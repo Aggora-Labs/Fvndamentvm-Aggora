@@ -122,7 +122,8 @@ pub enum DhtRequest {
         expires: Option<EpochTime>,
         /// True if the message carries a signature
         is_signed: bool,
-        reply_tx: oneshot::Sender<u32>,
+        /// The hit count, and whether `received_from` delivered the message first
+        reply_tx: oneshot::Sender<(u32, bool)>,
     },
     GetMsgHashHitCount(Vec<u8>, oneshot::Sender<u32>),
     /// Fetch selected peers according to the broadcast strategy
@@ -214,6 +215,20 @@ impl DhtRequester {
         expires: Option<EpochTime>,
         is_signed: bool,
     ) -> Result<u32, DhtActorError> {
+        let (hit_count, _) = self
+            .add_message_to_dedup_cache_from(message_hash, received_from, expires, is_signed)
+            .await?;
+        Ok(hit_count)
+    }
+
+    /// As [`Self::add_message_to_dedup_cache`], and also true if `received_from` delivered the message first.
+    pub(crate) async fn add_message_to_dedup_cache_from(
+        &mut self,
+        message_hash: Vec<u8>,
+        received_from: CommsPublicKey,
+        expires: Option<EpochTime>,
+        is_signed: bool,
+    ) -> Result<(u32, bool), DhtActorError> {
         let (reply_tx, reply_rx) = oneshot::channel();
         self.sender.send(DhtRequest::MsgHashCacheInsert {
             message_hash,
@@ -459,13 +474,13 @@ impl DhtActor {
                 let dedup_error_logged_at = self.dedup_error_logged_at.clone();
                 Box::pin(async move {
                     let result = task::spawn_blocking(move || {
-                        msg_hash_cache.add_msg_hash(&message_hash, &received_from, expires, is_signed)
+                        msg_hash_cache.add_msg_hash_from(&message_hash, &received_from, expires, is_signed)
                     })
                     .await
                     .map_err(StorageError::from);
                     match result.and_then(|r| r) {
-                        Ok(hit_count) => {
-                            let _ = reply_tx.send(hit_count);
+                        Ok(hit) => {
+                            let _ = reply_tx.send(hit);
                         },
                         Err(err) => {
                             // Fail closed: a hit count above any allowed number of occurrences makes the dedup
@@ -485,7 +500,7 @@ impl DhtActor {
                                 );
                             }
                             drop(logged_at);
-                            let _ = reply_tx.send(u32::MAX);
+                            let _ = reply_tx.send((u32::MAX, true));
                         },
                     }
                     Ok(())

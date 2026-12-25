@@ -4135,6 +4135,8 @@ impl<V: PaymentCheck> AgcChainState<V> {
         match result {
             Ok(()) => {
                 self.tip = Some(Tip { height: new_height, hash: new_tip_hash });
+                // Story 25.4 (DW-2380): an undone block is progress.
+                crate::chain_storage::chain_model_watchdog::beat();
                 Ok(())
             },
             Err(e) => Err(self.recover(e)),
@@ -4243,6 +4245,7 @@ impl<V: PaymentCheck> AgcChainState<V> {
                 .map_err(FoundationStoreError::from)?;
             branch.extend_with(&f, block.header.height);
             facts.push(f);
+            crate::chain_storage::chain_model_watchdog::beat();
         }
         Ok(facts)
     }
@@ -4631,6 +4634,7 @@ impl<V: PaymentCheck> AgcChainState<V> {
             if block.header.height != height || fixed(&block.header.hash_for_network(self.network)) != recorded.hash {
                 return Err(AgcStateError::OldBranchMismatch { fork: fork_height, index });
             }
+            crate::chain_storage::chain_model_watchdog::beat();
         }
         let attempt = match self.choose_fork(fork_height, new_branch) {
             Ok(choice) => self.reorg(new_branch, choice),
@@ -4703,7 +4707,7 @@ impl<V: PaymentCheck> AgcChainState<V> {
     /// checked against the chain index by `reorg_or_restore` before anything is written.
     fn decode_old_branch(&self, branch: &[Vec<u8>]) -> Result<Vec<AgcBlock>, AgcStateError> {
         self.check_branch_lengths(branch)?;
-        branch.iter().map(|bytes| AgcBlock::from_bytes(bytes).map_err(AgcStateError::from)).collect()
+        branch.iter().map(decode_one_block).collect()
     }
 
     /// Decodes headers received as bytes, each EXACTLY one header (nothing after it). Reads no payment.
@@ -4749,7 +4753,7 @@ impl<V: PaymentCheck> AgcChainState<V> {
             (false, Err(_)) => return bounds.map(|()| Vec::new()),
             _ => {},
         }
-        branch.iter().map(|bytes| AgcBlock::from_bytes(bytes).map_err(AgcStateError::from)).collect()
+        branch.iter().map(decode_one_block).collect()
     }
 
     /// Story 12.3: [`check_not_identical_prefix`](Self::check_not_identical_prefix) for a block (or header) given as bytes: only its
@@ -4773,6 +4777,8 @@ impl<V: PaymentCheck> AgcChainState<V> {
             let parent_height = fork_height + index as u64;
             let f = self.authenticate_header_on(header, parent_height, hashes[index], fork_height, &branch)?;
             branch.extend_with(&f, header.height);
+            // Story 25.4 (DW-2380): a finished header is progress.
+            crate::chain_storage::chain_model_watchdog::beat();
         }
         Ok(())
     }
@@ -5437,6 +5443,13 @@ struct Plan {
 }
 
 /// Story 9.2: a leaf's offset inside its block. A block cannot hold 2^32 leaves (its byte cap is far below), so this is a defence.
+/// One block of a branch decoded: a finished unit of work, so a heartbeat (Story 25.4).
+fn decode_one_block(bytes: &Vec<u8>) -> Result<AgcBlock, AgcStateError> {
+    let block = AgcBlock::from_bytes(bytes)?;
+    crate::chain_storage::chain_model_watchdog::beat();
+    Ok(block)
+}
+
 fn leaf_offset(n: usize) -> Result<u32, AgcStateError> {
     u32::try_from(n).map_err(|_| AgcStateError::CorruptRecord(format!("a block with {n} leaves")))
 }

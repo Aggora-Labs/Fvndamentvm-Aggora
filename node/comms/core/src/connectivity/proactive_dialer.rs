@@ -228,9 +228,10 @@ impl ProactiveDialer {
         if candidates.len() < candidate_target {
             // The top-up shares the first selection's per-network-group budget
             let netgroups_taken = count_netgroups(&candidates);
-            // Only exclude managed and current selected nodes to get more candidates (thus include 'excluded_peers')
+            // Exclude managed, current selected and nominated excluded peers (the seeds) to get more candidates
             let mut to_be_excluded = candidates.iter().map(|p| p.node_id.clone()).collect::<Vec<_>>();
             to_be_excluded.append(&mut managed);
+            to_be_excluded.extend_from_slice(excluded_peers);
             // Now also allow selection from previously failed peers
             let mut random = self
                 .peer_manager
