@@ -94,15 +94,20 @@ class SwitchTime(unittest.TestCase):
 
 
 class Bounds(unittest.TestCase):
-    def test_story_25_8_the_branch_limit_is_the_node_s(self):
-        src = (S.ROOT / "node/base_layer/core/src/chain_storage/agc_state/mod.rs").read_text()
-        self.assertEqual(S.MAX_BRANCH_LEN, int(re.search(r"pub const MAX_REWIND_DEPTH: u64 = ([\d_]+);", src)[1]))
-        self.assertIn("pub const MAX_BRANCH_LEN: u64 = MAX_REWIND_DEPTH;", src)
+    def test_story_25_8_the_branch_limit_is_read_from_the_node(self):
+        self.assertNotIn("MAX_BRANCH_LEN", vars(S), "the script must not carry its own copy of the node's number")
+        src = (S.ROOT / "node/applications/agc_node/src/print_constants.rs").read_text()
+        self.assertIn('put("MAX_BRANCH_LEN", MAX_BRANCH_LEN);', src)
 
     def test_story_25_8_the_default_is_1420_blocks_and_a_branch_past_the_limit_is_refused(self):
-        self.assertEqual(S.parse([]).depth, 1420)
-        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
-            S.parse(["--depth", "1440"])
+        src = (S.ROOT / "node/base_layer/core/src/chain_storage/agc_state/mod.rs").read_text()
+        cap = int(re.search(r"pub const MAX_REWIND_DEPTH: u64 = ([\d_]+);", src)[1])
+        self.assertIn("pub const MAX_BRANCH_LEN: u64 = MAX_REWIND_DEPTH;", src)
+        a = S.parse([])
+        self.assertEqual(a.depth, 1420)
+        self.assertIsNone(S.depth_problem(a.depth, a.extra, cap))
+        self.assertIsNone(S.depth_problem(cap - a.extra, a.extra, cap))
+        self.assertIn(str(cap), S.depth_problem(cap, a.extra, cap))
 
 
 class Teardown(unittest.TestCase):
