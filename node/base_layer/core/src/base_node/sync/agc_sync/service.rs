@@ -286,7 +286,7 @@ pub(super) fn node_service(
 ) -> AgcSyncRpcService {
     if let Some(d) = &driver {
         if let Err(e) = d.set_named_peers(chosen_peers.clone()) {
-            warn!(target: LOG_TARGET, "the chain model was not told the named peers: {e}");
+            warn!(target: LOG_TARGET, "the chain model was not told the named peers, so no key build is kept for them until a restart: {e}");
         }
     }
     let mut service = live_service(driver, network).with_chosen_peers(chosen_peers);
