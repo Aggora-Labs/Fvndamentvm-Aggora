@@ -446,17 +446,18 @@ pub(crate) fn dial_origin(
     (dialled, stranger_range(dialled, address))
 }
 
-/// Story 12.26 (D-219 §1): a peer THIS node dialled (or `force_sync_peers` names) takes a reserved slot in the proven ledger and in the
+/// Story 12.26 (D-219 §1): a peer THIS node dialled (or `force_sync_peers` names, or, Story 27.8, `pinned_peers` names) takes a reserved slot in the proven ledger and in the
 /// seed-credit ledger, which no inbound id can flush. Our own dial decides it; the peer cannot ask. A failure to say so is only a log.
 /// (Story 20.16, DW-617: lifted out of `poll_one` so that a test can delete the branch and fail.)
 pub(crate) async fn reserve_our_slot(
     outbound: bool,
+    pinned: bool,
     peer: &NodeId,
     forced: &HashSet<NodeId>,
     sync_gate: &Arc<SyncGate>,
     driver: &Arc<dyn ChainModelDriver>,
 ) {
-    if outbound || forced.contains(peer) {
+    if outbound || pinned || forced.contains(peer) {
         sync_gate.shared().proven.reserve_outbound(peer.as_bytes());
         let (d, id) = (driver.clone(), peer.as_bytes().to_vec());
         match time::timeout(TIP_TIMEOUT, tokio::task::spawn_blocking(move || d.mark_outbound_peer(id))).await {
@@ -487,7 +488,7 @@ pub(crate) async fn poll_one(
     if let Some(range) = crate::agc_range_penalty::penalisable_range(conn.address()) {
         node_range_penalties().observe(peer.as_bytes(), range, started);
     }
-    reserve_our_slot(outbound, &peer, forced, sync_gate, &driver).await;
+    reserve_our_slot(outbound, pinned, &peer, forced, sync_gate, &driver).await;
     let pool_driver = driver.clone();
     // Story 16.25: a second RPC session, `t/agcsync/2`, is opened to this peer only if a block turns out not to fit one message (`ConnectionPieces` is lazy).
     let pieces = Arc::new(ConnectionPieces::new(conn.clone(), REQUEST_DEADLINE));

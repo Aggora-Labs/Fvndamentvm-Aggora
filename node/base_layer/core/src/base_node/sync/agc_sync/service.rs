@@ -224,6 +224,9 @@ pub struct AgcSyncRpcService {
     free_pushes: Arc<FreePushes>,
     /// **Story 20.12a:** the peers the operator named (`pinned_peers`, `force_sync_peers`; node id bytes): chosen by this node whichever way they connected.
     chosen_peers: Arc<HashSet<Vec<u8>>>,
+    /// **Story 27.8:** `force_sync_peers` is set, so only a named pusher takes the chosen share of RandomX builds: the sync poll asks those peers
+    /// alone, and a push must not let in a peer it keeps out.
+    only_named_build_share: bool,
     /// **Story 12.2 (`map-network.md` O10):** the pushes this node refused, per sender: the input Story 12.4 acts on.
     push_refusals: Arc<PushRefusals>,
     /// **Story 12.3:** the open header/block streams, one per peer (upstream's exclusive-session rule).
@@ -273,13 +276,22 @@ pub fn live_service(driver: Option<Arc<dyn ChainModelDriver>>, network: tari_com
 }
 
 /// **Story 20.12a:** the service both of the node's protocols share. `chosen_peers` is the operator's pinned and `force_sync_peers` peers, for the
-/// reserved push slot and (Story 20.12b) the reserved stream places and serving bytes.
-fn node_service(
+/// reserved push slot and (Story 20.12b) the reserved stream places and serving bytes. **Story 27.8:** the chain model is told who they are, and
+/// `force_sync_set` says that `force_sync_peers` is not empty.
+pub(super) fn node_service(
     driver: Option<Arc<dyn ChainModelDriver>>,
     network: tari_common::configuration::Network,
     chosen_peers: Vec<Vec<u8>>,
+    force_sync_set: bool,
 ) -> AgcSyncRpcService {
-    live_service(driver, network).with_chosen_peers(chosen_peers)
+    if let Some(d) = &driver {
+        if let Err(e) = d.set_named_peers(chosen_peers.clone()) {
+            warn!(target: LOG_TARGET, "the chain model was not told the named peers, so no key build is kept for them until a restart: {e}");
+        }
+    }
+    let mut service = live_service(driver, network).with_chosen_peers(chosen_peers);
+    service.only_named_build_share = force_sync_set;
+    service
 }
 
 /// **Story 16.25: both protocols over ONE service's state**: `t/agcsync/1` and `t/agcsync/2`, the node registers both. The second is the same
@@ -288,8 +300,9 @@ pub fn create_agc_sync_rpc_services_for(
     driver: Option<Arc<dyn ChainModelDriver>>,
     network: tari_common::configuration::Network,
     chosen_peers: Vec<Vec<u8>>,
+    force_sync_set: bool,
 ) -> (AgcSyncServer<AgcSyncRpcService>, AgcPiecesServer<AgcPiecesRpcService>) {
-    let service = node_service(driver, network, chosen_peers);
+    let service = node_service(driver, network, chosen_peers, force_sync_set);
     let mut pieces = service.pieces_service();
     // Only a LocalNet leg's build can switch it off (`pieces_service_enabled`); every other node serves it.
     pieces.enabled = super::pieces::pieces_service_enabled();
@@ -315,6 +328,7 @@ impl AgcSyncRpcService {
             push_slots: Arc::new(PushSlots::default()),
             free_pushes: Arc::new(FreePushes::default()),
             chosen_peers: Arc::new(HashSet::new()),
+            only_named_build_share: false,
             push_refusals: Arc::new(PushRefusals::default()),
             sessions: Arc::new(StreamSessions::for_service()),
             stream_idle_limit: STREAM_IDLE_LIMIT,
@@ -1097,12 +1111,33 @@ impl AgcSyncService for AgcSyncRpcService {
 }
 
 impl AgcSyncRpcService {
+    /// Story 20.12a: did this node choose the pusher? It dialled the session's connection, or the operator named the peer.
+    fn chose_pusher(&self, sender: &[u8], origin: SessionOrigin) -> bool {
+        origin.dialled || self.chosen_peers.contains(sender)
+    }
+
+    /// **Story 27.8 (DW-1485): a chosen pusher draws on the RandomX build share strangers cannot spend**, before its block is judged. A block on a
+    /// key this node has not built costs a build, and strangers share one small budget for those, which they can keep empty; the chosen peers'
+    /// share (`pow_gate.rs`, Stories 12.26 and 19.5) was set only by the sync poll, which reads a named peer's inbound connection as a stranger's
+    /// when the peer is in `pinned_peers` alone, and has not yet run for a peer that has just connected. With `force_sync_peers` set the poll asks
+    /// named peers only, so only a named pusher takes the share here too. Node policy, never consensus. A failure to say so is only a log: the block
+    /// is then judged as before.
+    async fn reserve_build_share(&self, sender: &[u8], origin: SessionOrigin) {
+        if !(self.chosen_peers.contains(sender) || (origin.dialled && !self.only_named_build_share)) {
+            return;
+        }
+        let peer = sender.to_vec();
+        if let Err(e) = self.drive(move |d| d.mark_outbound_peer(peer)).await {
+            debug!(target: LOG_TARGET, "a chosen pusher's build share could not be set: {e}");
+        }
+    }
+
     /// **Story 20.12a: a push's admission**, shared by methods 8 and 9. A chosen peer (its session is on a connection this node dialled, or
     /// the operator named it) may take the reserved slot and is not counted by range: the node picked it, and honest dialled peers must
     /// not be shut out because strangers share their range. Any other sender with a range is charged to it first, and with a full window takes
     /// no slot at all. `Err` is the reason it is told to sync; such an answer costs the node nothing and is not counted.
     fn admit_push(&self, sender: &[u8], origin: SessionOrigin) -> Result<(PushSlot, Option<FreePush>), String> {
-        let chosen = origin.dialled || self.chosen_peers.contains(sender);
+        let chosen = self.chose_pusher(sender, origin);
         let charge = match origin.range.filter(|_| !chosen) {
             Some(range) => Some(self.free_pushes.try_charge(range, self.now()).ok_or_else(|| {
                 debug!(target: LOG_TARGET, "a push was not judged: its address range ({range:?}) has used its window");
@@ -1161,6 +1196,7 @@ impl AgcSyncRpcService {
             Ok(admitted) => admitted,
             Err(reason) => return Ok(Response::new(AgcPushBlockResponse { outcome: PUSH_NEEDS_SYNC, reason })),
         };
+        self.reserve_build_share(&sender, origin).await;
         let handler = AgcAnnounceHandler::new(driver, network);
         let answer = handler.handle_new_block_bytes_from(request.block, Some(sender.clone())).await;
         let judged = self.push_outcome(&sender, answer);
@@ -1225,6 +1261,7 @@ impl AgcSyncRpcService {
                 return Ok(Response::new(AgcPushCompactResponse { outcome: PUSH_NEEDS_SYNC, reason, missing: Vec::new() }));
             },
         };
+        self.reserve_build_share(&sender, origin).await;
         let answer = self.take_compact_push(driver, network, sender, request).await;
         self.settle_push(charge, answer.as_ref().ok().map(|r| r.payload.outcome));
         answer
@@ -1939,7 +1976,7 @@ mod story_20_12a_tests {
     #[tokio::test]
     async fn story_20_12a_the_nodes_service_gives_a_listed_peer_the_reserved_slot() {
         let model = Arc::new(Model::default());
-        let svc = node_service(Some(model as Arc<dyn ChainModelDriver>), NET, vec![vec![77; 32]]);
+        let svc = node_service(Some(model as Arc<dyn ChainModelDriver>), NET, vec![vec![77; 32]], false);
         let slots = svc.push_slots();
         let _a = slots.try_acquire(b"a").unwrap();
         let _b = slots.try_acquire(b"b").unwrap();
@@ -2439,5 +2476,299 @@ mod story_20_12b_tests {
         }
         service.sync_agc_blocks(from(100)).await.expect_err("the address's share is taken");
         service.sync_agc_blocks(from(200)).await.expect("the operator's peer");
+    }
+}
+
+/// ⭐ **Story 27.8 (DW-1485): strangers cannot use up the mining-key budget.** A block on a RandomX key this node has not built costs a build (a 256 MiB
+/// cache), and every peer without a build credit shares one small budget for those (`pow_gate.rs`: two at once, then one every 90 seconds). Strangers
+/// keep it empty with blocks on new keys whose work falls short. A peer this node chose must still get its honest block in.
+///
+/// The REAL push handlers over the REAL chain model and real RandomX. The stand-in is the network: each call states what the server would have read
+/// from the connection.
+#[cfg(test)]
+mod story_27_8_tests {
+    use std::{
+        sync::{
+            atomic::{AtomicBool, AtomicUsize, Ordering},
+            Arc,
+        },
+        time::{Duration, Instant},
+    };
+
+    use tari_comms::protocol::rpc::SessionOrigin;
+    use tari_storage::lmdb_store::LMDBConfig;
+    use tari_transaction_components::{
+        consensus::{consensus_constants::PowAlgorithmConstants, ConsensusConstantsBuilder},
+        tari_proof_of_work::{Difficulty, PowAlgorithm},
+    };
+
+    use super::{node_service, AgcSyncRpcService};
+    use crate::{
+        agc_service::{
+            item_relay::{PUSH_ADDED, PUSH_NEEDS_SYNC, PUSH_REFUSED},
+            AgcCompactBlock,
+        },
+        blocks::agc_block::{AgcBlock, AgcHeaderView},
+        chain_storage::{
+            agc_selector::ChainModelHost,
+            agc_state::pow_gate::SEED_REFILL,
+            chain_model_driver::{ChainModelDriver, DrivenTemplate},
+        },
+        consensus::BaseNodeConsensusManager,
+        proof_of_work::{monero_randomx_difficulty, randomx_factory::RandomXFactory},
+        proto::base_node::{AgcPushBlockRequest, AgcPushCompactRequest},
+        test_helpers::merge_mining::monero_pow_for,
+        validation::payment::TAG_FIELD_LEN,
+    };
+
+    const NET: tari_common::configuration::Network = tari_common::configuration::Network::LocalNet;
+    /// High enough that a junk block's work misses it, low enough that the honest block is found in a few dozen hashes.
+    const TARGET: u64 = 32;
+    /// ⭐ **The bound, stated before the run:** a chosen peer's honest block is in this node's chain within 30 seconds of its first push, while strangers
+    /// keep pushing. It is a third of the 90 seconds one build takes to come back to the strangers' budget, so a pass cannot be that refill.
+    const BOUND: Duration = Duration::from_secs(30);
+    const RETRY_EVERY: Duration = Duration::from_millis(500);
+    /// One of these attacks at a time: the bound is for one node under one attack, not for three sharing this machine.
+    static ONE_AT_A_TIME: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+    fn rules() -> BaseNodeConsensusManager {
+        let target = Difficulty::from_u64(TARGET).unwrap();
+        let constants = ConsensusConstantsBuilder::new(NET)
+            .clear_proof_of_work()
+            .add_proof_of_work(PowAlgorithm::RandomXM, PowAlgorithmConstants {
+                min_difficulty: target,
+                max_difficulty: target,
+                target_time: 120,
+            })
+            .build();
+        BaseNodeConsensusManager::builder(NET).add_consensus_constants(constants).build().expect("localnet rules")
+    }
+
+    /// The template's block, merge mined under `seed` with Monero's `nonce`. Every seed is one the node has never seen.
+    fn mined(rules: &BaseNodeConsensusManager, template: &DrivenTemplate, seed: u64, nonce: u32) -> AgcBlock {
+        let mut block = AgcBlock::from_bytes(&template.block_bytes).unwrap();
+        let mm_hash = block.header.merge_mining_hash_for_network(NET);
+        block.header.pow = monero_pow_for(rules, block.header.height, mm_hash, &format!("{seed:064x}"), Some(nonce));
+        block
+    }
+
+    /// The first nonce whose work clears the target (`honest`) or misses it (junk).
+    fn ground(rules: &BaseNodeConsensusManager, template: &DrivenTemplate, factory: &RandomXFactory, seed: u64, honest: bool) -> AgcBlock {
+        (0..2_000)
+            .map(|nonce| mined(rules, template, seed, nonce))
+            .find(|block| {
+                let view = AgcHeaderView::new(&block.header, NET);
+                let work = monero_randomx_difficulty(&view, factory, &template.chain_id.into(), rules).unwrap();
+                (work.as_u64() >= TARGET) == honest
+            })
+            .expect("a nonce")
+    }
+
+    /// An inbound peer nobody chose, on an address range of its own.
+    fn stranger(n: u16) -> (Vec<u8>, SessionOrigin) {
+        let [a, b] = n.to_be_bytes();
+        let ip = std::net::IpAddr::from([100 + a, b, 0, 0]);
+        let mut id = vec![0xaa; 32];
+        id[..2].copy_from_slice(&n.to_be_bytes());
+        (id, SessionOrigin { dialled: false, range: Some(tari_comms::connection_manager::PoolAddressGroup::Ip(ip)) })
+    }
+
+    async fn push(svc: &AgcSyncRpcService, sender: Vec<u8>, origin: SessionOrigin, block: &AgcBlock) -> (u32, String) {
+        let request = AgcPushBlockRequest { block: block.to_bytes().unwrap() };
+        let answer = svc.push_block_from(sender, origin, request).await.unwrap().into_message();
+        (answer.outcome, answer.reason)
+    }
+
+    async fn push_compact(svc: &AgcSyncRpcService, sender: Vec<u8>, origin: SessionOrigin, block: &AgcBlock) -> (u32, String) {
+        let announcement = AgcCompactBlock::from_block(block, NET, 0).unwrap().to_bytes().unwrap();
+        let request = AgcPushCompactRequest { announcement, payments: Vec::new() };
+        let answer = svc.push_compact_block_from(sender, origin, request).await.unwrap().into_message();
+        (answer.outcome, answer.reason)
+    }
+
+    /// A node at its genesis whose strangers' budget is empty and is being asked again and again.
+    struct Attacked {
+        svc: AgcSyncRpcService,
+        host: Arc<ChainModelHost>,
+        factory: RandomXFactory,
+        honest: AgcBlock,
+        /// Two more blocks on unseen keys whose work falls short.
+        more_junk: [AgcBlock; 2],
+        /// When the strangers' budget was first drawn on.
+        drained: Instant,
+        stop: Arc<AtomicBool>,
+        flood: tokio::task::JoinHandle<()>,
+        flooded: Arc<AtomicUsize>,
+        _dir: tempfile::TempDir,
+    }
+
+    /// `chosen` and `force_sync_set` are what the node's settings give the service.
+    async fn attacked(chosen: Vec<Vec<u8>>, force_sync_set: bool) -> Attacked {
+        let rules = rules();
+        let dir = tempfile::tempdir().unwrap();
+        let factory = RandomXFactory::new(5);
+        let host = Arc::new(ChainModelHost::start(NET, rules.clone(), dir.path(), LMDBConfig::default(), factory.clone()).unwrap());
+        host.apply_genesis().unwrap();
+        let template = host.build_template(vec![0; 32 + TAG_FIELD_LEN], 1_000).unwrap();
+        let svc = node_service(Some(host.clone() as Arc<dyn ChainModelDriver>), NET, chosen, force_sync_set);
+
+        let grinder = RandomXFactory::new(1);
+        let ground = |seed: u64, honest: bool| ground(&rules, &template, &grinder, seed, honest);
+        let junk = [ground(100, false), ground(101, false)];
+        let more_junk = [ground(40_000, false), ground(40_001, false)];
+        let honest = ground(1, true);
+
+        // Strangers drain their budget: two real builds for blocks whose work falls short.
+        let built_before = factory.builds().unwrap();
+        let drained = Instant::now();
+        for (n, block) in (0..).zip(&junk) {
+            let (id, origin) = stranger(n);
+            let (outcome, reason) = push(&svc, id, origin, block).await;
+            assert_eq!(outcome, PUSH_REFUSED, "junk was built and missed its target: {reason}");
+        }
+        assert_eq!(factory.builds().unwrap() - built_before, 2);
+        let (id, origin) = stranger(2);
+        let (outcome, reason) = push(&svc, id, origin, &mined(&rules, &template, 102, 0)).await;
+        assert_eq!(outcome, PUSH_NEEDS_SYNC, "{reason}");
+        assert!(reason.contains("new-seed budget"), "the strangers' budget is empty: {reason}");
+
+        // And they do not stop: a new identity, range and key every time, so whatever comes back to the budget is asked for at once.
+        let stop = Arc::new(AtomicBool::new(false));
+        let flooded = Arc::new(AtomicUsize::new(0));
+        let flood = {
+            let (svc, rules, template, stop, flooded) = (svc.clone(), rules.clone(), template.clone(), stop.clone(), flooded.clone());
+            tokio::spawn(async move {
+                let mut n = 3u16;
+                while !stop.load(Ordering::SeqCst) {
+                    let (id, origin) = stranger(n);
+                    push(&svc, id, origin, &mined(&rules, &template, 100 + u64::from(n), 0)).await;
+                    flooded.fetch_add(1, Ordering::SeqCst);
+                    n += 1;
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+            })
+        };
+        Attacked { svc, host, factory, honest, more_junk, drained, stop, flood, flooded, _dir: dir }
+    }
+
+    impl Attacked {
+        fn height(&self) -> u64 {
+            self.host.tip().unwrap().unwrap().height
+        }
+
+        /// The node made `made` builds since it had made `before`. A stranger that wins the build that comes back every [`SEED_REFILL`] is the
+        /// budget working, so each whole refill since the drain may add one; inside the first there is none.
+        fn built_since(&self, before: u64, made: u64) {
+            let refills = self.drained.elapsed().as_secs() / SEED_REFILL.as_secs();
+            let built = self.factory.builds().unwrap() - before;
+            assert!((made..=made + refills).contains(&built), "{built} builds, expected {made} and at most {refills} for refills");
+        }
+
+        /// The honest block from `sender`, pushed until it is in, inside [`BOUND`] of the first push.
+        async fn lands(&self, sender: &[u8], origin: SessionOrigin) -> Duration {
+            let started = Instant::now();
+            loop {
+                let (outcome, reason) = push(&self.svc, sender.to_vec(), origin, &self.honest).await;
+                if outcome == PUSH_ADDED {
+                    break;
+                }
+                assert!(started.elapsed() < BOUND, "not in after {BOUND:?}: outcome {outcome}, {reason}");
+                tokio::time::sleep(RETRY_EVERY).await;
+            }
+            let took = started.elapsed();
+            assert!(took < BOUND, "landed, but after {took:?}");
+            assert_eq!(self.height(), 1);
+            took
+        }
+
+        async fn end(self) {
+            self.stop.store(true, Ordering::SeqCst);
+            self.flood.await.unwrap();
+        }
+    }
+
+    /// An inbound peer the operator named lands its honest block inside [`BOUND`]. The control first: the same block from an inbound peer nobody named,
+    /// retried for the whole bound, never gets in, so the attack was real and the chosen share is what let the block through.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn story_27_8_a_named_peers_block_lands_while_strangers_keep_the_key_budget_empty() {
+        let _alone = ONE_AT_A_TIME.lock().await;
+        let named = vec![7u8; 32];
+        let node = attacked(vec![named.clone()], false).await;
+        let builds = node.factory.builds().unwrap();
+
+        // The control.
+        let (id, origin) = stranger(9_000);
+        let started = Instant::now();
+        let mut refused_for_the_budget = 0u32;
+        while started.elapsed() < BOUND {
+            let (outcome, reason) = push(&node.svc, id.clone(), origin, &node.honest).await;
+            assert_eq!(outcome, PUSH_NEEDS_SYNC, "a peer nobody chose: {reason}");
+            refused_for_the_budget += u32::from(reason.contains("new-seed budget"));
+            tokio::time::sleep(RETRY_EVERY).await;
+        }
+        assert!(refused_for_the_budget > 0, "refused for the budget, not only for want of a slot");
+        assert_eq!(node.height(), 0);
+        node.built_since(builds, 0); // nothing was built for a stranger we asked
+
+        // Identities this node dialled, nobody named, send junk too: one build of the share is theirs to take, the last is not.
+        let (id, mut dialled) = stranger(9_100);
+        dialled.dialled = true;
+        let (outcome, reason) = push(&node.svc, id, dialled, &node.more_junk[0]).await;
+        assert_eq!(outcome, PUSH_REFUSED, "two were there: built, and it missed its target: {reason}");
+        let (id, mut dialled) = stranger(9_101);
+        dialled.dialled = true;
+        let (outcome, reason) = push(&node.svc, id, dialled, &node.more_junk[1]).await;
+        assert_eq!(outcome, PUSH_NEEDS_SYNC, "the last build is kept for named peers: {reason}");
+        assert!(reason.contains("new-seed budget"), "{reason}");
+        node.built_since(builds, 1);
+
+        // The named peer, inbound, on the same node and under the same attack.
+        let (_, inbound) = stranger(9_001);
+        let took = node.lands(&named, inbound).await;
+        println!("story 27.8: the named peer's block landed after {took:?}; {} stranger pushes so far", node.flooded.load(Ordering::SeqCst));
+        node.end().await;
+    }
+
+    /// **With `force_sync_peers` set**, a peer this node dialled and nobody named draws on no share: the sync poll never asks it, and its push
+    /// does not let it in. A named peer's block lands.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn story_27_8_with_force_sync_peers_set_only_a_named_peer_takes_the_share() {
+        let _alone = ONE_AT_A_TIME.lock().await;
+        let named = vec![7u8; 32];
+        let node = attacked(vec![named.clone()], true).await;
+        let builds = node.factory.builds().unwrap();
+        let (id, mut dialled) = stranger(9_200);
+        dialled.dialled = true;
+        let (outcome, reason) = push(&node.svc, id, dialled, &node.honest).await;
+        assert_eq!(outcome, PUSH_NEEDS_SYNC, "a dialled peer nobody named: {reason}");
+        assert!(reason.contains("new-seed budget"), "{reason}");
+        node.built_since(builds, 0); // nothing was built for it
+        let (_, inbound) = stranger(9_201);
+        let took = node.lands(&named, inbound).await;
+        println!("story 27.8: with force_sync_peers set, the named peer's block landed after {took:?}");
+        node.end().await;
+    }
+
+    /// The other chosen peer: one this node dialled, whose block arrives before the sync poll has reached it, by the compact push.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn story_27_8_a_dialled_peers_compact_block_lands_before_any_poll_has_reached_it() {
+        let _alone = ONE_AT_A_TIME.lock().await;
+        let node = attacked(Vec::new(), false).await;
+        let (id, mut origin) = stranger(9_002);
+        origin.dialled = true;
+        let started = Instant::now();
+        loop {
+            let (outcome, reason) = push_compact(&node.svc, id.clone(), origin, &node.honest).await;
+            if outcome == PUSH_ADDED {
+                break;
+            }
+            assert!(started.elapsed() < BOUND, "not in after {BOUND:?}: outcome {outcome}, {reason}");
+            tokio::time::sleep(RETRY_EVERY).await;
+        }
+        let took = started.elapsed();
+        assert!(took < BOUND, "landed, but after {took:?}");
+        println!("story 27.8: the dialled peer's block landed after {took:?}");
+        assert_eq!(node.height(), 1);
+        node.end().await;
     }
 }
