@@ -1,10 +1,11 @@
-//! Story 26.9 (D-919, D-925): the **known-answer lines** of the genesis manifest. Each `kat.<name>` line is the SHA-256 of what the
-//! LIVE consensus functions return on fixed inputs, so a changed formula, wire order or refusal moves the genesis id although no
-//! constant moved. A kat samples a function; it does not define it.
+//! Story 26.9 (D-919, D-925): the **known-answer lines** of the genesis manifest. Each `kat.<name>` line is the SHA-256
+//! of what the LIVE consensus functions return on fixed inputs, so a changed formula, wire order or refusal moves the
+//! genesis id although no constant moved. A kat samples a function; it does not define it.
 //!
-//! Rules of this file: no genesis id is read (the manifest is what makes it: the dummy [`GENESIS`] stands in), nothing depends on the
-//! current network, the clock, a random number or the thread count, every output is written length-prefixed, and a refusal is written
-//! as a flag only (a reworded error text must not move the id). Fixed inputs are in `genesis_kat_vectors/`; a change there moves G.
+//! Rules of this file: no genesis id is read (the manifest is what makes it: the dummy [`GENESIS`] stands in), nothing
+//! depends on the current network, the clock, a random number or the thread count, every output is written
+//! length-prefixed, and a refusal is written as a flag only (a reworded error text must not move the id). Fixed inputs
+//! are in `genesis_kat_vectors/`; a change there moves G.
 
 use std::sync::OnceLock;
 
@@ -108,6 +109,10 @@ fn shared() -> Vec<Maker> {
         m("term.tree", term_tree),
         m("signature.verify", signature_verify),
         m("proof", proof),
+        m("awards.prune", crate::chain_storage::awards::kat_awards_prune),
+        m("fork.choice", crate::chain_storage::agc_state::kat_fork_choice),
+        m("fork.retirement", crate::chain_storage::agc_state::kat_retirement),
+        m("block.apply", crate::chain_storage::agc_state::kat_block_apply),
         m("aux.params", crate::proof_of_work::monero_rx::kat_aux_params),
         m("aux.slot", crate::proof_of_work::monero_rx::kat_aux_slot),
     ]
@@ -119,13 +124,19 @@ fn of_network(network: Network) -> Vec<Maker> {
         m("signature.message", move |k| signature_message(k, network)),
         m("fork.checkpoint", move |k| fork_checkpoint(k, network)),
         m("time", move |k| time(k, network)),
-        m("merge.header", move |k| crate::proof_of_work::monero_rx::kat_merge_header(k, network)),
+        m("merge.header", move |k| {
+            crate::proof_of_work::monero_rx::kat_merge_header(k, network)
+        }),
         m("fee.floor", move |k| {
             item_fees(k);
             crate::validation::payment::kat_fee_floor(k);
         }),
-        m("block.header", move |k| crate::blocks::agc_block::kat_header(k, network)),
-        m("block.body_root", move |k| crate::blocks::agc_block::kat_body_root(k, network)),
+        m("block.header", move |k| {
+            crate::blocks::agc_block::kat_header(k, network)
+        }),
+        m("block.body_root", move |k| {
+            crate::blocks::agc_block::kat_body_root(k, network)
+        }),
         m("block.notes", block_notes),
         m("block.wire", block_wire),
     ]
@@ -150,7 +161,12 @@ fn width_penalty(k: &mut Kat) {
     for w in [0, median, median + 5, median + 6, 2 * median] {
         k.num(math::width_penalty(w, median));
         k.flag(math::width_penalty_within_fees_above_median(w, median));
-        k.onum(math::coinbase_with_width_penalty(1_000_000_000_000, 100_000_000, w, median));
+        k.onum(math::coinbase_with_width_penalty(
+            1_000_000_000_000,
+            100_000_000,
+            w,
+            median,
+        ));
         k.onum(math::coinbase_with_width_penalty(1_000_000_000_000, 0, w, median));
     }
     for max in [(1u128 << 24) - 1, 1 << 24, (1 << 24) + 1] {
@@ -158,8 +174,18 @@ fn width_penalty(k: &mut Kat) {
     }
     // The node's own wrapper, with its four named refusals.
     let rules = tari_transaction_components::consensus::ConsensusManager::builder(Network::MainNet).build();
-    for (fees, w, at) in [(100_000_000u128, median + 6, median), (0, median + 6, median), (1, 2 * median + 1, median), (1, 1, 0)] {
-        k.onum(rules.calculate_agc_coinbase(1_000_000_000_000, fees, w, at).ok().map(|c| c.amount));
+    for (fees, w, at) in [
+        (100_000_000u128, median + 6, median),
+        (0, median + 6, median),
+        (1, 2 * median + 1, median),
+        (1, 1, 0),
+    ] {
+        k.onum(
+            rules
+                .calculate_agc_coinbase(1_000_000_000_000, fees, w, at)
+                .ok()
+                .map(|c| c.amount),
+        );
     }
 }
 
@@ -168,12 +194,20 @@ fn width_median(k: &mut Kat) {
         k.num(math::monero_median(&xs));
         k.num(math::long_term_median(&xs));
     }
-    for (ml, ms) in [(0u128, 0u128), (100_000, 300_000), (100_000, 300_001), (300_000, 100_000)] {
+    for (ml, ms) in [
+        (0u128, 0u128),
+        (100_000, 300_000),
+        (100_000, 300_001),
+        (300_000, 100_000),
+    ] {
         k.num(math::effective_median(ml, ms));
     }
     // The node's windowed medians: heights pushed one by one, small and large widths.
     let mut windows = crate::chain_storage::block_width::BlockWidthWindows::in_memory();
-    for (height, width) in [1u128, 4, 3, 40_000, 90_000, 2, 1_000_000, 70_000].into_iter().enumerate() {
+    for (height, width) in [1u128, 4, 3, 40_000, 90_000, 2, 1_000_000, 70_000]
+        .into_iter()
+        .enumerate()
+    {
         k.flag(windows.push(height as u64 + 1, width).is_ok());
         k.onum(windows.long_term_median().ok());
         k.onum(windows.short_median().ok());
@@ -228,7 +262,15 @@ fn treasury_entitlement(k: &mut Kat) {
 
 fn treasury_advance(k: &mut Kat) {
     let mut award = math::Award::new(3, 20);
-    for (bps, epoch) in [(5_000u16, 1u32), (10_001, 1), (5_000, 2), (4_999, 2), (10_000, 21), (10_000, 20), (10_000, 20)] {
+    for (bps, epoch) in [
+        (5_000u16, 1u32),
+        (10_001, 1),
+        (5_000, 2),
+        (4_999, 2),
+        (10_000, 21),
+        (10_000, 20),
+        (10_000, 20),
+    ] {
         k.onum(award.advance(bps, epoch).ok());
         k.num(award.released);
         k.num(u128::from(award.progress_bps));
@@ -236,7 +278,13 @@ fn treasury_advance(k: &mut Kat) {
 }
 
 fn treasury_payout(k: &mut Kat) {
-    for (demurrage, outflow, minted, due) in [(5u128, 0u128, 0u128, 5u128), (5, 0, 0, 6), (5, 3, 0, 6), (0, 0, 1, 1), (1, 3, 0, 1)] {
+    for (demurrage, outflow, minted, due) in [
+        (5u128, 0u128, 0u128, 5u128),
+        (5, 0, 0, 6),
+        (5, 3, 0, 6),
+        (0, 0, 1, 1),
+        (1, 3, 0, 1),
+    ] {
         k.onum(math::mint_at_payout(demurrage, outflow, minted, due).ok());
     }
     let mut t = math::Treasury::new(4_000_000_000_000, 0);
@@ -265,8 +313,16 @@ fn treasury_payout(k: &mut Kat) {
 }
 
 fn foundation_settle(k: &mut Kat) {
-    let perm = crate::chain_storage::foundation::frozen_permutation().expect("the embedded permutation is checked at start-up");
-    for (balance, epoch) in [(1u128, 1u64), (59_800, 1), (59_801, 1), (0, 0), (0, 12), (3_000_000_000_000_000, 1)] {
+    let perm = crate::chain_storage::foundation::frozen_permutation()
+        .expect("the embedded permutation is checked at start-up");
+    for (balance, epoch) in [
+        (1u128, 1u64),
+        (59_800, 1),
+        (59_801, 1),
+        (0, 0),
+        (0, 12),
+        (3_000_000_000_000_000, 1),
+    ] {
         let mut state = math::foundation::FoundationState::new();
         state.balance = balance;
         let (owed, credits) = state.settle_epoch(&perm, epoch);
@@ -300,7 +356,7 @@ fn difficulty_hash(k: &mut Kat) {
 fn difficulty_retarget(k: &mut Kat) {
     use tari_transaction_components::tari_proof_of_work::{Difficulty, PowAlgorithm};
 
-    use crate::proof_of_work::{adjust_target, capped_rise, PowBackoffTracker, TargetDifficultyWindow};
+    use crate::proof_of_work::{PowBackoffTracker, TargetDifficultyWindow, adjust_target, capped_rise};
     let d = |v: u64| Difficulty::from_u64(v).expect("not zero");
     let mut tracker = PowBackoffTracker::new();
     // One algorithm is all this chain has (`RandomXM`), so the run only ever grows.
@@ -310,10 +366,22 @@ fn difficulty_retarget(k: &mut Kat) {
         }
         tracker.push(PowAlgorithm::RandomXM);
     }
-    for (parent, lwma) in [(1u64, u64::MAX), (99, u64::MAX), (100, u64::MAX), (200, u64::MAX), (u64::MAX, u64::MAX), (1_000, 10)] {
+    for (parent, lwma) in [
+        (1u64, u64::MAX),
+        (99, u64::MAX),
+        (100, u64::MAX),
+        (200, u64::MAX),
+        (u64::MAX, u64::MAX),
+        (1_000, 10),
+    ] {
         k.num(u128::from(capped_rise(parent, lwma, 1_010)));
     }
-    for (base, modifier, min, max) in [(100u64, 1u64, 1u64, 1_000u64), (100, 4, 1, 300), (1, 1, 60, 100), (u64::MAX, 2, 1, u64::MAX)] {
+    for (base, modifier, min, max) in [
+        (100u64, 1u64, 1u64, 1_000u64),
+        (100, 4, 1, 300),
+        (1, 1, 60, 100),
+        (u64::MAX, 2, 1, u64::MAX),
+    ] {
         k.num(u128::from(adjust_target(d(base), modifier, d(min), d(max)).as_u64()));
     }
     // The window: empty, short, equal and backward timestamps, both clamps.
@@ -321,7 +389,11 @@ fn difficulty_retarget(k: &mut Kat) {
         &[],
         &[(10, 1_000, 1_000)],
         &[(10, 1_000, 1_000), (10, 1_000, 2_000), (5, 1_000, 1_000)],
-        &[(0, 1_000_000, 1_000_000), (1, 1_000_000, 1_000_000), (2, 1_000_000, 1_000_000)],
+        &[
+            (0, 1_000_000, 1_000_000),
+            (1, 1_000_000, 1_000_000),
+            (2, 1_000_000, 1_000_000),
+        ],
         &[(0, 1_000, 1_000), (361, 1_000, 1_000), (722, 1_000, 1_000)],
     ];
     for entries in stamps {
@@ -353,16 +425,22 @@ fn difficulty_lwma(k: &mut Kat) {
     run(k, &[(100, 1_000, 1_000)]);
     for solve in [0u64, 1, 360, 361] {
         run(k, &[(100, 1_000, 1_000), (100 + solve, 1_000, 1_000)]);
-        run(k, &[(100, 1_000, 1_000), (100 + solve, 1_000, 1_000), (100 + solve + 60, 3_000, 3_000)]);
+        run(k, &[
+            (100, 1_000, 1_000),
+            (100 + solve, 1_000, 1_000),
+            (100 + solve + 60, 3_000, 3_000),
+        ]);
     }
     run(k, &[(1_000, 1_000, 1_000), (900, 1_000, 1_000), (1_060, 1_000, 1_000)]);
     run(k, &[(0, 1_000, 1_000), (60, 1_000, 2_000), (120, 1_000, 1_000)]);
-    let full: Vec<_> = (0..92u64).map(|i| (i * 60 + (i % 7), 1_000 + i * 13, 1_000 + i * 13)).collect();
+    let full: Vec<_> = (0..92u64)
+        .map(|i| (i * 60 + (i % 7), 1_000 + i * 13, 1_000 + i * 13))
+        .collect();
     run(k, &full);
 }
 
 fn sponge(k: &mut Kat) {
-    use crate::chain_storage::poseidon2::{from_u64, Poseidon2};
+    use crate::chain_storage::poseidon2::{Poseidon2, from_u64};
     let mut hasher = Poseidon2::new().expect("infallible");
     for n in [0usize, 1, 3, 4, 7] {
         let inputs: Vec<_> = (1..=n as u64).map(from_u64).collect();
@@ -388,8 +466,20 @@ fn agc_plonk_field_modulus() -> [u8; 32] {
 }
 
 fn term_tree(k: &mut Kat) {
-    use crate::chain_storage::foundation::term::{leaf_hash, merkle_path, merkle_root, node_hash, verify_path, TermEntry};
-    let entries = [TermEntry::Rate { city: 3, amount: 4 }, TermEntry::Add { city: 28_414, zone: 2, amount: 5, key: [0x33; 64] }];
+    use crate::chain_storage::foundation::term::{
+        TermEntry,
+        leaf_hash,
+        merkle_path,
+        merkle_root,
+        node_hash,
+        verify_path,
+    };
+    let entries = [TermEntry::Rate { city: 3, amount: 4 }, TermEntry::Add {
+        city: 28_414,
+        zone: 2,
+        amount: 5,
+        key: [0x33; 64],
+    }];
     k.bytes(leaf_hash(300, 1, 0, 2, &entries));
     k.bytes(leaf_hash(300, 1, 0, 2, &[]));
     k.bytes(node_hash(&[1; 32], &[2; 32]));
@@ -522,12 +612,18 @@ fn proof(k: &mut Kat) {
     use agc_plonk_verifier::Shape;
 
     use crate::validation::payment::{GENESIS_VK, GENESIS_VK_TWO_INPUT};
-    for (shape, vk, line) in [(Shape::OneInput, GENESIS_VK, PAYMENT), (Shape::TwoInput, GENESIS_VK_TWO_INPUT, PAYMENT_TWO)] {
+    for (shape, vk, line) in [
+        (Shape::OneInput, GENESIS_VK, PAYMENT),
+        (Shape::TwoInput, GENESIS_VK_TWO_INPUT, PAYMENT_TWO),
+    ] {
         let golden = golden(line);
         let proof = &golden.wire[golden.wire.len() - agc_plonk_verifier::PROOF_LEN..];
         let vk = agc_plonk_verifier::VerifyingKey::from_bytes_for(shape, vk).expect("the pinned key parses");
         k.flag(agc_plonk_verifier::verify(&vk, proof, &golden.words).is_ok());
-        for challenge in agc_plonk_verifier::transcript_values(&vk, proof, &golden.words).into_iter().flatten() {
+        for challenge in agc_plonk_verifier::transcript_values(&vk, proof, &golden.words)
+            .into_iter()
+            .flatten()
+        {
             k.bytes(challenge);
         }
         let mut words = golden.words.clone();
@@ -545,15 +641,20 @@ fn signature_message(k: &mut Kat, network: Network) {
     use crate::chain_storage::{
         awards::{AwardDigest, CancelDigest, SignedAward, SignedCancel},
         foundation::{
-            rekey::{CityRekeyBatch, RekeyEntry},
-            term::TermDecisionSeal,
-            term::TermRemoval,
             FoundationPayment,
+            rekey::{CityRekeyBatch, RekeyEntry},
+            term::{TermDecisionSeal, TermRemoval},
         },
         poseidon2::Poseidon2,
     };
-    let award = SignedAward { terms: sample::award(2), signature: [0; phase1_math::HYBRID_SIGNATURE_BYTES] };
-    let cancel = SignedCancel { terms: sample::cancel(), signature: [0; phase1_math::HYBRID_SIGNATURE_BYTES] };
+    let award = SignedAward {
+        terms: sample::award(2),
+        signature: [0; phase1_math::HYBRID_SIGNATURE_BYTES],
+    };
+    let cancel = SignedCancel {
+        terms: sample::cancel(),
+        signature: [0; phase1_math::HYBRID_SIGNATURE_BYTES],
+    };
     k.bytes(award.terms.canonical_bytes(&GENESIS));
     k.bytes(award.terms.digest(&GENESIS));
     k.bytes(cancel.terms.canonical_bytes(&GENESIS));
@@ -566,7 +667,11 @@ fn signature_message(k: &mut Kat, network: Network) {
         chunk_count: 3,
         merkle_root: [0x41; 32],
         total: 5,
-        removals: vec![TermRemoval { city: 6, reason_code: 7, reason_text: b"reason".to_vec() }],
+        removals: vec![TermRemoval {
+            city: 6,
+            reason_code: 7,
+            reason_text: b"reason".to_vec(),
+        }],
         signatures: vec![],
     };
     k.bytes(seal.digest(&GENESIS));
@@ -574,13 +679,22 @@ fn signature_message(k: &mut Kat, network: Network) {
         not_after_epoch: 8,
         reason_code: 9,
         reason_text: b"why".to_vec(),
-        entries: vec![RekeyEntry { city: 10, new_key: [0x42; 64], revision: 11 }],
+        entries: vec![RekeyEntry {
+            city: 10,
+            new_key: [0x42; 64],
+            revision: 11,
+        }],
         foundation_signatures: vec![],
         founder_signatures: vec![],
     };
     k.bytes(batch.foundation_digest(&GENESIS));
     k.bytes(batch.founder_digest(&GENESIS));
-    k.bytes(crate::consensus::checkpoints::checkpoint_digest(network, &GENESIS, 12, &[0x43; 32].into()));
+    k.bytes(crate::consensus::checkpoints::checkpoint_digest(
+        network,
+        &GENESIS,
+        12,
+        &[0x43; 32].into(),
+    ));
     let mut hasher = Poseidon2::new().expect("infallible");
     let mut sponge = |inputs: &[[u8; 32]]| hasher.sponge(inputs);
     k.opt(math::award_commitment(&mut sponge, &[0x44; 32], &[0x45; 32], 13, 14).ok());
@@ -594,7 +708,18 @@ fn fork_checkpoint(k: &mut Kat, network: Network) {
 
     use crate::consensus::checkpoints::work_parity_honours;
     let _ = network;
-    for (named, heaviest) in [(0u64, 0u64), (0, 1), (1, 2), (1, 3), (2, 3), (3, 3), (4, 3), (49, 100), (50, 100), (51, 100)] {
+    for (named, heaviest) in [
+        (0u64, 0u64),
+        (0, 1),
+        (1, 2),
+        (1, 3),
+        (2, 3),
+        (3, 3),
+        (4, 3),
+        (49, 100),
+        (50, 100),
+        (51, 100),
+    ] {
         k.flag(work_parity_honours(U512::from(named), U512::from(heaviest)));
     }
     k.flag(work_parity_honours(U512::MAX, U512::MAX));
@@ -666,7 +791,9 @@ fn time(k: &mut Kat, network: Network) {
     for ahead in [0u64, 1, 239, 240, 241, 360, 361, 7_200, 7_201, 100_000] {
         k.flag(check_timestamp_ftl(&FixedHeader::at(now + ahead), &rules, EpochTime::from(now)).is_ok());
     }
-    let windows: [&[u64]; 7] = [&[], &[7], &[1, 2], &[1, 4], &[u64::MAX, u64::MAX], &[9, 3, 7, 1, 5], &[2, 2, 8, 8]];
+    let windows: [&[u64]; 7] = [&[], &[7], &[1, 2], &[1, 4], &[u64::MAX, u64::MAX], &[9, 3, 7, 1, 5], &[
+        2, 2, 8, 8,
+    ]];
     for window in windows {
         let stamps: Vec<EpochTime> = window.iter().map(|t| EpochTime::from(*t)).collect();
         let median = helpers::calc_median_timestamp(&stamps).ok().map(|t| t.as_u64());
@@ -680,17 +807,21 @@ fn time(k: &mut Kat, network: Network) {
 }
 
 fn item_fees(k: &mut Kat) {
-    use crate::blocks::agc_block::{item_fee, StageAction};
+    use crate::blocks::agc_block::{StageAction, item_fee};
     k.num(item_fee(&sample::signed_award(1)));
     k.num(item_fee(&sample::signed_award(3)));
     k.num(item_fee(&sample::signed_cancel()));
     k.num(item_fee(&sample::foundation()));
-    k.num(item_fee(&StageAction::Release { c: [1; 32], k_i: [2; 32], bps: 3 }));
+    k.num(item_fee(&StageAction::Release {
+        c: [1; 32],
+        k_i: [2; 32],
+        bps: 3,
+    }));
 }
 
 fn block_notes(k: &mut Kat) {
     use crate::{
-        blocks::agc_block::{derive_coinbase_note, note_leaves_with_two_input, release_note_opening, NoteLeaf},
+        blocks::agc_block::{NoteLeaf, derive_coinbase_note, note_leaves_with_two_input, release_note_opening},
         chain_storage::{foundation::foundation_note_opening, poseidon2::Poseidon2},
         validation::payment::{PaymentTransaction, TwoInputPayment},
     };
@@ -701,7 +832,12 @@ fn block_notes(k: &mut Kat) {
     };
     let tag_field = [0x61; crate::validation::payment::TAG_FIELD_LEN];
     let pk = crate::chain_storage::poseidon2::from_u64(0x62);
-    for (amount, height) in [(1u128, 1u64), (u128::from(u64::MAX), 43_199), (7, 43_200), (u128::from(u64::MAX) + 1, 1)] {
+    for (amount, height) in [
+        (1u128, 1u64),
+        (u128::from(u64::MAX), 43_199),
+        (7, 43_200),
+        (u128::from(u64::MAX) + 1, 1),
+    ] {
         let note = derive_coinbase_note(&mut hasher, &pk, &tag_field, amount, height, 43_200).ok();
         k.flag(note.is_some());
         if let Some(note) = note {
@@ -711,7 +847,11 @@ fn block_notes(k: &mut Kat) {
         }
     }
     k.flag(derive_coinbase_note(&mut hasher, &[0xff; 32], &tag_field, 1, 1, 43_200).is_ok());
-    for (bps, due, epoch) in [(1u16, 1u128, 0u32), (10_000, u128::from(u64::MAX), 9), (1, u128::from(u64::MAX) + 1, 0)] {
+    for (bps, due, epoch) in [
+        (1u16, 1u128, 0u32),
+        (10_000, u128::from(u64::MAX), 9),
+        (1, u128::from(u64::MAX) + 1, 0),
+    ] {
         let note = release_note_opening(&mut hasher, &[0x0c; 32], bps, &pk, due, epoch).ok();
         k.flag(note.is_some());
         if let Some(note) = note {
@@ -732,8 +872,20 @@ fn block_notes(k: &mut Kat) {
     let one = PaymentTransaction::from_wire_bytes(&golden(PAYMENT).wire).expect("the committed payment decodes");
     let two = TwoInputPayment::from_wire_bytes(&golden(PAYMENT_TWO).wire).expect("the committed payment decodes");
     let matured = derive_coinbase_note(&mut hasher, &pk, &tag_field, 5, 3, 43_200).expect("canonical");
-    for (height, maturity, coinbase) in [(5u64, 2u64, Some(&matured)), (2, 2, None), (5, 0, None), (6, 2, Some(&matured))] {
-        let leaves = note_leaves_with_two_input(height, maturity, coinbase, std::slice::from_ref(&one), std::slice::from_ref(&two)).ok();
+    for (height, maturity, coinbase) in [
+        (5u64, 2u64, Some(&matured)),
+        (2, 2, None),
+        (5, 0, None),
+        (6, 2, Some(&matured)),
+    ] {
+        let leaves = note_leaves_with_two_input(
+            height,
+            maturity,
+            coinbase,
+            std::slice::from_ref(&one),
+            std::slice::from_ref(&two),
+        )
+        .ok();
         k.flag(leaves.is_some());
         for l in leaves.into_iter().flatten() {
             leaf(k, l);
@@ -757,12 +909,27 @@ fn block_wire(k: &mut Kat) {
     }
     item(k, &|out| sample::signed_cancel().write_wire(out));
     item(k, &|out| sample::foundation().write_wire(out));
-    let sync = StageAction::Sync { c: [1; 32], k1_public: [2; 32], payee: [3; 32], signature: [4; 64] };
-    let release = StageAction::Release { c: [5; 32], k_i: [6; 32], bps: 7 };
+    let sync = StageAction::Sync {
+        c: [1; 32],
+        k1_public: [2; 32],
+        payee: [3; 32],
+        signature: [4; 64],
+    };
+    let release = StageAction::Release {
+        c: [5; 32],
+        k_i: [6; 32],
+        bps: 7,
+    };
     item(k, &|out| sync.write_wire(out));
     item(k, &|out| release.write_wire(out));
     for count in [0u32, 2] {
-        let removals = (0..count).map(|i| TermRemoval { city: i, reason_code: 7, reason_text: b"r".to_vec() }).collect();
+        let removals = (0..count)
+            .map(|i| TermRemoval {
+                city: i,
+                reason_code: 7,
+                reason_text: b"r".to_vec(),
+            })
+            .collect();
         let entries = (0..count).map(|i| TermEntry::Rate { city: i, amount: 8 }).collect();
         let seal = TermItem::Seal(TermDecisionSeal {
             boundary_epoch: 300,
@@ -773,7 +940,12 @@ fn block_wire(k: &mut Kat) {
             removals,
             signatures: vec![(0, [11; phase1_math::HYBRID_SIGNATURE_BYTES])],
         });
-        let chunk = TermItem::Chunk(TermDecisionChunk { boundary_epoch: 300, index: count, entries, merkle_path: vec![[12; 32]] });
+        let chunk = TermItem::Chunk(TermDecisionChunk {
+            boundary_epoch: 300,
+            index: count,
+            entries,
+            merkle_path: vec![[12; 32]],
+        });
         item(k, &|out| seal.write_wire(out));
         item(k, &|out| chunk.write_wire(out));
     }
@@ -794,15 +966,15 @@ fn block_wire(k: &mut Kat) {
     crate::validation::payment::kat_wire_shapes(k, &golden(PAYMENT).wire, &golden_two.wire);
 
     // A block: an empty body and one with both payment shapes; a trailing and a missing byte are refused.
-    for body in [
-        AgcBlockBody::default(),
-        AgcBlockBody {
-            payments: vec![PaymentTransaction::from_wire_bytes(&golden(PAYMENT).wire).expect("decodes")],
-            two_input_payments: vec![two.clone()],
-            ..AgcBlockBody::default()
-        },
-    ] {
-        let block = AgcBlock { header: sample::header(), body };
+    for body in [AgcBlockBody::default(), AgcBlockBody {
+        payments: vec![PaymentTransaction::from_wire_bytes(&golden(PAYMENT).wire).expect("decodes")],
+        two_input_payments: vec![two.clone()],
+        ..AgcBlockBody::default()
+    }] {
+        let block = AgcBlock {
+            header: sample::header(),
+            body,
+        };
         let bytes = block.to_bytes().ok();
         k.opt(bytes.as_ref());
         if let Some(bytes) = bytes {
@@ -825,8 +997,8 @@ pub(crate) mod sample {
         chain_storage::{
             awards::{SignedAward, SignedCancel},
             foundation::{
-                rekey::{CityRekeyBatch, RekeyEntry},
                 FoundationPayment,
+                rekey::{CityRekeyBatch, RekeyEntry},
             },
         },
     };
@@ -843,15 +1015,25 @@ pub(crate) mod sample {
     }
 
     pub(crate) fn signed_award(steps: usize) -> SignedAward {
-        SignedAward { terms: award(steps), signature: [0x25; HYBRID_SIGNATURE_BYTES] }
+        SignedAward {
+            terms: award(steps),
+            signature: [0x25; HYBRID_SIGNATURE_BYTES],
+        }
     }
 
     pub(crate) fn cancel() -> CancelTerms {
-        CancelTerms { code: [0x26; 32], city: 7, commitment: [0x28; 32] }
+        CancelTerms {
+            code: [0x26; 32],
+            city: 7,
+            commitment: [0x28; 32],
+        }
     }
 
     pub(crate) fn signed_cancel() -> SignedCancel {
-        SignedCancel { terms: cancel(), signature: [0x29; HYBRID_SIGNATURE_BYTES] }
+        SignedCancel {
+            terms: cancel(),
+            signature: [0x29; HYBRID_SIGNATURE_BYTES],
+        }
     }
 
     pub(crate) fn foundation() -> FoundationPayment {
@@ -872,14 +1054,21 @@ pub(crate) mod sample {
             not_after_epoch: 0x39,
             reason_code: 0x3a,
             reason_text: b"why".to_vec(),
-            entries: vec![RekeyEntry { city: 0x3b, new_key: [0x3c; 64], revision: 0x3d }],
+            entries: vec![RekeyEntry {
+                city: 0x3b,
+                new_key: [0x3c; 64],
+                revision: 0x3d,
+            }],
             foundation_signatures: vec![(0, [0x3e; HYBRID_SIGNATURE_BYTES])],
             founder_signatures: vec![(0, [0x3f; HYBRID_SIGNATURE_BYTES])],
         }
     }
 
     pub(crate) fn coinbase() -> CoinbaseOutput {
-        CoinbaseOutput { pk: crate::chain_storage::poseidon2::from_u64(0x71), tag_field: [0x72; crate::validation::payment::TAG_FIELD_LEN] }
+        CoinbaseOutput {
+            pk: crate::chain_storage::poseidon2::from_u64(0x71),
+            tag_field: [0x72; crate::validation::payment::TAG_FIELD_LEN],
+        }
     }
 
     pub(crate) fn header() -> AgcBlockHeader {
@@ -904,14 +1093,17 @@ mod story_26_9 {
     use crate::{
         chain_storage::authority_sig::HybridStrict,
         consensus::BaseNodeConsensusManager,
-        validation::payment::{PaymentTransaction, TwoInputPayment, GENESIS_VK, GENESIS_VK_TWO_INPUT},
+        validation::payment::{GENESIS_VK, GENESIS_VK_TWO_INPUT, PaymentTransaction, TwoInputPayment},
     };
 
     /// A kat over refused inputs only would pin nothing but the refusal: each fixed input that is meant to pass does.
     #[test]
     fn story_26_9_every_fixed_input_that_should_pass_passes() {
         use agc_plonk_verifier::{Shape, VerifyingKey};
-        for (shape, vk, line) in [(Shape::OneInput, GENESIS_VK, PAYMENT), (Shape::TwoInput, GENESIS_VK_TWO_INPUT, PAYMENT_TWO)] {
+        for (shape, vk, line) in [
+            (Shape::OneInput, GENESIS_VK, PAYMENT),
+            (Shape::TwoInput, GENESIS_VK_TWO_INPUT, PAYMENT_TWO),
+        ] {
             let golden = golden(line);
             let proof = &golden.wire[golden.wire.len() - agc_plonk_verifier::PROOF_LEN..];
             let vk = VerifyingKey::from_bytes_for(shape, vk).unwrap();
@@ -920,29 +1112,50 @@ mod story_26_9 {
         }
         for line in [PAYMENT, PAYMENT_FIRST] {
             let wire = golden(line).wire;
-            assert_eq!(PaymentTransaction::from_wire_bytes(&wire).unwrap().to_wire_bytes().unwrap(), wire);
+            assert_eq!(
+                PaymentTransaction::from_wire_bytes(&wire)
+                    .unwrap()
+                    .to_wire_bytes()
+                    .unwrap(),
+                wire
+            );
         }
         let wire = golden(PAYMENT_TWO).wire;
-        assert_eq!(TwoInputPayment::from_wire_bytes(&wire).unwrap().to_wire_bytes().unwrap(), wire);
+        assert_eq!(
+            TwoInputPayment::from_wire_bytes(&wire)
+                .unwrap()
+                .to_wire_bytes()
+                .unwrap(),
+            wire
+        );
         assert!(<HybridStrict as math::SignatureScheme<[u8; 64]>>::verify(
             HYBRID_VECTOR[..64].try_into().unwrap(),
             &HYBRID_VECTOR[64..96],
             &HYBRID_VECTOR[96..]
         ));
-        let block = crate::blocks::agc_block::AgcBlock::from_bytes(include_bytes!("genesis_kat_vectors/merge_block.bin")).unwrap();
+        let block =
+            crate::blocks::agc_block::AgcBlock::from_bytes(include_bytes!("genesis_kat_vectors/merge_block.bin"))
+                .unwrap();
         let mut header = FixedHeader::at(1_796_939_279);
         header.merge_mining_hash =
-            tari_utilities::hex::from_hex("a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa").unwrap().try_into().unwrap();
+            tari_utilities::hex::from_hex("a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa")
+                .unwrap()
+                .try_into()
+                .unwrap();
         header.pow = block.header.pow;
         let chain_id: tari_common_types::types::FixedHash =
-            tari_utilities::hex::from_hex("aa41d36de7e221701ed4c34704b838c772f5457ab2d5c344e25165ed1bed63e8").unwrap().try_into().unwrap();
+            tari_utilities::hex::from_hex("aa41d36de7e221701ed4c34704b838c772f5457ab2d5c344e25165ed1bed63e8")
+                .unwrap()
+                .try_into()
+                .unwrap();
         for network in [Network::MainNet, Network::TestNet, Network::LocalNet] {
             let rules = BaseNodeConsensusManager::for_kats(network);
             crate::proof_of_work::monero_rx::verify_header_at_rules_height(&header, &chain_id, &rules, 1).unwrap();
         }
     }
 
-    /// `cargo test --release -- story_26_9_the_cost --ignored --nocapture`: each line's time, and every line, for two builds to compare.
+    /// `cargo test --release -- story_26_9_the_cost --ignored --nocapture`: each line's time, and every line, for two
+    /// builds to compare.
     #[test]
     #[ignore = "a measurement, printed"]
     fn story_26_9_the_cost_of_each_line() {

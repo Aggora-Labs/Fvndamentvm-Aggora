@@ -65,7 +65,7 @@ impl BaseNodeConsensusManager {
         let inner = BaseNodeConsensusManagerInner {
             consensus_manager: ConsensusManagerBuilder::new(network).build(),
             gen_block: None,
-            chain_strength_comparer: strongest_chain().by_height().build(),
+            chain_strength_comparer: default_chain_strength_comparer(),
             checkpoint_policy: CheckpointPolicy::inert_for_kats(network),
             checkpoint_store: CheckpointStore::with_compiled(&[]),
         };
@@ -399,20 +399,24 @@ impl BaseNodeConsensusManagerBuilder {
         let inner = BaseNodeConsensusManagerInner {
             consensus_manager,
             gen_block: self.gen_block,
-            chain_strength_comparer: self.chain_strength_comparer.unwrap_or_else(|| {
-                strongest_chain()
-                    .by_accumulated_difficulty()
-                    .then()
-                    .by_height()
-                    .then()
-                    .by_monero_randomx_difficulty()
-                    .build()
-            }),
+            chain_strength_comparer: self.chain_strength_comparer.unwrap_or_else(default_chain_strength_comparer),
             checkpoint_policy,
             checkpoint_store,
         };
         Ok(BaseNodeConsensusManager { inner: Arc::new(inner) })
     }
+}
+
+/// How two chains are ranked unless a test says otherwise. One definition, for the builder and for the genesis manifest's
+/// fork-choice line (Story 26.10).
+fn default_chain_strength_comparer() -> Box<dyn ChainStrengthComparer + Send + Sync> {
+    strongest_chain()
+        .by_accumulated_difficulty()
+        .then()
+        .by_height()
+        .then()
+        .by_monero_randomx_difficulty()
+        .build()
 }
 
 #[derive(Debug, thiserror::Error)]

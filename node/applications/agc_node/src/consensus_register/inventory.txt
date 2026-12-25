@@ -595,3 +595,20 @@ inert | node/base_layer/core/src/proof_of_work/monero_rx/kats.rs | MERGE_BLOCK |
 inert | node/base_layer/core/src/proof_of_work/monero_rx/kats.rs | AUX_CHAIN_ID | - | It is a fixed input of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
 inert | node/base_layer/core/src/proof_of_work/monero_rx/kats.rs | AUX_HASH | - | It is a fixed input of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
 local-policy | node/base_layer/core/src/blocks/genesis_kats.rs | kats::SHARED | - | It only caches the lines that are the same on every network, for one process.
+consensus | node/base_layer/core/src/chain_storage/agc_state/fork_choice.rs | fn:decide | kat:kat.fork.choice | A branch replaces the chain only if strictly stronger over the summed base targets.
+consensus | node/base_layer/core/src/chain_storage/agc_state/retirement.rs | fn:compute | kat:kat.fork.retirement | It decides when checkpoints retire: a median over epochs, or 90 percent of the main curve.
+consensus | node/base_layer/core/src/chain_storage/agc_state/retirement.rs | fn:r_b_holds | kat:kat.fork.retirement | It decides when checkpoints retire: a median over epochs, or 90 percent of the main curve.
+consensus | node/base_layer/core/src/chain_storage/awards.rs | fn:AwardStore::prune_touched | kat:kat.awards.prune | It decides which awards a block prunes, and in what order.
+consensus | node/base_layer/core/src/chain_storage/awards.rs | fn:AwardStore::drop_tombstones | kat:kat.awards.prune | It decides which awards a block prunes, and in what order.
+consensus | node/base_layer/core/src/chain_storage/awards.rs | fn:AwardStore::prune_and_drop | kat:kat.awards.prune | It decides which awards a block prunes, and in what order.
+consensus | node/base_layer/core/src/consensus/base_node_consensus_manager.rs | fn:BaseNodeConsensusManagerBuilder::build | kat:kat.fork.choice | It builds the comparer: work, then height, then Monero difficulty.
+consensus | node/base_layer/core/src/chain_storage/agc_state/mod.rs | fn:AgcChainState::plan_block | kat:kat.block.apply | The lists of a block are judged and applied in this order.
+consensus | node/base_layer/core/src/chain_storage/agc_state/mod.rs | fn:AgcChainState::stage_and_commit | kat:kat.block.apply | The lists of a block are judged and applied in this order.
+consensus | node/base_layer/core/src/chain_storage/agc_state/mod.rs | fn:AgcChainState::judge_items | kat:kat.block.apply | The lists of a block are judged and applied in this order.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | CITY | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | CODE_A | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | CODE_B | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | EXPIRY | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | NETWORK | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | PAYEE | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.
+inert | node/base_layer/core/src/chain_storage/agc_state/kats.rs | VECTORS | - | It is a fixed input of the scripted chain of a known-answer line, not a rule; the line it feeds is what the genesis id carries.

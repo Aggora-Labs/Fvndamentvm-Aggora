@@ -522,7 +522,7 @@ fn story_19_3_a_restart_reads_the_same_targets() {
         s.commit_unaligned_for_fixture().unwrap();
         (0..=CHAIN).map(|h| s.target_for(h, h, &[]).unwrap()).collect()
     };
-    let s = AgcChainState::open_inner(NET, rules.clone(), lmdb(dir.path()), ModelCheck::default(), randomx(), true).unwrap();
+    let s = AgcChainState::open_inner(NET, rules.clone(), lmdb(dir.path()), ModelCheck::default(), randomx(), true, None).unwrap();
     for h in 0..=CHAIN {
         assert_eq!(s.target_for(h, h, &[]).unwrap(), before[h as usize], "after the reopen: height {}", h + 1);
     }

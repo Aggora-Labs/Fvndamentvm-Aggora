@@ -18,19 +18,6 @@ node/base_layer/core/src/blocks/agc_block/items.rs | fn:TestSeventhItem::write_w
 
 
 
-node/base_layer/core/src/chain_storage/agc_state/fork_choice.rs | fn:decide | kat | kat.fork.choice | A branch replaces the chain only if strictly stronger over the summed base targets.
-
-node/base_layer/core/src/chain_storage/agc_state/mod.rs | fn:AgcChainState::plan_block | kat | kat.block.apply | The lists of a block are judged and applied in this order.
-node/base_layer/core/src/chain_storage/agc_state/mod.rs | fn:AgcChainState::stage_and_commit | kat | kat.block.apply | The lists of a block are judged and applied in this order.
-node/base_layer/core/src/chain_storage/agc_state/mod.rs | fn:AgcChainState::judge_items | kat | kat.block.apply | The lists of a block are judged and applied in this order.
-
-node/base_layer/core/src/chain_storage/agc_state/retirement.rs | fn:compute | kat | kat.fork.retirement | It decides when checkpoints retire: a median over epochs, or 90 percent of the main curve.
-node/base_layer/core/src/chain_storage/agc_state/retirement.rs | fn:r_b_holds | kat | kat.fork.retirement | It decides when checkpoints retire: a median over epochs, or 90 percent of the main curve.
-
-
-node/base_layer/core/src/chain_storage/awards.rs | fn:AwardStore::prune_touched | kat | kat.awards.prune | It decides which awards a block prunes, and in what order.
-node/base_layer/core/src/chain_storage/awards.rs | fn:AwardStore::drop_tombstones | kat | kat.awards.prune | It decides which awards a block prunes, and in what order.
-node/base_layer/core/src/chain_storage/awards.rs | fn:AwardStore::prune_and_drop | kat | kat.awards.prune | It decides which awards a block prunes, and in what order.
 
 
 
@@ -39,7 +26,10 @@ node/base_layer/core/src/chain_storage/awards.rs | fn:AwardStore::prune_and_drop
 
 
 
-node/base_layer/core/src/consensus/base_node_consensus_manager.rs | fn:BaseNodeConsensusManagerBuilder::build | kat | kat.fork.choice | It builds the comparer: work, then height, then Monero difficulty.
+
+
+
+
 
 
 

@@ -1128,4 +1128,26 @@ pub(crate) fn kat_body_root(k: &mut crate::blocks::genesis_kats::Kat, network: N
         #[cfg(feature = "test-list7")]
         &[],
     ));
+
+    // Story 26.10: one body with EVERY list filled, its root and its bytes.
+    use crate::{
+        blocks::genesis_kats::{golden, PAYMENT, PAYMENT_TWO},
+        validation::payment::TwoInputPayment,
+    };
+    let body = AgcBlockBody {
+        coinbase: Some(sample::coinbase()),
+        payments: vec![PaymentTransaction::from_wire_bytes(&golden(PAYMENT).wire).expect("decodes")],
+        awards: vec![sample::signed_award(2)],
+        stage_actions: vec![StageAction::Release { c: [5; 32], k_i: [6; 32], bps: 7 }],
+        cancels: vec![sample::signed_cancel()],
+        foundation_payments: vec![sample::foundation()],
+        term_items: vec![TermItem::Rekey(sample::rekey())],
+        two_input_payments: vec![TwoInputPayment::from_wire_bytes(&golden(PAYMENT_TWO).wire).expect("decodes")],
+        ..AgcBlockBody::default()
+    };
+    put(body.body_root_for_network(network, lists::GENESIS_VERSION));
+    let block = AgcBlock { header: AgcBlockHeader { version: lists::GENESIS_VERSION, ..sample::header() }, body };
+    let bytes = block.to_bytes().ok();
+    k.opt(bytes.as_ref());
+    k.opt(bytes.and_then(|b| AgcBlock::from_bytes(&b).ok()).and_then(|b| b.to_bytes().ok()));
 }
