@@ -5,8 +5,8 @@
     python3 toolchain/practice_sittings.py --check-guide [--guide FILE]
 
 The first form takes every command from the guide, runs sittings 1 to 4 in a temporary directory (folders stand in for the sticks) and checks what each
-"Screen:" line of the guide says. The second reads the guide alone: it fails when a step has changed since this script learnt it, or when the one-page
-checklist no longer names every step. No root, no network. About half an hour on an 8-thread laptop: the whole city table is derived five times.
+"Screen:" line of the guide says: a line missing, or a line more than the guide names, fails. The second reads the guide alone: it fails when a step has changed since this script learnt it, or when the one-page
+checklist no longer names every step. No root, no network. About 20 minutes on an 8-thread laptop: the whole city table is derived five times.
 
 What differs from the guide, and nothing else:
   * /media/ubuntu is a folder of the temporary directory; `umount` closes that folder; `sync` does nothing; `sudo poweroff` ends the shell and
