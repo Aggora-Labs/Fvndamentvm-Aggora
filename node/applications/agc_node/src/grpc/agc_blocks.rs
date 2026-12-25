@@ -490,6 +490,30 @@ pub async fn respond_tip(driver: Option<Arc<dyn ChainModelDriver>>) -> Result<ta
     respond_tip_bounded(&STATUS_CALLS, MAX_CONCURRENT_STATUS_CALLS, driver).await
 }
 
+/// **Story 25.11: `GetAgcTip` as the server answers it.** While the model's thread is in a branch command this is the tip it held
+/// before, answered at once: no thread is waited on, so no read slot is taken. Otherwise [`respond_tip`]. ⛔ A caller that decides on
+/// the current chain (the merge-mining RPC) keeps [`respond_tip`], which waits.
+pub async fn respond_reported_tip(driver: Option<Arc<dyn ChainModelDriver>>) -> Result<tari_rpc::AgcTipResponse, Status> {
+    use super::agc_payments::{MAX_CONCURRENT_STATUS_CALLS, STATUS_CALLS};
+    respond_reported_tip_bounded(&STATUS_CALLS, MAX_CONCURRENT_STATUS_CALLS, driver).await
+}
+
+async fn respond_reported_tip_bounded(
+    calls: &'static tokio::sync::Semaphore,
+    bound: usize,
+    driver: Option<Arc<dyn ChainModelDriver>>,
+) -> Result<tari_rpc::AgcTipResponse, Status> {
+    let Some(busy) = driver.as_deref().and_then(|d| d.report_tip_while_busy()) else {
+        return respond_tip_bounded(calls, bound, driver).await;
+    };
+    let tip = busy.tip.ok_or_else(no_genesis)?;
+    Ok(tari_rpc::AgcTipResponse { height: tip.height, hash: tip.hash.to_vec(), switching: busy.switching })
+}
+
+fn no_genesis() -> Status {
+    Status::unavailable("the chain has no genesis yet")
+}
+
 async fn respond_tip_bounded(
     calls: &'static tokio::sync::Semaphore,
     bound: usize,
@@ -502,8 +526,8 @@ async fn respond_tip_bounded(
         let tip = driver
             .tip()
             .map_err(status_of)?
-            .ok_or_else(|| Status::unavailable("the chain has no genesis yet"))?;
-        Ok(tari_rpc::AgcTipResponse { height: tip.height, hash: tip.hash.to_vec() })
+            .ok_or_else(no_genesis)?;
+        Ok(tari_rpc::AgcTipResponse { height: tip.height, hash: tip.hash.to_vec(), switching: false })
     })
     .await
     .map_err(|e| Status::internal(format!("the tip task failed: {e}")))?
@@ -588,10 +612,13 @@ async fn submit_bounded(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use tari_common::configuration::Network;
     use tari_core::{
-        chain_storage::agc_selector::ChainModelHost,
+        chain_storage::{
+            agc_selector::ChainModelHost,
+            chain_model_driver::{BusyTip, DrivenBlock, DrivenForkChoice, DrivenReorg, DrivenTemplate, DrivenTip, DriverHealth},
+        },
         consensus::BaseNodeConsensusManager,
         test_helpers::merge_mining::{monero_pow_for, seed_for_height},
     };
@@ -599,6 +626,45 @@ mod tests {
     use tari_transaction_components::consensus::ConsensusConstantsBuilder;
 
     use super::*;
+
+    /// Story 25.11: a driver whose thread is inside a switch: `tip()` reads height 9 (what a caller that waits would be told) and the
+    /// report holds height 7. Here, and used by the HTTP route's test too, because this file is on the reachability list.
+    pub(crate) struct Switching;
+
+    impl ChainModelDriver for Switching {
+        fn tip(&self) -> Result<Option<DrivenTip>, DriverError> {
+            Ok(Some(DrivenTip { height: 9, hash: [9; 32].into() }))
+        }
+
+        fn report_tip_while_busy(&self) -> Option<BusyTip> {
+            let tip = Some(DrivenTip { height: 7, hash: [7; 32].into() });
+            Some(BusyTip { tip, health: DriverHealth::Healthy, switching: true })
+        }
+
+        fn health(&self) -> Result<DriverHealth, DriverError> {
+            Ok(DriverHealth::Healthy)
+        }
+
+        fn apply_genesis(&self) -> Result<DrivenBlock, DriverError> {
+            Err(DriverError::NoChainModel)
+        }
+
+        fn apply_block_bytes(&self, _: Vec<u8>) -> Result<DrivenBlock, DriverError> {
+            Err(DriverError::NoChainModel)
+        }
+
+        fn choose_fork_bytes(&self, _: u64, _: Vec<Vec<u8>>) -> Result<DrivenForkChoice, DriverError> {
+            Err(DriverError::NoChainModel)
+        }
+
+        fn reorg_or_restore_bytes(&self, _: u64, _: Vec<Vec<u8>>, _: Vec<Vec<u8>>) -> Result<DrivenReorg, DriverError> {
+            Err(DriverError::NoChainModel)
+        }
+
+        fn build_template(&self, _: Vec<u8>, _: usize) -> Result<DrivenTemplate, DriverError> {
+            Err(DriverError::NoChainModel)
+        }
+    }
 
     /// A driver that answers every verb with one canned error.
     struct Failing(fn() -> DriverError);
@@ -1408,6 +1474,23 @@ mod tests {
             drop(held);
             respond_tip_bounded(&CALLS, 1, Some(driver.clone())).await.expect("the permit came back");
             assert_eq!(respond_tip_bounded(&CALLS, 1, None).await.unwrap_err().code(), tonic::Code::Unimplemented);
+        });
+    }
+
+    /// Story 25.11: during a switch `GetAgcTip` answers the tip held before and says so, with no slot free; the read the merge-mining
+    /// RPC uses keeps the bound and asks the model for its current tip.
+    #[test]
+    fn story_25_11_the_tip_call_answers_during_a_switch_and_merge_mining_still_waits() {
+        static CALLS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+        let driver: Arc<dyn ChainModelDriver> = Arc::new(Switching);
+        run(async {
+            let held = CALLS.try_acquire().unwrap();
+            let told = respond_reported_tip_bounded(&CALLS, 1, Some(driver.clone())).await.expect("served");
+            assert_eq!((told.height, told.hash, told.switching), (7, vec![7; 32], true));
+            assert_eq!(respond_tip_bounded(&CALLS, 1, Some(driver.clone())).await.unwrap_err().code(), tonic::Code::ResourceExhausted);
+            drop(held);
+            let waited = respond_tip_bounded(&CALLS, 1, Some(driver.clone())).await.expect("a tip");
+            assert_eq!((waited.height, waited.switching), (9, false));
         });
     }
 

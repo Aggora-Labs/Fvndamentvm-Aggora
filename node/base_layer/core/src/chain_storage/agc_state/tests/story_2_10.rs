@@ -11,6 +11,8 @@
 // the thread's destructors run, but every write this story orders is already fsynced or not yet made there, so the files on disk are
 // the ones a SIGKILL leaves), then restarts a real host over the same directory and asserts it comes back with no unservable height. The real `kill` of a ten-node process is the live test's
 // (`testnet/scripts/agc_live.py restart`, with `AGC_FAILPOINT`).
+use std::time::Duration;
+
 use super::*;
 use crate::chain_storage::{
     agc_block_store::{Failpoint, FailpointName, KeptBlockStore, StageKey},
@@ -247,6 +249,54 @@ fn agc_2_10_kill_after_stage_in_a_reorg_leaves_the_old_branch_served_and_the_reo
     }
     assert_servable_prefix(&h, &the_new_chain(&shared, &new), "and then the reorg");
     assert!(staged_files(dir.path()).is_empty(), "promoted, nothing left staged");
+}
+
+/// Story 25.11: while a reorg is in progress (held here with the chain already on the new branch and the command not ended) a status
+/// report is told the tip held before, at once, with `switching`; `tip()` still waits for the thread and then reads the new tip. Outside a
+/// branch command, after a refused reorg and after the thread died in one, nothing is shown.
+#[test]
+fn story_25_11_a_report_is_answered_during_a_reorg_and_every_other_read_waits() {
+    use std::sync::mpsc;
+    let dir = tempfile::tempdir().unwrap();
+    let (h, _, old, new) = host_before_reorg(dir.path(), FailpointName::AfterStage, 99);
+    let before = h.tip().unwrap().expect("a tip");
+    assert_eq!(before.height, 5);
+    assert_eq!(h.report_tip_while_busy(), None, "idle: ask the thread");
+
+    let h = std::sync::Arc::new(h);
+    let (held, release) = h.hold_next_reorg_for_test();
+    let reorg = {
+        let (h, new, old) = (h.clone(), new.clone(), old.clone());
+        std::thread::spawn(move || h.reorg_or_restore_bytes(3, new, old).map(|_| ()))
+    };
+    held.recv_timeout(Duration::from_secs(60)).expect("the reorg reached the hold");
+
+    let busy = h.report_tip_while_busy().expect("shown while the reorg runs");
+    assert_eq!((busy.tip, busy.switching, busy.health), (Some(before), true, DriverHealth::Healthy));
+    let (waiting_tx, waiting_rx) = mpsc::channel();
+    let waiter = {
+        let h = h.clone();
+        std::thread::spawn(move || waiting_tx.send(h.tip()))
+    };
+    assert!(matches!(waiting_rx.recv_timeout(Duration::from_millis(300)), Err(mpsc::RecvTimeoutError::Timeout)), "tip() waits");
+
+    release.send(()).unwrap();
+    reorg.join().unwrap().expect("the reorg");
+    assert_eq!(h.report_tip_while_busy(), None, "cleared before the caller of the reorg has its reply");
+    let after = waiting_rx.recv_timeout(Duration::from_secs(60)).expect("answered").unwrap().expect("a tip");
+    assert_eq!(after.height, 6, "the waiting read is told the new chain");
+    waiter.join().unwrap().unwrap();
+
+    // Weighing and header checks clear what they showed, whether they accept or refuse.
+    assert!(h.choose_fork_bytes(3, old.clone()).is_err(), "the lighter branch is refused");
+    assert_eq!(h.report_tip_while_busy(), None);
+
+    // A thread that dies inside a reorg leaves nothing shown: every later read asks it and is told it is gone.
+    let dir = tempfile::tempdir().unwrap();
+    let (h, _, old, new) = host_before_reorg(dir.path(), FailpointName::MidReorgAfterCommit, 1);
+    let _ = h.reorg_or_restore_bytes(3, new, old);
+    assert!(h.tip().is_err(), "the host died at the kill point");
+    assert_eq!(h.report_tip_while_busy(), None);
 }
 
 /// With no kill, a reorg leaves exactly the new branch's copies and no staged file; a refused one leaves the old copies.

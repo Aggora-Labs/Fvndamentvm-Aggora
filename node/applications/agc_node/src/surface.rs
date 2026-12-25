@@ -115,7 +115,7 @@ pub const TABLE: &[Row] = &[
     row(Grpc, "GetAgcPublicNotes", Reach, false, "the public-note range cap, a concurrent-read bound", "the_cap_is_served_and_the_cap_plus_one_is_refused_without_asking_the_chain"),
     row(Grpc, "GetAgcBlockRange", Reach, false, "MAX_DIGEST_RANGE 64 blocks checked before any read, MAX_DIGEST_RESPONSE_BYTES 4 MiB a page, MAX_CONCURRENT_STATUS_CALLS 8; off unless named in grpc_server_allow_methods (Story 16.26)", "the_cap_is_served_and_the_cap_plus_one_is_refused_without_reading_the_chain"),
     row(Grpc, "GetAgcChainHealth", Reach, false, "MAX_CONCURRENT_STATUS_CALLS 8; fixed-size answer; off unless named in grpc_server_allow_methods (Story 16.26)", "health_gives_the_tip_the_floor_and_counters_that_are_absent_when_not_counted"),
-    row(Grpc, "GetAgcTip", Reach, false, "MAX_CONCURRENT_STATUS_CALLS 8; one tip read, a fixed 40-byte answer, no slot held between calls; off unless named in grpc_server_allow_methods (Story 19.11b)", "story_19_11b_the_tip_signal_follows_the_tip_and_is_bounded"),
+    row(Grpc, "GetAgcTip", Reach, false, "MAX_CONCURRENT_STATUS_CALLS 8; one tip read, a fixed answer of at most 42 bytes, no slot held between calls; while the node switches chains, the tip held before with no slot and no wait (Story 25.11); off unless named in grpc_server_allow_methods (Story 19.11b)", "story_19_11b_the_tip_signal_follows_the_tip_and_is_bounded"),
     row(Grpc, "GetAgcEncryptedOutputs", Reach, false, "MAX_ENCRYPTED_RANGE, MAX_PASS_ONE_ANSWER_BYTES 4 MiB an answer (whole payments, a cursor continues a block; Story 24.7a), MAX_CONCURRENT_OUTPUT_READS 4", "pass_one_cap_is_served_and_cap_plus_one_is_refused_without_asking_the_chain"),
     row(Grpc, "GetAgcCiphertexts", Reach, false, "MAX_CIPHERTEXT_POSITIONS, MAX_CONCURRENT_OUTPUT_READS 4", "pass_two_cap_is_served_and_cap_plus_one_is_refused_without_asking_the_chain"),
     row(Grpc, "GetAgcHeaderRange", Reach, false, "MAX_AGC_HEADER_RANGE 128 heights checked before any read, MAX_AGC_HEADER_READ_BYTES 64 MiB of kept blocks read a request, 155 B a header, MAX_CONCURRENT_STATUS_CALLS 8 (Story 21.18)", "story_21_18_a_range_over_the_budget_is_refused_without_a_read"),
@@ -123,7 +123,7 @@ pub const TABLE: &[Row] = &[
     // ---- the readiness listener: the same trait, answered by stubs while the node starts ----
     row(ReadinessGrpc, "*", Reach, false, "every method answers `unavailable` from a stub; no chain access, no state", "the_readiness_stubs_answer_unavailable"),
     // ---- HTTP: five GET routes, no body (the router's RequestBodyLimitLayer stays) ----
-    row(Http, "/get_agc_tip", Reach, false, "MAX_CONCURRENT_HTTP_CALLS 4; fixed-size answer", "past_the_bound_a_request_is_refused_at_once"),
+    row(Http, "/get_agc_tip", Reach, false, "MAX_CONCURRENT_HTTP_CALLS 4; fixed-size answer; while the node switches chains, the tip held before with no slot and no wait (Story 25.11)", "past_the_bound_a_request_is_refused_at_once"),
     row(Http, "/get_agc_hash_at", Reach, false, "MAX_CONCURRENT_HTTP_CALLS 4; one hash", "past_the_bound_a_request_is_refused_at_once"),
     row(Http, "/get_agc_foundation", Reach, false, "MAX_CONCURRENT_HTTP_CALLS 4; fixed-size answer", "the_foundation_read_is_bounded_and_absent_on_a_legacy_node"),
     row(Http, "/get_agc_awards", Reach, false, "MAX_CONCURRENT_HTTP_CALLS 4; counts and a digest", "the_award_read_is_unavailable_before_genesis_and_serves_the_drivers_read_after"),

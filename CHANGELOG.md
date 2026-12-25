@@ -37,6 +37,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Test network: a command that gives first test coins, `agc-tap`, from a wallet funded by mining, with a limit per address and per day, a record that survives a restart, and no listener; it refuses MainNet. How to ask and how to run it: [`docs/operations/test-coins.md`](docs/operations/test-coins.md) (Story 28.4). No rule of the chain changes. Not yet tried against a running network. `[CANDIDATE]`.
 
 ### Fixed
+- Node: a node says where its tip is while it switches to a longer chain: `GET /get_agc_tip` and `GetAgcTip` answer with the tip held before the switch and `switching` set, instead of waiting for the switch to end. Every other question about the chain still waits, and blocks are applied and checked as before (Story 25.11). No rule of the chain changes. `[CANDIDATE]`.
 - Node: a warning at start when DHT forwarding or Join propagation is turned on; neither is safe to run yet.
 - Node: a Join, Discovery or DiscoveryResponse message with a body over 32 KiB is dropped.
 - Node: when `public_addresses` is configured, the node now advertises those addresses only, not also the ones its identity file holds from earlier starts. The configured address must therefore be right: a wrong one is no longer covered by an old one in the file.
