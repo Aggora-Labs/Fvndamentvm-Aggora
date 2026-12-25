@@ -7,6 +7,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 ## [Unreleased]
 
 ### Added
+- Checking a download: [`docs/operations/verify-a-build.md`](docs/operations/verify-a-build.md) gives three checks and what each does not prove. On `main`, the `release build` workflow now records a GitHub build provenance attestation of the release files (no key of the project's), and `release_compare.py` reports a damaged archive as a difference instead of stopping with a traceback (Story 28.2). No release is published and nothing is signed by the project. `[CANDIDATE]`.
 - A problem report: `./agc-report.sh` in the release archive writes one text file to read before sending, with no key, address or amount, and sends nothing. `agc_node`, `agc_miner` and `agc-wallet` answer `--version` with their commit, and `agc_node --print-genesis-id` prints the genesis id (Story 28.7).
 - Test network: `testnet/scripts/up.sh --network testnet` starts ten nodes on TestNet's own settings, on loopback only, with real mining; LocalNet-only tools refuse such a network by name (Story 26.8). No rule of the chain changes.
 - Testnet: the results of the restart and poisoned-start legs, in `testnet/results/story-20-23/` (Story 25.5). The 15 restart legs passed; three attack tools inside them did not. A hostile chain from genesis still needs a resync by a human (DW-632, DW-1993). `[CANDIDATE]`.
