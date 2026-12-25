@@ -28,7 +28,7 @@ Constants are quoted here for orientation. They are defined only in [`docs/mecha
 
 > A payment hides who pays whom and the amounts inside the commitments, except where a public tuple, a public key or the other party gives them away; it does not hide the link from a note to its later spend when the note is held past an epoch boundary, and moving it first only delays that link; it hides nothing from the other party to the payment about that coin's next move; and it gives no cover on the network for the node a payment came from.
 
-In plain words: the first nodes to receive your payment may learn which internet address it came from, and the city, , the decay owed and the fee are public.
+In plain words: the first nodes to receive your payment may learn which internet address it came from, and the city, the decay owed and the fee are public.
 
 **Your wallet believes the node it reads.** That node can leave a payment to you out of what your wallet shows. No money moves, and a scan against an honest node finds it again. **Use your own node, or compare two nodes run by different people** ([how to choose a second node](docs/operations/second-node.md)).
 
