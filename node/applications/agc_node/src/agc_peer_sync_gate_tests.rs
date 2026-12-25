@@ -39,7 +39,7 @@ fn node(b: u8) -> NodeId {
     NodeId::try_from([b; NodeId::byte_size()].as_slice()).unwrap()
 }
 
-struct GenesisOnly;
+pub(crate) struct GenesisOnly;
 
 impl ChainModelDriver for GenesisOnly {
     fn tip(&self) -> Result<Option<DrivenTip>, DriverError> {
@@ -1825,6 +1825,56 @@ async fn restart_does_not_hand_the_gate_to_strangers() {
     assert!(!gate.is_boxed(&boxed, t) && !bans.is_banned(banned.as_bytes()));
 }
 
+/// Story 25.9 (DW-2364): the resync from scratch deletes the chain and leaves `agc_standing.dat`. On an empty chain the bans, boxes and penalised ranges come
+/// back and the proven peers do not, and the next write no longer holds them; the anchors, a file of their own, still read. The control: with a block above the
+/// genesis the same file gives the proven peer back.
+#[tokio::test(start_paused = true)]
+async fn story_25_9_an_empty_chain_restores_bans_boxes_and_anchors_but_no_proven_peer() {
+    use crate::{
+        agc_anchors::AnchorFile,
+        agc_standing::{self, StandingFile},
+        agc_sync_gate::NotHeavierBox,
+    };
+    use tari_core::agc_service::{FaultClass, ProvenLedger};
+
+    let dir = tempfile::tempdir().unwrap();
+    let net = tari_common::configuration::Network::LocalNet;
+    let file = StandingFile::in_data_dir(dir.path(), net);
+    let (old_branch, boxed, banned) = (node(1), node(3), node(4));
+    let range: std::net::IpAddr = "203.0.0.0".parse().unwrap();
+
+    let (proven, bans, nh) = (Arc::new(ProvenLedger::new()), Arc::new(BanPolicy::new()), Arc::new(NotHeavierBox::new()));
+    proven.record(old_branch.as_bytes());
+    nh.insert(boxed.as_bytes(), time::Instant::now() + Duration::from_secs(3_600), time::Instant::now());
+    assert!(bans.report(banned.as_bytes(), FaultClass::BadProofOfWork));
+    let before = standing_tables_of(&proven, &bans, &nh);
+    before.ranges.restore(range, 3);
+    file.save(&before).unwrap();
+    AnchorFile::in_data_dir(dir.path(), net).save(&[old_branch.clone()]).unwrap();
+    let saved = std::fs::read(file.path()).unwrap();
+
+    for (driver, keeps_proven) in [(&HighDriver as &dyn ChainModelDriver, true), (&GenesisOnly, false)] {
+        std::fs::write(file.path(), &saved).unwrap();
+        let (proven, bans, nh) = (Arc::new(ProvenLedger::new()), Arc::new(BanPolicy::new()), Arc::new(NotHeavierBox::new()));
+        let tables = standing_tables_of(&proven, &bans, &nh);
+        let shutdown = tari_shutdown::Shutdown::new();
+        // the file is read before `start` returns: the task it spawns has not run yet
+        let task = agc_standing::start(file.clone(), tables.clone(), driver, shutdown.to_signal());
+        assert_eq!(proven.contains(old_branch.as_bytes()), keeps_proven, "the proven peer is restored only on a chain with blocks (expected {keeps_proven})");
+        assert!(bans.is_banned(banned.as_bytes()), "a ban comes back");
+        assert!(nh.is_boxed(boxed.as_bytes(), time::Instant::now()), "a box comes back");
+        assert_eq!(tables.ranges.score_at(range, time::Instant::now()), 3, "a range penalty comes back");
+        assert_eq!(AnchorFile::in_data_dir(dir.path(), net).load(), Ok(vec![old_branch.clone()]), "the anchors come back");
+        task.abort();
+        let _ = task.await;
+        // what the next write holds
+        file.save(&tables).unwrap();
+        let again = Arc::new(ProvenLedger::new());
+        let report = file.load(&standing_tables_of(&again, &Arc::new(BanPolicy::new()), &Arc::new(NotHeavierBox::new())));
+        assert_eq!((report.proven, report.bans, report.boxes, report.ranges), (usize::from(keeps_proven), 1, 1, 1));
+    }
+}
+
 /// The real tables are capped on disk exactly as in memory: the file after an attacker's flood is no larger than the stated maximum, and it reads back.
 #[tokio::test(start_paused = true)]
 async fn story_20_14_the_real_tables_fill_the_file_to_its_stated_maximum_and_no_further() {
@@ -1917,14 +1967,18 @@ async fn story_20_14_the_standing_task_writes_a_change_each_interval_and_once_mo
     let (proven, bans, nh) = (Arc::new(ProvenLedger::new()), Arc::new(BanPolicy::new()), Arc::new(NotHeavierBox::new()));
     let (a, b) = (node(11), node(12));
     // does the file now hold `peer` as proven? (read into fresh tables, as a restart would)
+    // ⚠️ It reads a COPY. `load` is the start-up read: it first removes the temp files beside the file, and beside the task's own file that is the
+    // task's half-written one. Its rename then fails, it retries only a SAVE_INTERVAL later, and this test failed about one run in twelve.
     let holds = |peer: &NodeId| {
+        let copy = tempfile::tempdir().unwrap();
+        std::fs::copy(dir.path().join(agc_standing::FILE_NAME), copy.path().join(agc_standing::FILE_NAME)).unwrap();
         let fresh = Arc::new(ProvenLedger::new());
         let t = standing_tables_of(&fresh, &Arc::new(BanPolicy::new()), &Arc::new(NotHeavierBox::new()));
-        let r = StandingFile::in_data_dir(dir.path(), net).load(&t);
+        let r = StandingFile::in_data_dir(copy.path(), net).load(&t);
         r.refused.is_none() && fresh.contains(peer.as_bytes())
     };
     let shutdown = tari_shutdown::Shutdown::new();
-    let task = agc_standing::start(file, standing_tables_of(&proven, &bans, &nh), shutdown.to_signal());
+    let task = agc_standing::start(file, standing_tables_of(&proven, &bans, &nh), &GenesisOnly, shutdown.to_signal());
     // the first tick is immediate: let it pass over the empty tables, then change one
     time::advance(Duration::from_millis(1)).await;
     // DW-1462: wait until that first (empty) write has LANDED before the change and the next tick. Under paused time a tick missed while the
