@@ -1,0 +1,227 @@
+{
+ "id": "outbound-eviction-2h.THIN",
+ "leg": "outbound-eviction-2h",
+ "matrix": "identity-churn",
+ "profile": "THIN",
+ "repeat": 0,
+ "commit": "a720c3cf2230574bf84430993aaf66c811d19742",
+ "verdict": "pass",
+ "reasons": [
+  "42 of 42 honest probes served",
+  "the honest block arrived in 0.5 s (bound 275 s)",
+  "the outbound connection to the honest peer: 0 drop(s), longest 0 s (bound 275 s)",
+  "the honest peer was neither banned nor boxed"
+ ],
+ "started": "2026-12-25 18:47:37 +0000",
+ "stopped": "2026-12-25 18:56:52 +0000",
+ "load_peak": 3.0673828125,
+ "mem_available_mb_min": 1815,
+ "honest_block_s": 0.54,
+ "bound_s": 275.0,
+ "leg_result": {
+  "leg": "identity-churn",
+  "story": "20.22b",
+  "network": "addr",
+  "network_note": "",
+  "hostile_ids": 12,
+  "hostile_addresses": 3,
+  "judge": "connection_legs.churn_leg_verdict",
+  "red_control_is": "identity_churn's judge on a PAUSED victim must read fail",
+  "honest_control_is": "the honest block with no attack",
+  "started": "2026-12-25 18:47:37 +0000",
+  "repo_head": "a720c3cf2230574bf84430993aaf66c811d19742",
+  "scope": "one operator; the honest peer is outside the containers, the victim and attackers are not. [CANDIDATE]",
+  "honest_peer": {
+   "pk": "e45edd22c3575ce368cfb1a6142454e57226b9e3a0ffb5e5457920f7acd83850",
+   "node_id": "19db8ad59568f6dfaa51e93b34",
+   "profile": "THIN"
+  },
+  "ids_note": "12 fresh identities a cycle",
+  "sha256": {
+   "agc_node": "9c847d1ad38ac0560fa041b5c026c34aa73b197af3f3ec8d949aa33c515ea6e2",
+   "agc_miner": "7bb5ee7c7539c13dcbf8df9cd042c8d4371273752bc9f8b5fb74804216101416",
+   "agc_hostile_peer": "2cd9d8264923ea85650e0b756de4dd8f2675afe22aa53ed029d789efbfb9d8e3"
+  },
+  "outbound_to_honest_peer": {
+   "verdict": "pass",
+   "reasons": [
+    "the outbound connection to the honest peer: 0 drop(s), longest 0 s (bound 275 s)"
+   ],
+   "drops": 0,
+   "longest_down_s": 0.0,
+   "samples": 229
+  },
+  "honest_peer_standing": {
+   "before": {
+    "named_lines": 149,
+    "ban_lines": [],
+    "box_lines": [],
+    "no_work_box_drops": 0
+   },
+   "during": {
+    "named_lines": 174,
+    "ban_lines": [],
+    "box_lines": [],
+    "no_work_box_drops": 0
+   },
+   "after": {
+    "named_lines": 200,
+    "ban_lines": [],
+    "box_lines": [],
+    "no_work_box_drops": 0
+   }
+  },
+  "setup": {
+   "containers_brought_up": 10,
+   "nodes_running_in_the_leg": "the victim and one honest peer, plus a newcomer when one is measured",
+   "chain_height": 60,
+   "victim_pins": null,
+   "pin_took_effect": null,
+   "victim_dialled_the_honest_peer": true,
+   "tries_until_it_dialled": 1
+  },
+  "resources": {
+   "rss_kb_start": 397088,
+   "rss_kb_end": 418136,
+   "rss_kb_peak_sampled": 418136,
+   "vmhwm_kb": 418136,
+   "cpu_s_start": 10.69,
+   "cpu_s_end": 34.37,
+   "cpu_s_used": 23.68,
+   "cpu_percent_of_one_core_peak": 18.9,
+   "window_s": 246.3,
+   "samples": 81
+  },
+  "churn": {
+   "variant": "churn",
+   "cycles": 42,
+   "elapsed_s": 243,
+   "identities_opened_streams": 324,
+   "ids_per_hour": 4794,
+   "probes_ok": 42,
+   "probes_total": 42,
+   "probe_series": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+   ],
+   "victim_mem_mb_before": 339.1,
+   "victim_mem_mb_after": 360.1,
+   "ban_lines_in_victim_log": 0,
+   "compression": "minutes of churn at the stated per-hour rate; nothing that needs hours is shown",
+   "verdict": "pass",
+   "reasons": [
+    "42 of 42 honest probes served"
+   ]
+  },
+  "compressed": "minutes of churn at the stated per-hour rate; nothing that needs hours is shown",
+  "not_churned": "the sync gate and the push slots (those scripts need Story 20.8's loopback network)",
+  "refusals_of_hostile_sources": {
+   "handshake_rate_per_source": 180
+  },
+  "victim_ban_lines": [],
+  "honest_control": {
+   "block_s_no_attack": 0.57
+  },
+  "red_control": {
+   "read_red": true,
+   "what": "the same judge on a PAUSED victim",
+   "run": {
+    "variant": "control",
+    "cycles": 3,
+    "elapsed_s": 107,
+    "identities_opened_streams": 0,
+    "ids_per_hour": 0,
+    "probes_ok": 0,
+    "probes_total": 3,
+    "probe_series": [
+     false,
+     false,
+     false
+    ],
+    "victim_mem_mb_before": 359.7,
+    "victim_mem_mb_after": 361.1,
+    "ban_lines_in_victim_log": 0,
+    "compression": "minutes of churn at the stated per-hour rate; nothing that needs hours is shown",
+    "verdict": "pass",
+    "reasons": [
+     "control read RED as it must: the honest peer was served in 0 of 3 probes (0%), below 95%"
+    ]
+   }
+  },
+  "honest_block": {
+   "seconds": 0.54,
+   "control_seconds": 0.57,
+   "bound_s": 275.0,
+   "grant_bound_s": 230.0,
+   "turn_assumed_s": 46,
+   "waiter_ttl_s": 32.0,
+   "blocks": 1,
+   "stated_in": "node/applications/agc_node/src/agc_sync_gate.rs `dialled_grant_bound` (Story 20.10, spec-20-10 change log); printed by `agc_node --print-constants`"
+  },
+  "tables": {
+   "status_line": {
+    "tip": "62",
+    "connections": "1|0",
+    "peer_table": "in 0 out 1 addr 1 ranges 1 seen 8 unseen 2",
+    "banned": "0",
+    "rpc_sessions": "1/100",
+    "drops": "block_relay.no_permit=23 block_relay.send_failed=7"
+   }
+  },
+  "verdict": "pass",
+  "reasons": [
+   "42 of 42 honest probes served",
+   "the honest block arrived in 0.5 s (bound 275 s)",
+   "the outbound connection to the honest peer: 0 drop(s), longest 0 s (bound 275 s)",
+   "the honest peer was neither banned nor boxed"
+  ]
+ },
+ "link": [
+  {
+   "connections": 2,
+   "to_node_bytes": 33339,
+   "from_node_bytes": 79105
+  }
+ ],
+ "leftovers": []
+}

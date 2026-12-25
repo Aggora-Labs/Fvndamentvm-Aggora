@@ -166,13 +166,14 @@ def tunnel_specs(derived: dict, base: Optional[int] = None) -> List[dict]:
     return specs
 
 
-def tunnel_argv(host: dict, specs: Sequence[dict]) -> List[str]:
+def tunnel_argv(host: dict, specs: Sequence[dict], reverse: bool = False) -> List[str]:
     """The `ssh` command line for ONE host's tunnels: no remote command (-N), a failed forward or a dead link ends the process (so the harness
-    sees it), no password prompt."""
+    sees it), no password prompt. With `reverse` (Story 27.6) the REMOTE host's `remote_port` leads to this host's `local_port` (`ssh -R`)."""
     argv = ["ssh", "-N", "-o", "ExitOnForwardFailure=yes", "-o", "BatchMode=yes", "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=3"]
     for s in specs:
         if s["host"] == host["name"]:
-            argv += ["-L", f"127.0.0.1:{s['local_port']}:127.0.0.1:{s['remote_port']}"]
+            here, there = s["local_port"], s["remote_port"]
+            argv += ["-R", f"127.0.0.1:{there}:127.0.0.1:{here}"] if reverse else ["-L", f"127.0.0.1:{here}:127.0.0.1:{there}"]
     argv.append(host["ssh"])
     return argv
 

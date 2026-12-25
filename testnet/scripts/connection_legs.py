@@ -17,6 +17,7 @@ Every verdict is a pure function of the readings (tested on fabricated ones). `[
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import re
 import shutil
@@ -223,6 +224,62 @@ def drain_leg_verdict(control: list[dict], chosen: dict, stranger: dict, lines_c
     return {**out, "verdict": "pass", "reasons": [f"chosen {chosen_s} s, stranger {stranger_s} s, threshold {threshold} s"]}
 
 
+def outbound_verdict(samples: list[tuple[float, bool]], churn_from: float, bound_s: float) -> dict:
+    """PURE. Story 27.6: samples (time, the victim holds its outbound connection to the honest peer). fail: a drop not re-made within the bound.
+    invalid: the connection was never there before the churn, or was still down, inside the bound, when the readings ended."""
+    if not any(up for at, up in samples if at <= churn_from):
+        return {"verdict": "invalid", "reasons": ["no outbound connection to the honest peer was seen before the churn"], "drops": 0, "longest_down_s": None}
+    drops, longest, since = 0, 0.0, None
+    for at, up in samples:
+        if since is None and not up:
+            since, drops = at, drops + 1
+        if since is not None:
+            longest = max(longest, at - since)      # the first sample that is up again closes the gap, and counts in it
+        if up:
+            since = None
+    out = {"drops": drops, "longest_down_s": round(longest, 1)}
+    if longest > bound_s:
+        return {"verdict": "fail", "reasons": [f"the outbound connection to the honest peer was down {longest:.0f} s, over the bound {bound_s:g} s"], **out}
+    if since is not None:
+        return {"verdict": "invalid", "reasons": ["the outbound connection to the honest peer was still down when the readings ended"], **out}
+    return {"verdict": "pass", "reasons": [f"the outbound connection to the honest peer: {drops} drop(s), longest {longest:.0f} s (bound {bound_s:g} s)"], **out}
+
+
+class OutboundWatch:
+    """Story 27.6: samples whether the victim holds an outbound connection to the honest peer."""
+
+    def __init__(self, victim: dict, honest: dict) -> None:
+        self.victim, self.honest, self.samples, self.stop_flag = victim, honest, [], threading.Event()
+        self.thread = threading.Thread(target=self._run, daemon=True)
+
+    def one(self) -> None:
+        try:
+            self.samples.append((time.monotonic(), M.outbound_to(self.victim, self.honest)))
+        except AN.Fail:
+            pass      # a reading that failed is no reading
+
+    def down_since(self) -> float | None:
+        since = None
+        for at, up in self.samples:
+            since = None if up else since if since is not None else at
+        return since
+
+    def _run(self) -> None:
+        while not self.stop_flag.is_set():
+            self.one()
+            self.stop_flag.wait(1)
+
+    def __enter__(self):
+        self.one()
+        self.thread.start()
+        return self
+
+    def __exit__(self, *_exc):
+        self.stop_flag.set()
+        self.thread.join(timeout=60)
+        self.one()
+
+
 def churn_leg_verdict(churn: dict, control: dict, block: dict, block_control: dict, identities: int) -> dict:
     """PURE. `identity_churn.churn_verdict`'s word for the churn, the honest block, and its paused-victim control, which reads "pass" when the judge
     read RED."""
@@ -328,24 +385,26 @@ def newcomer(n: dict, victim: dict, timeout: float | None = None) -> dict:
     return out
 
 
-def setup(chain: int, pin_newcomer: bool = False) -> tuple[dict, dict, list[dict], dict]:
+def setup(chain: int, pin_newcomer: bool = False, peer: dict | None = None) -> tuple[dict, dict, list[dict], dict]:
     """The ten-container network; nodes 1 to 8 stopped; `chain` blocks; nodes 1 to 3 re-made as newcomers; the victim recreated (so that it dials
-    its one honest peer, and, for the drain, pins newcomer 0)."""
+    its one honest peer, and, for the drain, pins newcomer 0). With `peer` (Story 27.6) that peer is outside the containers and node 0 is stopped too."""
     if AN.cmd_up(argparse.Namespace(nodes=M.CFG["nodes"], force=False)) != 0:
         raise AN.Fail("the address network did not come up")
     rec = AN.read_record()
-    honest, victim = rec["node"][0], rec["node"][-1]
+    honest, victim = peer or rec["node"][0], rec["node"][-1]
     M.require_address_victim(victim)
     with ThreadPoolExecutor(8) as pool:
-        list(pool.map(M.stop_ours, [n["name"] for n in rec["node"][1:-1]]))
+        list(pool.map(M.stop_ours, [n["name"] for n in rec["node"][0 if peer else 1:-1]]))
     AN.mine(honest, chain)
-    tip = AN.http_tip(honest["v4"])
-    if not tip or AN.wait_tip(victim, tip["hash"], M.CFG["setup_wait_s"]) is None:
+    tip = M.honest_tip(honest)
+    if not tip or (not peer and AN.wait_tip(victim, tip["hash"], M.CFG["setup_wait_s"]) is None):
         raise AN.Fail("the victim did not reach the honest node's chain before the leg")
     fresh = [fresh_identity(n) for n in rec["node"][1:4]]
     M.log_the_status_line(victim)
     extra = ["-p", f'base_node.pinned_peers=["{named(fresh[0])}"]'] if pin_newcomer else []
     tries = M.recreate_until_it_dials(victim, honest, extra)
+    if peer and AN.wait_tip(victim, tip["hash"], M.CFG["external_setup_wait_s"]) is None:
+        raise AN.Fail("the victim did not reach the honest peer's chain before the leg")
     took = None
     if pin_newcomer:
         end = time.monotonic() + 30
@@ -523,13 +582,22 @@ def run_listener_leg(r: dict, numbers: dict, consts: dict) -> dict:
             "tables": {"status_line": tables}, "victim_ban_lines": bans, **verdict}
 
 
-def run_churn_leg(r: dict, numbers: dict, consts: dict) -> dict:
+def run_churn_leg(r: dict, numbers: dict, consts: dict, peer: dict | None = None) -> dict:
     bound = M.gate_bound(consts, numbers, M.CFG["stream_blocks"])
-    victim, honest, _fresh, setup_info = setup(CFG["small_chain"])
+    victim, honest, _fresh, setup_info = setup(CFG["small_chain"], peer=peer)
     rec = AN.read_record()
     marks = M.log_marks(victim)
-    with M.Sampler(lambda: M.read_container(victim["name"])) as sampler:
+    watch = OutboundWatch(victim, honest) if peer else None
+    standing: dict = {}
+
+    def stand(when: str) -> None:
+        if peer:
+            standing[when] = M.peer_standing(M.log_since(victim, {}), honest)
+
+    with M.Sampler(lambda: M.read_container(victim["name"])) as sampler, watch or contextlib.nullcontext():
         control_block = M.mine_and_time(honest, victim, bound["bound_s"])
+        stand("before")
+        churn_from = time.monotonic()
         since = now_text()
         box: dict = {}
 
@@ -542,6 +610,7 @@ def run_churn_leg(r: dict, numbers: dict, consts: dict) -> dict:
         t = threading.Thread(target=churn)
         t.start()
         time.sleep(CFG["churn_minutes"] * 60 / 2)
+        stand("during")
         try:
             under_block = M.mine_and_time(honest, victim, bound["bound_s"])
         finally:
@@ -551,12 +620,21 @@ def run_churn_leg(r: dict, numbers: dict, consts: dict) -> dict:
         tables = status_of(victim, marks)
         counted = refusals(network_log(victim), since, {h["v4"] for h in AN.hostile_addresses(CFG["churn_addresses"])})
         bans = M.ban_lines(M.log_since(victim, marks))
+        if watch:      # a connection that is down now is given the whole bound to come back
+            while (down := watch.down_since()) is not None and time.monotonic() - down <= bound["bound_s"]:
+                time.sleep(1)
+        stand("after")
     # after the sampler: the control pauses the victim
     control = IC.one_run(rec, "control", CFG["churn_control_minutes"], addresses=CFG["churn_addresses"])
     run = box["run"]
     verdict = churn_leg_verdict(run, control, M.honest_block_verdict(under_block, bound["bound_s"]), M.honest_block_verdict(control_block, bound["bound_s"]),
                                 run["identities_opened_streams"])
-    return {"setup": setup_info, "resources": M.resources(sampler.samples), "churn": run, "compressed": run["compression"],
+    extra = {}
+    if watch:
+        outbound = outbound_verdict(watch.samples, churn_from, bound["bound_s"])
+        verdict = M.combine(verdict, outbound, M.standing_verdict(standing["after"]))
+        extra = {"outbound_to_honest_peer": {**outbound, "samples": len(watch.samples)}, "honest_peer_standing": standing}
+    return {**extra, "setup": setup_info, "resources": M.resources(sampler.samples), "churn": run, "compressed": run["compression"],
             "not_churned": "the sync gate and the push slots (those scripts need Story 20.8's loopback network)",
             "refusals_of_hostile_sources": counted, "victim_ban_lines": bans,
             "honest_control": {"block_s_no_attack": control_block},
@@ -654,11 +732,11 @@ def run_drain_leg(r: dict, numbers: dict, consts: dict) -> dict:
 RUNNERS = {"listener": run_listener_leg, "churn": run_churn_leg, "drain": run_drain_leg}
 
 
-def run(r: dict, numbers: dict, consts: dict) -> dict:
+def run(r: dict, numbers: dict, consts: dict, peer: dict | None = None) -> dict:
     existing = AN.check_no_leftovers(*AN.all_prefixed())
     if existing:
         raise AN.Fail("an address network (or its remains) exists already: " + "; ".join(existing))
     try:
-        return RUNNERS[r["runner"]](r, numbers, consts)
+        return RUNNERS[r["runner"]](r, numbers, consts, *([peer] if peer else []))
     finally:
         M.teardown()
