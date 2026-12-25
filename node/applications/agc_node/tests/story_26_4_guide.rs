@@ -169,3 +169,29 @@ fn story_26_4_the_binary_guards_mainnet_with_what_the_real_process_shows() {
     let e = with(&["--mainnet-ceremony"], &[]);
     assert!(e.contains("real terminal"), "{e}");
 }
+
+/// **The practice run and the one-page checklist follow the guide.** `toolchain/practice_sittings.py` takes its commands from the guide and pins every
+/// step: a step that has changed, a checklist short of a step, fails here until the script has learnt it. The check is also shown to say no.
+#[test]
+fn story_26_4_the_practice_script_and_the_checklist_follow_the_guide() {
+    let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../toolchain/practice_sittings.py");
+    let check = |extra: &[&str]| {
+        let o = Command::new("python3").arg("-B").arg(&script).arg("--check-guide").args(extra).output().expect("python3 runs");
+        (o.status.success(), String::from_utf8_lossy(&o.stderr).into_owned())
+    };
+    let (ok, said) = check(&[]);
+    assert!(ok, "{said}");
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let other = path(dir.path(), "guide.md");
+    for (from, to, named) in [
+        // A command, a screen, and a step of the checklist.
+        ("city-seed-make --network testnet --first 0 --count 28414 --out $ORIG", "city-seed-make --network testnet --first 0 --count 28413 --out $ORIG", "S4.2"),
+        ("`ok: 28414 rows of 64 bytes, every half distinct`", "`ok: 28414 rows`", "S4.8"),
+        (" · 14 verify spare", "", "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16] for S4"),
+    ] {
+        assert_eq!(GUIDE.matches(from).count(), 1, "{from}");
+        std::fs::write(&other, GUIDE.replace(from, to)).expect("written");
+        let (ok, said) = check(&["--guide", &other]);
+        assert!(!ok && said.contains(named), "{from} -> {to}: {said}");
+    }
+}

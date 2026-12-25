@@ -1,10 +1,48 @@
 # The testnet key sittings
 
-For the founder. Four sittings, by hand, on one laptop, with no network: **1** practice, **2** the Foundation key, **3** the checkpoint key, **4** the city seed. Print this page. `[CANDIDATE]`: the tool is unaudited, and no one has yet run these sittings on the real equipment. The reasons for each rule are in [`authority-keys.md`](../authority-keys.md).
+For the founder. Four sittings, by hand, on one laptop, with no network: **1** practice, **2** the Foundation key, **3** the checkpoint key, **4** the city seed. Print this page. `[CANDIDATE]`: the tool is unaudited, and no one has yet run these sittings on the real equipment (their `agc_sign` commands and screens have been run by software, `toolchain/practice_sittings.py`). The reasons for each rule are in [`authority-keys.md`](../authority-keys.md).
+
+## One page: every step in order
+
+Print it and tick. The commands and the screens are in the sections below; this page only keeps the order.
+
+**STOP** when a screen shows anything the full text does not say: change nothing, write down what it says (never a passphrase),
+power off, ask (only rule 1's two cases may be typed again). No photograph. No secret near a network.
+
+**On paper:** tool sha256 · keyboard's name · three passphrases, two copies each · each key: date, network, role, fingerprint ·
+seed: date, seed-id, table hash · how long `city-table` took.
+
+**Before the first day**
+- Nine labelled sticks, all but the live one FAT32 (formatted on Ubuntu) · live stick: check the download, write it
+- Build `agc_sign` on two machines: equal sha256, onto paper; put it on `AGC-PUBLIC` in `tool`
+- Three passphrases, made with dice
+
+**START** (at every power-on)
+- [ ] 1 boot "Try Ubuntu", no network · 2 keyboard test · 3 swap off · 4 no sleep · 5 core dumps · 6 `ulimit` 0
+- [ ] 7 radios off · 8 links `DOWN` · 9 copy the tool · 10 sha256 equals the paper · 11 libraries · 12 `AGC-PUBLIC` out, sticks in · 13 `OK`
+
+**Sitting 1: practice** (`AGC-PRACT`, a made-up passphrase)
+- [ ] 1 START · 2 practice folders · 3 all of sittings 2 and 3, with its differences · 4 START, city seed practice, note the time
+- [ ] 5 destroy the practice stick and paper
+
+**Sitting 2: Foundation key** (`AGC-FND-1`, `-2`; no checkpoint stick near)
+- [ ] 1 START, sticks empty · 2 make the key · 3 paper: fingerprint · 4 check it · 5 copy to spare, power off · 6 START
+- [ ] 7 original: `MATCH` · 8 spare: `MATCH` · 9 original signs · 10 spare signs · 11 public file (key sticks OUT first) · 12 off, store apart
+
+**Sitting 3: checkpoint key** (`AGC-CHK-1`, `-2`; no Foundation stick near) · a new sheet, a different fingerprint
+- [ ] 1 START, sticks empty · 2 make the key · 3 paper: fingerprint · 4 check it · 5 copy to spare, power off · 6 START
+- [ ] 7 original: `MATCH` · 8 spare: `MATCH` · 9 original signs · 10 spare signs · 11 public file (key sticks OUT first) · 12 off, store apart
+
+**Sitting 4: city seed** (`AGC-SEED-1`, `-2`; mains power, lid open)
+- [ ] 1 START · 2 make the seed · 3 paper: seed-id · 4 copy to spare · 5 public keys (long) · 6 join · 7 paper: table hash · 8 check
+- [ ] 9 save the table (seed sticks OUT first), off · 10 START, table back · 11 its hash · 12 check · 13 verify original · 14 verify spare
+- [ ] 15 `AGC-PUBLIC` holds no `.store` or `.seedstore` · 16 off, store apart
+
+**After:** only `AGC-PUBLIC` leaves. Compare the two fingerprints and the table hash with your paper before anything is used.
 
 ## Rules for every sitting
 
-1. **If the screen shows anything else than this page says: STOP.** Do not try again, do not change a command, do not delete anything. Write down what the screen says (never a passphrase), power off, and ask. **Two exceptions**, where nothing was made or changed and the same command may be typed again: `the two passphrases differ: nothing is sealed`, and `the key store does not open: a wrong passphrase, or the store was edited` (three times at most, then STOP). Type a passphrase only right after the words `passphrase:` or `passphrase again:`.
+1. **If the screen shows anything else than this page says: STOP.** Do not try again, do not change a command, do not delete anything. Write down what the screen says (never a passphrase), power off, and ask. **Two exceptions**, where nothing was made or changed and the same command may be typed again: a line starting `agc_sign:` that ends `the two passphrases differ: nothing is sealed`, or ends `the key store does not open: a wrong passphrase, or the store was edited` (three times at most, then STOP). Type a passphrase only right after the words `passphrase:` or `passphrase again:`.
 2. No secret ever goes to a server, a phone, a camera, a cloud folder or an ordinary computer. **Take no photograph** of the screen or of a paper.
 3. A stick that holds a secret never goes into a computer that is on a network. Only `AGC-PUBLIC` does.
 4. The Foundation sticks and the checkpoint sticks are never in the laptop, in a bag or in a drawer together.
@@ -24,7 +62,7 @@ For the founder. Four sittings, by hand, on one laptop, with no network: **1** p
 | `AGC-SEED-1`, `AGC-SEED-2` | the city seed and its backup |
 | `AGC-PUBLIC` | public files only, and the signing tool in a folder `tool` |
 
-The tool `agc_sign` is built as [`agc-sign-build.md`](agc-sign-build.md) says, on two machines. **The two sha256 must be equal before any real key is made** (before sitting 2). **Copy it onto paper**, from the build, not from the stick.
+The tool `agc_sign` is built as [`agc-sign-build.md`](agc-sign-build.md) says (one command, in a pinned system), on two machines. **The two sha256 must be equal before any real key is made** (before sitting 2). **Copy it onto paper**, from the build, not from the stick.
 
 A **strong passphrase** for each of the three secrets, all different: at least seven words, chosen with dice from a printed word list, never on a computer or a phone. Write each on its own paper, with which key it opens, and make a second copy by hand. Keep the two copies in two places, both away from the sticks.
 
