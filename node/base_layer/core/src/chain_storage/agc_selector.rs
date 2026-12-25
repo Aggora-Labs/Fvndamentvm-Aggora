@@ -179,6 +179,8 @@ enum HostCommand {
     Apply(Vec<u8>, Option<Vec<u8>>, Reply<Result<DrivenBlock, AgcStateError>>),
     /// Story 12.26: this node dialled the peer (its node id): it takes a reserved seed-credit slot.
     MarkOutbound(Vec<u8>, Reply<()>),
+    /// Story 27.8: the node ids of the peers the operator named.
+    SetNamedPeers(Vec<Vec<u8>>, Reply<()>),
     /// Story 9.10: `max_block_bytes` at the next height.
     MaxBlockBytes(Reply<Result<u128, AgcStateError>>),
     ChooseFork(u64, Vec<Vec<u8>>, Reply<Result<DrivenForkChoice, AgcStateError>>),
@@ -664,6 +666,10 @@ impl ChainModelHost {
                             },
                             HostCommand::MarkOutbound(peer, reply) => {
                                 state.mark_outbound_peer(&peer);
+                                let _ = reply.send(());
+                            },
+                            HostCommand::SetNamedPeers(peers, reply) => {
+                                state.set_named_peers(peers);
                                 let _ = reply.send(());
                             },
                             HostCommand::CheckHeaders(fork_height, headers, from_peer, reply) => {
@@ -2649,6 +2655,10 @@ impl ChainModelDriver for ChainModelHost {
 
     fn mark_outbound_peer(&self, peer: Vec<u8>) -> Result<(), DriverError> {
         self.ask(|r| HostCommand::MarkOutbound(peer, r))
+    }
+
+    fn set_named_peers(&self, peers: Vec<Vec<u8>>) -> Result<(), DriverError> {
+        self.ask(|r| HostCommand::SetNamedPeers(peers, r))
     }
 
     fn check_headers_bytes_from(&self, fork_height: u64, headers: Vec<Vec<u8>>, from_peer: Option<Vec<u8>>) -> Result<(), DriverError> {
