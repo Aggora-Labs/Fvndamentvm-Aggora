@@ -17,6 +17,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Test scripts: a killed node counts as gone only when its last thread has ended. A node started too early was refused the data folder and the test run failed.
 - Node: a long reorganisation no longer ends a healthy node. The chain-model watchdog now sees progress from each header and block checked, each block undone, staged and kept, and each payment offered back; before, only an applied block counted, and a 1,420-block reorg ran past 120 s without a sign (DW-2380, Story 25.4). It changes no rule of the chain. `[CANDIDATE]`.
 - Node: the same network also holds at most a quarter of the request sessions that are not reserved, 17 of 70. Before, nine addresses of one network could take them all (DW-1769).
+- Operations: the seed operator's page after its first walk-through: the reachability check, the crash test command, the order of the restore steps, and the `no_outbound` alert.
 - Node: the alert `clock_wrong` and a `Clock` word on the status line when this computer's clock is more than two minutes off the blocks that arrive (DW-1248). The node only says it. The getting-started page asks for time synchronisation.
 - Node: unfinished session handshakes from strangers can no longer shut out the peers a node chose. A quarter of the slots is kept for those peers, and one network holds at most a quarter of the rest (DW-2045).
 - Node: when two nodes dial each other at once, a message is no longer lost because the older of two streams was taken for the newer.

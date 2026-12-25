@@ -9,7 +9,7 @@ A **seed** is the first node that a new node speaks to. It has a public address 
 - **No public testnet runs yet, and no testnet seed is named.** Your node will start and stand alone. That is expected. Do not add addresses that you found somewhere: none is the project's. There is also no way yet to apply or register as a seed operator.
 - **No release is published.** You build the programs from the source.
 - Coins of a test network are worth nothing. The software and the start of the test chain may still change, and then you rebuild and start the chain again.
-- The commands on this page have not been run from start to end as one walk-through. If one fails, [report it](#report-a-problem).
+- Steps 2 to the end were walked through once on a clean Ubuntu 24.04 virtual machine, with an archive built earlier; building (step 1) is checked separately. If a command fails, [report it](#report-a-problem).
 
 ## What you need
 
@@ -100,7 +100,7 @@ sudo ss -ltnp | grep 18189                        # agc_node listens on 0.0.0.0:
 sudo grep -h "Pruning:" /var/lib/agc/testnet/log/base_node/base_layer.log | tail -1   # KEEPS every block
 ```
 
-With no other node, `curl -s http://127.0.0.1:9005/get_agc_alerts` shows `no_peers` after a minute. That is expected today.
+With no other node, `curl -s http://127.0.0.1:9005/get_agc_alerts` shows `no_peers` after a minute. A seed that others call, and that names no peer itself, also shows `no_outbound`. Both are expected today.
 
 **Reachable**, from a machine on **another network**:
 
@@ -121,12 +121,13 @@ sudo -u agc sed -i '/^\[testnet.p2p.seeds\]$/a peer_seeds = ["PUBLIC_KEY::/ip4/Y
 sudo systemctl restart agc_node
 ```
 
-Put your key and address in the line first. Wait three minutes (a node that knows only seeds takes about two to connect). On the second machine `get_agc_alerts` must not show `no_peers`, and on yours the status line in `sudo journalctl -u agc_node -n 5` shows `Connections` other than `0|0`.
+Put your key and address in the line first. Wait three minutes (a node that knows only seeds takes about two to connect). On the second machine `get_agc_alerts` must not show `no_peers`, and on yours `sudo ss -tnp | grep 18189` shows an `ESTAB` line with the second machine's address.
 
 **Test the restart after a crash** once:
 
 ```sh
-sudo systemctl kill -s SIGKILL agc_node
+systemctl show agc_node -p NRestarts              # note the number
+sudo systemctl kill --kill-whom=main -s SIGKILL agc_node
 sleep 30
 systemctl is-active agc_node                      # active
 systemctl show agc_node -p NRestarts              # one more than before
@@ -163,7 +164,7 @@ Keep the copy away from this machine, encrypted, and never send it to anyone. Do
 
 ## Restore
 
-On the old machine, or on a new one after steps 1 to 3:
+On the old machine, run the lines below. On a new machine, first do steps 1 to 3 and the `cp` and `daemon-reload` lines of step 4.
 
 ```sh
 sudo systemctl stop agc_node
@@ -171,7 +172,7 @@ sudo install -o agc -g agc -m 600 agc-seed-identity.json /var/lib/agc/testnet/co
 sudo systemctl enable --now agc_node
 ```
 
-(On a new machine, install the start file as in step 4 first.) Then check that the public key in the log is your old one. **Never start without the file in place if you want the old identity**: when the file is missing, the node makes a new one and says nothing on the screen. The file must belong to `agc` with mode 600. Stop the old machine before you start the new one.
+Then check that the public key in the log is your old one. **Never start without the file in place if you want the old identity**: when the file is missing, the node makes a new one and says nothing on the screen. The file must belong to `agc` with mode 600. Stop the old machine before you start the new one.
 
 ## Report a problem
 
