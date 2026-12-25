@@ -351,12 +351,12 @@ impl ConnectivityRequester {
         self.request(ConnectivityRequest::GetAllowList).await
     }
 
-    /// Retrieve the list of seeds.
     /// Whether this node has fewer outbound connections than the proactive dialing floor
     pub async fn is_below_dialing_floor(&mut self) -> Result<bool, ConnectivityError> {
         self.request(ConnectivityRequest::IsBelowDialingFloor).await
     }
 
+    /// Retrieve the list of seeds.
     pub async fn get_seeds(&mut self) -> Result<Vec<Peer>, ConnectivityError> {
         self.request(ConnectivityRequest::GetSeeds).await
     }
