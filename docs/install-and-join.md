@@ -7,7 +7,7 @@
 ## What you need
 
 - A fresh **Ubuntu 24.04** on x86-64 (a machine, a virtual machine or a container) with internet access.
-- About 4 GB of memory and 20 GB of free disk. The first build takes from a quarter of an hour to an hour.
+- About 4 GB of memory and 10 GB of free disk. The first build took half an hour on eight processors.
 - A correct clock: a node refuses blocks stamped too far ahead of it. On a machine with `systemd`, `timedatectl` must say `System clock synchronized: yes`.
 - No open port. Your node calls the others.
 
@@ -96,7 +96,11 @@ df -h "$NODE_DIR"
 | You see | It means | Do |
 |---|---|---|
 | `no_peers`, height stays 0 | nobody answers | check `SEEDS`, the network name and that outbound TCP is allowed; [stop and start](#stop-start-and-start-over) |
+| `no_outbound` | others call you, but you reached none | check `SEEDS` and outbound TCP |
+| `range_concentrated` | more than half of the peers you called share one address range | expected on a small private network; otherwise add first contacts from other networks |
 | `stale` | no new block for a while | if others have newer blocks, restart; if not, the miners are quiet |
+| `work_not_arriving`, `gate_held` | a peer has more work, or is holding your sync, and few blocks reach you | compare your tip; restart with another first contact |
+| `other_history` | a peer holds another chain that parts too deep to switch to | compare with nodes you trust; if yours is the odd one, [start over](#stop-start-and-start-over) |
 | `clock_wrong` | your clock, or many miners' clocks, are wrong | turn on time synchronisation |
 | `pruned_history` | no peer still has the old blocks you need | add a first contact that keeps every block |
 | `cannot_follow`, or health `stuck:` | your node is on a branch it will not leave by itself | [start over](#stop-start-and-start-over) |
@@ -104,7 +108,7 @@ df -h "$NODE_DIR"
 | `verifier_fault` | your program cannot check proofs | build again; do not rely on this node until it is gone |
 | no answer to `curl` for some minutes | it may be switching to a longer chain | wait; do not restart on silence alone |
 
-More on each: the [incident runbook](operations/incident-runbook.md). To ask for help, see [report a problem](operations/report-a-problem.md).
+More on each: the [incident runbook](operations/incident-runbook.md) and, for the peer alerts, the [eclipse runbook](operations/eclipse-runbook.md). To ask for help, see [report a problem](operations/report-a-problem.md).
 
 ## Stop, start, and start over
 

@@ -52,6 +52,13 @@ class TheGuideAsTheRunReadsIt(unittest.TestCase):
         b = j.blocks(GUIDE)
         self.assertEqual(set(re.findall(r"127\.0\.0\.1:(\d+)", b["watch"])), {str(j.http_port(b["start"]))})
 
+    def test_the_page_says_what_to_do_about_every_alert_the_node_can_raise(self):
+        source = (j.REPO / "node" / "applications" / "agc_node" / "src" / "alerts.rs").read_text()
+        names = re.findall(r'Alert::\w+ => "([a-z_]+)"', source)
+        self.assertGreaterEqual(len(names), 11)
+        table = "\n".join(line for line in GUIDE.splitlines() if line.startswith("|"))
+        self.assertEqual([n for n in names if f"`{n}`" not in table], [], "alerts with no row in the guide")
+
     def test_the_build_uses_the_pins_of_the_release_recipe(self):
         b = j.blocks(GUIDE)
         self.assertIn(f"--default-toolchain {env('RUST_VERSION', 'pins.env')}", b["build"])

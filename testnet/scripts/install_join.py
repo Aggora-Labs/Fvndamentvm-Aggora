@@ -39,8 +39,10 @@ FENCE = re.compile(r"^```(\w*)$", re.M)
 
 PREFIX, LABEL, NET = "agc-join-", "org.agc.join=1", "agc-join-net"
 BASE_IMAGE = PREFIX + "base:run"
-SUBNET = "11.83.0.0/24"     # not a private range: a node drops private addresses of peers. The network is --internal, so nothing leaves it.
-IP = {"a": "11.83.0.10", "b": "11.83.0.11", "new": "11.83.0.20"}
+# Not a private range: a node drops private addresses of peers. The network is --internal, so nothing leaves it. Each node has its own /16, as two
+# first contacts should: a node raises `range_concentrated` when more than half of the peers it called share one.
+SUBNET = "11.80.0.0/14"
+IP = {"a": "11.80.0.10", "b": "11.81.0.10", "new": "11.82.0.10"}
 MIN_BLOCKS, MORE_BLOCKS = 30, 5
 NEED_FREE_GIB = 6
 NODE_DIR = "/srv/node"
