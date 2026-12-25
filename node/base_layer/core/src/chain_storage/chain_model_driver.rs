@@ -98,6 +98,18 @@ pub enum DriverHealth {
     Poisoned(String),
 }
 
+/// **Story 25.11: what the model had committed when its thread began the branch command it is in now** (checking a branch's
+/// headers, weighing it, or replacing blocks with it). For a status report only: see
+/// [`ChainModelDriver::report_tip_while_busy`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BusyTip {
+    pub tip: Option<DrivenTip>,
+    /// The model's health as it was then.
+    pub health: DriverHealth,
+    /// `true` while blocks are being replaced: `tip` is the one held before, and the chain is moving off it.
+    pub switching: bool,
+}
+
 /// The status `BlockchainDatabase` reports for its other chain model.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ChainModelStatus {
@@ -810,6 +822,16 @@ pub enum DrivenKept {
 pub trait ChainModelDriver: Send + Sync {
     /// The model's tip, or `None` before its genesis.
     fn tip(&self) -> Result<Option<DrivenTip>, DriverError>;
+
+    /// **Story 25.11: the tip for a status report, answered without waiting for the model's thread** while that thread is in a
+    /// branch command (a switch to another chain can hold it for minutes). `None` when it is in none: ask [`tip`](Self::tip) as usual.
+    ///
+    /// ⛔ **Only for telling an operator or a poller what the node last held.** While `switching` is set the chain is leaving that
+    /// tip, so nothing that decides on the current chain (a template, a sync or relay decision, a payment, a balance) may ask
+    /// this: those ask [`tip`](Self::tip) and wait. The default keeps nothing.
+    fn report_tip_while_busy(&self) -> Option<BusyTip> {
+        None
+    }
 
     /// Write the model's genesis (an empty store has no tip until it has one). Who calls this at node start is the cutover's
     /// (Story 2.6h); nothing in the node calls it today.

@@ -944,6 +944,8 @@ message AgcTipRequest {}
 message AgcTipResponse {
   uint64 height = 1;
   bytes hash = 2;
+  // Story 25.11: the node is replacing its own blocks with another chain's. `height` and `hash` are the tip it held before.
+  bool switching = 3;
 }
 
 message AgcChainHealthRequest {}

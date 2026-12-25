@@ -4,12 +4,15 @@
 // `/get_tip_info` read the legacy database and could not answer "what is your tip"; Story 2.6w deleted it. These routes read
 // the chain model through its driver handle (`ChainModelHandle`), bytes and hashes only:
 //
-//   GET /get_agc_tip            -> {"agc": bool, "has_tip": bool, "height": n, "hash": "<64 hex>", "health": "..."}
+//   GET /get_agc_tip            -> {"agc": bool, "has_tip": bool, "height": n, "hash": "<64 hex>", "health": "...", "switching": bool}
 //   GET /get_agc_hash_at?height=N -> {"height": n, "hash": "<64 hex>"} or 404 above the tip
 //
 // A legacy node (the slot is empty) answers `{"agc": false}` and 404. Both are read-only: `/get_agc_tip` costs two driver calls
 // (`tip`, then `health`, so the two may be read a moment apart), `/get_agc_hash_at` one. I-10 (DW-241's bound, on this door too):
 // at most `MAX_CONCURRENT_HTTP_CALLS` of them hold a blocking thread at once; past it a request is refused at once with 429.
+//
+// Story 25.11: while the model's thread is in a branch command (a switch to another chain), `/get_agc_tip` is answered with the tip and
+// health held before it, at once and without a slot; `switching` says blocks are being replaced. Every other route waits as before.
 use std::sync::Arc;
 
 use axum::{
@@ -19,7 +22,7 @@ use axum::{
     http::StatusCode,
 };
 use serde::{Deserialize, Serialize};
-use tari_core::chain_storage::chain_model_driver::{ChainModelDriver, ChainModelHandle, DriverError, DriverHealth};
+use tari_core::chain_storage::chain_model_driver::{ChainModelDriver, ChainModelHandle, DrivenTip, DriverError, DriverHealth};
 
 use crate::http::handler::ErrorResponse;
 
@@ -32,6 +35,9 @@ pub struct AgcTip {
     pub hash: String,
     /// `healthy`, `stuck: <report>`, `poisoned: <why>`, or `unavailable: <why>` (an error asking is never "healthy", DW-228).
     pub health: String,
+    /// Story 25.11: the node is replacing its own blocks with another chain's; `height`, `hash` and `health` are those held before.
+    #[serde(default)]
+    pub switching: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug, PartialEq, Eq)]
@@ -70,10 +76,27 @@ pub fn read_tip(driver: Option<&dyn ChainModelDriver>) -> Result<AgcTip, String>
 /// [`read_tip`] over a given critical-task registry (the seam a test uses; the node passes its one).
 pub fn read_tip_with(driver: Option<&dyn ChainModelDriver>, tasks: &crate::critical_tasks::CriticalTasks) -> Result<AgcTip, String> {
     let Some(driver) = driver else {
-        return Ok(AgcTip { agc: false, has_tip: false, height: 0, hash: String::new(), health: "no chain model".into() });
+        return Ok(AgcTip { agc: false, has_tip: false, height: 0, hash: String::new(), health: "no chain model".into(), switching: false });
     };
     let tip = driver.tip().map_err(|e| e.to_string())?;
-    let health = match driver.health() {
+    let health = driver.health().map_err(|e| e.to_string());
+    Ok(tip_answer(tip, health, false, tasks))
+}
+
+/// **Story 25.11:** what the node last held, if the model's thread is in a branch command; `None` otherwise. Never blocks. For the
+/// HTTP route only: the alert sampler reads [`read_tip`], which waits.
+fn read_busy_tip(driver: Option<&dyn ChainModelDriver>, tasks: &crate::critical_tasks::CriticalTasks) -> Option<AgcTip> {
+    let busy = driver?.report_tip_while_busy()?;
+    Some(tip_answer(busy.tip, Ok(busy.health), busy.switching, tasks))
+}
+
+fn tip_answer(
+    tip: Option<DrivenTip>,
+    health: Result<DriverHealth, String>,
+    switching: bool,
+    tasks: &crate::critical_tasks::CriticalTasks,
+) -> AgcTip {
+    let health = match health {
         Ok(DriverHealth::Healthy) => "healthy".to_string(),
         Ok(DriverHealth::Stuck(r)) => format!("stuck: {r}"),
         Ok(DriverHealth::Poisoned(r)) => format!("poisoned: {r}"),
@@ -81,13 +104,14 @@ pub fn read_tip_with(driver: Option<&dyn ChainModelDriver>, tasks: &crate::criti
     };
     // Story 18.13: a dead critical task is never `healthy`.
     let health = tasks.annotate(health);
-    Ok(AgcTip {
+    AgcTip {
         agc: true,
         has_tip: tip.is_some(),
         height: tip.map_or(0, |t| t.height),
         hash: tip.map(|t| hex::encode(t.hash.as_slice())).unwrap_or_default(),
         health,
-    })
+        switching,
+    }
 }
 
 /// The hash at `height` (blocking). `Ok(None)` above the tip.
@@ -101,8 +125,18 @@ pub fn read_hash_at(driver: &dyn ChainModelDriver, height: u64) -> Result<Option
 pub async fn handle_tip(
     Extension(chain_model): Extension<ChainModelHandle>,
 ) -> Result<Json<AgcTip>, Failure> {
-    let driver = chain_model.driver();
-    let permit = permit(&HTTP_CALLS)?;
+    tip_bounded(&HTTP_CALLS, chain_model.driver()).await
+}
+
+async fn tip_bounded(
+    calls: &'static tokio::sync::Semaphore,
+    driver: Option<Arc<dyn ChainModelDriver>>,
+) -> Result<Json<AgcTip>, Failure> {
+    // Story 25.11: before the slot, so reads that wait on the model cannot refuse this one.
+    if let Some(tip) = read_busy_tip(driver.as_deref(), crate::critical_tasks::global()) {
+        return Ok(Json(tip));
+    }
+    let permit = permit(calls)?;
     tokio::task::spawn_blocking(move || {
         let _permit = permit;
         read_tip(driver.as_deref())
@@ -252,6 +286,7 @@ pub(crate) mod tests {
     use tari_transaction_components::consensus::ConsensusConstantsBuilder;
 
     use super::*;
+    use crate::grpc::agc_blocks::tests::Switching;
 
     const NET: Network = Network::LocalNet;
 
@@ -265,6 +300,19 @@ pub(crate) mod tests {
             ChainModelDriver::apply_genesis(&host).unwrap();
         }
         host
+    }
+
+    /// Story 25.11: during a switch `/get_agc_tip` answers the tip held before and says so, with no slot free; the read the alert
+    /// sampler uses still waits for the model.
+    #[test]
+    fn story_25_11_the_tip_route_answers_during_a_switch_with_no_free_slot() {
+        static NONE: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(0);
+        let rt = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        let Json(t) = rt.block_on(tip_bounded(&NONE, Some(Arc::new(Switching)))).ok().expect("served");
+        assert_eq!((t.height, t.hash, t.switching, t.has_tip), (7, "07".repeat(32), true, true));
+        assert_eq!(t.health, "healthy");
+        let waited = read_tip(Some(&Switching)).unwrap();
+        assert_eq!((waited.height, waited.switching), (9, false));
     }
 
     /// Story 18.13: a dead critical task on the registry `read_tip` annotates makes the health read `unavailable: critical task ...`, not `healthy`.

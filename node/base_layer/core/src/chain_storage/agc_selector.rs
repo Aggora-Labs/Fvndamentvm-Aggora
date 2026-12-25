@@ -35,6 +35,7 @@ use super::{
     atomic::LmdbAtomicStore,
     city_counters::CityError,
     chain_model_driver::{
+        BusyTip,
         ChainModelDriver,
         ChainModelFatal,
         UnwindGuard,
@@ -152,6 +153,9 @@ pub struct ChainModelHost {
     /// Story 2.10 (D-115, Jean): `Some(why)` while this node holds heights it cannot serve (or could not heal a hole). The driver's
     /// `health` never answers `Healthy` while it is set. Written by the host's thread; read by the handle.
     unservable_note: Arc<std::sync::Mutex<Option<String>>>,
+    /// **Story 25.11:** `Some` while the host's thread is in a branch command: what a status report is told meanwhile. Written by the
+    /// host's thread ([`ShowWhileBusy`]); read by the handle, which never waits on the thread for it.
+    busy_tip: BusyTipSlot,
     /// **Story 9.9 (D-138):** the items this host admitted, queued for the relay task to send on. Bounded, drops the oldest, never blocks.
     relay: Arc<RelayQueue>,
     /// **Story 9.10 (D-139):** the blocks this host applied as its tip (a miner's submit, a peer's push, a sync), for the block relay.
@@ -166,6 +170,49 @@ pub struct ChainModelHost {
 }
 
 type Reply<T> = std::sync::mpsc::Sender<T>;
+
+type BusyTipSlot = Arc<std::sync::Mutex<Option<BusyTip>>>;
+
+/// **Story 25.11:** shows the tip and health the state holds NOW for as long as this value lives, so a status report is answered while
+/// the thread is in a command that can take minutes. A drop guard: an unwind clears it too, and a dead thread is then asked and says so.
+/// Nothing is shown if the tip cannot be read (a poisoned state): the report then asks the thread. Reads only.
+struct ShowWhileBusy<'a>(&'a BusyTipSlot);
+
+impl<'a> ShowWhileBusy<'a> {
+    fn new(
+        slot: &'a BusyTipSlot,
+        state: &AgcChainState<PaymentValidator>,
+        unservable_note: &std::sync::Mutex<Option<String>>,
+        switching: bool,
+    ) -> Self {
+        let shown = state.tip().ok().map(|tip| BusyTip {
+            tip: tip.map(|t| DrivenTip { height: t.height, hash: t.hash }),
+            health: driver_health(state.health(), unservable_note),
+            switching,
+        });
+        *slot.lock().unwrap_or_else(|e| e.into_inner()) = shown;
+        Self(slot)
+    }
+}
+
+impl Drop for ShowWhileBusy<'_> {
+    fn drop(&mut self) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+}
+
+/// What a driver says of an engine's health. Story 2.10 (Jean): a node that holds heights it cannot serve is not healthy, whatever
+/// its engine says.
+fn driver_health(engine: StateHealth, unservable_note: &std::sync::Mutex<Option<String>>) -> DriverHealth {
+    match engine {
+        StateHealth::Healthy => match unservable_note.lock().unwrap_or_else(|e| e.into_inner()).clone() {
+            Some(note) => DriverHealth::Stuck(note),
+            None => DriverHealth::Healthy,
+        },
+        StateHealth::Stuck(report) => DriverHealth::Stuck(format!("{report:?}")),
+        StateHealth::Poisoned(why) => DriverHealth::Poisoned(why),
+    }
+}
 
 /// What the host's thread can be asked. Every variant is a verb of [`ChainModelDriver`]; bytes in, outcome out.
 enum HostCommand {
@@ -251,6 +298,9 @@ enum HostCommand {
     /// **Tests only:** occupy the thread for `Duration` (a long apply, as far as a queued `Health` can tell).
     #[cfg(test)]
     Sleep(Duration, Reply<()>),
+    /// **Tests only (Story 25.11):** hold the next reorg after the chain has moved and before the command ends: say so, then wait.
+    #[cfg(test)]
+    HoldNextReorg(Reply<()>, std::sync::mpsc::Receiver<()>),
     /// **Tests only:** panic the thread while it serves a command (an apply that dies with a Health queued behind it).
     #[cfg(test)]
     Panic,
@@ -381,6 +431,8 @@ impl ChainModelHost {
         let served = health_in_flight.clone();
         let unservable_note = Arc::new(std::sync::Mutex::new(None::<String>));
         let note_for_thread = unservable_note.clone();
+        let busy_tip = BusyTipSlot::default();
+        let busy_tip_for_thread = busy_tip.clone();
         let relay = Arc::new(RelayQueue::new());
         let relay_for_thread = relay.clone();
         let block_relay = Arc::new(BlockRelayQueue::new_blocks());
@@ -459,8 +511,10 @@ impl ChainModelHost {
                     if let Err(e) = chain_model_watchdog::spawn_watchdog(&heartbeat_for_thread, fatal_for_thread.clone()) {
                         log::error!(target: "agc::host", "the chain-model watchdog could not start ({e}); a hung chain-model thread will not stop this node");
                     }
-                    let mut unservable = Unservable::from_report(&kept_report, note_for_thread);
+                    let mut unservable = Unservable::from_report(&kept_report, note_for_thread.clone());
                     let mut genesis_applied = false;
+                    #[cfg(test)]
+                    let mut hold_reorg: Option<(Reply<()>, std::sync::mpsc::Receiver<()>)> = None;
                     // Story 2.6g (D-103): the host OWNS the node's AGC mempool, on this thread (it is not `Send`). Story 3.3c: a payment
                     // reaches it only through `HostCommand::SubmitPayment`, i.e. `submit_from` under the junk-proof defence, and it
                     // leaves it when a block or a reorg makes it stale. If the payment validator cannot be built the engine could not have been opened either, so the pool is only a
@@ -580,14 +634,20 @@ impl ChainModelHost {
                                 let _ = reply.send(kept_report.clone());
                             },
                             HostCommand::ChooseFork(fork_height, branch, reply) => {
-                                let _ = reply.send(state.choose_fork_bytes(fork_height, &branch).map(|c| DrivenForkChoice {
+                                // Story 25.11: every block of the branch is authenticated here; reports are answered meanwhile.
+                                let shown = ShowWhileBusy::new(&busy_tip_for_thread, state, &note_for_thread, false);
+                                let choice = state.choose_fork_bytes(fork_height, &branch).map(|c| DrivenForkChoice {
                                     fork_height: c.fork_height(),
                                     branch_len: branch.len(),
                                     replaced_work: c.replaced_work(),
                                     replacing_work: c.replacing_work(),
-                                }));
+                                });
+                                drop(shown);
+                                let _ = reply.send(choice);
                             },
                             HostCommand::Reorg(fork_height, new_branch, old_branch, reply) => {
+                                // Story 25.11: until this command ends, a status report is told the tip held now, with `switching`.
+                                let shown = ShowWhileBusy::new(&busy_tip_for_thread, state, &note_for_thread, true);
                                 // Story 2.10 (D-115): the new branch's bodies are staged BY HASH (never over the old copies, which the
                                 // restore path needs) before the engine commits, and promoted after.
                                 let staged = stage_branch(&mut blocks, state, fork_height, &new_branch);
@@ -595,6 +655,11 @@ impl ChainModelHost {
                                     failpoint.hit(FailpointName::AfterStage);
                                 }
                                 let outcome = state.reorg_or_restore_bytes(fork_height, &new_branch, &old_branch);
+                                #[cfg(test)]
+                                if let Some((held, release)) = hold_reorg.take() {
+                                    let _ = held.send(());
+                                    let _ = release.recv();
+                                }
                                 let switched = matches!(outcome, Ok(ReorgOutcome::Switched(_)));
                                 // Story 9.10: a reorg this host took makes the new branch's last block its tip; that one is offered.
                                 // `Switched` holds the new branch's blocks in order, so the last of each is the new tip; the length is checked,
@@ -625,6 +690,8 @@ impl ChainModelHost {
                                 if let Some(block) = offer {
                                     block_relay_for_thread.push(block);
                                 }
+                                // Story 25.11: cleared before the reply, so the caller of this reorg reads the new tip.
+                                drop(shown);
                                 let _ = reply.send(outcome);
                             },
                             HostCommand::TipClaim(reply) => {
@@ -675,7 +742,11 @@ impl ChainModelHost {
                             HostCommand::CheckHeaders(fork_height, headers, from_peer, reply) => {
                                 // Story 12.2: a never-seen RandomX seed is charged to the sending peer's budget.
                                 let _origin = state.origin_scope(from_peer);
-                                let _ = reply.send(state.check_headers_bytes(fork_height, &headers));
+                                // Story 25.11: up to a whole branch of proofs of work.
+                                let shown = ShowWhileBusy::new(&busy_tip_for_thread, state, &note_for_thread, false);
+                                let checked = state.check_headers_bytes(fork_height, &headers);
+                                drop(shown);
+                                let _ = reply.send(checked);
                             },
                             HostCommand::BuildTemplate(coinbase, header_bytes, reply) => {
                                 let now = std::time::SystemTime::now()
@@ -828,6 +899,8 @@ impl ChainModelHost {
                                 let _ = reply.send(());
                             },
                             #[cfg(test)]
+                            HostCommand::HoldNextReorg(held, release) => hold_reorg = Some((held, release)),
+                            #[cfg(test)]
                             HostCommand::Panic => panic!("the host thread panicked serving a command (test hook)"),
                             #[cfg(test)]
                             HostCommand::PoisonState(why, reply) => {
@@ -850,6 +923,7 @@ impl ChainModelHost {
                 health_in_flight,
                 health_timeout: HEALTH_TIMEOUT,
                 unservable_note,
+                busy_tip,
                 relay,
                 block_relay,
                 bans,
@@ -942,6 +1016,15 @@ impl ChainModelHost {
         let (tx, rx) = std::sync::mpsc::channel();
         self.send(HostCommand::Sleep(d, tx)).expect("send");
         rx
+    }
+
+    /// Tests only (Story 25.11): the next reorg signals on the first channel once the chain has moved, then waits for the second.
+    #[cfg(test)]
+    pub(crate) fn hold_next_reorg_for_test(&self) -> (std::sync::mpsc::Receiver<()>, std::sync::mpsc::Sender<()>) {
+        let (held_tx, held_rx) = std::sync::mpsc::channel();
+        let (release_tx, release_rx) = std::sync::mpsc::channel();
+        self.send(HostCommand::HoldNextReorg(held_tx, release_rx)).expect("send");
+        (held_rx, release_tx)
     }
 
     /// Tests only: queue a command that panics the host thread when it is served.
@@ -2665,15 +2748,13 @@ impl ChainModelDriver for ChainModelHost {
         self.ask(|r| HostCommand::CheckHeaders(fork_height, headers, from_peer, r))?.map_err(classify_state)
     }
 
+    fn report_tip_while_busy(&self) -> Option<BusyTip> {
+        self.busy_tip.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
     fn health(&self) -> Result<DriverHealth, DriverError> {
         match ChainModelHost::health(self) {
-            // Story 2.10 (Jean): a node that holds heights it cannot serve is not healthy, whatever its engine says.
-            Ok(StateHealth::Healthy) => match self.unservable_note.lock().unwrap_or_else(|e| e.into_inner()).clone() {
-                Some(note) => Ok(DriverHealth::Stuck(note)),
-                None => Ok(DriverHealth::Healthy),
-            },
-            Ok(StateHealth::Stuck(report)) => Ok(DriverHealth::Stuck(format!("{report:?}"))),
-            Ok(StateHealth::Poisoned(why)) => Ok(DriverHealth::Poisoned(why)),
+            Ok(engine) => Ok(driver_health(engine, &self.unservable_note)),
             Err(ChainModelError::Busy(why)) => Err(DriverError::Unavailable(format!("{HEALTH_BUSY_PREFIX}{why}"))),
             Err(e) => Err(DriverError::Unavailable(e.to_string())),
         }

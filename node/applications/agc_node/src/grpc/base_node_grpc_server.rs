@@ -666,7 +666,7 @@ impl tari_rpc::base_node_server::BaseNode for BaseNodeGrpcServer {
         _request: Request<tari_rpc::AgcTipRequest>,
     ) -> Result<Response<tari_rpc::AgcTipResponse>, Status> {
         self.check_method_enabled(GrpcMethod::GetAgcTip)?;
-        super::agc_blocks::respond_tip(self.chain_model.driver()).await.map(Response::new)
+        super::agc_blocks::respond_reported_tip(self.chain_model.driver()).await.map(Response::new)
     }
 
     async fn get_agc_chain_health(
