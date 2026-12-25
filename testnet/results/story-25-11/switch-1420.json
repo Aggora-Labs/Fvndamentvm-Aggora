@@ -1,0 +1,58 @@
+{
+  "story": "25.8",
+  "verdict": "measured",
+  "deaf_s": 1.59,
+  "deaf_from_dial_s": 120.34,
+  "what_deaf_s_is": "the longest interval in which neither the HTTP tip query nor the gRPC tip call was answered",
+  "dial_to_new_tip_s": 142.44,
+  "sync_start_to_new_tip_s": 129.22,
+  "switch": {
+    "fork_height": 10,
+    "old_tip": 1430,
+    "new_tip": 1435,
+    "depth": 1420,
+    "blocks_applied": 1425,
+    "payments": 0
+  },
+  "depth_planned": 1420,
+  "block_contents": "coinbase only: no payment in any block",
+  "per_probe_longest_gap_s": {
+    "http_tip": 1.6,
+    "grpc_tip": 1.6,
+    "grpc_version": 1.6
+  },
+  "normal_gap_before_dial_s": 0.5,
+  "silences_over_2s": [],
+  "probe_counts": {
+    "http_tip": {
+      "answered": 325,
+      "busy": 0,
+      "timeout": 0,
+      "error": 0
+    },
+    "grpc_tip": {
+      "answered": 325,
+      "busy": 0,
+      "timeout": 0,
+      "error": 0
+    },
+    "grpc_version": {
+      "answered": 325,
+      "busy": 0,
+      "timeout": 0,
+      "error": 0
+    }
+  },
+  "probe_interval_s": 0.5,
+  "probe_timeout_s": 5.0,
+  "mining_s": 136.9,
+  "network": "LocalNet, two nodes on one machine over loopback, difficulty 1; node 1 idles while node 0 switches",
+  "cores": 12,
+  "build": {
+    "repo_head": "78a362c8ccfdfdc10f4e228b9180aaf819a1a80b",
+    "node_tree_uncommitted_files": 0,
+    "agc_node_sha256": "25e671a36bdab9608427cd10f225e7c8ee295564d3097358fe7acb9681542f32"
+  },
+  "script_sha256": "eb0a84c3b0e0da93e8f507e5e857c9ee97e5431dab6aa0833c3c4a6384736f4b",
+  "finished_utc": "2026-12-25T19:48:36Z"
+}
