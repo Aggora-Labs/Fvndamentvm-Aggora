@@ -1091,12 +1091,32 @@ impl AgcSyncService for AgcSyncRpcService {
 }
 
 impl AgcSyncRpcService {
+    /// Story 20.12a: did this node choose the pusher? It dialled the session's connection, or the operator named the peer.
+    fn chose_pusher(&self, sender: &[u8], origin: SessionOrigin) -> bool {
+        origin.dialled || self.chosen_peers.contains(sender)
+    }
+
+    /// **Story 27.8 (DW-1485): a chosen pusher draws on the RandomX build share strangers cannot spend**, before its block is judged. A block on a
+    /// key this node has not built costs a build, and strangers share one small budget for those, which they can keep empty; the chosen peers'
+    /// share (`pow_gate.rs`, Stories 12.26 and 19.5) was set only by the sync poll, which reads a named peer's inbound connection as a stranger's
+    /// when the peer is in `pinned_peers` alone, and has not yet run for a peer that has just connected. Node policy, never consensus. A failure to
+    /// say so is only a log: the block is then judged as before.
+    async fn reserve_build_share(&self, sender: &[u8], origin: SessionOrigin) {
+        if !self.chose_pusher(sender, origin) {
+            return;
+        }
+        let peer = sender.to_vec();
+        if let Err(e) = self.drive(move |d| d.mark_outbound_peer(peer)).await {
+            debug!(target: LOG_TARGET, "a chosen pusher's build share could not be set: {e}");
+        }
+    }
+
     /// **Story 20.12a: a push's admission**, shared by methods 8 and 9. A chosen peer (its session is on a connection this node dialled, or
     /// the operator named it) may take the reserved slot and is not counted by range: the node picked it, and honest dialled peers must
     /// not be shut out because strangers share their range. Any other sender with a range is charged to it first, and with a full window takes
     /// no slot at all. `Err` is the reason it is told to sync; such an answer costs the node nothing and is not counted.
     fn admit_push(&self, sender: &[u8], origin: SessionOrigin) -> Result<(PushSlot, Option<FreePush>), String> {
-        let chosen = origin.dialled || self.chosen_peers.contains(sender);
+        let chosen = self.chose_pusher(sender, origin);
         let charge = match origin.range.filter(|_| !chosen) {
             Some(range) => Some(self.free_pushes.try_charge(range, self.now()).ok_or_else(|| {
                 debug!(target: LOG_TARGET, "a push was not judged: its address range ({range:?}) has used its window");
@@ -1155,6 +1175,7 @@ impl AgcSyncRpcService {
             Ok(admitted) => admitted,
             Err(reason) => return Ok(Response::new(AgcPushBlockResponse { outcome: PUSH_NEEDS_SYNC, reason })),
         };
+        self.reserve_build_share(&sender, origin).await;
         let handler = AgcAnnounceHandler::new(driver, network);
         let answer = handler.handle_new_block_bytes_from(request.block, Some(sender.clone())).await;
         let judged = self.push_outcome(&sender, answer);
@@ -1219,6 +1240,7 @@ impl AgcSyncRpcService {
                 return Ok(Response::new(AgcPushCompactResponse { outcome: PUSH_NEEDS_SYNC, reason, missing: Vec::new() }));
             },
         };
+        self.reserve_build_share(&sender, origin).await;
         let answer = self.take_compact_push(driver, network, sender, request).await;
         self.settle_push(charge, answer.as_ref().ok().map(|r| r.payload.outcome));
         answer

@@ -2038,12 +2038,26 @@ async fn story_20_16_dw_617_reserve_our_slot_reserves_only_for_dialled_or_named_
     let proven = gate.shared().proven.clone();
     assert_eq!(proven.outbound_len(), 0);
 
-    reserve_our_slot(false, &named, &forced, &gate, &driver).await;
+    reserve_our_slot(false, false, &named, &forced, &gate, &driver).await;
     assert_eq!(proven.outbound_len(), 1, "a NAMED peer takes a reserved slot even on an inbound connection");
-    reserve_our_slot(true, &dialled, &none, &gate, &driver).await;
+    reserve_our_slot(true, false, &dialled, &none, &gate, &driver).await;
     assert_eq!(proven.outbound_len(), 2, "a peer this node dialled takes one");
-    reserve_our_slot(false, &stranger, &forced, &gate, &driver).await;
+    reserve_our_slot(false, false, &stranger, &forced, &gate, &driver).await;
     assert_eq!(proven.outbound_len(), 2, "an inbound stranger takes none: the peer cannot ask for a reserved slot");
+}
+
+/// Story 27.8 (DW-1485): a peer in `pinned_peers` alone (not in `force_sync_peers`) takes the reserved slot on an inbound connection too. Which of two
+/// mutual dials survives is decided by node id, so an operator's named peer is often the inbound one.
+#[tokio::test]
+async fn story_27_8_a_pinned_peer_on_an_inbound_connection_takes_a_reserved_slot() {
+    use crate::agc_peer_sync::reserve_our_slot;
+    use std::collections::HashSet;
+
+    let driver: Arc<dyn ChainModelDriver> = Arc::new(GenesisOnly);
+    let gate = SyncGate::new(Arc::new(tari_core::agc_service::ProvenLedger::new()));
+    let proven = gate.shared().proven.clone();
+    reserve_our_slot(false, true, &node(24), &HashSet::new(), &gate, &driver).await;
+    assert_eq!(proven.outbound_len(), 1, "a PINNED peer takes a reserved slot even on an inbound connection");
 }
 
 // ---- Story 20.19 (D-834, E15): a penalty that follows the address range --------------------------------------------------------------------------
