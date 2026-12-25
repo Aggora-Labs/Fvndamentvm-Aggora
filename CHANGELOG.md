@@ -25,7 +25,6 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Node: a data directory is held by one process at a time. A second node, or the repair command beside a running node, is refused by name (DW-1072).
 
 ### Fixed
-- Node: a node keeps dialling its seed nodes until it has a connection to one that it made itself, however many peers have connected to it. Each seed is dialled on a doubling schedule with a random part, a seed that was down at start is asked for peers once it is reached, and the only outbound connection is no longer closed because it is a seed's (Story 27.3, DW-1316).
 - Node: a warning at start when DHT forwarding or Join propagation is turned on; neither is safe to run yet.
 - Node: a Join, Discovery or DiscoveryResponse message with a body over 32 KiB is dropped.
 - Node: when `public_addresses` is configured, the node now advertises those addresses only, not also the ones its identity file holds from earlier starts. The configured address must therefore be right: a wrong one is no longer covered by an old one in the file.
@@ -43,6 +42,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Testnet: liveness no longer fails a leg for the sync box a peer earns when the leg itself stops the node it was syncing from (Story 25.4, Story 16.31).
 - Miner: `agc_miner` goes on when the node restarts, refuses a block or is silent, and when the Monero daemon does, with waits of 1 to 30 seconds; it drops its work when the tip moves. It still stops for a wrong network, a bad key or address, or a refused argument. `--fail-fast` stops at the first failure, and the test scripts use it (Story 25.10, DW-1393).
 - Node: a flood of city items from strangers can no longer use up the budget of a peer that has brought valid ones: half of it is kept for those peers (DW-977).
+- Node: a node keeps dialling its seed nodes until it has a connection to one that it made itself, however many peers have connected to it. Each seed is dialled on a doubling schedule with a random part, a seed that was down at start is asked for peers once it is reached, and the only outbound connection is no longer closed because it is a seed's (Story 27.3, DW-1316).
 - Node: one peer that relays messages signed by ever new identities can no longer make the flood counters grow without bound (DW-2268).
 - Wallet: a receipt says that it does not show the coin can be spent (DW-2263), and a scan that finds blocks undone says when a scan from the start may find forgotten payers again (DW-2262).
 - Wallet: a payment that was refused or never answered is let go about an hour later than before (260 blocks after its root is replaced, not 200), so a short reorganisation can no longer mine it after its coin has paid again (DW-1508, D-919).
