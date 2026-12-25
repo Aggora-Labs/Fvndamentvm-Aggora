@@ -779,4 +779,12 @@ mod seed_reached_late {
         time::sleep(Duration::from_secs(11 * 60)).await;
         assert!(node.knows(&known).await);
     }
+
+    /// Promise: a SeedStrap that reached no seed does not count as asked, whatever the table holds
+    #[tokio::test(start_paused = true)]
+    async fn story_27_3_a_seed_strap_that_reached_nobody_does_not_delay_the_retry() {
+        let row = make_node_identity().to_peer();
+        let node = start_with(make_node_identity(), None, None, vec![row], true).await;
+        assert!(asked_again(&node).await);
+    }
 }

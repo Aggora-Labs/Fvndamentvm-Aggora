@@ -321,15 +321,16 @@ fn one_interval_from_now() -> time::Instant {
 }
 
 impl SeedStrapRetry {
-    /// Starts waiting, when a SeedStrap ends or is skipped. After a SeedStrap that left the node a usable peer that is
-    /// not a seed, the next is an interval away at least. A reply with rows is not enough for that: the rows may all
-    /// be seeds, this node itself or invalid.
-    async fn arm(&mut self, context: &mut NetworkDiscoveryContext, after_seed_strap: bool) {
+    /// Starts waiting, when a SeedStrap ends or is skipped. After a SeedStrap that a seed answered and that left the
+    /// node a usable peer that is not a seed, the next is an interval away at least. A reply with rows is not enough
+    /// for that: the rows may all be seeds, this node itself or invalid. Nor is a peer in the table: it may be old, or
+    /// from a stranger.
+    async fn arm(&mut self, context: &mut NetworkDiscoveryContext, seed_answered: bool) {
         self.waiting = None;
         let events = context.connectivity.get_event_subscription();
         // Empty when there are none, or when they could not be read; they are then read again at `check_at`
         let seeds = seed_ids(&mut context.connectivity).await;
-        if after_seed_strap && holds_usable_peer(context, &seeds).await {
+        if seed_answered && holds_usable_peer(context, &seeds).await {
             self.last_retry = Some(time::Instant::now());
         }
         // A seed may have been reached while SeedStrap was still dialling another one
@@ -621,8 +622,10 @@ impl DhtNetworkDiscovery {
                 }
             };
 
-            if state.is_seed_strap() && matches!(next_event, StateEvent::DiscoveryComplete(_)) {
-                seed_retry.arm(&mut self.context, true).await;
+            if state.is_seed_strap() &&
+                let StateEvent::DiscoveryComplete(stats) = &next_event
+            {
+                seed_retry.arm(&mut self.context, stats.is_success()).await;
             }
             if matches!(next_event, StateEvent::InitialPeersSufficient) {
                 seed_retry.arm(&mut self.context, false).await;
