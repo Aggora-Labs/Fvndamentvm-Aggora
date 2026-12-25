@@ -738,10 +738,12 @@ fn no_config_cli_env_signed_item_or_checkpoint_path_reaches_a_verification_key()
             assert!(!(names_a_key && reads_outside), "{rel}:{}: a verification key must be compiled in, never read: {line}", n + 1);
         }
     }
+    // `blocks/genesis_kats.rs` (Story 26.1): the manifest's known answer for the verifier runs it on the committed payments under the compiled-in keys and
+    // only hashes its verdicts; it takes no key and no input from outside the binary.
     assert_eq!(
         users.into_iter().collect::<Vec<_>>(),
-        vec!["validation/payment/mod.rs".to_string()],
-        "only the payment validator names the compiled-in key (Story 14.8: the child-process verifier is gone)"
+        vec!["blocks/genesis_kats.rs".to_string(), "validation/payment/mod.rs".to_string()],
+        "only the payment validator and the manifest's known answer name the compiled-in keys (Story 14.8: the child-process verifier is gone)"
     );
     let m = std::fs::read_to_string(src.join("validation/payment/mod.rs")).unwrap();
     assert!(m.contains("pub const GENESIS_VK: &[u8] = include_bytes!("), "the key is a compiled-in constant");

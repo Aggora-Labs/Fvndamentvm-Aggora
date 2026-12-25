@@ -1304,7 +1304,16 @@ mod test {
         k1_scheme.sort_unstable();
         assert!(files.len() > 100, "the walk read the sources");
         assert_eq!(strict, ["core/chain_storage/authority_sig.rs", "core/chain_storage/city_keys.rs"]);
-        assert_eq!(k1_scheme, ["core/blocks/agc_block/items.rs", "core/chain_storage/awards.rs", "core/chain_storage/city_keys.rs"]);
+        // `genesis_kats.rs` (Story 26.1) is no authority path: it runs the scheme on published and hostile vectors, and every verdict goes into the
+        // manifest's hash and nowhere else, which the lines below hold.
+        assert_eq!(
+            k1_scheme,
+            ["core/blocks/agc_block/items.rs", "core/blocks/genesis_kats.rs", "core/chain_storage/awards.rs", "core/chain_storage/city_keys.rs"]
+        );
+        let kats = include_str!("../blocks/genesis_kats.rs");
+        for line in kats.lines().map(str::trim).filter(|l| l.contains("Ed25519Strict::")) {
+            assert!(line.starts_with("k.flag(Ed25519Strict::verify("), "genesis_kats.rs does more than hash a verdict: {line}");
+        }
     }
 
     // Story 23.5's `story_23_5_keys_sharing_one_half_are_refused_by_both_constructors` builds the re-key's founder set too, so it lives beside it, in
