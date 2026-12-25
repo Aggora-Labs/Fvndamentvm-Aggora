@@ -48,7 +48,7 @@ These documents grew with the project and contain dated notes. The text marked a
 | [`operations/monero-p2pool-change-procedure.md`](operations/monero-p2pool-change-procedure.md) | Following changes in Monero and P2Pool |
 | [`second-node.md`](operations/second-node.md) | Choosing a second node that is really independent |
 | [`operations/report-a-problem.md`](operations/report-a-problem.md) | Making a report that holds no secret, and where to send it |
-| [`operations/verify-a-build.md`](operations/verify-a-build.md) | Building the release files yourself and comparing them |
+| [`operations/verify-a-build.md`](operations/verify-a-build.md) | Checking a download, and building the release files yourself |
 | [`wallet/wallet-ux.md`](wallet/wallet-ux.md) | What the wallet does, shows and refuses |
 
 ## Contributing
