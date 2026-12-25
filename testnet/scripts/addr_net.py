@@ -74,7 +74,10 @@ class Fail(Exception):
 
 
 def say(msg: str) -> None:
-    print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
+    try:
+        print(f"[{time.strftime('%H:%M:%S')}] {msg}", flush=True)
+    except OSError:      # the terminal or the ssh connection is gone: a teardown that reports must still run to its end
+        pass
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------

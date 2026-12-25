@@ -7,9 +7,12 @@ import io
 import json
 import os
 import shutil
+import signal
 import socket
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -257,6 +260,156 @@ class Legs(unittest.TestCase):
         self.assertEqual(HP.tunnel_argv({"name": "v", "ssh": "s"}, specs)[-3:], ["-L", "127.0.0.1:28111:127.0.0.1:30200", "s"])
 
 
+class Dial(unittest.TestCase):
+    """What `recreate_until_it_dials` says when it gives up: which of the two happened, and how long it waited."""
+
+    def give_up(self, seen, established=None):
+        clock = [0.0]
+        victim, honest = {"name": "v", "v4": "10.240.0.19", "dir": "/none"}, {"v4": "10.240.0.10"}
+        with mock.patch.multiple(M.AN, rm_container=mock.DEFAULT, node_args=lambda v, h: [], http_tip=lambda ip: {"height": 1},
+                                 run_node_container=lambda v, a: None, ss_of=lambda n, established=False: seen), \
+                mock.patch.object(M, "outbound_ports", lambda v, h: set(established.pop(0) if established else [])), \
+                mock.patch.object(M.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s)), mock.patch.object(M.time, "monotonic", lambda: clock[0]), \
+                self.assertRaises(AN.Fail) as got:
+            M.recreate_until_it_dials(victim, honest, [])
+        return str(got.exception)
+
+    def test_story_27_6_a_victim_that_never_connected_is_said_so_with_the_wait(self):
+        said = self.give_up([])
+        self.assertIn("it never connected, and the honest node never called it (waited 480 s, 1 try)", said)
+        self.assertNotIn("dialled first", said)
+
+    def test_story_27_6_an_honest_node_that_called_first_is_said_so_with_the_wait(self):
+        said = self.give_up([("10.240.0.19", AN.PORTS["p2p"], "10.240.0.10", 40000)])
+        self.assertRegex(said, r"the honest node dialled first in \d+ of them \(waited \d+ s, \d+ tries\)")
+        self.assertNotIn("never connected", said)
+
+    def test_story_27_6_a_connection_that_did_not_last_is_not_called_none(self):
+        said = self.give_up([], established=[[40000]])
+        self.assertIn("its connection did not last", said)
+        self.assertNotIn("never connected", said)
+
+
+class Reach(unittest.TestCase):
+    """The proof, before any leg, that the victim's side reaches the honest peer. No docker: the container is stood in for."""
+
+    def setUp(self):
+        self.port = free_port()
+        patch = mock.patch.dict(AN.PORTS, {"p2p": self.port})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def side(self, answer, ssh=None):
+        def reach(address, port):
+            if answer == "connects":
+                socket.create_connection((address, port), 5).close()
+                return None
+            return answer
+        return argparse.Namespace(ssh=ssh, reach=reach)
+
+    def test_story_27_6_a_container_that_connects_is_accepted(self):
+        self.assertIsNone(T.reach_problem(self.side("connects"), "127.0.0.1"))
+        self.assertEqual(T.listening([("127.0.0.1", self.port)]), [])
+
+    def test_story_27_6_a_firewall_is_refused_in_plain_words(self):
+        for ssh, source in ((None, "from the containers"), ("victim", "from the victim machine")):
+            said = T.reach_problem(self.side("TimeoutError: timed out", ssh), "127.0.0.1")
+            for word in ("cannot open a TCP connection", f"127.0.0.1:{self.port}", "TimeoutError: timed out", "firewall",
+                         f"must accept TCP port {self.port}", source):
+                self.assertIn(word, said)
+
+    def test_story_27_6_an_answer_from_elsewhere_or_a_foreign_address_is_refused(self):
+        self.assertIn("not this machine", T.reach_problem(self.side(None), "127.0.0.1"))
+        self.assertIn("an address of this machine", T.reach_problem(self.side("never asked"), "192.0.2.7"))
+
+    def test_story_27_6_the_probe_s_own_connect_works_and_fails(self):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", self.port))
+            s.listen(1)
+            argv = [sys.executable, "-c", T.REACH, "127.0.0.1", str(self.port)]
+            self.assertEqual(subprocess.run(argv, capture_output=True, check=False).returncode, 0)
+        self.assertEqual(subprocess.run(argv, capture_output=True, check=False).returncode, 1)
+
+    def probe_container(self, result):
+        calls = []
+
+        def docker(*args, **kw):
+            calls.append(("docker", args))
+            if isinstance(result, BaseException):
+                raise result
+            return subprocess.CompletedProcess(args, result[0], "", result[1])
+
+        with mock.patch.multiple(AN, ensure_network=lambda: calls.append(("network",)), docker=docker,
+                                 rm_container=lambda n: calls.append(("rm", n)), rm_network=lambda n: calls.append(("rm-network", n))):
+            try:
+                got = T.container_reach("192.0.2.7", self.port)
+            except BaseException as e:      # noqa: BLE001
+                got = e
+        self.assertEqual(calls[0], ("network",))
+        self.assertEqual(calls[-2:], [("rm", "agc-addr-reach"), ("rm-network", AN.NET)])
+        return got, calls[1][1]
+
+    def test_story_27_6_the_probe_container_is_on_the_legs_network_and_always_removed(self):
+        got, args = self.probe_container((0, ""))
+        self.assertIsNone(got)
+        for word in ("--rm", AN.NET, AN.IMAGE, "192.0.2.7", str(self.port), f"{AN.LABEL_K}={AN.LABEL_V}"):
+            self.assertIn(word, args)
+        self.assertEqual(self.probe_container((1, "Traceback\nTimeoutError: timed out\n"))[0], "TimeoutError: timed out")
+        self.assertIsInstance(self.probe_container((125, "docker: no"))[0], T.Refused)
+        self.assertIsInstance(self.probe_container(KeyboardInterrupt())[0], KeyboardInterrupt)
+
+    def test_story_27_6_over_ssh_the_probe_is_made_on_the_victim_s_machine(self):
+        side = T.Side("victim", "/srv/clone")
+        with mock.patch.object(side, "sh", return_value=subprocess.CompletedProcess([], 0, '{"why": "refused"}\n', "")) as sh, \
+                mock.patch.object(T, "container_reach", side_effect=AssertionError("run here")):
+            self.assertEqual(side.reach("192.0.2.7", self.port), "refused")
+        self.assertIn("testnet/scripts/two_host_session.py reach --honest-address 192.0.2.7", sh.call_args[0][0])
+        out = io.StringIO()
+        with mock.patch.object(T, "container_reach", lambda a, p: f"{a} {p}"), mock.patch.object(T.signal, "signal"), contextlib.redirect_stdout(out):
+            self.assertEqual(T.main(["reach", "--honest-address", "192.0.2.7"]), 0)
+        self.assertEqual(json.loads(out.getvalue()), {"why": f"192.0.2.7 {self.port}"})
+
+
+class Holders(unittest.TestCase):
+    def test_story_27_6_a_port_left_over_is_named_with_its_process(self):
+        tmp = Path(tempfile.mkdtemp(prefix="agc-two-host-test-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / "link_shaper.py").write_text("import socket, time\ns = socket.socket()\ns.bind(('127.0.0.1', 0))\ns.listen(1)\n"
+                                            "print(s.getsockname()[1], flush=True)\ntime.sleep(60)\n")
+        p = subprocess.Popen([sys.executable, str(tmp / "link_shaper.py")], stdout=subprocess.PIPE, text=True)
+        self.addCleanup(lambda: (p.kill(), p.wait(), p.stdout.close()))
+        port = int(p.stdout.readline())
+        holders = T.port_holders([port])
+        self.assertEqual(holders, {str(port): f"link_shaper.py (pid {p.pid})"})
+        said = T.preflight_problems(machine(), machine(ports_in_use=[port], port_holders=holders), False, None, 0.5)
+        self.assertEqual(said, [f"this machine: port {port} is in use by link_shaper.py (pid {p.pid})"])
+        self.assertEqual(T.leftover_problems([], [], [port], [], holders), [f"port {port} is still in use by link_shaper.py (pid {p.pid})"])
+        self.assertIn("cannot see", T.preflight_problems(machine(), machine(ports_in_use=[port]), False, None, 0.5)[0])
+
+
+class Stop(unittest.TestCase):
+    def test_story_27_6_a_signal_during_the_wait_for_the_tunnel_stops_ssh(self):
+        made = []
+        real = subprocess.Popen
+
+        def popen(argv, **kw):
+            made.append(real([sys.executable, "-c", "import time; time.sleep(60)"]))
+            return made[0]
+
+        def sh(*a):
+            raise KeyboardInterrupt
+
+        side = argparse.Namespace(ssh="victim", sh=sh)
+        with mock.patch.object(T.subprocess, "Popen", popen), self.assertRaises(KeyboardInterrupt):
+            T.open_reverse_tunnel(side)
+        self.addCleanup(lambda: (made[0].kill(), made[0].wait()))
+        self.assertIsNotNone(made[0].poll())
+
+    def test_story_27_6_a_teardown_that_reports_to_a_closed_terminal_goes_on(self):
+        with mock.patch("builtins.print", side_effect=OSError(5, "Input/output error")):
+            AN.say("teardown")
+
+
 # Stands where `attack_matrix.py` stands in a clone: the session's own shell line starts it, and the real parser reads the peer the session describes.
 FAKE_LEG = """import json, os, sys, time
 sys.path.insert(0, {here!r})
@@ -265,6 +418,9 @@ args = dict(zip(sys.argv[1::2], sys.argv[2::2]))
 peer = M.external_peer(args["--honest-peer"])
 if os.environ.get("FAKE_LEG") == "hang":
     time.sleep(600)
+if os.environ.get("FAKE_LEG_BROKE"):
+    open(f"{{args['--out']}}/{{args['--leg']}}.json", "w").write(json.dumps({{"verdict": "not_run", "reasons": [os.environ["FAKE_LEG_BROKE"]]}}))
+    sys.exit(2)
 open(f"{{args['--out']}}/{{args['--leg']}}.json", "w").write(json.dumps(
     {{"verdict": "pass", "reasons": [peer["profile"]], "honest_block": {{"seconds": 1.0, "bound_s": 275.0}}}}))
 """
@@ -311,11 +467,13 @@ class Session(unittest.TestCase):
             shutil.copy(T.REPO / name, self.tmp / name)
         FakePeer.events = []
         self.machine = machine()
+        self.unreachable = None
 
     def run_session(self, *extra, load=0.1, env=None, memory=16000):
         out = io.StringIO()
         with mock.patch.object(T, "REPO", self.tmp), mock.patch.object(T, "HonestPeer", FakePeer), mock.patch.object(T, "probe", lambda *a: self.machine), \
                 mock.patch.object(T, "listening", lambda ports: []), mock.patch.object(T.os, "getloadavg", lambda: (load, load, load)), \
+                mock.patch.object(T, "reach_problem", lambda side, address: self.unreachable, create=True), \
                 mock.patch.object(T.AN, "mem_available_mb", lambda: memory), \
                 mock.patch.object(T.signal, "signal"), mock.patch.dict(T.CFG, {"sample_every_s": 0.05, "stop_wait_s": 30, "leg_timeout_s": 60}), \
                 mock.patch.dict(os.environ, env or {}), contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
@@ -361,6 +519,40 @@ class Session(unittest.TestCase):
         self.assertIn("REFUSED, nothing was started", out)
         self.assertIn("agc_miner (pid 3)", out)
         self.assertFalse((self.tmp / "testnet" / "results" / "two-host").exists())
+
+    def test_story_27_6_a_victim_that_cannot_reach_the_peer_starts_nothing(self):
+        self.unreachable = "a firewall is in the way"
+        code, out = self.run_session()
+        self.assertEqual((code, FakePeer.events), (2, []), out)
+        self.assertIn("REFUSED, nothing was started", out)
+        self.assertIn("a firewall is in the way", out)
+        self.assertFalse((self.tmp / "testnet" / "results" / "two-host").exists())
+
+    def test_story_27_6_a_busy_machine_gets_no_probe_container(self):
+        self.machine = machine(busy=["agc_miner (pid 3)"])
+        self.unreachable = "the probe ran"
+        self.assertNotIn("the probe ran", self.run_session()[1])
+
+    def test_story_27_6_a_victim_that_never_connected_ends_the_session(self):
+        said = ("Fail: the recreated victim did not dial its honest peer: it never connected, and the honest node never called it "
+                "(waited 480 s, 1 try)")
+        code, out = self.run_session(env={"FAKE_LEG_BROKE": said})
+        self.assertEqual(code, 2, out)
+        self.assertEqual(FakePeer.events, [("start", "LAN"), ("stop", "LAN")])
+        runs = self.session()["runs"]
+        self.assertEqual({r["verdict"] for r in runs}, {"not_run"})
+        self.assertEqual(runs[0]["reasons"], [said])
+        for r in runs[1:4] + runs[8:]:
+            self.assertIsNone(r.get("started"))
+            self.assertIn("in stream-pin-2h.LAN the victim never connected", r["reasons"][0])
+        for r in runs[4:8]:      # planned as NOT RUN: their own reason stays
+            self.assertIn("no two-machine mode yet", r["reasons"][0])
+        self.assertIn("schedule: NOT KEPT: 1 of 8", out)
+
+    def test_story_27_6_any_other_broken_leg_does_not_end_the_session(self):
+        code, out = self.run_session(env={"FAKE_LEG_BROKE": "Fail: a hostile container printed no line"})
+        self.assertEqual(code, 2, out)
+        self.assertEqual(len(FakePeer.events), 16)
 
 
 # Stands where `agc_node` stands: `--init` writes an identity, and a run answers the tip query on the port it is given.
@@ -411,6 +603,97 @@ class Peer(unittest.TestCase):
                 peer.stop()
             self.assertEqual(peer.alive(), [])
             self.assertEqual(peer.stats()["state"], "stopped")
+
+
+# Stands where `attack_matrix.py` stands: told to stop, it takes a few seconds to tear down, as ten containers do.
+SLOW_LEG = """import pathlib, signal, sys, time
+def stop(*_):
+    time.sleep(7)
+    pathlib.Path("torn-down").touch()
+    sys.exit(2)
+signal.signal(signal.SIGTERM, stop)
+pathlib.Path("leg-running").touch()
+time.sleep(600)
+"""
+
+# The session in its own process, so that a real signal reaches it.
+DRIVER = """import json, pathlib, sys
+sys.path.insert(0, {here!r})
+import addr_net as AN
+import two_host_session as T
+T.REPO = AN.BIN = pathlib.Path({tmp!r})
+AN.PORTS["p2p"] = {p2p}
+T.CFG.update({{"grpc": {grpc}, "http": {http}, "real_p2p": {real}, "sample_every_s": 0.1, "up_wait_s": 30}})
+T.probe = lambda *a: {machine!r}
+T.reach_problem = lambda *a: None
+T.check_address = lambda a: a
+T.AN.mem_available_mb = lambda: 16000
+T.os.getloadavg = lambda: (0.1, 0.1, 0.1)
+sys.exit(T.main(["run", "--honest-address", "127.0.0.1", "--session", "s", "--legs", "stream-pin-2h", "--run-dir", {tmp!r} + "/agc-two-host"]))
+"""
+
+
+def kill_all_of(tmp):
+    """Whatever a failed test left behind: every process whose command line names this directory."""
+    for p in Path("/proc").glob("[0-9]*"):
+        try:
+            if str(tmp).encode() in (p / "cmdline").read_bytes() and int(p.name) != os.getpid():
+                os.kill(int(p.name), signal.SIGKILL)
+        except (OSError, ValueError):
+            pass
+
+
+class Signalled(unittest.TestCase):
+    def one_signal(self, sig):
+        tmp = Path(tempfile.mkdtemp(prefix="agc-two-host-test-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        self.addCleanup(kill_all_of, tmp)
+        (tmp / "testnet" / "scripts").mkdir(parents=True)
+        (tmp / "testnet" / "scripts" / "attack_matrix.py").write_text(SLOW_LEG)
+        for name in T.ONE_MACHINE_RESULTS:
+            (tmp / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(T.REPO / name, tmp / name)
+        node = tmp / "agc_node"
+        node.write_text(FAKE_NODE.format(python=sys.executable, pk="ab" * 32, nid="cd" * 13))
+        node.chmod(0o755)
+        ports = {k: free_port() for k in ("p2p", "grpc", "http", "real")}
+        (tmp / "driver.py").write_text(DRIVER.format(here=str(HERE), tmp=str(tmp), machine=machine(), **ports))
+        held = [("127.0.0.1", ports["http"]), ("127.0.0.1", ports["p2p"])]      # the node's and the shaper's
+        # SIGINT ignored at the start, as a shell's background job has it
+        ignore = (lambda: signal.signal(signal.SIGINT, signal.SIG_IGN)) if sig == signal.SIGINT else None
+        with open(tmp / "out.txt", "w") as out:
+            p = subprocess.Popen([sys.executable, str(tmp / "driver.py")], stdout=out, stderr=subprocess.STDOUT, preexec_fn=ignore,
+                                 start_new_session=True)
+        said = lambda: (tmp / "out.txt").read_text()      # noqa: E731
+        end = time.monotonic() + 60
+        while not (tmp / "leg-running").exists():
+            self.assertTrue(p.poll() is None and time.monotonic() < end, said())
+            time.sleep(0.05)
+        self.assertEqual(len(T.listening(held)), 2)
+        p.send_signal(sig)
+        end = time.monotonic() + 5
+        while T.listening(held) and time.monotonic() < end:
+            time.sleep(0.05)
+        self.assertEqual(T.listening(held), [], f"the node and the shaper still run while the leg tears down: {said()}")
+        self.assertFalse((tmp / "torn-down").exists())
+        p.send_signal(sig)      # a second one does not cut the stop short
+        self.assertEqual(p.wait(timeout=60), 2, said())
+        self.assertTrue((tmp / "torn-down").exists(), said())
+        runs = json.loads((tmp / "testnet" / "results" / "two-host" / "s" / "session.json").read_text())["runs"]
+        self.assertEqual([r["verdict"] for r in runs], ["not_run"] * 4)
+        self.assertIn("got a signal", runs[0]["reasons"][0])
+        self.assertTrue(runs[0]["started"] and runs[0]["stopped"])
+        self.assertEqual(runs[0]["leftovers"], [])
+        self.assertIsNone(runs[1].get("started"))
+
+    def test_story_27_6_sigterm_stops_everything(self):
+        self.one_signal(signal.SIGTERM)
+
+    def test_story_27_6_sigint_stops_everything_in_a_background_job_too(self):
+        self.one_signal(signal.SIGINT)
+
+    def test_story_27_6_sighup_stops_everything(self):
+        self.one_signal(signal.SIGHUP)
 
 
 if __name__ == "__main__":

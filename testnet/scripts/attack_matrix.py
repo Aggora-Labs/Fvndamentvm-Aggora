@@ -269,6 +269,8 @@ def leftovers(containers: list[str], networks: list[str], tmux_sessions: list[st
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 # Story 27.6: the one honest peer outside the containers
 # ---------------------------------------------------------------------------------------------------------------------------------------------
+# In the reason of a leg whose victim and honest peer never had a connection: the two-machine session stops on it.
+NEVER_CONNECTED = "did not dial its honest peer: it never connected"
 BOX_LINE = re.compile(r"sync\.no_work_box|claims read NotHeavier")
 NOT_A_BAN = re.compile(r"(?i)not (be )?banned|never banned")
 
@@ -442,7 +444,9 @@ def recreate_until_it_dials(victim: dict, honest: dict, extra: list[str]) -> int
     When a history is wanted (`hold_network.py`) the honest node mines while the victim is away, so that the victim has a sync to be served, and the victim
     then keeps the connection until it has saved the honest peer."""
     history_s = HN.history_wanted_s()
-    end = time.monotonic() + CFG["setup_wait_s"] * 2 + history_s
+    t_start = time.monotonic()
+    end = t_start + CFG["setup_wait_s"] * 2 + history_s
+    honest_first, connected = 0, False
     for n in range(100):
         AN.rm_container(victim["name"])
         time.sleep(20 * n)
@@ -451,7 +455,9 @@ def recreate_until_it_dials(victim: dict, honest: dict, extra: list[str]) -> int
         AN.run_node_container(victim, AN.node_args(victim, honest) + extra)
         while time.monotonic() < end:
             conns = AN.ss_of(victim["name"])
+            connected = connected or outbound_to(victim, honest)      # also a connection that does not last
             if AN.http_tip(victim["v4"]) and lasting_outbound(victim, honest):
+                connected = True
                 if history_s:
                     saved = HN.wait_for_a_history(Path(victim["dir"]) / "localnet" / "data" / "base_node", history_s, still=lambda: outbound_to(victim, honest))
                     if not outbound_to(victim, honest):
@@ -460,11 +466,17 @@ def recreate_until_it_dials(victim: dict, honest: dict, extra: list[str]) -> int
                         raise AN.Fail(f"the victim saved no anchor and proven peer within {history_s:.0f} s: there is no history to restart with")
                 return n + 1
             if any(lp == AN.PORTS["p2p"] and ph in honest.get("from", (honest["v4"],)) for _lh, lp, ph, _pp in conns):
+                honest_first += 1
                 break      # the honest node was first
             time.sleep(1)
         else:
             break
-    raise AN.Fail(f"the recreated victim did not dial its honest peer in {n + 1} tries: the honest node dialled first, or neither did")
+    waited = f"waited {time.monotonic() - t_start:.0f} s, {n + 1} {'try' if n == 0 else 'tries'}"
+    if honest_first:
+        raise AN.Fail(f"the recreated victim did not dial its honest peer: the honest node dialled first in {honest_first} of them ({waited})")
+    if connected:
+        raise AN.Fail(f"the recreated victim did not dial its honest peer for long enough: its connection did not last ({waited})")
+    raise AN.Fail(f"the recreated victim {NEVER_CONNECTED}, and the honest node never called it ({waited})")
 
 
 def setup_one_honest_peer(setting: str | None, peer: dict | None = None) -> tuple[dict, dict, dict]:
