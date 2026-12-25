@@ -34,6 +34,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Node: peer discovery, the seed bootstrap, the old-seed cleanup and the unresponsive-peer check no longer close a connection that a block sync is using. A request on a connection that this node closes fails at once, and is not held against the peer.
 - Node: the hourly budget of new peers from Join and Discovery messages is now shared by all neighbours in one address range (an IPv4 /16, an IPv6 /32). On a local network each neighbour keeps its own.
 - Node: with forwarding and Join propagation off (the default), a message somebody else signed counts towards the flood limit of the peer that delivered it.
+- Tests: the node's standing-file task test no longer fails at random. Its own read removed the temporary file the task was writing; it now reads a copy. No assertion changes and the node is not changed.
 - Node: an identity file whose public key or node id does not match its secret key stops the node at start-up; a stored signature that does not verify is replaced (upstream Tari #8149).
 - Node: what one neighbour can make the node store through Join and Discovery messages is bounded, and a first-contact peer sync ends after 30 seconds (upstream Tari #8266, #8342).
 - Node: an honest neighbour is no longer flood-banned for copies of gossip, reconnecting no longer resets a flood count, a short burst is caught, and out-of-range flood settings are brought into range (upstream Tari #8322).
