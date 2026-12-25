@@ -135,6 +135,7 @@ pub enum ConnectivityRequest {
     RemovePeerFromAllowList(NodeId),
     GetAllowList(oneshot::Sender<Vec<NodeId>>),
     GetSeeds(oneshot::Sender<Vec<Peer>>),
+    IsBelowDialingFloor(oneshot::Sender<bool>),
     GetPeerStats(NodeId, oneshot::Sender<Option<Peer>>),
     GetNodeIdentity(oneshot::Sender<NodeIdentity>),
 }
@@ -348,6 +349,11 @@ impl ConnectivityRequester {
     /// Retrieve self's allow list.
     pub async fn get_allow_list(&mut self) -> Result<Vec<NodeId>, ConnectivityError> {
         self.request(ConnectivityRequest::GetAllowList).await
+    }
+
+    /// Whether this node has fewer outbound connections than the proactive dialing floor
+    pub async fn is_below_dialing_floor(&mut self) -> Result<bool, ConnectivityError> {
+        self.request(ConnectivityRequest::IsBelowDialingFloor).await
     }
 
     /// Retrieve the list of seeds.
