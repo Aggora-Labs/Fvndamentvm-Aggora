@@ -77,6 +77,12 @@ Sources: `testnet/results/story-15-3/live-prune-PASS.json` and `live-prune.log`;
 - **With NO archive reachable** (every peer pruned, the tip past the floor): the wiped node cannot get the blocks below the floor. **Measured:** on a 3-node network of which every node prunes, tip 1,700, node 2 wiped and seeded from pruned node 1 stayed at height 0, raised `pruned_history` 10.0 s after the restart and had not moved when the run ended (`testnet/results/story-16-20/stale_and_pruned_history.json`; it does not recover until an archive is reachable). **The time to recover once an archive is connected on a long chain is not measured** (the figure above is the only measured one, 860 blocks); owner: the main machine, with Story 15.4.
 - **Response.** Get one archive node (a node that keeps every block whole: no `--prune-proofs`) onto the network and connect to it; a pruned peer keeps only proofless records below its floor and cannot serve a block's proof. The cost of running an archive is the cost of keeping every block: `docs/design.md` §9 and Story 15.2.
 
+### 2.4 A node that does not answer while it switches to a longer chain (Story 25.8)
+
+A node that has to replace many of its own blocks, for example after a long split of the network, may answer **nobody** who asks about its chain until the switch is done. A tip query over HTTP or gRPC just waits, and a caller that gives up and asks again can then be refused as busy (HTTP 429, gRPC `RESOURCE_EXHAUSTED`). **Do not restart it** on silence alone. When the switch is done, the log says `applied N block(s) in a reorg from height H`. A node whose chain work has truly stopped ends itself (`CHAIN_MODEL_STALL`, section 1).
+
+**Measured** with `testnet/scripts/silent_switch.py`, on an 8-core x86-64 machine (not the one named at the top of this page), one run: a switch that replaced **60 blocks** left the node answering no tip query for **1.8 s**; the version call still answered (`testnet/results/story-25-8/switch-60.json`). **What this does not cover:** a switch near the cap of `MAX_REWIND_DEPTH` (1,440 blocks), which this script has not measured yet, so do not scale the figure up; blocks with payments, which cost more because every proof is checked (the run's blocks held only the coinbase); a long chain; a slower processor or disk; a node with many peers and callers.
+
 ---
 
 ## 3. Key compromise, per role
