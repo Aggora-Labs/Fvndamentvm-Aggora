@@ -1,0 +1,58 @@
+{
+  "story": "25.8",
+  "verdict": "measured",
+  "deaf_s": 1.82,
+  "deaf_from_dial_s": 2.3,
+  "what_deaf_s_is": "the longest interval in which neither the HTTP tip query nor the gRPC tip call was answered",
+  "dial_to_new_tip_s": 4.12,
+  "sync_start_to_new_tip_s": 3.69,
+  "switch": {
+    "fork_height": 10,
+    "old_tip": 70,
+    "new_tip": 75,
+    "depth": 60,
+    "blocks_applied": 65,
+    "payments": 0
+  },
+  "depth_planned": 60,
+  "block_contents": "coinbase only: no payment in any block",
+  "per_probe_longest_gap_s": {
+    "http_tip": 1.82,
+    "grpc_tip": 1.82,
+    "grpc_version": 0.51
+  },
+  "normal_gap_before_dial_s": 0.5,
+  "silences_over_2s": [],
+  "probe_counts": {
+    "http_tip": {
+      "answered": 48,
+      "busy": 0,
+      "timeout": 0,
+      "error": 0
+    },
+    "grpc_tip": {
+      "answered": 48,
+      "busy": 0,
+      "timeout": 0,
+      "error": 0
+    },
+    "grpc_version": {
+      "answered": 49,
+      "busy": 0,
+      "timeout": 0,
+      "error": 0
+    }
+  },
+  "probe_interval_s": 0.5,
+  "probe_timeout_s": 5.0,
+  "mining_s": 3.5,
+  "network": "LocalNet, two nodes on one machine over loopback, difficulty 1; node 1 idles while node 0 switches",
+  "cores": 8,
+  "build": {
+    "repo_head": "3a367986e8e5de88c2ca64968d460eeb625e6848",
+    "node_tree_uncommitted_files": 0,
+    "agc_node_sha256": "fba09aef88fac61854018096030bec17e7a052ed90059d9e99edf8a32c6a11f9"
+  },
+  "script_sha256": "eb0a84c3b0e0da93e8f507e5e857c9ee97e5431dab6aa0833c3c4a6384736f4b",
+  "finished_utc": "2026-12-25T17:27:57Z"
+}
