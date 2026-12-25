@@ -152,6 +152,16 @@ If it stays down:
 
 To change the programs later: build again, stop the node, unpack over `/opt/agc` as in step 2, start it. Nothing tells you yet that a new version exists.
 
+## After a testnet reset
+
+The testnet can be started again from a new genesis block. A seed that is not updated keeps serving the old chain, and may say nothing about it.
+
+1. Build the new version and unpack it over `/opt/agc`, as in steps 1 and 2 (`git pull` first), with the node stopped.
+2. Start it. It stops again, and `sudo journalctl -u agc_node -n 50` shows one `mv` command for the old data directory (exit code 114).
+3. Stop the service, run that command as the node's user (`sudo -u agc mv -- ...`), and start the service: `sudo systemctl reset-failed agc_node && sudo systemctl start agc_node`.
+
+The identity and the settings are in `config/`, so the seed keeps its public key and its address. The old chain stays in the directory the command made; delete it yourself when you no longer want it.
+
 ## Back up the identity
 
 **One file matters:** `/var/lib/agc/testnet/config/base_node_id.json`. It holds the node's secret key. New nodes find you by the public key that belongs to it, so if it is lost, everyone who lists your node must change their entry.

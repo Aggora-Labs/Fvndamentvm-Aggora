@@ -35,7 +35,7 @@ use tari_core::{
         StateMachineHandle,
         state_machine_service::states::StatusInfo,
     },
-    chain_storage::{agc_selector::{ChainModelHost, HostOptions}, chain_model_driver::ChainModelHandle},
+    chain_storage::{agc_selector::{ChainModelError, ChainModelHost, HostOptions}, chain_model_driver::ChainModelHandle},
     consensus::BaseNodeConsensusManager,
     proof_of_work::randomx_factory::{NO_JIT_ENV, RandomXFactory, no_jit_requested},
 };
@@ -47,6 +47,7 @@ use tokio::sync::watch;
 use crate::{
     ApplicationConfig,
     DatabaseType,
+    agc_state_ops::StartAgain,
     bootstrap::BaseNodeBootstrapper,
     consensus_constants_tracker::ConsensusConstantsTracker,
     grpc::readiness_grpc_server::ReadinessStatusHandler,
@@ -206,10 +207,24 @@ async fn install_chain_model(
     let chain_model = tokio::task::spawn_blocking(move || ChainModelHost::start_with_options(network, rules, &data_dir, lmdb, randomx_factory, options))
         .await
         .map_err(|e| ExitError::new(ExitCode::DatabaseError, format!("the chain-model start-up task failed: {e}")))?
-        .map_err(|e| ExitError::new(ExitCode::DatabaseError, e))?;
+        .map_err(|e| chain_model_open_exit(&base_node.data_dir, e))?;
     let handle = ChainModelHandle::default();
     handle.set(Arc::new(chain_model));
     Ok(handle)
+}
+
+/// **Story 28.9:** the exit for a chain model that did not open. A data directory of another genesis or format is said plainly, with the one command that
+/// starts again (`agc_state_ops::start_again`); every other failure is its own text.
+fn chain_model_open_exit(data_dir: &std::path::Path, error: ChainModelError) -> ExitError {
+    let Some(again) = crate::agc_state_ops::start_again(data_dir, &error) else {
+        return ExitError::new(ExitCode::DatabaseError, error);
+    };
+    let StartAgain { why, command } = again;
+    eprintln!(
+        "\nThis node did not start. {why}\nNothing was changed or deleted. To start again, run this one command, then start the node as before:\n\n    {command}\n\n\
+It sets the old chain aside and keeps it. The node's identity and settings stay, and no wallet file is touched.\n"
+    );
+    ExitError::new(ExitCode::DatabaseError, format!("{why} Nothing was changed or deleted. To start again, run: {command}"))
 }
 
 /// Constructs the base node context, this includes setting up the consensus manager, base node
@@ -343,5 +358,58 @@ mod tests {
         cfg.data_dir = blocker;
         let e = install_chain_model(&rules(), &cfg, RandomXFactory::default()).await.expect_err("an unopenable store is refused");
         assert!(matches!(e.exit_code, ExitCode::DatabaseError), "{e}");
+    }
+
+    /// **Story 28.9:** a data directory that holds a chain of another genesis (a LocalNet chain, opened here as TestNet, whose genesis differs as a reset
+    /// network's does) stops the start with the one command that starts again. Nothing is moved by the node; the command keeps every file, and after it the
+    /// node opens on the same `data_dir`.
+    #[tokio::test]
+    async fn story_28_9_a_data_dir_of_another_genesis_names_the_one_command_and_that_command_starts_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut cfg = config(dir.path());
+        // A space and a quote in the path: the command is for a shell.
+        cfg.data_dir = dir.path().join("an operator's data");
+        std::fs::create_dir_all(&cfg.data_dir).unwrap();
+        let old = install_chain_model(&rules(), &cfg, RandomXFactory::default()).await.expect("the old network");
+        old.apply_genesis().expect("the old genesis");
+        drop(old);
+        std::fs::write(cfg.data_dir.join("kept"), b"x").unwrap();
+
+        cfg.network = Network::TestNet;
+        let new_rules = BaseNodeConsensusManager::builder(Network::TestNet).build().expect("rules");
+        let e = install_chain_model(&new_rules, &cfg, RandomXFactory::default()).await.expect_err("another genesis");
+        assert!(matches!(e.exit_code, ExitCode::DatabaseError), "{e}");
+        let said = e.to_string();
+        assert!(said.contains("starts from another genesis") && said.contains("test network reset") && said.contains("Nothing was changed or deleted"), "{said}");
+        assert!(cfg.data_dir.join("kept").is_file() && agc_state_dir_in(&cfg.data_dir).is_dir(), "the node moved nothing");
+
+        let command = said.split("To start again, run: ").nth(1).expect("a command").trim();
+        assert!(command.starts_with("mv -- "), "{command}");
+        let status = std::process::Command::new("sh").arg("-c").arg(command).status().expect("sh");
+        assert!(status.success(), "{command}");
+        assert!(!cfg.data_dir.exists(), "set aside");
+        let aside: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.file_name().unwrap().to_string_lossy().starts_with("an operator's data.genesis-"))
+            .collect();
+        assert_eq!(aside.len(), 1, "{aside:?}");
+        assert!(aside[0].join("kept").is_file() && agc_state_dir_in(&aside[0]).is_dir(), "and kept whole");
+
+        std::fs::create_dir_all(&cfg.data_dir).unwrap();
+        let again = install_chain_model(&new_rules, &cfg, RandomXFactory::default()).await.expect("a fresh start");
+        assert_eq!(again.status(), ChainModelStatus::Healthy);
+    }
+
+    /// Story 28.9: another store format has the same cure; a failure that moving the directory aside does not cure keeps its own text.
+    #[test]
+    fn story_28_9_only_another_genesis_or_format_names_the_command() {
+        use tari_core::chain_storage::agc_state::AgcStateError;
+        let format = ChainModelError::State(AgcStateError::FormatMismatch { found: Some(15), expected: 16 });
+        let e = chain_model_open_exit(std::path::Path::new("/srv/agc/data"), format);
+        assert!(e.to_string().ends_with("To start again, run: mv -- '/srv/agc/data' '/srv/agc/data.format-15'"), "{e}");
+        let other = ChainModelError::Unavailable("gone".into());
+        let e = chain_model_open_exit(std::path::Path::new("/srv/agc/data"), other);
+        assert!(!e.to_string().contains("mv -- ") && e.to_string().contains("gone"), "{e}");
     }
 }
