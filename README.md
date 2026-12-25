@@ -15,12 +15,24 @@ AGC runs on its own proof-of-work chain, merge-mined with Monero. A coin that is
 | | |
 |---|---|
 | **Demurrage** | Held coins decay by 995/1000 per monthly epoch, in exact integer arithmetic. The decay funds the holder's chosen city. |
-| **Private payments** | Sender, receiver and amount are hidden by a zero-knowledge proof (PLONK on gnark). A repeat payment is 751 bytes; every node verifies every proof. The city, the decay owed and the fee are public. |
+| **Private payments** | A zero-knowledge proof (PLONK on gnark) hides who pays whom and the amounts, with the exceptions under [Before you use a test network](#before-you-use-a-test-network). A repeat payment is 751 bytes; every node verifies every proof. The city, the decay owed and the fee are public. |
 | **City funding** | Each roster city also receives a yearly deposit, fixed at genesis. A city holds no coins: it has public counters, and coins are minted when it pays for work. |
 | **No operator** | No bridge, no oracle, no third party that sees or re-proves a payment. Every cost is paid in AGC. |
 | **Stated plainly** | There is no premine. There *is* a Foundation, which works between the cities as the United Nations works between countries: propagation of AGC, financial help and crisis management. It receives 3,000,000 newly minted AGC a year. It is meant to be directed by many people; at launch the founder holds its one key. See section 4.4 of the [white paper](docs/AggoraCoin-whitepaper.pdf) and the rules in [`docs/mechanisms.md`](docs/mechanisms.md) §6. |
 
 Constants are quoted here for orientation. They are defined only in [`docs/mechanisms.md`](docs/mechanisms.md) §2.
+
+## Before you use a test network
+
+**What is not private.** The design states it in one sentence, and it is quoted here whole ([`docs/design.md`](docs/design.md) §7):
+
+> A payment hides who pays whom and the amounts inside the commitments, except where a public tuple, a public key or the other party gives them away; it does not hide the link from a note to its later spend when the note is held past an epoch boundary, and moving it first only delays that link; it hides nothing from the other party to the payment about that coin's next move; and it gives no cover on the network for the node a payment came from.
+
+In plain words: the first nodes to receive your payment may learn which internet address it came from, and the city, , the decay owed and the fee are public.
+
+**Your wallet believes the node it reads.** That node can leave a payment to you out of what your wallet shows. No money moves, and a scan against an honest node finds it again. **Use your own node, or compare two nodes run by different people** ([how to choose a second node](docs/operations/second-node.md)).
+
+**A test network can stop, and it can be reset.** Someone who holds most of the mining power for long enough can stop new blocks ([launch security](docs/security/launch-security.md)). Test coins are worthless and never carry over.
 
 ## Start here
 
