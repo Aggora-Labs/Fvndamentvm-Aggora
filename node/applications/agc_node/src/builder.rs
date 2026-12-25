@@ -400,16 +400,4 @@ mod tests {
         let again = install_chain_model(&new_rules, &cfg, RandomXFactory::default()).await.expect("a fresh start");
         assert_eq!(again.status(), ChainModelStatus::Healthy);
     }
-
-    /// Story 28.9: another store format has the same cure; a failure that moving the directory aside does not cure keeps its own text.
-    #[test]
-    fn story_28_9_only_another_genesis_or_format_names_the_command() {
-        use tari_core::chain_storage::agc_state::AgcStateError;
-        let format = ChainModelError::State(AgcStateError::FormatMismatch { found: Some(15), expected: 16 });
-        let e = chain_model_open_exit(std::path::Path::new("/srv/agc/data"), format);
-        assert!(e.to_string().ends_with("To start again, run: mv -- '/srv/agc/data' '/srv/agc/data.format-15'"), "{e}");
-        let other = ChainModelError::Unavailable("gone".into());
-        let e = chain_model_open_exit(std::path::Path::new("/srv/agc/data"), other);
-        assert!(!e.to_string().contains("mv -- ") && e.to_string().contains("gone"), "{e}");
-    }
 }

@@ -607,4 +607,13 @@ mod tests {
         assert!(matches!(e.exit_code, ExitCode::InputError), "a refusal is an input error: {e}");
         assert!(!missing.exists(), "a dry run over nothing creates nothing");
     }
+
+    /// Story 28.9: another store format has the same cure; a failure that moving the directory aside does not cure names no command.
+    #[test]
+    fn story_28_9_only_another_genesis_or_format_names_the_command() {
+        let format = ChainModelError::State(AgcStateError::FormatMismatch { found: Some(15), expected: 16 });
+        let again = start_again(Path::new("/srv/agc/data"), &format).expect("a command");
+        assert_eq!(again.command, "mv -- '/srv/agc/data' '/srv/agc/data.format-15'");
+        assert!(start_again(Path::new("/srv/agc/data"), &ChainModelError::Unavailable("gone".into())).is_none());
+    }
 }
