@@ -13,8 +13,9 @@ It runs the existing tools and adds none: `addr_net.py` (20.7, real addresses), 
 Story 20.22b adds the connection legs (`connection_legs.py`): their rows carry a `runner`.
 
 Story 27.6: `--honest-peer JSON --out DIR` puts the ONE honest peer outside the containers (on this or another machine, behind a link shaper); all
-ten containers but the victim are stopped. `two_host_session.py` starts that peer and writes the JSON. Only `stream-pin`, `stream-drip` and
-`identity-churn` take it; the leg then also fails when the victim bans or boxes that peer.
+ten containers but the victim are stopped. `two_host_session.py` starts that peer and writes the JSON. Only `stream-pin`, `stream-drip`,
+`identity-churn` and `gate-chain` take it; the leg then also fails when the victim bans or boxes that peer. `gate-chain` then runs as
+`gate_chain_external.py` says, not on loopback.
 
 Results: testnet/results/story-20-22/<leg>.json. Exit status of a run: 0 every leg passed, 1 a leg failed, 2 a leg was invalid, was not run or broke.
 
@@ -282,16 +283,27 @@ def external_peer(text: str) -> dict:
     try:
         d = json.loads(text)
         out = {k: str(d[k]) for k in ("pk", "node_id", "v4", "grpc", "http")}
+        gate = {k: str(v) for k, v in d["gate"].items()} if d.get("gate") else None
         ip = ipaddress.ip_address(out["v4"])
-    except (ValueError, KeyError, TypeError) as e:
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
         raise AN.Fail(f"--honest-peer is not a peer record: {type(e).__name__}: {e}") from e
     if ip.is_loopback or ip.is_unspecified:
         raise AN.Fail(f"--honest-peer: {ip} is loopback or unspecified: the honest peer needs a real address")
-    return {**out, "from": [out["v4"], *d.get("from", [])], "profile": d.get("profile"), "i": 0, "name": "honest-peer", "external": True}
+    return {**out, "from": [out["v4"], *d.get("from", [])], "profile": d.get("profile"), "gate": gate, "i": 0, "name": "honest-peer", "external": True}
 
 
 def takes_external_peer(r: dict) -> bool:
-    return r["network"] == "addr" and r.get("runner") in (None, "churn") and not r.get("setting")
+    return r["name"] == "gate-chain" or (r["network"] == "addr" and r.get("runner") in (None, "churn") and not r.get("setting"))
+
+
+# What a `gate-chain` result says of its network when its honest peer is outside the containers: it is not the loopback leg.
+EXTERNAL_GATE_NOTE = ("the honest peer has a real address outside the containers; the hostile identities share the target's network namespace and reach it on "
+                      "127.0.0.1, so the node's address limits are exempt for them, as in the one-machine leg")
+
+
+def publishable(text: str, peer_v4: str) -> str:
+    """PURE. A result of a two-machine leg without the honest peer's address or this user's home path: the file may be published."""
+    return re.sub(rf"(?<![0-9.]){re.escape(peer_v4)}(?![0-9])", "<honest>", text).replace(str(Path.home()), "~")
 
 
 def honest_tip(honest: dict) -> dict | None:
@@ -776,7 +788,11 @@ def run_leg(name: str, peer: dict | None = None, results: Path | None = None) ->
         consts = LV.node_constants(AN.BIN / "agc_node")
         if peer and not takes_external_peer(r):
             raise AN.Fail(f"the leg {name} has no honest-peer mode")
-        if r.get("runner"):
+        if peer and r["name"] == "gate-chain":
+            import gate_chain_external      # Story 27.6; imported here, as it imports this module
+            runner = gate_chain_external.run
+            result.update({"network": "addr", "network_note": EXTERNAL_GATE_NOTE, "red_control_is": r["red_control"]})
+        elif r.get("runner"):
             import connection_legs      # Story 20.22b; imported here, as it imports this module
             runner = connection_legs.run
         else:
@@ -790,7 +806,8 @@ def run_leg(name: str, peer: dict | None = None, results: Path | None = None) ->
         target = target.with_suffix(".not-run.json")
     else:
         (results / r["result"]).with_suffix(".not-run.json").unlink(missing_ok=True)      # superseded by this run
-    target.write_text(json.dumps(result, indent=1, default=str) + "\n")
+    text = json.dumps(result, indent=1, default=str) + "\n"
+    target.write_text(publishable(text, peer["v4"]) if peer else text)
     AN.say(f"{name}: {result['verdict']}: {result.get('reasons')}")
     return {"pass": 0, "fail": 1}.get(result["verdict"], 2)
 

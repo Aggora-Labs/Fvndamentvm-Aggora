@@ -789,7 +789,7 @@ founder checkpoint can be signed. The drivers that need one refuse a TestNet net
 
 ## 7p. One sitting on two machines (Story 27.6) `[CANDIDATE]`
 
-`testnet/scripts/two_host_session.py` runs the attack legs between two machines with one command. One two-machine run is recorded, `testnet/results/two-host/20261225-174951/`: 8 of 8 runs passed (stream-pin and outbound-eviction, four links each, over a LAN); the four gate-chaining runs are NOT RUN. The one honest peer is a node on the machine the command runs on, behind `link_shaper.py` (profiles LAN, HOME, THIN, FAR); the victim and the attackers are the containers of §7c on the other machine, and the legs are those of §7d with `attack_matrix.py --honest-peer`. Without `--victim-ssh`, both sides are one machine: the dry run.
+`testnet/scripts/two_host_session.py` runs the attack legs between two machines with one command. One two-machine run is recorded, `testnet/results/two-host/20261225-174951/`: 8 of 8 runs passed (stream-pin and outbound-eviction, four links each, over a LAN); in it the four gate-chaining runs are NOT RUN, because the leg then had no two-machine mode. It has one now (below), and no run of it between two machines is recorded yet. The one honest peer is a node on the machine the command runs on, behind `link_shaper.py` (profiles LAN, HOME, THIN, FAR); the victim and the attackers are the containers of §7c on the other machine, and the legs are those of §7d with `attack_matrix.py --honest-peer`. Without `--victim-ssh`, both sides are one machine: the dry run.
 
 ```
 cd node && cargo build --release --locked --no-default-features -p agc_node --bins --example agc_hostile_peer && cd ..
@@ -798,15 +798,27 @@ python3 testnet/scripts/two_host_session.py run                                 
 python3 testnet/scripts/two_host_session.py run --victim-ssh NAME --victim-repo PATH   # between two machines
 ```
 
-- **What it needs.** The build on both machines (the same `agc_node` binary), and on the victim's machine Docker and the image of §7c (`agc-l0:1`, with `ss`, `ip` and `python3`; `AGC_ADDR_IMAGE` names another).
+- **What it needs.** The build on both machines (the same `agc_node` binary), and on the victim's machine Docker and the image of §7c (`agc-l0:1`, with `ss`, `ip` and `python3`; `AGC_ADDR_IMAGE` names another). The gate-chaining leg also needs `tmux` on both machines and `agc_miner` built on the honest one.
 - **Before anything starts** it refuses a busy machine (load, free memory, a miner, a node, a build, another leg, a tmux session of the harness), leftover containers, a missing image or binary, clones at different commits and different `agc_node` binaries. `--require-file PATH` also refuses until the owner of the victim's machine has made that file.
 - **While a leg runs** it samples the machine it runs on: a load over the limit three times in a row, or free memory under the floor, stops the leg, which is then NOT RUN.
 - **Across two machines** only one needs to log in to the other: the peer's gRPC and HTTP ports are led there with `ssh -R`.
 - **The firewall.** The victim dials the honest peer itself, on TCP 28110, with no tunnel. A firewall on the honest machine must accept that port from the victim machine; on one machine, from the containers (10.240.0.0/13). Before any leg, `preflight` and `run` prove it with one short-lived container on the victim's side and refuse the session if it cannot connect.
 - **Stopping it.** SIGTERM, SIGINT (Ctrl-C) or SIGHUP stops the honest node, the shaper, the `ssh` tunnel and the leg, and the remaining runs are recorded as NOT RUN. SIGKILL cannot be handled: the next `preflight` then names the process that still holds a port. If the victim never connects to the honest peer, the session stops after that one leg.
 - **The end** prints `schedule: OK` when each planned run started and stopped and nothing was left, and a table beside the one-machine figures. Exit status 0: schedule and legs good; 1: a leg failed; 2: refused, a leg invalid or not run, or the schedule not kept. An honest peer banned or boxed by the victim is a failure.
-- **Not run:** the gate-chaining leg has no two-machine mode yet and is listed as NOT RUN; it is never run on loopback in its place.
-- **Before publishing a result:** ban and box lines copied from the victim's log can hold the peer's address.
+- **A leg with no two-machine mode** is listed as NOT RUN; it is never run on loopback in its place. None of the three is such a leg today.
+- **Before publishing a result:** ban and box lines copied from the victim's log can hold the peer's address. A gate-chaining result has the peer's address and the home path replaced; the stream-pin and outbound-eviction results do not.
+
+**The gate-chaining leg between two machines** (`gate-chain-2h`, `gate_chain_external.py`). It is the one-machine leg of §7d (`hostile_serve.py --leg gate-chain`) with the honest peer moved to the other machine:
+
+- **The chain.** The honest node mines the 40 blocks every node starts from; its two chain directories are copied to the victim's machine (`~/scratch-tmp/agc-gate-prefix/`, removed after the run), and it mines 5 more. The target and the donor, one container each, start from that copy. The donor mines 1 block of its own.
+- **The attackers.** `agc_hostile_peer gate-chain` with 10 identities runs in a container that **shares the target's network** and reaches it on 127.0.0.1. The node's address limits therefore do not apply to them, as on one machine. This is deliberate: from one real address range the 10 identities would share one gate turn a minute, and the attack would hold nothing. It does not show what an attacker across the link can do.
+- **Three runs**, each on a fresh target and donor: no hostile peer (the honest control); the attack, the target dialling the honest peer once the attack is armed; the red control, the honest node dialling the target instead. For the red control the session types into the honest node's command shell, and the node dials `127.0.0.1:28114`, a second front of the shaper with the profile's upload and download the other way round, which an `ssh -L` from port 30210 leads to the target (the victim's ssh server must allow forwarding).
+- **The pass rules** are the one-machine ones (the tool's verdict, the bound, the honest control, a red control that reads red, a honest link up at least 80 % of the time in the right direction, no hostile identity dialled by the target), and what can only take a pass away: every one of the 10 identities held the gate, the honest connection opened within 15 s of the first dial, the red control is still red without that time, the victim neither banned nor boxed the honest peer in any of the three runs, and bytes crossed both fronts of the shaper.
+- **How long.** About 15 minutes a link [ESTIMATE]: the attack takes about 4 minutes to arm in each of its two runs, and the red control's honest block about 4 minutes more.
+
+```
+python3 testnet/scripts/two_host_session.py run --victim-ssh NAME --victim-repo PATH --honest-address ADDRESS --legs gate-chain-2h
+```
 
 ## 8. Reproduce
 
