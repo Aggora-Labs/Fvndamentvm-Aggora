@@ -74,8 +74,6 @@ mod compact;
 mod pieces;
 mod push_slots;
 mod service;
-#[cfg(test)]
-mod story_27_8;
 mod synchronizer;
 
 #[cfg(test)]

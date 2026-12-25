@@ -1067,9 +1067,16 @@ pub trait ChainModelDriver: Send + Sync {
         self.check_headers_bytes(fork_height, headers)
     }
 
-    /// **Story 12.26 (D-219 §1):** tell the model that THIS node dialled `peer` (or `force_sync_peers` names it), so the seed credits
-    /// that peer earns live in a reserved set no inbound relay can flush. Only the node's own dial may call it. The default does nothing.
+    /// **Story 12.26 (D-219 §1):** tell the model that THIS node dialled `peer` (or `force_sync_peers` or `pinned_peers` names it), so the seed
+    /// credits that peer earns live in a reserved set no inbound relay can flush. Only the node's own dial or settings may call it. The default
+    /// does nothing.
     fn mark_outbound_peer(&self, _peer: Vec<u8>) -> Result<(), DriverError> {
+        Ok(())
+    }
+
+    /// **Story 27.8 (DW-1485):** tell the model which peers the operator named, once, at start: the last build of the dialled peers' allowance
+    /// is theirs. The default does nothing.
+    fn set_named_peers(&self, _peers: Vec<Vec<u8>>) -> Result<(), DriverError> {
         Ok(())
     }
 }

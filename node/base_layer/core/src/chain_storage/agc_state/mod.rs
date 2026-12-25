@@ -2801,10 +2801,15 @@ impl<V: PaymentCheck> AgcChainState<V> {
         self.seeds.begin_command();
     }
 
-    /// **Story 12.26 (D-219 §1):** this node dialled `peer` (or `force_sync_peers` names it): its seed credits live in the reserved
-    /// outbound set, which no inbound relay can flush.
+    /// **Story 12.26 (D-219 §1):** this node dialled `peer` (or `force_sync_peers` or `pinned_peers` names it): its seed credits live in the
+    /// reserved outbound set, which no inbound relay can flush.
     pub fn mark_outbound_peer(&self, peer: &[u8]) {
         self.seeds.mark_outbound(peer);
+    }
+
+    /// **Story 27.8:** the peers the operator named: the last build of the dialled peers' allowance is theirs (`SeedAdmission::set_named`).
+    pub fn set_named_peers(&self, peers: Vec<Vec<u8>>) {
+        self.seeds.set_named(peers);
     }
 
     /// Tests only (Story 12.26): the reserved outbound seed-credit slots held.
