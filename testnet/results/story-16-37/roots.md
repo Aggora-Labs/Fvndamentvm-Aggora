@@ -6,9 +6,9 @@ One miner key, one coinbase sequence, 1646 blocks on every network (the longest 
 
 | network | coinbase maturity | blocks an epoch | height at which its own payments' root is current | that root (first 6 bytes) | its first leaf (first 6 bytes) |
 |---|---|---|---|---|---|
-| LocalNet | 2 | 10 | 7 | 1619f43b1119 | 0617a43c23d4 |
-| TestNet | 6 | 1440 | 11 | 1a4f3ac998f1 | 0370f61bee3b |
-| MainNet | 1440 | 43200 | 1445 | 2809b8cc6d1d | 29d9417c3690 |
+| LocalNet | 2 | 10 | 7 | 1a258f6a7311 | 0aa3ec269b75 |
+| TestNet | 6 | 1440 | 11 | 163a365313b4 | 1618e65f9669 |
+| MainNet | 1440 | 43200 | 1445 | 03aae1c0fb71 | 2828b9af14ad |
 
 Each network's payments are proved against the root of ITS tree: its first leaf at index 0, then the first 5 coinbase notes.
 
@@ -29,17 +29,17 @@ A root is listed once per run of consecutive heights on both chains. Since Story
 
 | height | LocalNet | TestNet | MainNet |
 |---|---|---|---|
-| 0 | 03c25eacedb6 | 0bb7ee7f3a8c | 051123ecbc93 |
-| 1 | 03c25eacedb6 | 0bb7ee7f3a8c | 051123ecbc93 |
-| 2 | 03c25eacedb6 | 0bb7ee7f3a8c | 051123ecbc93 |
-| 3 | 2866e1d4d754 | 0bb7ee7f3a8c | 051123ecbc93 |
-| 4 | 1a42067b03e5 | 0bb7ee7f3a8c | 051123ecbc93 |
-| 5 | 23d679609723 | 0bb7ee7f3a8c | 051123ecbc93 |
-| 7 | 1619f43b1119 | 2ba1f6c395ab | 051123ecbc93 |
-| 8 | 0da91d40f8ce | 03ef45305636 | 051123ecbc93 |
-| 9 | 00b68969e318 | 2456717656b6 | 051123ecbc93 |
-| 10 | 1ecf06ca20e4 | 07461f3d372c | 051123ecbc93 |
-| 11 | 0ed3449ecfde | 1a4f3ac998f1 | 051123ecbc93 |
-| 12 | 299b2a08d8de | 06330bfe46bf | 051123ecbc93 |
-| 1445 | 02f9cac7b93b | 1f73e9a57e08 | 2809b8cc6d1d |
-| 1446 | 2af02c7971ab | 12707a9bdb26 | 0c24b5fead48 |
+| 0 | 12d5463f03e9 | 30173488c9f4 | 07e72d5316c3 |
+| 1 | 12d5463f03e9 | 30173488c9f4 | 07e72d5316c3 |
+| 2 | 12d5463f03e9 | 30173488c9f4 | 07e72d5316c3 |
+| 3 | 0919ee1620a9 | 30173488c9f4 | 07e72d5316c3 |
+| 4 | 1bf8e3280d4d | 30173488c9f4 | 07e72d5316c3 |
+| 5 | 202c1878ecc1 | 30173488c9f4 | 07e72d5316c3 |
+| 7 | 1a258f6a7311 | 2b980dbd5ea3 | 07e72d5316c3 |
+| 8 | 2d4ed3dae732 | 27446bcf07eb | 07e72d5316c3 |
+| 9 | 24039d50ff15 | 105314068309 | 07e72d5316c3 |
+| 10 | 0c933a92dd8a | 07880d968938 | 07e72d5316c3 |
+| 11 | 01151e0c062e | 163a365313b4 | 07e72d5316c3 |
+| 12 | 1c76453acb57 | 0a38c5d18147 | 07e72d5316c3 |
+| 1445 | 2d47c971fb98 | 230b1e0ebb79 | 03aae1c0fb71 |
+| 1446 | 0dbcabdcc744 | 17762f68b2fb | 165265f48b0d |
