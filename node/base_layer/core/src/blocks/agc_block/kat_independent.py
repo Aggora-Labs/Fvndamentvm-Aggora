@@ -189,7 +189,8 @@ ts = int(datetime.datetime(2026, 9, 18, 6, 0, 0, tzinfo=datetime.timezone.utc).t
 # Story 26.2 (the manifest gained the rule lines) again (it was 03c25eac...5e4c0c).
 # Story 26.9 (the manifest gained the known-answer lines) again (it was 19aeb8a0...1e434c).
 # Story 26.10 (the manifest gained the block order lines) again (it was 08474400...c6ba6f).
-note_root = bytes.fromhex("12d5463f03e95a4c03eb85cb1f2be11fa3ee235658dd8a8465d8d649b56cca8c")
+# Story 26.10, the second reading (more known-answer lines) again (it was 12d5463f...6cca8c).
+note_root = bytes.fromhex("1a6b5e02b31db6fddee91289711e6ae3cd44ddd8c5064b5039b3b949ac192cd8")
 ebr = body_root("localnet", None, [])
 d = h("agc_block_header.mining", "localnet")
 d.update(struct.pack("<H", 0) + struct.pack("<Q", 0) + bytes(32) + struct.pack("<Q", ts) + note_root + ebr); gm = d.digest()
