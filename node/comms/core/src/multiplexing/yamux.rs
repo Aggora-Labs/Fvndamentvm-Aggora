@@ -82,6 +82,8 @@ pub struct Yamux {
     control: Control,
     incoming: IncomingSubstreams,
     substream_counter: AtomicRefCounter,
+    /// Counts what is in progress on this connection: requests and negotiations, not idle substreams
+    busy: AtomicRefCounter,
     write_stall: WriteStall,
 }
 
@@ -172,6 +174,7 @@ impl Yamux {
         config.set_max_num_streams(max_num_streams);
 
         let substream_counter = AtomicRefCounter::new();
+        let busy = AtomicRefCounter::new();
         let reads_paused = Arc::new(AtomicBool::new(false));
         let socket = ReadPauseSocket {
             inner: socket,
@@ -181,6 +184,7 @@ impl Yamux {
         let (control, incoming) = Self::spawn_incoming_stream_worker(
             connection,
             substream_counter.clone(),
+            busy.clone(),
             peer_connection_info,
             write_stall.clone(),
             reads_paused,
@@ -191,6 +195,7 @@ impl Yamux {
             control,
             incoming,
             substream_counter,
+            busy,
             write_stall,
         })
     }
@@ -200,6 +205,7 @@ impl Yamux {
     fn spawn_incoming_stream_worker<TSocket>(
         connection: yamux::Connection<TSocket>,
         counter: AtomicRefCounter,
+        busy: AtomicRefCounter,
         peer_connection_info: PeerConnectionInfo,
         write_stall: WriteStall,
         reads_paused: Arc<AtomicBool>,
@@ -210,7 +216,7 @@ impl Yamux {
     {
         let (incoming_tx, incoming_rx) = mpsc::channel(INCOMING_CHANNEL_SIZE);
         let (request_tx, request_rx) = mpsc::channel(1);
-        let incoming = YamuxWorker::new(
+        let mut incoming = YamuxWorker::new(
             incoming_tx.clone(),
             request_rx,
             counter.clone(),
@@ -220,8 +226,9 @@ impl Yamux {
             max_num_streams,
         );
         let control = Control::new(request_tx);
+        incoming.busy = busy.clone();
         tokio::spawn(incoming.run(connection, incoming_tx));
-        (control, IncomingSubstreams::new(incoming_rx, counter))
+        (control, IncomingSubstreams::new(incoming_rx, counter, busy))
     }
 
     /// Get the yamux control struct
@@ -245,6 +252,11 @@ impl Yamux {
     }
 
     /// Return a SubstreamCounter for this connection
+    /// Guards on this counter mark a request or a negotiation in progress on the connection
+    pub(crate) fn busy_counter(&self) -> AtomicRefCounter {
+        self.busy.clone()
+    }
+
     pub(crate) fn substream_counter(&self) -> AtomicRefCounter {
         self.substream_counter.clone()
     }
@@ -460,12 +472,18 @@ impl Control {
 pub struct IncomingSubstreams {
     inner: mpsc::Receiver<yamux::Stream>,
     substream_counter: AtomicRefCounter,
+    busy: AtomicRefCounter,
 }
 
 impl IncomingSubstreams {
-    pub(self) fn new(inner: mpsc::Receiver<yamux::Stream>, substream_counter: AtomicRefCounter) -> Self {
+    pub(self) fn new(
+        inner: mpsc::Receiver<yamux::Stream>,
+        substream_counter: AtomicRefCounter,
+        busy: AtomicRefCounter,
+    ) -> Self {
         Self {
             inner,
+            busy,
             substream_counter,
         }
     }
@@ -483,6 +501,7 @@ impl Stream for IncomingSubstreams {
             Some(stream) => Poll::Ready(Some(Substream {
                 stream: stream.compat(),
                 _counter_guard: self.substream_counter.new_guard(),
+                busy: self.busy.clone(),
             })),
             None => Poll::Ready(None),
         }
@@ -494,6 +513,14 @@ impl Stream for IncomingSubstreams {
 pub struct Substream {
     stream: Compat<yamux::Stream>,
     _counter_guard: AtomicRefCounterGuard,
+    busy: AtomicRefCounter,
+}
+
+impl Substream {
+    /// The connection's count of requests and negotiations in progress
+    pub(crate) fn busy_counter(&self) -> AtomicRefCounter {
+        self.busy.clone()
+    }
 }
 
 impl StreamId for Substream {
@@ -577,6 +604,7 @@ struct YamuxWorker<TSocket> {
     num_inbound_dropped: u64,
     last_inbound_drop_warning: Option<Instant>,
     counter: AtomicRefCounter,
+    busy: AtomicRefCounter,
     _phantom: PhantomData<TSocket>,
     peer_connection_info: PeerConnectionInfo,
     is_closed: bool,
@@ -612,6 +640,7 @@ where TSocket: futures::AsyncRead + futures::AsyncWrite + Unpin + Send + Sync + 
             num_inbound_dropped: 0,
             last_inbound_drop_warning: None,
             counter,
+            busy: AtomicRefCounter::new(),
             _phantom: PhantomData,
             peer_connection_info,
             is_closed: false,
@@ -803,6 +832,7 @@ where TSocket: futures::AsyncRead + futures::AsyncWrite + Unpin + Send + Sync + 
                 let result = result.map(|stream| Substream {
                     stream: stream.compat(),
                     _counter_guard: self.counter.new_guard(),
+                    busy: self.busy.clone(),
                 });
                 if reply.send(result).is_err() {
                     warn!(target: LOG_TARGET, "Request to open substream was aborted before reply was sent");

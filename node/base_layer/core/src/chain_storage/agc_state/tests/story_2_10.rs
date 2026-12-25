@@ -212,6 +212,19 @@ fn agc_2_10_kill_mid_reorg_after_the_truncate_adopts_the_new_branch_by_hash() {
     assert_eq!(h.kept_block_report().unwrap().adopted, vec![4, 5, 6]);
 }
 
+/// DW-2388: a reorg queues its new tip for the relay only when the rest of its command is done, so that the relay's tip read can be
+/// answered. Killed in that rest, the queue is still empty.
+#[test]
+fn dw_2388_a_reorg_offers_its_tip_only_once_it_can_answer_for_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let (h, _, old, new) = host_before_reorg(dir.path(), FailpointName::MidReorgAfterTruncate, 1);
+    let queue = h.block_relay_queue().unwrap();
+    while queue.try_pop().is_some() {}
+    let _ = h.reorg_or_restore_bytes(3, new, old);
+    assert!(h.tip().is_err(), "the host died at the kill point");
+    assert!(queue.is_empty(), "the tip was offered while the command still had work to do");
+}
+
 /// `after_stage` in a reorg: staged, nothing committed. The restart is on the OLD branch with every old copy intact and the staged files
 /// gone; the reorg then succeeds.
 #[test]

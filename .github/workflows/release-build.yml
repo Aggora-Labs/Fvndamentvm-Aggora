@@ -1,6 +1,8 @@
 # Story 28.1: can the release files be built again, byte for byte? Two runners build the same commit on their own, with no cache, a third compares every
 # byte, and a fourth job tries the archive on a clean Ubuntu system. Started by hand only, so it never slows a pull request. It publishes NO release and
 # NO tag: the artifacts are for comparison and are deleted after a few days. docs/operations/verify-a-build.md.
+# Story 28.2: on main, when both checks pass, a last job records with GitHub that this workflow made these files (a build provenance attestation). It
+# uses no key of the project's. ⚠️ The record is public and stays: it goes into Sigstore's public log.
 name: release build
 
 on:
@@ -81,3 +83,22 @@ jobs:
           path: ${{ runner.temp }}/a
       - name: Unpack it in a container with nothing installed and no network, and use each program
         run: bash toolchain/release_smoke.sh "$RUNNER_TEMP/a"
+
+  # Its own job: the right to sign as this workflow is never held where the source and its dependencies are compiled or run.
+  attest:
+    name: record where the files came from
+    needs: [compare, clean-system]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write # a short-lived signing certificate in this workflow's name
+      attestations: write # store the record with the repository
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-build-a
+          path: ${{ runner.temp }}/a
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/a/*

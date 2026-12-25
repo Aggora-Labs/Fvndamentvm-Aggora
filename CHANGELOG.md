@@ -15,11 +15,13 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Operations: one page for a seed operator, [`docs/operations/seed-operator.md`](docs/operations/seed-operator.md), and the node's service unit made ready to use with it: its own user, a named network and the archive's paths (Story 29.1). No testnet seed is named yet. `[CANDIDATE]`.
 - Node: one address network (an IPv4 /16, an IPv6 /32) holds at most a quarter of the inbound places and of the handshake slots. Before, 16 to 30 addresses of one network could keep every newcomer out (DW-1768, DW-1769).
 - Test scripts: a killed node counts as gone only when its last thread has ended. A node started too early was refused the data folder and the test run failed.
+- Checking a download: [`docs/operations/verify-a-build.md`](docs/operations/verify-a-build.md) gives three checks and what each does not prove. On `main`, the `release build` workflow now records a GitHub build provenance attestation of the release files (no key of the project's), and `release_compare.py` reports a damaged archive as a difference instead of stopping with a traceback (Story 28.2). No release is published and nothing is signed by the project. `[CANDIDATE]`.
 - Node: a long reorganisation no longer ends a healthy node. The chain-model watchdog now sees progress from each header and block checked, each block undone, staged and kept, and each payment offered back; before, only an applied block counted, and a 1,420-block reorg ran past 120 s without a sign (DW-2380, Story 25.4). It changes no rule of the chain. `[CANDIDATE]`.
 - Node: the same network also holds at most a quarter of the request sessions that are not reserved, 17 of 70. Before, nine addresses of one network could take them all (DW-1769).
 - Operations: the seed operator's page after its first walk-through: the reachability check, the crash test command, the order of the restore steps, and the `no_outbound` alert.
-- Node: the alert `clock_wrong` and a `Clock` word on the status line when this computer's clock is more than two minutes off the blocks that arrive (DW-1248). The node only says it. The getting-started page asks for time synchronisation.
+- Node: the alert `clock_wrong` and a `Clock` word on the status line when this computer's clock is more than two minutes behind the blocks that arrive, or about three minutes ahead of them (DW-1248). The node only says it. The getting-started page asks for time synchronisation.
 - Node: unfinished session handshakes from strangers can no longer shut out the peers a node chose. A quarter of the slots is kept for those peers, and one network holds at most a quarter of the rest (DW-2045).
+- Node: after a deep reorganisation the new tip is announced to peers. It was offered while the node could not yet answer for it, and was skipped (DW-2388).
 - Node: when two nodes dial each other at once, a message is no longer lost because the older of two streams was taken for the newer.
 - Node: a peer that quickly answers "retry later" is asked again after 30 s, not 240 s (DW-1770).
 - Node: a data directory is held by one process at a time. A second node, or the repair command beside a running node, is refused by name (DW-1072).
@@ -29,6 +31,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Node: a Join, Discovery or DiscoveryResponse message with a body over 32 KiB is dropped.
 - Node: when `public_addresses` is configured, the node now advertises those addresses only, not also the ones its identity file holds from earlier starts. The configured address must therefore be right: a wrong one is no longer covered by an old one in the file.
 - Node: a discovery round spends at most 30 seconds reading peers from any one peer.
+- Node: peer discovery, the seed bootstrap, the old-seed cleanup and the unresponsive-peer check no longer close a connection that a block sync is using. A request on a connection that this node closes fails at once, and does not get the peer banned.
 - Node: the hourly budget of new peers from Join and Discovery messages is now shared by all neighbours in one address range (an IPv4 /16, an IPv6 /32). On a local network each neighbour keeps its own.
 - Node: with forwarding and Join propagation off (the default), a message somebody else signed counts towards the flood limit of the peer that delivered it.
 - Node: an identity file whose public key or node id does not match its secret key stops the node at start-up; a stored signature that does not verify is replaced (upstream Tari #8149).

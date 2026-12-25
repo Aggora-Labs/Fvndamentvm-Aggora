@@ -47,3 +47,22 @@ pub mod state_machine;
 pub use state_machine::{DhtNetworkDiscovery, DhtNetworkDiscoveryRoundInfo};
 
 mod waiting;
+
+/// Discovery closes the connection it has finished with, so that a seed is not kept busy by newcomers that have what they came for. It
+/// leaves it open when the peer is allow-listed (pinned), or when something else is using it (a strong handle, or a request in progress
+/// in either direction): closing that cuts the other user's work, and its peer is then the one blamed.
+async fn close_if_unused(
+    connectivity: &mut tari_comms::connectivity::ConnectivityRequester,
+    conn: &mut tari_comms::PeerConnection,
+    requester: &str,
+) -> Result<bool, tari_comms::connection_manager::PeerConnectionError> {
+    // A list that cannot be read is no reason to close
+    let pinned = connectivity
+        .get_allow_list()
+        .await
+        .map_or(true, |list| list.contains(conn.peer_node_id()));
+    if pinned {
+        return Ok(false);
+    }
+    conn.disconnect_if_idle(tari_comms::Minimized::Yes, requester).await
+}

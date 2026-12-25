@@ -24,7 +24,7 @@ sudo timedatectl set-ntp true
 timedatectl                     # look for "System clock synchronized: yes"
 ```
 
-The node never changes its time and asks no time service. It compares the times in the blocks that arrive with its own clock, and if they are more than two minutes apart it says so: `Clock: WRONG, ...` on the status line, and `AGC_ALERT raise clock_wrong` in the log. It needs about seven new blocks to say it, and about six more to take it back. It cannot say anything while it is alone, while it is catching up, or about blocks it mined itself, so a lone miner is not warned.
+The node never changes its time and asks no time service. It compares the times in the blocks that arrive with its own clock, and if its clock is more than two minutes behind them, or about three minutes ahead of them, it says so (a fast clock reads about one block interval too small): `Clock: WRONG, ...` on the status line, and `AGC_ALERT raise clock_wrong` in the log. It needs about seven new blocks to say it, and about six more to take it back. It cannot say anything while it is alone, while it is catching up, or about blocks it mined itself, so a lone miner is not warned.
 
 A miner whose clock is fast by more than 240 seconds makes blocks that other nodes refuse until their clocks reach that time, so it mostly loses them. A miner whose clock is slow stamps its blocks in the past; they are accepted, but if the node under it is slow by more than 240 seconds it also takes new blocks late and mines on an old tip.
 

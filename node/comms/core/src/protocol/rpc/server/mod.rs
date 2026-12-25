@@ -98,6 +98,7 @@ use crate::{
         },
     },
     stream_id::{Id, StreamId},
+    utils::atomic_ref_counter::AtomicRefCounter,
 };
 
 const LOG_TARGET: &str = "comms::rpc::server";
@@ -1357,6 +1358,8 @@ struct ActivePeerRpcService<TSvc, TCommsProvider> {
     node_id: NodeId,
     service: TSvc,
     framed: SessionFraming,
+    /// The connection's count of requests in progress
+    busy: AtomicRefCounter,
     /// A request that arrived while the previous one was being served, to be handled next
     buffered_request: Option<RequestFrame>,
     comms_provider: TCommsProvider,
@@ -1405,6 +1408,7 @@ where
             protocol,
             node_id,
             service,
+            busy: framed.get_ref().busy_counter(),
             framed: EarlyClose::new(into_session_framing(framed)),
             buffered_request: None,
             comms_provider,
@@ -1684,6 +1688,7 @@ where
     #[allow(clippy::too_many_lines)]
     #[instrument(name = "rpc::server::handle_req", level="trace", skip(self, request), err, fields(request_size = request.len ()))]
     async fn handle_request(&mut self, mut request: Bytes) -> Result<bool, RpcServerError> {
+        let _in_progress = self.busy.new_guard();
         let decoded_msg = proto::rpc::RpcRequest::decode(&mut request)?;
         // The payload was copied out, so release the frame now rather than hold it through the service call
         drop(request);
