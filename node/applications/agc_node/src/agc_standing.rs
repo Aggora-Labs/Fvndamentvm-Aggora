@@ -25,6 +25,13 @@
 // went backwards counts as none, so a row is never longer than it was. A row that has run out is dropped; one longer than its table's longest
 // period is cut to it (a hostile or damaged file cannot make a ban last for ever).
 //
+// ## An empty chain (Story 25.9, DW-2364)
+//
+// A node whose chain holds nothing above the genesis (brand new, wiped for a resync from scratch, or rewound to 0) restores the bans, the boxes and
+// the penalised ranges and **no proven peer**: a peer proved itself by a block this chain no longer holds, and after a wipe it may be a peer of the
+// branch the node is leaving, which would be asked first and lead the fresh sync back to it. The next write holds the live tables, so the rows are
+// gone from the file too. Anchors are a file of their own (`agc_anchors.rs`) and are not touched.
+//
 // ## Refusal
 //
 // A file that is corrupt, truncated, over-long, foreign (magic, version, network) or hostile is refused BY NAME in the log (ERROR) and the node
@@ -51,6 +58,7 @@ use std::{
 
 use log::*;
 use tari_comms::peer_manager::NodeId;
+use tari_core::chain_storage::chain_model_driver::ChainModelDriver;
 use tari_shutdown::ShutdownSignal;
 
 use crate::agc_range_penalty::{RangePenalties, MAX_RANGES_PENALISED, MAX_UNITS, UNIT_DECAY};
@@ -102,6 +110,27 @@ impl StandingTable for NullTable {
 
     fn snapshot(&self) -> Vec<(Vec<u8>, Duration)> {
         Vec::new()
+    }
+
+    fn restore(&self, _peer: &[u8], _remaining: Duration) -> bool {
+        false
+    }
+}
+
+/// A table that is written as it is and takes nothing back from the file (Story 25.9).
+struct TakesNothingBack(Arc<dyn StandingTable>);
+
+impl StandingTable for TakesNothingBack {
+    fn cap(&self) -> usize {
+        self.0.cap()
+    }
+
+    fn longest(&self) -> Duration {
+        self.0.longest()
+    }
+
+    fn snapshot(&self) -> Vec<(Vec<u8>, Duration)> {
+        self.0.snapshot()
     }
 
     fn restore(&self, _peer: &[u8], _remaining: Duration) -> bool {
@@ -288,9 +317,19 @@ impl StandingFile {
 }
 
 /// Reads the file into `tables`, then keeps it current (every [`SAVE_INTERVAL`] when it changed, and once more at shutdown). The returned task ends
-/// when `shutdown` fires.
-pub fn start(file: StandingFile, tables: Tables, mut shutdown: ShutdownSignal) -> tokio::task::JoinHandle<()> {
-    file.load_and_log(&tables);
+/// when `shutdown` fires. On an empty chain (`driver`'s tip is the genesis, or there is none) no proven peer is read back (Story 25.9); a tip that
+/// cannot be read is not taken for an empty chain.
+pub fn start(file: StandingFile, tables: Tables, driver: &dyn ChainModelDriver, mut shutdown: ShutdownSignal) -> tokio::task::JoinHandle<()> {
+    let empty_chain = match driver.tip() {
+        Ok(tip) => tip.is_none_or(|t| t.height == 0),
+        Err(_) => false,
+    };
+    if empty_chain {
+        info!(target: LOG_TARGET, "the chain holds no block above the genesis: no proven peer is restored from the standing file");
+        file.load_and_log(&Tables { proven: Arc::new(TakesNothingBack(tables.proven.clone())), ..tables.clone() });
+    } else {
+        file.load_and_log(&tables);
+    }
     tokio::spawn(async move {
         let mut last: Option<Vec<HashSet<Vec<u8>>>> = None;
         let mut interval = tokio::time::interval(SAVE_INTERVAL);
@@ -915,7 +954,7 @@ mod tests {
         let (t, _) = fakes();
         t.ranges.restore(ip("203.0.0.0"), 2);
         let shutdown = tari_shutdown::Shutdown::new();
-        let task = start(f.clone(), t.clone(), shutdown.to_signal());
+        let task = start(f.clone(), t.clone(), &crate::agc_peer_sync_gate_tests::GenesisOnly, shutdown.to_signal());
         tokio::time::sleep(SAVE_INTERVAL + Duration::from_secs(1)).await;
         let read = |at: u64| {
             let (x, _) = fakes();

@@ -455,6 +455,7 @@ pub async fn run_base_node_with_cli(
         let standing = agc_standing::start(
             agc_standing::StandingFile::in_data_dir(&config.base_node.data_dir, config.base_node.network),
             agc_peer_sync::node_standing_tables(driver.ban_policy()),
+            driver.as_ref(),
             shutdown.to_signal(),
         );
         standing_task = Some(standing);
