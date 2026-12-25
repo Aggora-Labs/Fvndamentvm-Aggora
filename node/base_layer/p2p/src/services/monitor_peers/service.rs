@@ -303,6 +303,11 @@ async fn update_stats_and_cull_unresponsive_connections(
     }
 
     for peer in disconnect_peers {
+        // A strong handle is a sync in progress: the peer is looked at again in the next round
+        if peer.is_strongly_held() {
+            debug!(target: LOG_TARGET, "Not disconnecting {}: the connection is strongly held", peer.peer_node_id());
+            continue;
+        }
         if let Some(stats) = peer_liveness_stats.get(peer.peer_node_id()) {
             debug!(
                 target: LOG_TARGET,

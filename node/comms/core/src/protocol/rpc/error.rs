@@ -48,6 +48,8 @@ pub enum RpcError {
     RequestFailed(#[from] RpcStatus),
     #[error("Remote peer unexpectedly closed the RPC connection")]
     ServerClosedRequest,
+    #[error("This node closed the connection during the request")]
+    ConnectionClosedLocally,
     #[error("Request cancelled")]
     RequestCancelled,
     #[error("Response did not match the request ID (expected {expected} actual {actual})")]
@@ -145,6 +147,7 @@ impl RpcError {
             RpcError::RequestFailed(_) |
             RpcError::Io(_) |
             RpcError::ClientClosed |
+            RpcError::ConnectionClosedLocally |
             RpcError::RequestCancelled |
             RpcError::ClientInternalError(_) |
             RpcError::ServerError(_) |

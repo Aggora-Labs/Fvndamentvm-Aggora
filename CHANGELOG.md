@@ -29,7 +29,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Node: a Join, Discovery or DiscoveryResponse message with a body over 32 KiB is dropped.
 - Node: when `public_addresses` is configured, the node now advertises those addresses only, not also the ones its identity file holds from earlier starts. The configured address must therefore be right: a wrong one is no longer covered by an old one in the file.
 - Node: a discovery round spends at most 30 seconds reading peers from any one peer.
-- Node: a node no longer cuts its own block sync. Peer discovery closes a connection only when nothing is using it and the peer is not on the allow list, and a request on a connection that this node closes fails at once instead of at its deadline.
+- Node: peer discovery, the seed bootstrap, the old-seed cleanup and the unresponsive-peer check no longer close a connection that a block sync is using. A request on a connection that this node closes fails at once, and is not held against the peer.
 - Node: the hourly budget of new peers from Join and Discovery messages is now shared by all neighbours in one address range (an IPv4 /16, an IPv6 /32). On a local network each neighbour keeps its own.
 - Node: with forwarding and Join propagation off (the default), a message somebody else signed counts towards the flood limit of the peer that delivered it.
 - Node: an identity file whose public key or node id does not match its secret key stops the node at start-up; a stored signature that does not verify is replaced (upstream Tari #8149).

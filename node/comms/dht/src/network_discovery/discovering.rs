@@ -762,7 +762,7 @@ mod test {
     const SYNC_ROWS: u32 = 7;
 
     /// Answers discovery at once with no rows. The other user's request is held until the test lets it go.
-    struct HeldSync(Arc<tokio::sync::Semaphore>);
+    struct HeldSync(Arc<tokio::sync::Semaphore>, Arc<tokio::sync::Notify>);
 
     #[tari_comms::async_trait]
     impl DhtRpcService for HeldSync {
@@ -770,6 +770,7 @@ mod test {
             let (tx, rx) = mpsc::channel(1);
             if request.into_message().n == SYNC_ROWS {
                 let release = self.0.clone();
+                self.1.notify_one();
                 tokio::spawn(async move {
                     let _permit = release.acquire().await;
                     let _result = tx.send(Ok(GetPeersResponse { peer: None })).await;
@@ -783,7 +784,7 @@ mod test {
     async fn discovery_leaves_a_connection_that_a_sync_is_using_or_that_is_pinned_and_closes_an_idle_one() {
         let release = Arc::new(tokio::sync::Semaphore::new(0));
         let mut server = MockRpcServer::new(
-            rpc::DhtService::new(HeldSync(release.clone())),
+            rpc::DhtService::new(HeldSync(release.clone(), Default::default())),
             build_node_identity(PeerFeatures::COMMUNICATION_NODE),
         );
         server.serve();
@@ -862,4 +863,50 @@ mod test {
             .await
             .expect("discovery left an idle connection open");
     }
+
+    #[tokio::test]
+    async fn a_peer_is_not_banned_when_this_node_closes_during_a_discovery_request() {
+        let asked = Arc::new(tokio::sync::Notify::new());
+        let mut server = MockRpcServer::new(
+            rpc::DhtService::new(HeldSync(Arc::new(tokio::sync::Semaphore::new(0)), asked.clone())),
+            build_node_identity(PeerFeatures::COMMUNICATION_NODE),
+        );
+        server.serve();
+        let us = build_node_identity(PeerFeatures::COMMUNICATION_NODE).to_peer();
+        let conn = server
+            .create_connection(us, ProtocolId::from_static(rpc::DhtClient::PROTOCOL_NAME))
+            .await;
+        let (connectivity, connectivity_mock) = create_connectivity_mock();
+        let connectivity_state = connectivity_mock.get_shared_state();
+        connectivity_mock.spawn();
+        let (event_tx, _) = broadcast::channel(1);
+        let context = NetworkDiscoveryContext {
+            config: Arc::new(DhtConfig::default_local_test()),
+            peer_manager: build_peer_manager(),
+            connectivity,
+            node_identity: build_node_identity(PeerFeatures::COMMUNICATION_NODE),
+            num_rounds: Default::default(),
+            all_attempted_peers: Default::default(),
+            event_tx,
+            last_round: Default::default(),
+            bootstrap_method: Arc::new(RwLock::new(BootstrapMethod::None)),
+            bootstrap_started_at: Arc::new(RwLock::new(None)),
+        };
+        // the server holds a request for this many rows
+        let params = DiscoveryParams {
+            peers: vec![],
+            num_peers_to_request: SYNC_ROWS,
+        };
+        let mut discovering = Discovering::new(params, context);
+        let mut ours = conn.clone();
+        let (result, ()) = tokio::join!(discovering.request_from_peers(conn.clone()), async {
+            asked.notified().await;
+            ours.disconnect(tari_comms::Minimized::No, "test").await.unwrap();
+        });
+        assert!(matches!(result, Err(NetworkDiscoveryError::RpcError(_))), "{result:?}");
+        time::sleep(Duration::from_millis(200)).await;
+        let banned = connectivity_state.take_banned_peers().await;
+        assert!(banned.is_empty(), "{banned:?}");
+    }
 }
+

@@ -595,7 +595,7 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
             biased;
             _ = &mut closed_fut => {
                 if let Some(r) = self.ready_tx.take() {
-                    let _result = r.send(Err(RpcError::ServerClosedRequest));
+                    let _result = r.send(Err(RpcError::ConnectionClosedLocally));
                 }
                 return;
             },
@@ -924,9 +924,9 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
                         // Without this a stream cut here would read to its caller as one that ended normally
                         let response_tx = response_tx.clone();
                         tokio::spawn(async move {
-                            let _result = response_tx.send(Err(RpcError::ServerClosedRequest)).await;
+                            let _result = response_tx.send(Err(RpcError::ConnectionClosedLocally)).await;
                         });
-                        return Err(RpcError::ServerClosedRequest);
+                        return Err(RpcError::ConnectionClosedLocally);
                     }
                     r = &mut resp_fut => Some(r),
                     _ = &mut closed_fut => None,

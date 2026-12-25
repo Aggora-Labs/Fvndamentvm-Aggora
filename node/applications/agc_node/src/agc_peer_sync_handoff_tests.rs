@@ -147,9 +147,19 @@ async fn a_poll_holds_its_connection_strongly_until_it_ends() {
         _ = &mut poll => panic!("the poll ended before it asked for a substream"),
         request = requests.recv() => request.unwrap(),
     };
-    assert!(held.is_strongly_held());
+    assert!(!held.is_strongly_held());
     // the request dropped unanswered ends the poll
     drop(request);
     poll.await;
-    assert!(!held.is_strongly_held());
+}
+
+#[tokio::test]
+async fn a_granted_sync_holds_a_live_connection_and_skips_a_closed_one() {
+    let (conn, requests) = tari_comms::test_utils::mocks::create_dummy_peer_connection(node(5));
+    let pin = crate::agc_peer_sync::pin_for_sync(&conn).unwrap();
+    assert!(conn.is_strongly_held());
+    drop(pin);
+    assert!(!conn.is_strongly_held());
+    drop(requests);
+    assert!(crate::agc_peer_sync::pin_for_sync(&conn).is_none());
 }

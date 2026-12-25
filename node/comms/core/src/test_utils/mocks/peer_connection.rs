@@ -51,6 +51,7 @@ use crate::{
     test_utils::{node_identity::build_node_identity, transport},
     utils::atomic_ref_counter::AtomicRefCounter,
 };
+use tari_shutdown::oneshot_trigger::OneshotTrigger;
 
 static ID_COUNTER: AtomicUsize = AtomicUsize::new(0);
 
@@ -118,12 +119,10 @@ pub async fn create_peer_connection_mock_pair(
     let (busy_in, busy_out) = (muxer_in.busy_counter(), muxer_out.busy_counter());
 
     // Start both mocks on current handle
-    let mock = PeerConnectionMock::new(rx1, muxer_in);
-    let mock_state_in = mock.get_shared_state();
-    rt_handle.spawn(mock.run());
-    let mock = PeerConnectionMock::new(rx2, muxer_out);
-    let mock_state_out = mock.get_shared_state();
-    rt_handle.spawn(mock.run());
+    let mut mock_in = PeerConnectionMock::new(rx1, muxer_in);
+    let mock_state_in = mock_in.get_shared_state();
+    let mut mock_out = PeerConnectionMock::new(rx2, muxer_out);
+    let mock_state_out = mock_out.get_shared_state();
 
     // ID must be unique since it is used for connection equivalency, so we re-implement this in the mock
     let mut conn_in = PeerConnection::new(
@@ -146,6 +145,12 @@ pub async fn create_peer_connection_mock_pair(
         mock_state_out.substream_counter(),
     );
     conn_out.set_busy_counter(busy_out);
+
+    // As the real actor does, a mock tells the RPC sessions when this side closes
+    mock_in.closed_notifier = Some((conn_in.closed_notifier(), conn_in.peer_node_id().clone()));
+    mock_out.closed_notifier = Some((conn_out.closed_notifier(), conn_out.peer_node_id().clone()));
+    rt_handle.spawn(mock_in.run());
+    rt_handle.spawn(mock_out.run());
 
     (conn_in, mock_state_in, conn_out, mock_state_out)
 }
@@ -216,6 +221,7 @@ impl PeerConnectionMockState {
 }
 
 pub struct PeerConnectionMock {
+    closed_notifier: Option<(OneshotTrigger<NodeId>, NodeId)>,
     receiver: mpsc::Receiver<PeerConnectionRequest>,
     state: PeerConnectionMockState,
 }
@@ -223,6 +229,7 @@ pub struct PeerConnectionMock {
 impl PeerConnectionMock {
     pub fn new(receiver: mpsc::Receiver<PeerConnectionRequest>, muxer: Yamux) -> Self {
         Self {
+            closed_notifier: None,
             receiver,
             state: PeerConnectionMockState::new(muxer),
         }
@@ -256,6 +263,9 @@ impl PeerConnectionMock {
             },
             Disconnect(_, reply_tx, _minimized, _requester) => {
                 self.receiver.close();
+                if let Some((notifier, node_id)) = self.closed_notifier.as_mut() {
+                    notifier.broadcast(node_id.clone());
+                }
                 reply_tx.send(self.state.disconnect().await).unwrap();
             },
         }

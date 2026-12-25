@@ -55,14 +55,14 @@ async fn close_if_unused(
     connectivity: &mut tari_comms::connectivity::ConnectivityRequester,
     conn: &mut tari_comms::PeerConnection,
     requester: &str,
-) -> Result<(), tari_comms::connection_manager::PeerConnectionError> {
+) -> Result<bool, tari_comms::connection_manager::PeerConnectionError> {
     // A list that cannot be read is no reason to close
     let pinned = connectivity
         .get_allow_list()
         .await
         .map_or(true, |list| list.contains(conn.peer_node_id()));
-    if !pinned {
-        conn.disconnect_if_idle(tari_comms::Minimized::Yes, requester).await?;
+    if pinned {
+        return Ok(false);
     }
-    Ok(())
+    conn.disconnect_if_idle(tari_comms::Minimized::Yes, requester).await
 }

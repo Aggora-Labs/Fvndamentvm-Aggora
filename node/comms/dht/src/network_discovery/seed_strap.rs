@@ -480,10 +480,10 @@ async fn get_peers(
                     continue;
                 }
                 seed_source = peer_source_key(conn.address(), conn.peer_node_id());
-                if let Err(e) = close_if_unused(&mut connectivity, &mut conn, "SeedStrap disconnect seed on Ok").await {
-                    warn!(target: LOG_TARGET, "SeedStrap: Failed to disconnect from seed peer '{seed_peer_node_id_str}': {e}");
-                } else {
-                    debug!(target: LOG_TARGET, "SeedStrap: Successfully disconnected from seed peer '{seed_peer_node_id_str}'" );
+                match close_if_unused(&mut connectivity, &mut conn, "SeedStrap disconnect seed on Ok").await {
+                    Ok(true) => debug!(target: LOG_TARGET, "SeedStrap: Disconnected from seed peer '{seed_peer_node_id_str}'"),
+                    Ok(false) => debug!(target: LOG_TARGET, "SeedStrap: Left seed peer '{seed_peer_node_id_str}' connected (pinned or in use)"),
+                    Err(e) => warn!(target: LOG_TARGET, "SeedStrap: Failed to disconnect from seed peer '{seed_peer_node_id_str}': {e}"),
                 }
                 peers_from_seed = peers;
                 break;

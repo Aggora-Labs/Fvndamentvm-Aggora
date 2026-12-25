@@ -483,8 +483,6 @@ pub(crate) async fn poll_one(
     network: tari_common::configuration::Network,
 ) {
     let started = time::Instant::now();
-    // Held for the whole poll: a sync is many requests, and between two of them nothing else would show the connection in use.
-    let _in_use = conn.clone_strong();
     // Story 20.19: what the address range of this connection is, remembered for the ban sink (a peer that sends a fault and hangs up is still read by its range).
     if let Some(range) = crate::agc_range_penalty::penalisable_range(conn.address()) {
         node_range_penalties().observe(peer.as_bytes(), range, started);
@@ -554,11 +552,23 @@ pub(crate) async fn poll_one(
             return;
         },
     };
+    // Held only once the gate is granted: before that the peer has earned nothing, and a handle held over the tip request would keep
+    // the reaper off any stranger that is slow to answer it. A connection lost meanwhile ends the poll with no judgement of the peer.
+    let Some(_in_use) = pin_for_sync(&conn) else {
+        debug!(target: LOG_TARGET, "peer {peer}: its connection closed before the sync started");
+        return;
+    };
     // ⭐ Story 4.7 (DW-517): the poll takes a short gap through compact relay (announcements rebuilt from THIS node's pool, read as one snapshot through the
     // host: `DriverPool`) and a longer catch-up through method 4 (`COMPACT_POLL_MAX_BLOCKS`, the rule beside it). The synchronizer runs unchanged over it.
     let compact = CompactSyncPeer::new(Arc::new(rpc), Arc::new(DriverPool::new(pool_driver)), network);
     sync_and_report(&peer, &compact, theirs, synchronizer, &ours, started, bans, gate.lease()).await;
     drop(gate);
+}
+
+/// The strong handle a sync holds while it runs (a sync is many requests, and between two of them nothing else shows the
+/// connection in use), or `None` if the connection is already gone.
+pub(crate) fn pin_for_sync(conn: &tari_comms::connection_manager::PeerConnection) -> Option<tari_comms::connection_manager::PeerConnection> {
+    conn.is_connected().then(|| conn.clone_strong())
 }
 
 /// Story 20.25: a poll the gate turned away is a counted deferral (`sync.gate_busy`), so a gate held for long with no progress is visible and alarmed (`gate_held`).

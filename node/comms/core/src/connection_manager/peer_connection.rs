@@ -566,6 +566,11 @@ impl PeerConnection {
         }
     }
 
+    /// What tells the RPC sessions that this node closed the connection (a test mock has no actor to fire it)
+    pub(crate) fn closed_notifier(&self) -> OneshotTrigger<NodeId> {
+        self.drop_notifier.clone()
+    }
+
     /// The counter of the connection's own muxer (test mocks build a handle by hand)
     pub(crate) fn set_busy_counter(&mut self, busy: AtomicRefCounter) {
         self.busy = busy;
@@ -1261,8 +1266,12 @@ mod rpc_tests {
         let item = time::timeout(Duration::from_secs(5), stream.next())
             .await
             .expect("the request outlived its connection");
-        // an error, not a stream that looks finished
-        assert!(matches!(item, Some(Err(RpcError::ServerClosedRequest))), "{item:?}");
+        // an error, not a stream that looks finished, and not one that blames the server
+        let Some(Err(err)) = item else {
+            panic!("{item:?}")
+        };
+        assert!(matches!(err, RpcError::ConnectionClosedLocally), "{err:?}");
+        assert!(!err.is_caused_by_server());
         serving.abort();
     }
 
