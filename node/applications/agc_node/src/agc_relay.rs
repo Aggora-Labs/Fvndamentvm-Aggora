@@ -679,6 +679,7 @@ mod tests {
     /// stall rate, Story 4.8 / 16.17).
     #[tokio::test(start_paused = true)]
     async fn story_16_36_b3_dead_peers_below_the_permit_arithmetic_never_starve_the_honest_ones() {
+        let _turn = crate::drop_counters::counter_turn();
         let limit = (MAX_CONCURRENT_SENDS / MAX_IN_FLIGHT_PER_PEER) as u8;
         let (missing, longest, pairs) = b3_run(0).await;
         assert_eq!((missing, pairs), (0, 240 * 9), "control: every pair delivered");
