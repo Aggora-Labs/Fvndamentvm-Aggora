@@ -744,6 +744,10 @@ fn offer_elsewhere(kept: &Path) -> String {
 /// For a file in `outbox/abandoned/`: offering it again is not said to be safe, for the user may have paid again since.
 const OFFER_LET_GO: &str = "It was let go, so offering these bytes again is not safe if you have paid again since from another coin: both payments can be mined, and the recipient is paid twice.";
 
+/// After `submit` of a file in `outbox/abandoned/` that was not refused. Nothing holds its coin, so `send` is not stopped while these bytes can be mined, and
+/// only the user can know not to pay again. True of every such answer, the node's "already pending" and "already in a block" too.
+pub const STILL_LET_GO: &str = "The file stays in outbox/abandoned/: it was let go, and no coin of this wallet is held for this file, so `send` does not wait for it. If these bytes are mined and you also pay again from another coin, the recipient is paid twice.";
+
 /// ⭐ W2 and W9: the only way a scan lets a payment go by itself, with its condition, what is left where the condition does not hold, and what the wait
 /// rests on. Every sentence that says a scan can let a payment go is this one.
 fn let_go_by_scan(kept: &Path) -> String {

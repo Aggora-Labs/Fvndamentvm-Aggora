@@ -2,6 +2,8 @@
 //! Needs no `bb`: the payment file is synthetic bytes laid out `root | nullifier | ...`, exactly `send::wire_size()` long.
 //! The layout is pinned against a REAL payment in `tests/send.rs`.
 mod common;
+#[path = "common/stub.rs"]
+mod stub;
 use std::cell::RefCell;
 use wallet::city::{self, CityError, Source};
 use wallet::inclusion::PaymentWatch;
@@ -341,6 +343,52 @@ fn the_send_command_settles_the_city_first_and_refuses_without_one() {
     // A spend flag on another command is refused, never silently ignored.
     let (ok, _, err) = run_cli(&d.join("w.agcw"), &["address", "--city", "5"]);
     assert!(!ok && err.contains("apply only to send"), "{err}");
+}
+
+/// The real binary against a stub node. A let-go payment holds no coin, so a node that takes its bytes again (or already has them) leaves `send`
+/// free to pay a second time, and the user is told. No other payment file gets the warning.
+#[test]
+fn an_accepted_submit_of_a_let_go_payment_warns_of_paying_twice() {
+    use prost::Message;
+    let (d, pay, s, _, _) = setup("let-go");
+    drop(s); // Story 18.5: one process holds a store at a time
+    let wallet = d.join("w.agcw");
+    let outbox = wallet::route::outbox_dir(&wallet);
+    std::fs::create_dir_all(&outbox).unwrap();
+    let waiting = outbox.join("pay.agcpay");
+    std::fs::rename(&pay, &waiting).unwrap();
+    // `state` 0: the node knows nothing of the payment and takes it. 1: its pool holds THIS payment. 2: THIS payment is in block 9.
+    let node = |state: i32| {
+        stub::serve(std::sync::Arc::new(move |name: &str, _: &[u8]| {
+            Ok(match name {
+                "GetAgcPaymentStatus" => stub::StatusResp {
+                    state,
+                    included_height: if state == 2 { 9 } else { 0 },
+                    tip_height: 9,
+                    safe_depth: 1_440,
+                    spent_by: if state == 2 { 1 } else { 0 },
+                    pending_is: if state == 1 { 1 } else { 0 },
+                }
+                .encode_to_vec(),
+                _ => Vec::new(),
+            })
+        }))
+    };
+    let submit_to = |file: &std::path::Path, state: i32| {
+        let (ok, out, err) = run_cli(&wallet, &["submit", file.to_str().unwrap(), "--node", &node(state)]);
+        assert!(ok, "{out} {err}");
+        out
+    };
+    const WARNING: [&str; 2] = ["no coin of this wallet is held for this file", "paid twice"];
+
+    let out = submit_to(&waiting, 0);
+    assert!(out.contains("answer: accepted") && !WARNING.iter().any(|w| out.contains(w)), "a payment in the outbox: {out}");
+
+    let let_go = wallet::route::abandon(&waiting, &outbox).unwrap();
+    for (state, answer) in [(0, "answer: accepted"), (1, "already holds this payment, pending"), (2, "already holds this payment, in block 9")] {
+        let out = submit_to(&let_go, state);
+        assert!(out.contains(answer) && WARNING.iter().all(|w| out.contains(w)), "state {state}: {out}");
+    }
 }
 
 /// `confirm`'s crash claim: the store is saved before the outbox goes, so a crash between the two leaves the nullifier

@@ -1368,8 +1368,10 @@ fn submit_cmd(io: &mut Io, path: &PathBuf, file: &str, node: Option<&str>, allow
         Ok(o) => {
             wallet::route::settle_marker(file, o);
             say_offered(o, file, node);
-            if wallet::route::place_of(file, &wallet::route::outbox_dir(path)) == wallet::route::Place::Refused {
-                println!("{}", wallet::words::STILL_IN_REFUSED);
+            match wallet::route::place_of(file, &wallet::route::outbox_dir(path)) {
+                wallet::route::Place::Refused => println!("{}", wallet::words::STILL_IN_REFUSED),
+                wallet::route::Place::Abandoned => println!("{}", wallet::words::STILL_LET_GO),
+                _ => {},
             }
             Ok(())
         },
