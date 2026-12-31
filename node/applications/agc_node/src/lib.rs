@@ -117,6 +117,7 @@ pub mod miner_stamp;
 #[cfg(test)]
 mod story_19_12_gen;
 pub mod panic_hook;
+mod stop_signals;
 #[cfg(feature = "metrics")]
 mod metrics;
 mod utils;
@@ -328,6 +329,17 @@ pub async fn run_base_node_with_cli(
     // Story 21.13: a build that can lie to wallets runs on LocalNet alone; refused here too, before a database opens, for a caller that is not `main`.
     #[cfg(feature = "localnet-lying-node")]
     lying_node::check_start_env(config.base_node.network).map_err(|e| ExitError::new(ExitCode::ConfigError, e))?;
+
+    // Without a terminal, SIGINT and SIGTERM stop the node in order. Listened for from here, so that a stop
+    // asked for during the start is kept.
+    let stop_requested = if cli.non_interactive_mode {
+        Some(
+            stop_signals::watch(stop_signals::STOP_HARD_EXIT_GRACE, |code| std::process::exit(code))
+                .map_err(|e| ExitError::new(ExitCode::UnknownError, format!("cannot listen for stop signals: {e}")))?,
+        )
+    } else {
+        None
+    };
 
     let (grpc_address, auth, tls_identity) = prepare_grpc_params(&config).await?;
 
@@ -590,6 +602,15 @@ pub async fn run_base_node_with_cli(
     }
 
     info!(target: LOG_TARGET, "Minotari base node has STARTED");
+    // Only now, when everything is up, does a stop request shut the node down.
+    if let Some(mut requested) = stop_requested {
+        let shutdown = shutdown.clone();
+        task::spawn(async move {
+            requested.wait().await;
+            shutdown.trigger();
+            info!(target: LOG_TARGET, "Stop signal received. Shutting the node down.");
+        });
+    }
     main_loop.cli_loop(cli.disable_splash_screen).await;
     ctx.wait_for_shutdown().await;
     // Story 20.14: the standing file's task writes once more when the shutdown fires; give that write a moment to finish before the process ends.
@@ -606,6 +627,18 @@ pub async fn run_base_node_with_cli(
     }
 
     finish_run(chain_model_fatal.as_deref())
+}
+
+/// What the operator is told when gRPC listens on more than this machine (DW-2412). A warning and not a refusal: a wallet on another machine, over
+/// TLS, is a supported setup.
+fn outside_warning(address: std::net::SocketAddr) -> Option<String> {
+    if address.ip().to_canonical().is_loopback() {
+        return None;
+    }
+    Some(format!(
+        "gRPC listens on {address}, which other machines may reach: whoever reaches it can call this node. It is meant for your own miner and \
+         wallet. Keep it on 127.0.0.1 and use an SSH tunnel, or protect it with grpc_tls_enabled and grpc_authentication."
+    ))
 }
 
 /// Runs the gRPC server
@@ -632,7 +665,12 @@ async fn run_grpc<T: tari_rpc::base_node_server::BaseNode>(
         error!(target: LOG_TARGET, "GRPC cannot listen on {grpc_address}: {err}");
         err
     })?;
-    let incoming = bounded_listener::BoundedListener::new(listener, "gRPC", None).into_stream();
+    if let Some(warning) = outside_warning(grpc_address) {
+        warn!(target: LOG_TARGET, "{warning}");
+    }
+    let incoming = bounded_listener::BoundedListener::new(listener, "gRPC", Some(bounded_listener::GRPC_PATIENCE))
+        .first_word_within(bounded_listener::GRPC_FIRST_WORD)
+        .into_stream();
 
     let mut server_builder = if let Some(identity) = tls_identity {
         Server::builder().tls_config(ServerTlsConfig::new().identity(identity))?
@@ -748,6 +786,17 @@ mod tests {
     use std::sync::Arc;
 
     use super::{ChainModelFatal, grpc_serving_status, is_grpc_health_serving};
+
+    #[test]
+    fn grpc_beyond_this_machine_is_warned_about() {
+        for own in ["127.0.0.1:18142", "127.8.9.1:1", "[::1]:18142"] {
+            assert_eq!(super::outside_warning(own.parse().unwrap()), None, "{own}");
+        }
+        for other in ["0.0.0.0:18142", "192.0.2.7:18142", "[::]:18142"] {
+            let warning = super::outside_warning(other.parse().unwrap()).expect(other);
+            assert!(warning.contains(other), "{warning}");
+        }
+    }
 
     fn status_info(bootstrapped: bool, state_info: StateInfo) -> StatusInfo {
         StatusInfo {

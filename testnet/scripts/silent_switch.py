@@ -417,6 +417,7 @@ def branch_cap() -> int:
 def main(argv: list[str] | None = None) -> int:
     a = parse(argv)
     os.environ.setdefault("AGC_TESTNET_SESSION", "agc-silent-switch")
+    os.environ["AGC_LOG_SESSIONS"] = "1"      # `SYNC_LINE` is one of the lines the shipped log leaves out
     os.environ["AGC_TESTNET_RUN"] = str(Path(os.environ.get("AGC_TESTNET_RUN", ROOT / "testnet" / "run" / "silent-switch")).resolve())
     out = a.out or RESULTS / f"switch-{a.depth}.json"
     try:

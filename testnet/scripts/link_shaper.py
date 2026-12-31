@@ -113,10 +113,13 @@ class ConnStats:
 
 
 class Front:
-    def __init__(self, listen_host: str, listen_port: int, target_host: str, target_port: int, profile: Profile):
+    def __init__(self, listen_host: str, listen_port: int, target_host: str, target_port: int, profile: Profile, reverse: bool = False):
         self.listen_host, self.listen_port, self.target_host, self.target_port = listen_host, listen_port, target_host, target_port
-        self.down = Bucket(profile.down_bps)       # ONE per node: the download bucket every peer link of this node draws from
-        self.up = Bucket(profile.up_bps)
+        # `reverse` (Story 27.6): the node with the profiled link is the one that DIALS through this front, so the bytes into the target are
+        # its upload and the replies are its download.
+        down, up = (profile.up_bps, profile.down_bps) if reverse else (profile.down_bps, profile.up_bps)
+        self.down = Bucket(down)       # ONE per node: the download bucket every peer link of this node draws from
+        self.up = Bucket(up)
         self.server: Optional[asyncio.AbstractServer] = None
 
     @property
@@ -146,17 +149,17 @@ def parse_front(text: str) -> Tuple[Tuple[str, int], Tuple[str, int]]:
 
 class Shaper:
     def __init__(self, fronts: List[str], profile: Profile, stats_path: Optional[str] = None, seed: Optional[int] = None,
-                 segment: int = SEGMENT_DEFAULT, clock=time.monotonic, read_size: int = READ_DEFAULT):
+                 segment: int = SEGMENT_DEFAULT, clock=time.monotonic, read_size: int = READ_DEFAULT, reverse_fronts: Optional[List[str]] = None):
         if segment < 1:
             raise ValueError("--segment must be at least 1")
         seen = set()
         self.fronts: List[Front] = []
-        for text in fronts:
+        for text, reverse in [*((t, False) for t in fronts), *((t, True) for t in reverse_fronts or [])]:
             (lh, lp), (th, tp) = parse_front(text)
             if (lh, lp) in seen:
                 raise ValueError(f"two fronts listen on {lh}:{lp}")
             seen.add((lh, lp))
-            self.fronts.append(Front(lh, lp, th, tp, profile))
+            self.fronts.append(Front(lh, lp, th, tp, profile, reverse))
         self.profile = profile
         self.stats_path = stats_path
         self.segment = segment
@@ -337,6 +340,8 @@ async def serve(shaper: Shaper) -> int:
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--front", action="append", default=[], metavar="LISTEN=TARGET", help="host:port to advertise = host:port of the node (repeatable)")
+    ap.add_argument("--reverse-front", action="append", default=[], metavar="LISTEN=TARGET",
+                    help="as --front, for a node that DIALS through the shaper: its upload and download are the profile's (repeatable)")
     ap.add_argument("--profile", default="LAN", help=f"one of {', '.join(PROFILES)} (default LAN: relay and count, shape nothing)")
     ap.add_argument("--delay-ms", type=float, default=None, help="override the profile's one-way delay")
     ap.add_argument("--down-mbit", type=float, default=None, help="override the profile's download rate (0 = unlimited)")
@@ -365,7 +370,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             if not 0.0 <= a.loss < 1.0:
                 raise ValueError("--loss must be in [0, 1)")
             prof = replace(prof, loss=a.loss)
-        shaper = Shaper(a.front, prof, a.stats, a.seed, a.segment, read_size=a.read_size)
+        shaper = Shaper(a.front, prof, a.stats, a.seed, a.segment, read_size=a.read_size, reverse_fronts=a.reverse_front)
     except ValueError as e:
         print(f"link_shaper: {e}", file=sys.stderr)
         return 2
