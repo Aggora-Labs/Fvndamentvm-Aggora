@@ -418,6 +418,12 @@ fn run() -> Result<(), String> {
     if cmd.as_deref() != Some("award-pk") && award_c.is_some() {
         return Err("--c applies only to award-pk".into());
     }
+    // A linked wallet file is followed here, once, so that the outbox, the archive and the checkpoint record are the ones beside the file the store writes.
+    let named = path;
+    let path = wallet::store::resolve_path(&named);
+    if path != named {
+        wallet::route::check_left_beside_link(&named, &path)?;
+    }
     let mut io = Io { stdin: Box::leak(Box::new(std::io::stdin())).lock(), pass_from_stdin };
     match cmd.as_deref() {
         Some("create") => create(&mut io, &path, network),
@@ -1362,8 +1368,10 @@ fn submit_cmd(io: &mut Io, path: &PathBuf, file: &str, node: Option<&str>, allow
         Ok(o) => {
             wallet::route::settle_marker(file, o);
             say_offered(o, file, node);
-            if wallet::route::place_of(file, &wallet::route::outbox_dir(path)) == wallet::route::Place::Refused {
-                println!("{}", wallet::words::STILL_IN_REFUSED);
+            match wallet::route::place_of(file, &wallet::route::outbox_dir(path)) {
+                wallet::route::Place::Refused => println!("{}", wallet::words::STILL_IN_REFUSED),
+                wallet::route::Place::Abandoned => println!("{}", wallet::words::STILL_LET_GO),
+                _ => {},
             }
             Ok(())
         },
@@ -1371,6 +1379,12 @@ fn submit_cmd(io: &mut Io, path: &PathBuf, file: &str, node: Option<&str>, allow
             let place = wallet::route::place_of(file, &wallet::route::outbox_dir(path));
             Err(wallet::words::refused_on_submit(node, &reason, file, place))
         },
+        // Any other failure of the node call may come after bytes were sent (the first question carries the whole payment), as `send` takes it.
+        Err(submit::SubmitError::Unreachable(why)) => {
+            let place = wallet::route::place_of(file, &wallet::route::outbox_dir(path));
+            Err(wallet::words::no_answer_on_submit(&why, file, place))
+        },
+        // What is left stopped before a node was asked: the file could not be read, or is not a payment.
         Err(e) => Err(format!("The payment was not offered: {e}")),
     }
 }

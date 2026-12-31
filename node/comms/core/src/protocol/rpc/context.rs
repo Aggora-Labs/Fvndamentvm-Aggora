@@ -106,7 +106,8 @@ impl RpcCommsProvider for RpcCommsBackend {
 }
 
 /// Story 20.12a: what the server read from the connection a session runs on, never from anything the peer says. It is read whether or not
-/// the session policies are configured. The default (not dialled, no range) is also what is given when the connection could not be looked up.
+/// the session policies are configured. When the connection could not be looked up it is not dialled, and its range is the one such peers share
+/// (`0.0.0.0`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SessionOrigin {
     /// This node dialled the connection (it is outbound).
@@ -123,7 +124,7 @@ pub struct RequestContext {
     node_id: NodeId,
     /// Story 18.8: the per-source bucket (an IPv4 address or an IPv6 /64: Story 18.7's `per_source_key`) of the session's inbound stranger,
     /// read from the connection by the server and never from anything the peer says. `None` for a priority peer, a loopback or exempt
-    /// source, or a connection the server could not look up.
+    /// source. Peers whose connection the server could not look up share one bucket (`0.0.0.0`).
     source: Option<std::net::IpAddr>,
     /// Story 20.12a: see [SessionOrigin]
     origin: SessionOrigin,
