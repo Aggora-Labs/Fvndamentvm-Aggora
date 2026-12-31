@@ -134,4 +134,4 @@ rm -rf "$NODE_DIR/$NETWORK/data"
 
 ## What this page does not cover
 
-A wallet (see [getting started](getting-started.md#use-the-wallet)), mining, running a node that others can call ([first contacts](operations/seed-operator.md)), building the files of a release and comparing them ([verify a build](operations/verify-a-build.md)), and other systems than Ubuntu on x86-64.
+A wallet (see [getting started](getting-started.md#use-the-wallet)), [mining](operations/mine-a-block.md), [paying someone](operations/pay.md), running a node that others can call ([first contacts](operations/seed-operator.md)), building the files of a release and comparing them ([verify a build](operations/verify-a-build.md)), and other systems than Ubuntu on x86-64.

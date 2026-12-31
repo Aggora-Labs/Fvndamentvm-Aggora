@@ -58,12 +58,13 @@ def say(msg: str) -> None:
 
 
 # ---- the guide ----------------------------------------------------------------------------------------------------------------
-def blocks(text: str) -> dict[str, str]:
-    """The guide's marked blocks by name. Refuses a shell block without a marker (it would never be tested), a repeat and a wrong order."""
-    found = [(m.group(1), m.group(2)) for m in BLOCK.finditer(text)]
+def blocks(text: str, tag: str = "join", steps: tuple[str, ...] = STEPS) -> dict[str, str]:
+    """A guide's marked blocks by name. Refuses a shell block without a marker (it would never be tested), a repeat and a wrong order."""
+    marked = re.compile(BLOCK.pattern.replace("join:", tag + ":"), BLOCK.flags)
+    found = [(m.group(1), m.group(2)) for m in marked.finditer(text)]
     names = [n for n, _ in found]
-    if names != list(STEPS):
-        raise Fail(f"the guide's marked blocks are {names}, the run expects {list(STEPS)}")
+    if names != list(steps):
+        raise Fail(f"the guide's marked blocks are {names}, the run expects {list(steps)}")
     opened = FENCE.findall(text)[0::2]     # every second fence line opens a block
     if len(opened) != len(found) or any(lang != "sh" for lang in opened):
         raise Fail(f"the guide has {len(opened)} fenced blocks, {len(found)} of them marked: every block must be a marked ```sh block")
@@ -167,23 +168,23 @@ def wait_for_tip(container: str, port: int, at_least: int, what: str, timeout: f
     raise Fail(f"{what}: not at the tip within {timeout:.0f} s. Its tip: {mine}. The network's: {theirs}")
 
 
-def start_seed(name: str, image: str, work: Path, port: int, peers: str) -> tuple[str, str]:
+def start_seed(name: str, image: str, work: Path, port: int, peers: str, network: str = "localnet") -> tuple[str, str]:
     """A node of the private network, from the binary the guide built. Returns (public key, genesis id)."""
     c, ip = PREFIX + name, IP[name]
     docker("run", "-d", "--name", c, "--label", LABEL, "--network", NET, "--ip", ip, image, "sleep", "infinity")
     docker("cp", str(work / "bin"), f"{c}:/opt/agc")
     inside(c, f"""
-/opt/agc/agc_node --network localnet --base-path {NODE_DIR} --init --non-interactive-mode >/dev/null
-cfg={NODE_DIR}/localnet/config/config.toml
+/opt/agc/agc_node --network {network} --base-path {NODE_DIR} --init --non-interactive-mode >/dev/null
+cfg={NODE_DIR}/{network}/config/config.toml
 sed -i 's|^#public_addresses = \\["/ip4/172.2.3.4/tcp/18189",\\]$|public_addresses = ["/ip4/{ip}/tcp/18189"]|' $cfg
 sed -i 's/^grpc_server_allow_methods = \\[/&\\n    "get_agc_template", "submit_agc_mined", "get_agc_tip",/' $cfg
 grep -q '^public_addresses' $cfg
 grep -q 'submit_agc_mined' $cfg
-echo 'peer_seeds = [{peers}]' > {NODE_DIR}/localnet/config/seeds.toml
-nohup /opt/agc/agc_node --network localnet --base-path {NODE_DIR} --non-interactive-mode -p base_node.http_wallet_query_service.port={port} > {NODE_DIR}/node.out 2>&1 &
+echo 'peer_seeds = [{peers}]' > {NODE_DIR}/{network}/config/seeds.toml
+nohup /opt/agc/agc_node --network {network} --base-path {NODE_DIR} --non-interactive-mode -p base_node.http_wallet_query_service.port={port} > {NODE_DIR}/node.out 2>&1 &
 """)
-    key = re.search(r'"public_key":\s*"([0-9a-f]{64})"', inside(c, f"cat {NODE_DIR}/localnet/config/base_node_id.json\n")).group(1)
-    genesis = inside(c, "/opt/agc/agc_node --network localnet --print-genesis-id\n").strip()
+    key = re.search(r'"public_key":\s*"([0-9a-f]{64})"', inside(c, f"cat {NODE_DIR}/{network}/config/base_node_id.json\n")).group(1)
+    genesis = inside(c, f"/opt/agc/agc_node --network {network} --print-genesis-id\n").strip()
     end = time.monotonic() + 120
     while not (tip(c, port) or {}).get("has_tip"):
         if time.monotonic() > end:

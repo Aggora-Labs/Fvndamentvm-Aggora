@@ -429,8 +429,8 @@ def redact(text: str) -> str:
 class Record:
     """The checks and the commands run. A check is "not run" until a verdict or a failure is written to it."""
 
-    def __init__(self):
-        self.checks = {name: {"result": "not run", "what": what, "detail": ""} for name, what in CHECKS.items()}
+    def __init__(self, checks: dict[str, str] = CHECKS):
+        self.checks = {name: {"result": "not run", "what": what, "detail": ""} for name, what in checks.items()}
         self.commands: list[dict] = []
         self.now: str | None = None      # the check the run is working towards: an error there is that check's failure
         self.error: str | None = None
@@ -576,10 +576,11 @@ class Run:
         r.judge("no_foundation_key", judge_no_foundation_key(self.tap_runs, self.tap_files(), markers))
 
 
-def carry_out(world: World, page: str, record: Record) -> None:
-    """The run, and then the stop, whatever happened. An error is the failure of the check it kept from a verdict."""
+def carry_out(world: World, page: str, record: Record, play=None) -> None:
+    """The run, and then the stop, whatever happened. An error is the failure of the check it kept from a verdict. `play` is another page's run
+    (mine_block.py, pay.py): their `world` need only hold `started` and `stop`."""
     try:
-        Run(world, page, record).play()
+        play() if play else Run(world, page, record).play()
     except KeyboardInterrupt as e:
         record.error = f"interrupted ({e or 'Ctrl-C'})"
         say(record.error)
@@ -594,7 +595,8 @@ def carry_out(world: World, page: str, record: Record) -> None:
         if world.started:
             say("stopping everything this run started")
             left = world.stop()
-            record.judge("everything_stopped", (not left, f"still there: {left}" if left else f"{len(world.started)} process groups gone, ports closed"))
+            good = getattr(world, "stopped_words", None) or f"{len(world.started)} process groups gone, ports closed"
+            record.judge("everything_stopped", (not left, f"still there: {left}" if left else good))
 
 
 # ---- the command line -----------------------------------------------------------------------------------------------------------
