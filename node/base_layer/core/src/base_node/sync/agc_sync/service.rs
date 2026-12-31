@@ -50,6 +50,15 @@ use crate::{
             PUSH_REFUSED,
             PUSH_TOO_OLD,
         },
+        junk_defence::{
+            GENERAL_BURST,
+            GENERAL_REFILL_PER_SEC,
+            GRADUATION_VALID,
+            NEW_PEER_BURST,
+            NEW_PEER_REFILL_PER_SEC,
+            VERIFY_COST_TWO_INPUT_US,
+            VERIFY_COST_US,
+        },
         nonce_seed,
         serve_fetch,
         AgcCompactBlock,
@@ -69,6 +78,8 @@ use crate::{
         FreePush,
         FreePushes,
         HeaderWindows,
+        ProofCharge,
+        ProofOutcome,
         PushRefusalKind,
         PushRefusals,
         PushSlot,
@@ -81,12 +92,15 @@ use crate::{
         StreamPace,
         StreamSession,
         StreamSessions,
+        SessionRefusal,
+        StrangerProofs,
         STREAM_IDLE_LIMIT,
         DECODE_WEIGHT,
         FETCH_HIT_UNIT_BYTES,
     },
     blocks::agc_block::AgcBlock,
     chain_storage::{
+        agc_selector::HELD_BESIDE_REASON,
         chain_model_driver::{ChainModelDriver, DriverError, DrivenItemKind, PaymentSubmitError},
     },
     proto,
@@ -204,6 +218,26 @@ impl<T> FetchCache<T> {
 
 type AnnouncedCache = Arc<Mutex<FetchCache>>;
 
+/// **The relayed payments whose proof failed that all strangers together may cost this node in a second, and at once** (`[ESTIMATE]`, node policy).
+/// The pool's junk budget keeps half for peers with a payment history (`agc_service/junk_defence.rs`). Of the other, general half, strangers may spend two
+/// thirds; what is left is always there for the peers this node dialled or its operator named. The limit is at this door because the door knows the
+/// connection. A payment that is admitted, or refused before its proof is checked, spends nothing.
+pub const STRANGER_PROOFS_PER_SEC: u64 = GENERAL_REFILL_PER_SEC * 2 / 3;
+pub const STRANGER_PROOF_BURST: u64 = GENERAL_BURST * 2 / 3;
+// With every stranger's payment priced as the dearer shape, two dialled newcomers' whole burst and four at their full rate still fit beside the strangers.
+const _: () = assert!(STRANGER_PROOF_BURST * VERIFY_COST_TWO_INPUT_US + 2 * NEW_PEER_BURST * VERIFY_COST_TWO_INPUT_US <= GENERAL_BURST * VERIFY_COST_US);
+const _: () = assert!(
+    STRANGER_PROOFS_PER_SEC * VERIFY_COST_TWO_INPUT_US + 4 * NEW_PEER_REFILL_PER_SEC * VERIFY_COST_TWO_INPUT_US <=
+        GENERAL_REFILL_PER_SEC * VERIFY_COST_US
+);
+/// The admitted payments after which a stranger is not held to that share: the pool's own count for its reserved half.
+const STRANGER_HISTORY: u32 = GRADUATION_VALID;
+
+/// The strangers' share, from the pool's numbers.
+pub(super) fn stranger_proofs() -> StrangerProofs {
+    StrangerProofs::new(STRANGER_PROOFS_PER_SEC, STRANGER_PROOF_BURST, STRANGER_HISTORY)
+}
+
 /// **Story 16.25:** cloning the service shares every piece of its state (the driver, the sessions, the bans, the windows, the fetch cache: all
 /// `Arc`s), so the version-2 service ([`AgcPiecesRpcService`]) is the SAME service seen through another trait, never a second copy of it.
 #[derive(Clone)]
@@ -241,6 +275,8 @@ pub struct AgcSyncRpcService {
     fetch_response_cap: usize,
     /// **Story 12.4 (DW-385):** the relay slots, per peer with a node-wide ceiling (was one process-wide semaphore).
     relay_slots: Arc<RelaySlots>,
+    /// What strangers' payments with a bad proof may take of the junk budget, together and by address range.
+    stranger_proofs: Arc<StrangerProofs>,
     /// **Story 12.4:** the ban policy (the driver's own, so the junk defence and this service share one ledger). `None` for a driver that
     /// keeps none: nobody is banned or refused for a ban.
     bans: Option<Arc<BanPolicy>>,
@@ -257,7 +293,7 @@ pub struct AgcSyncRpcService {
 
 /// A stream's holds: the peer's own session (Story 12.3) and its place under the node-wide cap (Story 15.3). Both free on drop.
 pub struct StreamHold {
-    _session: StreamSession,
+    session: StreamSession,
     _place: ServingStream,
 }
 
@@ -321,6 +357,7 @@ impl AgcSyncRpcService {
             driver,
             bans,
             relay_slots: Arc::new(RelaySlots::for_relay()),
+            stranger_proofs: Arc::new(stranger_proofs()),
             response_budget: MAX_AGC_SYNC_RESPONSE_BYTES,
             relay_secret: rand::random(),
             announced: Arc::new(Mutex::new(FetchCache::default())),
@@ -439,6 +476,7 @@ impl AgcSyncRpcService {
     /// peer, a loopback or exempt source). A free node id costs nothing; an address does.
     ///
     /// ⭐ **Story 20.12b (DW-1142):** a `chosen` peer ([`Self::is_chosen`]) may take the places and bytes kept back, and is not counted by address.
+    /// Of the strangers' places, the last half is for networks that hold none ([`ServingBudget::open_places`]); any other network is told "retry later".
     pub(super) fn open_session(
         &self,
         request_peer: &[u8],
@@ -451,15 +489,24 @@ impl AgcSyncRpcService {
         }
         let session = self
             .sessions
-            .try_open_from(request_peer, source.filter(|_| !chosen))
-            .ok_or_else(|| RpcStatus::forbidden("this peer (or its address) already has its share of sync streams open; one at a time"))?;
+            .try_open_within(request_peer, source.filter(|_| !chosen), self.serving.open_places(), Instant::now())
+            .map_err(|why| match why {
+                SessionRefusal::ShareOpen => {
+                    RpcStatus::forbidden("this peer (or its address) already has its share of sync streams open; one at a time")
+                },
+                // the peer did nothing wrong and may ask again soon, as when every place is taken
+                SessionRefusal::NetworkWaits => {
+                    self.serving.note_refusal();
+                    self.budget_refusal("no place left for this network")
+                },
+            })?;
         let place = self.serving.try_open_stream_for(kind, chosen, self.now()).map_err(|why| {
             self.budget_refusal(match why {
                 ServingRefusal::Spent => "bytes spent",
                 ServingRefusal::TooManyStreams => "streams full",
             })
         })?;
-        Ok(StreamHold { _session: session, _place: place })
+        Ok(StreamHold { session, _place: place })
     }
 
     /// **Story 20.12b: did this node choose the peer, for the reserved share of its serving?** The RPC server's priority (it dialled the peer and the
@@ -722,8 +769,8 @@ impl AgcSyncService for AgcSyncRpcService {
         task::spawn(async move {
             // Story 12.3 (`map-network.md` G11): a header is read out of its whole block, so the READ is metered, as the block streams'
             // is: the stream stops after the header whose block crossed the budget, and the requester asks again from where it stopped.
+            let mut pace = StreamPace::new(tx.max_capacity()).of(&session.session);
             let mut session = Some(session);
-            let mut pace = StreamPace::new(tx.max_capacity());
             let mut read: u64 = 0;
             let end = start.saturating_add(count);
             for height in start..end {
@@ -807,8 +854,8 @@ impl AgcSyncService for AgcSyncRpcService {
                 let _ = utils::mpsc::send_all(&tx, vec![Err(refused)]).await;
                 return;
             }
+            let mut pace = StreamPace::new(tx.max_capacity()).of(&session.session);
             let mut session = Some(session);
-            let mut pace = StreamPace::new(tx.max_capacity());
             let mut sent: u64 = 0;
             let end = start.saturating_add(count);
             for height in start..end {
@@ -901,8 +948,8 @@ impl AgcSyncService for AgcSyncRpcService {
                 let _ = utils::mpsc::send_all(&tx, vec![Err(refused)]).await;
                 return;
             }
+            let mut pace = StreamPace::new(tx.max_capacity()).of(&session.session);
             let mut session = Some(session);
-            let mut pace = StreamPace::new(tx.max_capacity());
             let end = start.saturating_add(count);
             // The budget meters the bytes this node READS (the full blocks), the cost a peer makes it pay, as the full
             // path does.
@@ -1430,9 +1477,29 @@ impl AgcSyncRpcService {
                 reason: "this node has no relay slot free for you, or already holds your share; offer it again shortly".to_string(),
             }));
         };
+        // A stranger's payment is held to the strangers' part of the junk budget, so that the rest is there for a peer this node chose. A chosen peer is
+        // charged nothing, and what it brings still counts towards its history.
+        let is_payment = matches!(kind, KIND_PAYMENT | KIND_TWO_INPUT_PAYMENT);
+        let charge = if is_payment && chosen {
+            Some((ProofCharge::free(), self.stranger_proofs.clone(), sender.clone()))
+        } else if is_payment {
+            let now = self.now();
+            let Some(charge) = self.stranger_proofs.try_charge(&sender, origin.range, now) else {
+                if let Some(refused) = self.stranger_proofs.log_due(now) {
+                    warn!(target: LOG_TARGET, "AGC_RELAY_PROOFS_SPENT: failed proofs from peers this node did not choose used up their share; payments put off so far {refused}");
+                }
+                return Ok(Response::new(AgcRelayItemResponse {
+                    outcome: OUTCOME_BUSY,
+                    reason: "this node has checked too many bad proofs from peers it does not know, so the payment was not checked; offer it again shortly".to_string(),
+                }));
+            };
+            Some((charge, self.stranger_proofs.clone(), sender.clone()))
+        } else {
+            None
+        };
         let answer = task::spawn_blocking(move || {
             let _permit = permit;
-            match kind {
+            let answer = match kind {
                 KIND_PAYMENT => driver.submit_payment(wire, sender),
                 // Story 14.8a: the kind names the shape; the bytes are never reinterpreted by their length.
                 KIND_TWO_INPUT_PAYMENT => driver.submit_two_input_payment(wire, sender),
@@ -1445,7 +1512,12 @@ impl AgcSyncRpcService {
                 KIND_TERM_REKEY => driver.submit_item(DrivenItemKind::TermRekey, wire, sender),
                 // `max_wire_bytes` named every kind this arm could be.
                 _ => Err(PaymentSubmitError::Refused("not an item kind".into())),
+            };
+            // settled here and not by the caller, whose call the peer can abandon
+            if let Some((charge, proofs, sender)) = charge {
+                proofs.settle(&sender, charge, proof_outcome(&answer));
             }
+            answer
         })
         .await
         .map_err(|e| RpcStatus::general(&format!("the relay task failed: {e}")))?;
@@ -1486,6 +1558,28 @@ impl AgcSyncRpcService {
 /// conflicting one.** The wallet's door (gRPC) does not come through here and keeps the model's reason verbatim (Story 18.3 reads it).
 pub const PEER_REFUSAL_NOT_TAKEN: &str = "NotTaken: this node does not take this payment";
 
+/// What the pool did with the verification it budgets for a relayed payment, from its answer (`AgcMempool::submit_from` and
+/// `submit_or_hold_conflict`): an admitted payment has its charge back; a proof that failed, and a conflict that was verified and held, keep it; every
+/// other refusal came before the charge (the pool asks `would_admit` first). A driver that failed may have checked the proof, so its charge is kept too.
+fn proof_outcome(answer: &Result<(), PaymentSubmitError>) -> ProofOutcome {
+    match answer {
+        Ok(()) => ProofOutcome::Admitted,
+        Err(PaymentSubmitError::Refused(reason)) => {
+            // the names are the reasons' own (`Debug`), also inside a two-input payment's `Tuple`
+            let failed = reason.contains(&format!("{:?}", RejectReason::ProofVerificationFailed)) || reason.contains("ProofDecodeRejected");
+            if failed {
+                ProofOutcome::Failed
+            } else if reason == HELD_BESIDE_REASON {
+                ProofOutcome::Kept
+            } else {
+                ProofOutcome::NotChecked
+            }
+        },
+        Err(PaymentSubmitError::Busy(_) | PaymentSubmitError::Banned(_)) => ProofOutcome::NotChecked,
+        Err(PaymentSubmitError::Driver(_)) => ProofOutcome::Kept,
+    }
+}
+
 /// What a peer is told for a refused relayed item: for a payment (either shape), the reasons that say what this node's pool or chain holds become
 /// [`PEER_REFUSAL_NOT_TAKEN`]; every other reason, and every other kind of item, is unchanged. The names are the types' own (`Debug`), and the pool's
 /// conflict is matched by prefix so that the held-beside sentence (Story 16.22) is inside the class.
@@ -1508,11 +1602,17 @@ fn peer_refusal_reason(kind: u32, reason: String) -> String {
 /// node-wide place. The requester asks again: from where it stopped, or, cut inside a block on the pieces stream, from where that call began.
 async fn send_or_give_up<T>(tx: &mpsc::Sender<T>, item: T, size: u64, idle: std::time::Duration, pace: &mut StreamPace) -> bool {
     let started = tokio::time::Instant::now();
-    if !matches!(tokio::time::timeout(idle, tx.send(item)).await, Ok(Ok(()))) {
-        return false;
+    match tokio::time::timeout(idle, tx.send(item)).await {
+        Ok(Ok(())) => {},
+        Ok(Err(_)) => return false,
+        Err(_) => {
+            pace.note_cut();
+            return false;
+        },
     }
     let keeps_up = pace.sent(size, started.elapsed());
     if !keeps_up {
+        pace.note_cut();
         debug!(target: LOG_TARGET, "a sync stream gave up its place: its requester takes it below the rate floor");
     }
     keeps_up
@@ -1610,8 +1710,8 @@ impl AgcPiecesService for AgcPiecesRpcService {
                 let _ = tx.send(Err(refused)).await;
                 return;
             }
+            let mut pace = StreamPace::new(tx.max_capacity()).of(&session.session);
             let mut session = Some(session);
-            let mut pace = StreamPace::new(tx.max_capacity());
             let mut sent: u64 = 0;
             let end = start.saturating_add(count);
             for height in start..end {
@@ -1750,6 +1850,7 @@ mod story_20_12a_tests {
 
     use super::*;
     use crate::{
+        agc_service::junk_defence::{JunkProofDefence, GRADUATION_VALID},
         base_node::sync::agc_sync::push_slots::{FREE_PUSHES_PER_RANGE, FREE_PUSH_WINDOW, MAX_CONCURRENT_PUSH_CALLS},
         base_node::sync::agc_sync::{MAX_CONCURRENT_RELAY_CALLS, MAX_RELAY_CALLS_PER_PEER},
         blocks::genesis_block::get_agc_genesis_block,
@@ -1777,7 +1878,18 @@ mod story_20_12a_tests {
         judged: AtomicUsize,
         /// While set, the model fails: this node's own fault.
         broken: AtomicBool,
+        /// The pool's real junk budget, on the test's clock, when a test sets it.
+        junk: Mutex<Option<Junk>>,
     }
+
+    struct Junk {
+        defence: JunkProofDefence<Vec<u8>>,
+        now: Arc<Mutex<Instant>>,
+        start: Instant,
+    }
+
+    /// The first byte of a payment whose proof fails; any other payment is good.
+    const BAD_PROOF: u8 = 1;
 
     impl Model {
         fn release(&self) {
@@ -1810,7 +1922,24 @@ mod story_20_12a_tests {
             Ok(Some(get_agc_genesis_block(NET).header.hash_for_network(NET)))
         }
 
-        fn submit_payment(&self, _: Vec<u8>, _: Vec<u8>) -> Result<(), PaymentSubmitError> {
+        /// The order of `AgcMempool::submit_from`: the ban, the budget, the proof, the record and the refund.
+        fn submit_payment(&self, wire: Vec<u8>, sender: Vec<u8>) -> Result<(), PaymentSubmitError> {
+            let mut junk = self.junk.lock().unwrap();
+            let Some(Junk { defence, now, start }) = junk.as_mut() else { return Ok(()) };
+            let ms = now.lock().unwrap().duration_since(*start).as_millis() as u64;
+            if defence.is_banned(&sender, ms) {
+                return Err(PaymentSubmitError::Banned("SenderBanned".into()));
+            }
+            if defence.admit_verification(&sender, ms).is_err() {
+                return Err(PaymentSubmitError::Busy("OverBudget".into()));
+            }
+            if wire[0] == BAD_PROOF {
+                let reason = RejectReason::ProofVerificationFailed;
+                defence.record(&sender, Err(&reason), ms);
+                return Err(PaymentSubmitError::Refused(format!("{reason:?}")));
+            }
+            defence.record(&sender, Ok(()), ms);
+            defence.refund_verification(&sender, ms);
             Ok(())
         }
 
@@ -1991,6 +2120,119 @@ mod story_20_12a_tests {
     async fn relay(svc: &AgcSyncRpcService, who: u8, origin: SessionOrigin) -> u32 {
         let request = AgcRelayItemRequest { kind: KIND_PAYMENT, wire: vec![0] };
         svc.relay_item_from(vec![who; 32], origin, request).await.unwrap().into_message().outcome
+    }
+
+    /// The service in front of the pool's real junk budget.
+    fn service_with_junk_budget() -> (AgcSyncRpcService, Arc<Mutex<Instant>>) {
+        let (svc, model, now) = service();
+        let start = *now.lock().unwrap();
+        *model.junk.lock().unwrap() = Some(Junk { defence: JunkProofDefence::new(0), now: now.clone(), start });
+        (svc, now)
+    }
+
+    async fn pay(svc: &AgcSyncRpcService, who: u32, origin: SessionOrigin, first_byte: u8) -> u32 {
+        let mut sender = vec![0xaa; 32];
+        sender[..4].copy_from_slice(&who.to_be_bytes());
+        let request = AgcRelayItemRequest { kind: KIND_PAYMENT, wire: vec![first_byte] };
+        svc.relay_item_from(sender, origin, request).await.unwrap().into_message().outcome
+    }
+
+    /// Ten seconds of bad proofs from 120 identities on `ranges` address ranges, ten each a second, a banned one replaced by a fresh one at once. Twice a
+    /// second `honest(n)` names a sender that offers a good payment. Returns when, in milliseconds, one was not admitted.
+    async fn put_off_under_a_flood(
+        svc: &AgcSyncRpcService,
+        now: &Mutex<Instant>,
+        ranges: u8,
+        honest: impl Fn(u32) -> (u32, SessionOrigin),
+    ) -> Vec<u64> {
+        const IDENTITIES: u32 = 120;
+        let mut next = 1_000_000;
+        let mut ids: Vec<u32> = (0..IDENTITIES).map(|i| next + i).collect();
+        next += IDENTITIES;
+        let mut put_off = Vec::new();
+        for tick in 0..100u32 {
+            for (i, id) in ids.iter_mut().enumerate() {
+                if pay(svc, *id, stranger((i % usize::from(ranges)) as u8), BAD_PROOF).await == OUTCOME_BANNED {
+                    *id = next;
+                    next += 1;
+                }
+            }
+            if tick % 5 == 0 {
+                let (who, origin) = honest(tick);
+                if pay(svc, who, origin, 0).await != OUTCOME_ACCEPTED {
+                    put_off.push(u64::from(tick) * 100);
+                }
+            }
+            *now.lock().unwrap() += Duration::from_millis(100);
+        }
+        put_off
+    }
+
+    /// Bad proofs from any number of fresh identities and ranges do not keep out a peer this node dialled or its operator named, though it
+    /// has no payment history yet (every honest offer here is by a new sender).
+    #[tokio::test]
+    async fn dw_1073_a_chosen_newcomers_payment_is_admitted_during_a_flood_of_bad_proofs() {
+        let (svc, now) = service_with_junk_budget();
+        let put_off = put_off_under_a_flood(&svc, &now, 120, |n| (n, dialled(200))).await;
+        assert_eq!(put_off, Vec::<u64>::new(), "a dialled newcomer");
+
+        let (svc, now) = service_with_junk_budget();
+        let mut named = vec![0xaa; 32];
+        named[..4].copy_from_slice(&7u32.to_be_bytes());
+        let svc = svc.with_chosen_peers(vec![named]);
+        let put_off = put_off_under_a_flood(&svc, &now, 120, |_| (7, stranger(200))).await;
+        assert_eq!(put_off, Vec::<u64>::new(), "a named peer that connected in");
+    }
+
+    /// A flood from a few address ranges, however many identities it uses, does not keep out a newcomer this node never dialled.
+    /// The bound, from the constants: four ranges have 4 x 16 failed proofs, the strangers' burst is 52 and 26 come back a second, so within one second.
+    #[tokio::test]
+    async fn dw_1073_a_newcomer_nobody_dialled_is_admitted_beside_a_flood_from_a_few_ranges() {
+        let (svc, now) = service_with_junk_budget();
+        let put_off = put_off_under_a_flood(&svc, &now, 4, |n| (n, stranger(200))).await;
+        assert!(put_off.iter().all(|ms| *ms < 1_000), "put off at {put_off:?} ms");
+    }
+
+    /// The honest side: with no flood, any number of newcomers behind one address are admitted, and a peer with a payment history is admitted
+    /// during the widest flood although nobody chose it.
+    #[tokio::test]
+    async fn dw_1073_honest_strangers_do_not_meet_the_limit() {
+        let (svc, now) = service_with_junk_budget();
+        for who in 0..300 {
+            assert_eq!(pay(&svc, who, stranger(1), 0).await, OUTCOME_ACCEPTED, "newcomer {who} of one range, all in one instant");
+        }
+        for _ in 0..GRADUATION_VALID {
+            assert_eq!(pay(&svc, 5_000, stranger(1), 0).await, OUTCOME_ACCEPTED);
+        }
+        let put_off = put_off_under_a_flood(&svc, &now, 120, |_| (5_000, stranger(1))).await;
+        assert_eq!(put_off, Vec::<u64>::new());
+    }
+
+    /// A peer that earned its history while this node was connected to it by its own dial keeps it when it next connects in.
+    #[tokio::test]
+    async fn dw_1073_a_history_earned_while_dialled_holds_after_an_inbound_reconnect() {
+        let (svc, now) = service_with_junk_budget();
+        for _ in 0..GRADUATION_VALID {
+            assert_eq!(pay(&svc, 5_000, dialled(1), 0).await, OUTCOME_ACCEPTED);
+        }
+        let put_off = put_off_under_a_flood(&svc, &now, 120, |_| (5_000, stranger(1))).await;
+        assert_eq!(put_off, Vec::<u64>::new());
+    }
+
+    /// Which answers of the pool mean that a proof was checked and its cost kept.
+    #[test]
+    fn dw_1073_only_a_checked_proof_is_charged() {
+        let refused = |r: RejectReason| proof_outcome(&Err(PaymentSubmitError::Refused(format!("{r:?}"))));
+        assert_eq!(refused(RejectReason::ProofVerificationFailed), ProofOutcome::Failed);
+        let undecodable = || RejectReason::ProofDecodeRejected(agc_plonk_verifier::Error::ProofLength { got: 7 });
+        assert_eq!(refused(undecodable()), ProofOutcome::Failed);
+        assert_eq!(refused(RejectReason::RootNotInWindow), ProofOutcome::NotChecked);
+        assert_eq!(refused(RejectReason::NullifierAlreadySpent), ProofOutcome::NotChecked);
+        let text = |t: &str| proof_outcome(&Err(PaymentSubmitError::Refused(t.into())));
+        assert_eq!(text(HELD_BESIDE_REASON), ProofOutcome::Kept, "a conflict is verified once and held");
+        assert_eq!(text(&format!("{:?}", MempoolRejectReason::NullifierConflict)), ProofOutcome::NotChecked, "a copy is a lookup");
+        assert_eq!(proof_outcome(&Err(PaymentSubmitError::Busy(String::new()))), ProofOutcome::NotChecked);
+        assert_eq!(proof_outcome(&Ok(())), ProofOutcome::Admitted);
     }
 
     /// Every general relay slot, held by two peers the node did not choose.
@@ -2271,8 +2513,13 @@ mod story_20_12b_tests {
 
     /// Four address ranges, four streams each, every stream read at one item per 59 s. Returns how many were admitted; the readers run on.
     async fn drip_from_four_ranges(service: &AgcSyncRpcService, mock: &RpcRequestMock) -> usize {
+        drip_from_ranges(service, mock, 4).await
+    }
+
+    /// The same from `ranges` address ranges.
+    async fn drip_from_ranges(service: &AgcSyncRpcService, mock: &RpcRequestMock, ranges: u8) -> usize {
         let mut admitted = 0;
-        for range in 0..4u8 {
+        for range in 0..ranges {
             let source = IpAddr::V4(Ipv4Addr::new(203, range, 113, 1));
             for i in 0..MAX_STREAMS_PER_ADDRESS as u8 {
                 let request = mock.request_with_context_from(
@@ -2430,7 +2677,8 @@ mod story_20_12b_tests {
         let control = median(&service_over(genesis_bytes(), 1), &mock).await;
 
         let service = service_over(genesis_bytes(), 1);
-        assert_eq!(drip_from_four_ranges(&service, &mock).await, MAX_CONCURRENT_STREAMS - RESERVED_CHOSEN_STREAMS);
+        // eight ranges fill the strangers' places
+        assert_eq!(drip_from_ranges(&service, &mock, 8).await, MAX_CONCURRENT_STREAMS - RESERVED_CHOSEN_STREAMS);
         let attacked = median(&service, &mock).await;
         assert!(attacked <= control + Duration::from_secs(1), "control {control:?}, under the drip {attacked:?}");
 
@@ -2512,6 +2760,84 @@ mod story_20_12b_tests {
         let (chosen_sent, chosen_refused) = tally(open.into_inner()).await;
         assert!(!chosen_refused, "a chosen peer is served from the reserve all the way through");
         assert_eq!(chosen_sent, 4, "and gets the whole of it, where the stranger got {sent}");
+    }
+
+    /// A block stream asked for from `source`.
+    async fn open_from(service: &AgcSyncRpcService, mock: &RpcRequestMock, who: u8, source: [u8; 4]) -> Result<Blocks, RpcStatus> {
+        let message = AgcSyncBlocksRequest { start_height: 1, count: MAX_AGC_SYNC_BLOCKS };
+        let request = mock.request_with_context_from(node(who), Some(IpAddr::from(source)), message);
+        service.sync_agc_blocks(request).await.map(|s| s.into_inner())
+    }
+
+    /// One network holds at most the open places, whatever its addresses: newcomers of other networks are served beside it, one each, until all twelve
+    /// places are in use.
+    #[tokio::test]
+    async fn dw_1497_one_network_cannot_keep_newcomers_of_other_networks_from_syncing() {
+        let service = service_over(genesis_bytes(), 1);
+        let mock = RpcRequestMock::new(create_peer_manager());
+        let general = MAX_CONCURRENT_STREAMS - RESERVED_CHOSEN_STREAMS;
+        let mut held = Vec::new();
+        for i in 0..general as u8 {
+            let address = [203, 0, i / MAX_STREAMS_PER_ADDRESS as u8, 1];
+            held.extend(open_from(&service, &mock, i, address).await.ok());
+        }
+        assert_eq!(held.len(), general / 2, "one network, three addresses: the open places and no more");
+        for n in 0..(general / 2) as u8 {
+            held.push(open_from(&service, &mock, 100 + n, [198, n, 0, 1]).await.expect("a newcomer of a network that holds none"));
+        }
+        open_from(&service, &mock, 120, [192, 1, 0, 1]).await.expect_err("twelve places, and seven networks hold them");
+        assert_eq!(read_all(open(&service, &mock, 121, CHOSEN, 5).await.expect("a chosen peer has its own")).await, 5);
+    }
+
+    /// The honest side: one address alone does not keep the rest of its network out, and while the node is not busy a network is served as before.
+    #[tokio::test]
+    async fn dw_1497_one_address_does_not_shut_its_own_network_out() {
+        let service = service_over(genesis_bytes(), 1);
+        let mock = RpcRequestMock::new(create_peer_manager());
+        let mut held = Vec::new();
+        for who in 0..MAX_STREAMS_PER_ADDRESS as u8 {
+            held.push(open_from(&service, &mock, who, [203, 0, 1, 1]).await.expect("the address's share"));
+        }
+        held.push(open_from(&service, &mock, 50, [203, 0, 2, 1]).await.expect("a neighbour"));
+        held.push(open_from(&service, &mock, 51, [203, 0, 3, 1]).await.expect("and another"));
+        let refused = open_from(&service, &mock, 52, [203, 0, 4, 1]).await.expect_err("the open places are in use and its network holds some");
+        assert_eq!(refused.as_status_code(), tari_comms::protocol::rpc::RpcStatusCode::General);
+        assert!(refused.details().contains("retry later"), "the requester comes back soon only on these words: {}", refused.details());
+        let refused = open_from(&service, &mock, 53, [203, 0, 1, 1]).await.expect_err("a fifth stream of one address");
+        assert_eq!(refused.as_status_code(), tari_comms::protocol::rpc::RpcStatusCode::Forbidden);
+        drop(held);
+        while service.serving_budget().streams_open() > 0 {
+            task::yield_now().await;
+        }
+        open_from(&service, &mock, 52, [203, 0, 4, 1]).await.expect("served once they end");
+    }
+
+    /// A stream this node cuts, for a reader too slow or for one that stopped, is remembered against its network. One that ends is not.
+    #[tokio::test(start_paused = true)]
+    async fn dw_1497_a_cut_stream_makes_its_network_wait_for_the_kept_places() {
+        let service = service_over(genesis_bytes(), 1);
+        let mock = RpcRequestMock::new(create_peer_manager());
+        // cut for taking nothing
+        let unread = open_from(&service, &mock, 1, [203, 0, 1, 1]).await.expect("a place");
+        // cut for the rate
+        let mut slow = open_from(&service, &mock, 2, [203, 1, 1, 1]).await.expect("a place");
+        while slow.recv().await.is_some() {
+            time::sleep(DRIP).await;
+        }
+        // ends of itself
+        let mut honest = open_from(&service, &mock, 3, [203, 2, 1, 1]).await.expect("a place");
+        while honest.recv().await.is_some() {}
+        drop(unread);
+        while service.serving_budget().streams_open() > 0 {
+            task::yield_now().await;
+        }
+        let mut held = Vec::new();
+        for i in 0..6u8 {
+            held.push(open_from(&service, &mock, 10 + i, [198, 51, i / 4, 1]).await.expect("an open place"));
+        }
+        open_from(&service, &mock, 20, [203, 0, 9, 1]).await.expect_err("its network's stream was cut for taking nothing");
+        open_from(&service, &mock, 21, [203, 1, 9, 1]).await.expect_err("its network's stream was cut for its rate");
+        open_from(&service, &mock, 22, [203, 2, 9, 1]).await.expect("an honest network's newcomer");
     }
 
     /// A peer the operator named is not held to its address's cap, which strangers of that address have filled.

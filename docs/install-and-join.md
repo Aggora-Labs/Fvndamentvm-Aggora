@@ -100,6 +100,7 @@ df -h "$NODE_DIR"
 | `range_concentrated` | more than half of the peers you called share one address range | expected on a small private network; otherwise add first contacts from other networks |
 | `stale` | no new block for a while | if others have newer blocks, restart; if not, the miners are quiet |
 | `work_not_arriving`, `gate_held` | a peer has more work, or is holding your sync, and few blocks reach you | compare your tip; restart with another first contact |
+| `blocks_slow` | blocks have reached you far too slowly for about half an hour | compare your tip with a node you trust; if yours is behind, restart with another first contact |
 | `other_history` | a peer holds another chain that parts too deep to switch to | compare with nodes you trust; if yours is the odd one, [start over](#stop-start-and-start-over) |
 | `clock_wrong` | your clock, or many miners' clocks, are wrong | turn on time synchronisation |
 | `pruned_history` | no peer still has the old blocks you need | add a first contact that keeps every block |

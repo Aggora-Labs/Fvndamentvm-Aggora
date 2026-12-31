@@ -45,7 +45,7 @@ ONE_PAGE_PRINTED = 55  # an A4 sheet at about 100 characters a line
 # again and its hash is put here. So no command of the guide, and no "Screen:" line, changes without this script.
 PINS = {
     "RULES": "b8d2d390d75a",
-    "BEFORE": "4999d8d28f4f",
+    "BEFORE": "d4ef37cd9b6d",
     "START.0": "1844493d1d43", "START.1": "9dedd6be3599", "START.2": "ae40e20b6219", "START.3": "9d99cab6a7c9", "START.4": "9affa7e26699",
     "START.5": "0fede1784478", "START.6": "cc433dc14242", "START.7": "4080822712ac", "START.8": "49d372a6be09", "START.9": "cfb4f1238eb2",
     "START.10": "0bd4c81040f2", "START.11": "7765bf999e71", "START.12": "ae123bd319e6", "START.13": "62b3b505ce21",

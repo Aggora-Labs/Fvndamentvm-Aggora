@@ -639,6 +639,16 @@ pub struct Store {
     index: Option<HeldIndex>,
 }
 
+/// The file `path` names. A symbolic link to a wallet file is followed, once, so that the lock, the temporary file of a save and the save itself are the
+/// target's: a save renames a new file into place, which over a link would leave two copies of the wallet, each with its own lock. Any other path, a link to
+/// nothing included, is returned as given.
+pub fn resolve_path(path: &Path) -> PathBuf {
+    match fs::symlink_metadata(path) {
+        Ok(m) if m.file_type().is_symlink() => fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf()),
+        _ => path.to_path_buf(),
+    }
+}
+
 /// **Story 18.5: one process holds a wallet store.** An exclusive `flock` on `<path>.lock` (not on the wallet file itself: every save renames a new file over it,
 /// so a lock on its inode would be lost at the first save). Non-blocking: a second holder is refused by name, at once. Rule chosen: EVERY command that opens
 /// the store takes it, read-only ones too (`list`, `address`), because a reader beside a writer could read a half-finished scan's view and act on it.
@@ -823,6 +833,7 @@ impl Store {
         address: &Address,
         backup_confirmed: bool,
     ) -> Result<Store, StoreError> {
+        let path = &resolve_path(path);
         if path.exists() {
             return Err(StoreError::Exists(path.to_path_buf()));
         }
@@ -867,6 +878,7 @@ impl Store {
 
     /// Opens a store. Read-only: a wrong passphrase leaves the file exactly as it was.
     pub fn open(path: &Path, passphrase: &str) -> Result<Store, StoreError> {
+        let path = &resolve_path(path);
         // A file that is not there is refused before a lock file is made beside it.
         fs::metadata(path).map_err(|e| StoreError::Unreadable(e.to_string()))?;
         let lock = lock_store(path)?;

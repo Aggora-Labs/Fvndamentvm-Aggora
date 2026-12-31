@@ -13,7 +13,7 @@ power off, ask (only rule 1's two cases may be typed again). No photograph. No s
 seed: date, seed-id, table hash · how long `city-table` took.
 
 **Before the first day**
-- Nine labelled sticks, all but the live one FAT32 (formatted on Ubuntu) · live stick: check the download, write it
+- Nine labelled sticks, all but the live one FAT32 (formatted on Ubuntu) · live stick: check the download, write it, check the stick on a second computer
 - Build `agc_sign` on two machines: equal sha256, onto paper; put it on `AGC-PUBLIC` in `tool`
 - Three passphrases, made with dice
 
@@ -61,6 +61,8 @@ seed: date, seed-id, table hash · how long `city-table` took.
 | `AGC-CHK-1`, `AGC-CHK-2` | the checkpoint key and its backup |
 | `AGC-SEED-1`, `AGC-SEED-2` | the city seed and its backup |
 | `AGC-PUBLIC` | public files only, and the signing tool in a folder `tool` |
+
+**The live stick is checked twice**, because every later check runs on it. After writing it, and before it is started for the first time (a live system may write to its own stick), put it into a second computer. There, download only Ubuntu's `SHA256SUMS` page again, then type `sudo head -c <size of the .iso file in bytes> /dev/<the stick> | sha256sum`. The result must equal the line for the `.iso` file. If it does not, do not use the stick. Find the stick's name with `lsblk`; the command only reads.
 
 The tool `agc_sign` is built as [`agc-sign-build.md`](agc-sign-build.md) says (one command, in a pinned system), on two machines. **The two sha256 must be equal before any real key is made** (before sitting 2). **Copy it onto paper**, from the build, not from the stick.
 
