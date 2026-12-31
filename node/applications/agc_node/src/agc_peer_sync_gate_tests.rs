@@ -314,6 +314,7 @@ async fn a_peer_too_large_for_one_message_is_never_credited_proven() {
 /// `sync.no_work_box`: a peer that verifies nothing in `ZERO_WORK_LIMIT` is boxed, and the box is counted (only that reason moves).
 #[tokio::test(start_paused = true)]
 async fn story_16_30_a_zero_work_box_is_counted() {
+    let _turn = crate::drop_counters::counter_turn();
     use crate::drop_counters::{count, DropReason};
     let (b, c) = (count(DropReason::SyncNoWorkBox), count(DropReason::SyncCeiling));
     let r = run(Duration::from_secs(10_000), vec![]).await;
@@ -324,6 +325,7 @@ async fn story_16_30_a_zero_work_box_is_counted() {
 /// `sync.ceiling`: a peer that credits a burst of steps before `ZERO_WORK_LIMIT` and then does nothing is ended by the whole-sync ceiling, and that is counted (only that reason moves).
 #[tokio::test(start_paused = true)]
 async fn story_16_30_a_sync_that_reaches_its_ceiling_is_counted() {
+    let _turn = crate::drop_counters::counter_turn();
     use crate::drop_counters::{count, DropReason};
     let (b, c) = (count(DropReason::SyncNoWorkBox), count(DropReason::SyncCeiling));
     // Story 18.8: it must be a peer the pace floor lets through, so its first 100 steps come in a burst at `first` (a header round credits many at once) and then nothing.
@@ -338,6 +340,7 @@ async fn story_16_30_a_sync_that_reaches_its_ceiling_is_counted() {
 /// `sync.no_connection_list`: the poll's round with no connection list is counted.
 #[test]
 fn story_16_30_a_poll_round_with_no_connection_list_is_counted() {
+    let _turn = crate::drop_counters::counter_turn();
     use crate::drop_counters::{count, list_or_drop, DropReason};
     let before = count(DropReason::SyncNoConnectionList);
     let r: Result<Vec<()>, String> = Err("gone".into());

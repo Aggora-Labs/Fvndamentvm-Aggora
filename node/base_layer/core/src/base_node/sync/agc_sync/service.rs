@@ -84,7 +84,6 @@ use crate::{
         STREAM_IDLE_LIMIT,
         DECODE_WEIGHT,
         FETCH_HIT_UNIT_BYTES,
-        MAX_CONCURRENT_RELAY_CALLS,
     },
     blocks::agc_block::AgcBlock,
     chain_storage::{
@@ -129,8 +128,9 @@ pub const RPC_RESPONSE_HEADER_BYTES: usize = 4 + 4 * 5;
 /// an answer that would exceed it is refused by name. ⛔ Not a transport change: `RPC_MAX_FRAME_SIZE` is untouched (Story 16.25 owns a block above one message, DW-553: it is sent in pieces by `t/agcsync/2`; a fetch answer stays one frame).
 pub const FETCH_RESPONSE_CAP_BYTES: usize = tari_comms::protocol::rpc::RPC_MAX_FRAME_SIZE - RPC_RESPONSE_HEADER_BYTES;
 
-// Story 9.9: how many relayed items may be in admission at once. Story 12.4 (DW-385): now per peer with a node-wide ceiling
-// (`push_slots.rs`); a peer that finds none free is told `busy` (not a verdict), and the junk budget stands behind it (JR-9).
+// Story 9.9: how many relayed items may be in admission at once. Story 12.4 (DW-385): now per peer with a node-wide ceiling, and DW-2404:
+// with slots kept for the peers this node chose (`push_slots.rs`); a peer that finds none free is told `busy` (not a verdict, so the sender
+// offers the item again), and the junk budget stands behind it (JR-9).
 
 // Story 9.10: how many pushed blocks may be in judgement at once. Story 12.2: now per peer with a node-wide ceiling, and a refused
 // push is recorded against its sender (`push_slots.rs`).
@@ -1091,7 +1091,8 @@ impl AgcSyncService for AgcSyncRpcService {
     async fn submit_agc_item(&self, request: Request<AgcRelayItemRequest>) -> Result<Response<AgcRelayItemResponse>, RpcStatus> {
         // The caller's node id: who the junk budget is kept against (never a field of the message, which a peer could choose).
         let sender = tari_utilities::ByteArray::as_bytes(request.context().peer_node_id()).to_vec();
-        self.relay_item(sender, request.into_message()).await
+        let origin = request.context().session_origin();
+        self.relay_item_from(sender, origin, request.into_message()).await
     }
 
     async fn push_agc_block(&self, request: Request<AgcPushBlockRequest>) -> Result<Response<AgcPushBlockResponse>, RpcStatus> {
@@ -1111,8 +1112,8 @@ impl AgcSyncService for AgcSyncRpcService {
 }
 
 impl AgcSyncRpcService {
-    /// Story 20.12a: did this node choose the pusher? It dialled the session's connection, or the operator named the peer.
-    fn chose_pusher(&self, sender: &[u8], origin: SessionOrigin) -> bool {
+    /// Story 20.12a: did this node choose the pusher (or, DW-2404, the relayer)? It dialled the session's connection, or the operator named the peer.
+    fn chose_sender(&self, sender: &[u8], origin: SessionOrigin) -> bool {
         origin.dialled || self.chosen_peers.contains(sender)
     }
 
@@ -1137,7 +1138,7 @@ impl AgcSyncRpcService {
     /// not be shut out because strangers share their range. Any other sender with a range is charged to it first, and with a full window takes
     /// no slot at all. `Err` is the reason it is told to sync; such an answer costs the node nothing and is not counted.
     fn admit_push(&self, sender: &[u8], origin: SessionOrigin) -> Result<(PushSlot, Option<FreePush>), String> {
-        let chosen = self.chose_pusher(sender, origin);
+        let chosen = self.chose_sender(sender, origin);
         let charge = match origin.range.filter(|_| !chosen) {
             Some(range) => Some(self.free_pushes.try_charge(range, self.now()).ok_or_else(|| {
                 debug!(target: LOG_TARGET, "a push was not judged: its address range ({range:?}) has used its window");
@@ -1386,12 +1387,23 @@ impl AgcSyncRpcService {
         say(outcome, reason, Vec::new())
     }
 
-    /// **Story 9.9 (D-138): the receive side of the relay.** `sender` is the calling peer's node id bytes. The same driver calls the
-    /// gRPC routes use, so `Origin::Peer(sender)` and the junk budget apply: there is no second admission path. A bad kind, an empty
-    /// wire or an oversize wire is a bad request BEFORE anything is verified or any permit is taken.
+    /// [`Self::relay_item_from`] for a sender that is a stranger with no known range (tests).
+    #[cfg(test)]
     pub(crate) async fn relay_item(
         &self,
         sender: Vec<u8>,
+        request: AgcRelayItemRequest,
+    ) -> Result<Response<AgcRelayItemResponse>, RpcStatus> {
+        self.relay_item_from(sender, SessionOrigin::default(), request).await
+    }
+
+    /// **Story 9.9 (D-138): the receive side of the relay.** `sender` is the calling peer's node id bytes. The same driver calls the
+    /// gRPC routes use, so `Origin::Peer(sender)` and the junk budget apply: there is no second admission path. A bad kind, an empty
+    /// wire or an oversize wire is a bad request BEFORE anything is verified or any permit is taken.
+    pub(crate) async fn relay_item_from(
+        &self,
+        sender: Vec<u8>,
+        origin: SessionOrigin,
         request: AgcRelayItemRequest,
     ) -> Result<Response<AgcRelayItemResponse>, RpcStatus> {
         let AgcRelayItemRequest { kind, wire } = request;
@@ -1410,13 +1422,12 @@ impl AgcSyncRpcService {
                 reason: "SenderBanned: this node is not taking items from you for a while".into(),
             }));
         }
-        let Some(permit) = self.relay_slots.try_acquire(&sender) else {
+        // DW-2404: a peer this node chose has slots no other peer can hold, as it has for a pushed block.
+        let chosen = self.chose_sender(&sender, origin);
+        let Some(permit) = self.relay_slots.try_acquire_for(&sender, chosen) else {
             return Ok(Response::new(AgcRelayItemResponse {
                 outcome: OUTCOME_BUSY,
-                reason: format!(
-                    "this node is already admitting {MAX_CONCURRENT_RELAY_CALLS} relayed items, or {} from you; offer it again shortly",
-                    crate::base_node::sync::agc_sync::MAX_RELAY_CALLS_PER_PEER
-                ),
+                reason: "this node has no relay slot free for you, or already holds your share; offer it again shortly".to_string(),
             }));
         };
         let answer = task::spawn_blocking(move || {
@@ -1740,6 +1751,7 @@ mod story_20_12a_tests {
     use super::*;
     use crate::{
         base_node::sync::agc_sync::push_slots::{FREE_PUSHES_PER_RANGE, FREE_PUSH_WINDOW, MAX_CONCURRENT_PUSH_CALLS},
+        base_node::sync::agc_sync::{MAX_CONCURRENT_RELAY_CALLS, MAX_RELAY_CALLS_PER_PEER},
         blocks::genesis_block::get_agc_genesis_block,
         chain_storage::chain_model_driver::{
             DriverHealth,
@@ -1796,6 +1808,10 @@ mod story_20_12a_tests {
 
         fn hash_at(&self, _: u64) -> Result<Option<FixedHash>, DriverError> {
             Ok(Some(get_agc_genesis_block(NET).header.hash_for_network(NET)))
+        }
+
+        fn submit_payment(&self, _: Vec<u8>, _: Vec<u8>) -> Result<(), PaymentSubmitError> {
+            Ok(())
         }
 
         fn apply_genesis(&self) -> Result<DrivenBlock, DriverError> {
@@ -1970,6 +1986,43 @@ mod story_20_12a_tests {
         model.broken.store(false, Ordering::SeqCst);
         assert_eq!(push(&svc, 1, stranger(1), known()).await, PUSH_ALREADY_KNOWN, "the range still has its one");
         assert_eq!(push(&svc, 1, stranger(1), known()).await, PUSH_NEEDS_SYNC);
+    }
+
+    async fn relay(svc: &AgcSyncRpcService, who: u8, origin: SessionOrigin) -> u32 {
+        let request = AgcRelayItemRequest { kind: KIND_PAYMENT, wire: vec![0] };
+        svc.relay_item_from(vec![who; 32], origin, request).await.unwrap().into_message().outcome
+    }
+
+    /// Every general relay slot, held by two peers the node did not choose.
+    fn hold_general_relay_slots(svc: &AgcSyncRpcService) -> Vec<PushSlot> {
+        let slots = svc.relay_slots();
+        (0..MAX_CONCURRENT_RELAY_CALLS as u8)
+            .map(|i| slots.try_acquire(&[1 + i / MAX_RELAY_CALLS_PER_PEER as u8; 32]).unwrap())
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn dw_2404_a_named_peer_is_admitted_while_other_peers_hold_every_general_relay_slot() {
+        let (svc, _model, _now) = service();
+        let svc = svc.with_chosen_peers(vec![vec![9; 32]]);
+        let _held = hold_general_relay_slots(&svc);
+        assert_eq!(relay(&svc, 9, stranger(9)).await, OUTCOME_ACCEPTED, "a named peer has slots of its own");
+        assert_eq!(relay(&svc, 8, stranger(8)).await, OUTCOME_BUSY, "the general share is what it was");
+    }
+
+    #[tokio::test]
+    async fn dw_2404_a_dialled_peer_is_admitted_while_other_peers_hold_every_general_relay_slot() {
+        let (svc, _model, _now) = service();
+        let held = hold_general_relay_slots(&svc);
+        assert_eq!(relay(&svc, 9, dialled(9)).await, OUTCOME_ACCEPTED, "a dialled peer has slots of its own");
+        assert_eq!(relay(&svc, 8, stranger(8)).await, OUTCOME_BUSY, "the general share is what it was");
+        // The kept slots are bounded too: with both kinds held, a chosen peer is told busy.
+        let slots = svc.relay_slots();
+        let _a = slots.try_acquire_for(&[10; 32], true).unwrap();
+        let _b = slots.try_acquire_for(&[10; 32], true).unwrap();
+        assert!(slots.try_acquire_for(&[10; 32], true).is_none(), "one peer holds at most its share of both kinds");
+        assert_eq!(relay(&svc, 9, dialled(9)).await, OUTCOME_BUSY);
+        assert_eq!(slots.held(), held.len() + MAX_RELAY_CALLS_PER_PEER);
     }
 
     /// The service as the node builds it takes `force_sync_peers`: a listed peer is judged in the reserved slot, an unlisted one is not.

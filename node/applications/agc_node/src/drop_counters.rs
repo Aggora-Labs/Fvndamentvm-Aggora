@@ -162,6 +162,14 @@ pub(crate) fn reset_gate(reason: DropReason) {
     *GATES[index(reason)].lock().unwrap_or_else(|e| e.into_inner()) = WarnGate::new();
 }
 
+/// For tests: the counters belong to the whole test process, so a test that reads one, or does something that moves one, holds this for its whole length.
+/// Otherwise it counts what another test does at the same moment. A test that failed while holding it does not fail the others.
+#[cfg(test)]
+pub(crate) fn counter_turn() -> std::sync::MutexGuard<'static, ()> {
+    static TURN: Mutex<()> = Mutex::new(());
+    TURN.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// How many of `reason` since the process started.
 pub fn count(reason: DropReason) -> u64 {
     COUNTS[index(reason)].load(Ordering::Relaxed)
@@ -231,6 +239,7 @@ mod tests {
     /// A warn fires once per reason per `WARN_EVERY`; the counter counts both. Time is synthetic.
     #[test]
     fn a_warn_twice_inside_warn_every_writes_one_line_and_counts_both() {
+        let _turn = crate::drop_counters::counter_turn();
         let r = DropReason::SyncCeiling;
         reset_gate(r);
         let before = count(r);
@@ -254,6 +263,7 @@ mod tests {
     /// A deferral and a supersession are counted and never warned: they are not drops.
     #[test]
     fn a_deferral_and_a_supersession_count_without_a_warn() {
+        let _turn = crate::drop_counters::counter_turn();
         for r in [DropReason::RelayDeferred, DropReason::BlockRelaySuperseded, DropReason::BlockRelayOverFrame] {
             assert_ne!(r.kind(), Kind::Drop);
             let before = count(r);
@@ -264,6 +274,7 @@ mod tests {
 
     #[test]
     fn a_failed_connection_list_is_a_counted_drop_and_a_good_one_is_not() {
+        let _turn = crate::drop_counters::counter_turn();
         let r = DropReason::RelayNoConnectionList;
         let before = count(r);
         assert_eq!(list_or_drop::<u8, String>(Ok(vec![1]), r, "x"), Some(vec![1]));
@@ -274,6 +285,7 @@ mod tests {
 
     #[test]
     fn a_queue_that_dropped_is_counted_once_by_the_difference() {
+        let _turn = crate::drop_counters::counter_turn();
         let r = DropReason::RelayQueueFull;
         let before = count(r);
         let mut reported = 0;
