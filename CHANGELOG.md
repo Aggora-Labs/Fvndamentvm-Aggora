@@ -7,6 +7,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 ## [Unreleased]
 
 ### Changed
+- Genesis: the check for practice city keys also refuses a MainNet or TestNet table that holds any of LocalNet's published keys, and a freeze build is refused while `AGC_SKIP_PLONK` is set. The guide for the key sittings now checks the live stick on a second computer. No key, no table and no rule changes. `[CANDIDATE]`.
 - The front page says what a payment does not hide, that a wallet believes the node it reads, and that a test network can stop or be reset (D-928).
 - Genesis: the genesis id now covers what the rules do, not only their constants. Each formula, check and wire format, and the order in which a block is applied, is run on fixed inputs and the result is part of the id (Stories 26.1 to 26.10). A program that calculates differently gets another id and is refused at the handshake. No rule and no constant changes. The id of all three networks changes, so start with an empty data directory. Approved by the founder before genesis, without an AIP. `[CANDIDATE]`.
 
@@ -41,6 +42,9 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 
 ### Fixed
 - Node: Ctrl-C (SIGINT) and SIGTERM stop a node that runs without a terminal (`--non-interactive-mode`, and so the service unit) in order, during the start too. A second signal, or 60 seconds, ends it at once (DW-2409, DW-2387). `testnet/scripts/stop_in_order.py` checks it with a real node. It changes no rule of the chain.
+- Wallet: the note that a payment was offered and not answered is now written before the payment file, and both, with the outbox they sit in, survive the machine stopping. Before, a payment that was never answered could then read as accepted.
+- Wallet: a wallet file reached through a symbolic link is saved and locked at its target, not replaced by a second copy at the link. The outbox, archive and checkpoint record are the target's; the wallet says so and stops if some were left beside the link.
+- Wallet: the wallet no longer saves payment-key state that it then refuses to read, however often its payers have paid it; a file an earlier version was stopped by reads again. A test asked for the old refusal of a high total, and now asks that such a file is read. The wallet makes at most 2^24 payments under one payment key, then starts a new one, and it watches for a payer's last 2^24 counters, which is all of them for a payer that does the same.
 - Node: a node says where its tip is while it switches to a longer chain: `GET /get_agc_tip` and `GetAgcTip` answer with the tip held before the switch and `switching` set, instead of waiting for the switch to end. Every other question about the chain still waits, and blocks are applied and checked as before (Story 25.11). No rule of the chain changes. `[CANDIDATE]`.
 - Node: two places for admitting relayed items are kept for the peers the node dialled or the operator named, as one already is for a pushed block. It changes no rule of the chain. `[CANDIDATE]`.
 - Node: a peer that answers "busy" to a relayed payment or item is offered it again, at most three sends in all. Before, a busy answer ended the sending, so the item was not offered to that peer again. It changes no rule of the chain. `[CANDIDATE]`.
