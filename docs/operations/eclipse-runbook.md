@@ -54,7 +54,7 @@ connect_only = false
 
 **The view.** The console's `status` has a `Peers` field (`in 3 out 5 addr 7 ranges 5 seen 120 unseen 800`) and `list-connections` gains a `Dialled` column (`yes` when this node opened the connection), a `Range` column (the pool's own range: the IPv4 /16 or IPv6 /32, `onion` for every onion service, `proxied-name` for every proxied name; a loopback, exempt, name or memory address prints `unknown (...)`, never a guess) and an `Independence:` line with inbound against outbound, distinct addresses and ranges, and the seen (tried) against unseen (new) rows of the peer table. `drops` in `status` lists `sync.gate_busy=N` (polls the sync gate turned away) once it is non-zero.
 
-The five alerts go through the same channel as the five of `docs/operations/incident-runbook.md` (`GET /get_agc_alerts`, the log line `AGC_ALERT raise <name>` and `AGC_ALERT clear <name>`), and each clears when its condition clears.
+These alerts go through the same channel as the others, each of which has a row in `docs/operations/incident-runbook.md` section 1 (`GET /get_agc_alerts`, the log line `AGC_ALERT raise <name>` and `AGC_ALERT clear <name>`), and each clears when its condition clears.
 
 | Alert | Raised when | What to do |
 |---|---|---|

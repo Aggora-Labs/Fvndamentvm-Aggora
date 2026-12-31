@@ -1257,6 +1257,19 @@ mod tests {
         assert_eq!(a.report().alerts.iter().map(|v| v.name.as_str()).collect::<Vec<_>>(), ["range_concentrated"], "the wrapper raises through the same channel");
     }
 
+    /// The incident runbook is what an operator opens on `AGC_ALERT raise` (DW-2410): every alert has a row there, and no row names one that is gone.
+    #[test]
+    fn the_incident_runbook_has_a_row_for_every_alert() {
+        let runbook = include_str!("../../../../docs/operations/incident-runbook.md");
+        let (_, section) = runbook.split_once("\n## 1. ").expect("the runbook's section on the alerts");
+        let section = section.split("\n## ").next().unwrap_or_default();
+        let mut rows: Vec<&str> = section.lines().filter_map(|line| line.strip_prefix("| `")?.split_once('`')).map(|(name, _)| name).collect();
+        let mut names: Vec<&str> = Alert::ALL.iter().map(|a| a.name()).collect();
+        rows.sort_unstable();
+        names.sort_unstable();
+        assert_eq!(rows, names, "docs/operations/incident-runbook.md section 1: one row for each alert");
+    }
+
     /// ⛔ The alerts are a view: no other file of the node reads the tracker back into a decision. Only the feeders (`agc_peer_sync.rs`, `lib.rs`) and the route name it.
     #[test]
     fn alerts_story_16_20_no_decision_reads_an_alert() {
