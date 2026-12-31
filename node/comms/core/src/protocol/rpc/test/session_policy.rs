@@ -552,6 +552,40 @@ async fn dw_1769_one_network_cannot_take_every_general_session() {
     assert_eq!(grab(&hostile, 1, &mut held).await, ADDR_CAP, "one IPv6 /32");
 }
 
+/// Peers whose connection cannot be read share one bucket: together they hold a network's share of the general
+/// sessions (here 3 of 6), so a stranger from a known address is still served. The handler is told the shared bucket and
+/// range, so what it limits by address holds for them too.
+#[tokio::test]
+async fn dw_1126_peers_whose_connection_cannot_be_read_share_one_bucket() {
+    use crate::connection_manager::{PoolAddressGroup, UNKNOWN_SOURCE};
+    let service = GreetingService::default();
+    let mut h = harness_of(service.clone(), 0, RESERVED, ADDR_CAP, false, false, true, (32, 4)).await;
+    let (mut held, mut unread) = (Vec::new(), Vec::new());
+    for _ in 0..GLOBAL {
+        unread.push(h.unlisted_peer().await);
+    }
+    assert_eq!(grab(&unread, 1, &mut held).await, ADDR_CAP, "ten ids with no readable connection: one share, no more");
+    let known = h.peer("198.51.100.1", ConnectionDirection::Inbound).await;
+    let _known_session = open(&known).await.expect("a stranger from a known address is served beside them");
+
+    held[0]
+        .say_hello(crate::protocol::rpc::test::greeting_service::SayHelloRequest { name: "x".into(), language: 0 })
+        .await
+        .unwrap();
+    assert_eq!(service.sources(), vec![Some(UNKNOWN_SOURCE)]);
+    assert_eq!(service.origins()[0].range, Some(PoolAddressGroup::Ip(UNKNOWN_SOURCE)));
+
+    // A place comes back when a session ends
+    drop(held);
+    time::timeout(HANDSHAKE, async {
+        while open(&unread[0]).await.is_err() {
+            time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the bucket's places are given back");
+}
+
 /// A substream whose peer never sends its handshake: one byte of it, so that the server decides on it
 async fn unfinished(peer: &Peer) -> Substream {
     use tokio::io::AsyncWriteExt;
