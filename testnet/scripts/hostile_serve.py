@@ -338,12 +338,9 @@ def target_network_log() -> list[str]:
     return lines
 
 
-def honest_link_evidence(link: HonestLink) -> dict:
-    """From the target's own comms log: the share of the measured time its connection to the honest node was up, and the DIRECTION of
-    every such connection (every bound assumes the target dialled it: an inbound one would make the honest peer a stranger)."""
-    node_id = json.loads("\n".join(l for l in (node_dir(HONEST) / "localnet" / "config" / "base_node_id.json").read_text().splitlines()
-                                   if not l.startswith("//")))["node_id"]
-    lines = target_network_log()
+def link_log(node_id: str, lines: list[str]) -> tuple[list[tuple[float, bool]], list[str]]:
+    """From a node's comms log: (the times its connection to `node_id` changed, each with whether it was connected after it, in order; the
+    directions of every connection to it)."""
     needle = f"Peer connection for node '{node_id}' transitioned from "
     changes = []
     for line in lines:
@@ -352,7 +349,16 @@ def honest_link_evidence(link: HonestLink) -> dict:
             changes.append((stamp, line.split(needle, 1)[1].split(" to ", 1)[1].startswith("Connected")))
     directions = sorted({line.split("Direction: ", 1)[1].split(",", 1)[0] for line in lines
                          if "PeerConnected(" in line and f"Node ID: {node_id[:16]}" in line and "Direction: " in line})
-    return link_share(sorted(changes, key=lambda c: c[0]), link.since, link.until) | {"directions": directions, "dial_commands": link.dials,
+    return sorted(changes, key=lambda c: c[0]), directions
+
+
+def honest_link_evidence(link: HonestLink) -> dict:
+    """From the target's own comms log: the share of the measured time its connection to the honest node was up, and the DIRECTION of
+    every such connection (every bound assumes the target dialled it: an inbound one would make the honest peer a stranger)."""
+    node_id = json.loads("\n".join(l for l in (node_dir(HONEST) / "localnet" / "config" / "base_node_id.json").read_text().splitlines()
+                                   if not l.startswith("//")))["node_id"]
+    changes, directions = link_log(node_id, target_network_log())
+    return link_share(changes, link.since, link.until) | {"directions": directions, "dial_commands": link.dials,
                                                           "dial_command_errors": link.errors[:3]}
 
 
@@ -435,8 +441,13 @@ def target_log_evidence() -> dict:
 
 def hostiles_the_target_dialled(node_ids: list[str]) -> list[str]:
     """Which hostile identities the target's own comms log shows as an OUTBOUND connection (it dialled them: no longer strangers)."""
+    return dialled_outbound(node_ids, target_network_log())
+
+
+def dialled_outbound(node_ids: list[str], log_lines: list[str]) -> list[str]:
+    """PURE. Which of these identities the log shows an outbound connection to."""
     outbound = []
-    lines = [l for l in target_network_log() if "PeerConnected(" in l and "Direction: Outbound" in l]
+    lines = [l for l in log_lines if "PeerConnected(" in l and "Direction: Outbound" in l]
     for n in sorted(set(node_ids)):
         if any(f"Node ID: {n[:16]}" in l for l in lines):
             outbound.append(n)

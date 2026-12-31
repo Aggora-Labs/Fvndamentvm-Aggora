@@ -436,10 +436,12 @@ def node_args(n: dict, seed: dict | None) -> list[str]:
     return a
 
 
-def run_node_container(n: dict, args: list[str]) -> None:
-    """One node container of the plan, started with `args` (what `cmd_up` does for every node; Story 20.22a recreates the victim with extra `-p` settings)."""
+def run_node_container(n: dict, args: list[str], tty: bool = False) -> None:
+    """One node container of the plan, started with `args` (what `cmd_up` does for every node; Story 20.22a recreates the victim with extra `-p` settings).
+    With `tty` (Story 27.6) the node has a terminal, so that `docker attach` reaches its command shell."""
     uid, gid = str(os.getuid()), str(os.getgid())
-    docker("run", "-d", "-i", "--name", n["name"], "--label", f"{LABEL_K}={LABEL_V}", "--hostname", f"addrnode{n['i']}", "--user", f"{uid}:{gid}",
+    zone = ["-e", f"TZ={os.environ['TZ']}"] if os.environ.get("TZ") else []      # its log's times are read back on this side
+    docker("run", "-d", "-i", *(["-t"] if tty else []), *zone, "--name", n["name"], "--label", f"{LABEL_K}={LABEL_V}", "--hostname", f"addrnode{n['i']}", "--user", f"{uid}:{gid}",
            "--network", NET, "--ip", n["v4"], "--ip6", n["v6"], "-p", f"127.0.0.1:{n['host_grpc']}:{PORTS['grpc']}",
            "--log-driver", "json-file", "--log-opt", "max-size=20m", "--log-opt", "max-file=2", "-e", f"HOME={n['dir']}",
            "-v", "/etc/localtime:/etc/localtime:ro", "-v", f"{BIN / 'agc_node'}:/agc/bin/agc_node:ro", "-v", f"{n['dir']}:{n['dir']}", IMAGE, *args)

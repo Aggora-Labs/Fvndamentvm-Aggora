@@ -19,6 +19,7 @@ WorkingDirectory=/var/lib/agc
 ExecStart=/opt/agc/bin/agc_node --network testnet --base-path /var/lib/agc --non-interactive-mode
 # The node takes up to 500 inbound connections; the usual limit of 1024 open files leaves little room beside its databases.
 LimitNOFILE=8192
+# A stop (SIGTERM) shuts the node down in order; after 60 s it ends itself. Keep TimeoutStopSec, 90 s unless set, above that.
 Restart=on-failure
 # Story 12.28 (V12.17-3): never restart into an exit that a restart cannot cure. 115 is DbInconsistentState (a poisoned chain state, which is
 # durable: startup refuses it, and a runtime poison now exits 115 itself); 101 is ConfigError. A chain-model death or stall exits 102 and IS

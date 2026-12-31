@@ -2,6 +2,8 @@
 //! Needs no `bb`: the payment file is synthetic bytes laid out `root | nullifier | ...`, exactly `send::wire_size()` long.
 //! The layout is pinned against a REAL payment in `tests/send.rs`.
 mod common;
+#[path = "common/stub.rs"]
+mod stub;
 use std::cell::RefCell;
 use wallet::city::{self, CityError, Source};
 use wallet::inclusion::PaymentWatch;
@@ -341,6 +343,133 @@ fn the_send_command_settles_the_city_first_and_refuses_without_one() {
     // A spend flag on another command is refused, never silently ignored.
     let (ok, _, err) = run_cli(&d.join("w.agcw"), &["address", "--city", "5"]);
     assert!(!ok && err.contains("apply only to send"), "{err}");
+}
+
+/// The real binary against a stub node. A let-go payment holds no coin, so a node that takes its bytes again (or already has them) leaves `send`
+/// free to pay a second time, and the user is told. No other payment file gets the warning.
+#[test]
+fn an_accepted_submit_of_a_let_go_payment_warns_of_paying_twice() {
+    use prost::Message;
+    let (d, pay, s, _, _) = setup("let-go");
+    drop(s); // Story 18.5: one process holds a store at a time
+    let wallet = d.join("w.agcw");
+    let outbox = wallet::route::outbox_dir(&wallet);
+    std::fs::create_dir_all(&outbox).unwrap();
+    let waiting = outbox.join("pay.agcpay");
+    std::fs::rename(&pay, &waiting).unwrap();
+    // `state` 0: the node knows nothing of the payment and takes it. 1: its pool holds THIS payment. 2: THIS payment is in block 9.
+    let node = |state: i32| {
+        stub::serve(std::sync::Arc::new(move |name: &str, _: &[u8]| {
+            Ok(match name {
+                "GetAgcPaymentStatus" => stub::StatusResp {
+                    state,
+                    included_height: if state == 2 { 9 } else { 0 },
+                    tip_height: 9,
+                    safe_depth: 1_440,
+                    spent_by: if state == 2 { 1 } else { 0 },
+                    pending_is: if state == 1 { 1 } else { 0 },
+                }
+                .encode_to_vec(),
+                _ => Vec::new(),
+            })
+        }))
+    };
+    let submit_to = |file: &std::path::Path, state: i32| {
+        let (ok, out, err) = run_cli(&wallet, &["submit", file.to_str().unwrap(), "--node", &node(state)]);
+        assert!(ok, "{out} {err}");
+        out
+    };
+    const WARNING: [&str; 2] = ["no coin of this wallet is held for this file", "paid twice"];
+
+    let out = submit_to(&waiting, 0);
+    assert!(out.contains("answer: accepted") && !WARNING.iter().any(|w| out.contains(w)), "a payment in the outbox: {out}");
+
+    let let_go = wallet::route::abandon(&waiting, &outbox).unwrap();
+    for (state, answer) in [(0, "answer: accepted"), (1, "already holds this payment, pending"), (2, "already holds this payment, in block 9")] {
+        let out = submit_to(&let_go, state);
+        assert!(out.contains(answer) && WARNING.iter().all(|w| out.contains(w)), "state {state}: {out}");
+    }
+}
+
+/// The real binary against a node whose answer is lost after the bytes arrived, and against no node at all. Any error but a refusal may follow bytes sent
+/// (the status question carries the whole payment), so `submit` never says the payment was not offered, and what it says follows from the file's place.
+#[test]
+fn a_submit_with_no_answer_never_says_the_payment_was_not_offered() {
+    use prost::Message;
+    let (d, pay, s, wire, _) = setup("no-answer");
+    drop(s); // Story 18.5: one process holds a store at a time
+    let wallet = d.join("w.agcw");
+    let outbox = wallet::route::outbox_dir(&wallet);
+    let refused = outbox.join("refused");
+    let elsewhere = d.join("copy");
+    for dir in [&outbox, &refused, &elsewhere] {
+        std::fs::create_dir_all(dir).unwrap();
+    }
+    let file_in = |dir: &std::path::Path, name: &str| {
+        let f = dir.join(name);
+        std::fs::copy(&pay, &f).unwrap();
+        f
+    };
+    let marked = file_in(&outbox, "marked.agcpay");
+    std::fs::write(outbox.join("marked.unanswered"), "offered, no answer\n").unwrap();
+    let unmarked = file_in(&outbox, "unmarked.agcpay");
+    let in_refused = file_in(&refused, "refused.agcpay");
+    let let_go = wallet::route::abandon(&file_in(&outbox, "let-go.agcpay"), &outbox).unwrap();
+    let copied = file_in(&elsewhere, "copied.agcpay");
+
+    // A node that gets the bytes, with the question (`lose_status`) or with the offer, and drops the connection's stream instead of answering.
+    let got = std::sync::Arc::new(std::sync::Mutex::new(Vec::<Vec<u8>>::new()));
+    let losing = |lose_status: bool| {
+        let got = got.clone();
+        stub::serve(std::sync::Arc::new(move |name: &str, bytes: &[u8]| {
+            let asks = name == "GetAgcPaymentStatus";
+            if asks && !lose_status {
+                return Ok(stub::StatusResp { state: 0, tip_height: 9, safe_depth: 1_440, ..Default::default() }.encode_to_vec());
+            }
+            got.lock().unwrap().push(bytes.to_vec());
+            panic!("the stub loses the answer to {name}")
+        }))
+    };
+    // A port nothing listens on.
+    let nobody = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().to_string();
+
+    // (file, what is said, what is never said)
+    let places: [(&std::path::Path, &[&str], &[&str]); 5] = [
+        (&marked, &["may already be in the network", "nothing else is built until it is settled", "agc-wallet submit"], &["paid twice"]),
+        (&unmarked, &["does not know whether the node has", "This wallet holds the coin it spends", "that is safe"], &["nothing else is built until"]),
+        (&in_refused, &["does not know whether the node has", "This wallet holds the coin it spends", "that is safe"], &["nothing else is built until"]),
+        (&let_go, &["does not know whether the node has", "no coin of this wallet is held for this file", "paid twice"], &["that is safe", "This wallet holds"]),
+        (&copied, &["does not know whether the node has", "nothing is said here of whether this wallet holds", "could pay twice"], &["that is safe", "This wallet holds", "was let go"]),
+    ];
+    let mut wrong = Vec::new(); // every place and way of failing is tried before any is judged
+    for (file, said, never) in places {
+        for (how, node) in [("status lost", losing(true)), ("offer lost", losing(false)), ("no node", nobody.clone())] {
+            let before = got.lock().unwrap().len();
+            let marker = file.with_extension("unanswered").exists();
+            let (ok, out, err) = run_cli(&wallet, &["submit", file.to_str().unwrap(), "--node", &node]);
+            assert_eq!(got.lock().unwrap().len() - before, usize::from(how != "no node"), "control, {how}: the bytes arrived");
+            let right = !ok && !err.contains("was not offered") && err.contains("did not answer") && said.iter().all(|w| err.contains(w)) && !never.iter().any(|w| err.contains(w));
+            if !right {
+                wrong.push(format!("{}, {how}: {out} {err}", file.file_name().unwrap().to_string_lossy()));
+            }
+            assert!(file.is_file() && file.with_extension("unanswered").exists() == marker, "{how}: nothing stored changes");
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert!(got.lock().unwrap().iter().all(|r| r.windows(wire.len()).any(|w| w == wire)), "control: each request carried the payment");
+
+    // A copied file that a node takes is not told anything that the sentences above deny.
+    let taking = stub::serve(std::sync::Arc::new(|name: &str, _: &[u8]| {
+        Ok(if name == "GetAgcPaymentStatus" { stub::StatusResp { state: 0, tip_height: 9, ..Default::default() }.encode_to_vec() } else { Vec::new() })
+    }));
+    let (ok, out, err) = run_cli(&wallet, &["submit", copied.to_str().unwrap(), "--node", &taking]);
+    assert!(ok && !out.contains("that is safe") && !out.contains("holds the coin"), "{out} {err}");
+
+    // Where nothing can have been sent, it is still said so.
+    let short = outbox.join("short.agcpay");
+    std::fs::write(&short, &wire[..10]).unwrap();
+    let (ok, out, err) = run_cli(&wallet, &["submit", short.to_str().unwrap(), "--node", &nobody]);
+    assert!(!ok && err.contains("The payment was not offered"), "{out} {err}");
 }
 
 /// `confirm`'s crash claim: the store is saved before the outbox goes, so a crash between the two leaves the nullifier
