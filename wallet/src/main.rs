@@ -418,6 +418,12 @@ fn run() -> Result<(), String> {
     if cmd.as_deref() != Some("award-pk") && award_c.is_some() {
         return Err("--c applies only to award-pk".into());
     }
+    // A linked wallet file is followed here, once, so that the outbox, the archive and the checkpoint record are the ones beside the file the store writes.
+    let named = path;
+    let path = wallet::store::resolve_path(&named);
+    if path != named {
+        wallet::route::check_left_beside_link(&named, &path)?;
+    }
     let mut io = Io { stdin: Box::leak(Box::new(std::io::stdin())).lock(), pass_from_stdin };
     match cmd.as_deref() {
         Some("create") => create(&mut io, &path, network),
