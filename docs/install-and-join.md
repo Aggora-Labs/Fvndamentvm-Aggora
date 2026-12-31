@@ -129,7 +129,7 @@ while kill -0 "$(cat "$NODE_DIR/node.pid")" 2>/dev/null; do sleep 1; done
 rm -rf "$NODE_DIR/$NETWORK/data"
 ```
 
-**Update:** stop the node, run `git pull` in the clone, then in its `node` folder the `cargo build` and `cp` lines of step 2, and start it. After a testnet reset the node tells you what to move aside: see [after a testnet reset](getting-started.md#after-a-testnet-reset).
+**Update:** stop the node, run `git pull` in the clone, then in its `node` folder the `cargo build` and `cp` lines of step 2, and start it. After a testnet reset the node tells you what to move aside: see [after a testnet reset](getting-started.md#after-a-testnet-reset). To keep the old program and be able to return to it, use [upgrade a node, and go back](upgrade-and-go-back.md).
 
 ## What this page does not cover
 
