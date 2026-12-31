@@ -373,6 +373,7 @@ mod tests {
     /// Story 16.30: the health route lists EVERY reason, with the node's own counts and the junk defence's three, and a response without the field reads as "not counted".
     #[tokio::test]
     async fn story_16_30_health_carries_a_count_per_reason_and_an_old_response_reads_as_not_counted() {
+        let _turn = crate::drop_counters::counter_turn();
         use crate::drop_counters::{self, DropReason};
         static CALLS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(4);
         // A known count per reason: each of the node's reasons moves by a different amount, and the route shows exactly the counter.
