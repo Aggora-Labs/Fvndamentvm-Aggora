@@ -234,6 +234,15 @@ fn is_followed(forced: &HashSet<NodeId>, peer: &NodeId) -> bool {
     forced.is_empty() || forced.contains(peer)
 }
 
+/// A start is the operator's word: the peers `force_sync_peers` names are asked at the first poll, whatever box the last run left them
+/// in. After a resync they are the only peers asked, so a node that waited for their boxes would do nothing until then. A ban stands,
+/// and a named peer that shows no work again is boxed again.
+fn ask_named_peers_at_once(forced: &HashSet<NodeId>, gate: &SyncGate) {
+    for peer in forced {
+        gate.shared().boxed.release(peer.as_bytes());
+    }
+}
+
 /// What one poll decides from a peer's tip and ours.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Verdict {
@@ -364,6 +373,7 @@ async fn run(
     // other's fork choice, so one runs at a time; a peer that finds it busy is polled again next tick).
     let in_flight: Arc<Mutex<HashSet<NodeId>>> = Arc::new(Mutex::new(HashSet::new()));
     let sync_gate = node_sync_gate();
+    ask_named_peers_at_once(&forced, &sync_gate);
     let clients: SyncClients = Arc::new(Mutex::new(std::collections::HashMap::new()));
     // Story 16.25: the node's ONE table of bytes peers have declared they will send in pieces, shared by every peer's poll so the node-wide budget holds.
     let reservations = Arc::new(PieceReservations::default());
@@ -649,7 +659,13 @@ async fn judge_exit(
     }
     let period = no_work_period(end, took, bans.map_or(DEFAULT_SHORT_BAN_PERIOD, |b| b.period(BanTerm::Short)));
     let now = time::Instant::now();
-    lease.shared.boxed.insert(peer.as_bytes(), now + period, now);
+    if lease.lanes.is_too_deep() {
+        // The claim is unmet because this node would not take the branch, which is as true of an honest peer: the same box as one
+        // whose headers were all proved gets, which a restart forgets.
+        lease.shared.boxed.set_aside(peer.as_bytes(), now + period, now);
+    } else {
+        lease.shared.boxed.insert(peer.as_bytes(), now + period, now);
+    }
     crate::drop_counters::note(
         crate::drop_counters::DropReason::SyncNoWorkBox,
         format!("peer {peer}: its sync ended with no verified work (claim unmet: {unmet}); its claims read NotHeavier for {period:?} (not a ban)"),
@@ -702,8 +718,10 @@ fn releases_box(end: &End, verified: u64) -> bool {
 ///   was never kept is not counted. A piece stream under the byte floor (`SlowPieces`) is a dripping sync.
 /// - **Story 20.4: every exit judges the claim** ([`judge_exit`]).
 /// - **A branch that cannot be taken** (`cannot_follow`, or a cut branch that is not heavier, with nothing applied) sets the peer
-///   aside for the short period, whoever chose the peer: nothing of it can be used, and the operator is told by the alert and the
-///   stuck report. The box is keyed by the peer's node id, so a new claimed tip does not open it. Never a ban.
+///   aside for the short period, whoever chose the peer: nothing of it can be used. `cannot_follow` tells the operator by the alert, and by
+///   the stuck report when the engine judged the branch heavier. A cut branch raises neither: it is a debug line and the
+///   `sync.set_aside` counter. The box is keyed by the peer's node id, so a new claimed tip does not open it. It is not written to
+///   disk ([`NotHeavierBox::set_aside`](crate::agc_sync_gate::NotHeavierBox::set_aside)). Never a ban.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn sync_and_report(
     peer: &NodeId,
@@ -844,7 +862,7 @@ pub(crate) async fn sync_and_report(
     if matches!(&end, End::Done(Ok(o)) if (o.cannot_follow || o.branch_truncated) && o.blocks_applied == 0) {
         let period = bans.map_or(DEFAULT_SHORT_BAN_PERIOD, |b| b.period(BanTerm::Short));
         let now = time::Instant::now();
-        lease.shared.boxed.insert(peer.as_bytes(), now + period, now);
+        lease.shared.boxed.set_aside(peer.as_bytes(), now + period, now);
         crate::drop_counters::note(
             crate::drop_counters::DropReason::SyncSetAside,
             format!("peer {peer}: its branch cannot be taken from here; its claims read NotHeavier for {period:?} (not a ban)"),
@@ -992,6 +1010,22 @@ mod tests {
         assert_eq!(judge(&theirs(2, None), &ours(1, Some(100))), Verdict::NoClaim);
         assert_eq!(judge(&theirs(1, Some(500)), &ours(1, Some(100))), Verdict::Same, "our own tip offered back, whatever it claims");
         assert_eq!(judge(&None, &ours(1, Some(100))), Verdict::NoTip);
+    }
+
+    /// After a resync the named peers are the only ones asked, so a box the last run left them in would idle the node until it ended.
+    /// Only a start lifts it, and only for them.
+    #[test]
+    fn a_start_asks_the_named_peers_whatever_box_the_last_run_left_them_in() {
+        let gate = SyncGate::new(Arc::new(ProvenLedger::new()));
+        let (named, other, now) = (node(1), node(2), time::Instant::now());
+        for peer in [&named, &other] {
+            gate.shared().boxed.insert(peer.as_bytes(), now + Duration::from_secs(3_600), now);
+        }
+        ask_named_peers_at_once(&[named.clone()].into_iter().collect(), &gate);
+        assert!(!gate.is_boxed(&named, now));
+        assert!(gate.is_boxed(&other, now));
+        gate.shared().boxed.insert(named.as_bytes(), now + Duration::from_secs(3_600), now);
+        assert!(gate.is_boxed(&named, now), "a named peer that shows no work again is boxed again");
     }
 
     #[test]

@@ -668,7 +668,7 @@ fn not_preempted(progress: &AtomicU64) -> Result<(), AgcSyncError> {
 /// burst of copied headers earns the header lane's units and pre-pays NOTHING of the bodies' line.
 #[derive(Default)]
 pub struct SyncLanes {
-    /// The blocks declared by the rounds that ended (each round's most).
+    /// The blocks declared by the rounds that ended and verified something (each round's most).
     declared_before: AtomicU64,
     /// The blocks the current round has declared (a round's declaration only rises; the pieces of a block in pieces add to it).
     declared_round: AtomicU64,
@@ -678,6 +678,8 @@ pub struct SyncLanes {
     arrived: AtomicU64,
     /// Story 20.13: when the last of them arrived.
     last_arrival: Mutex<Option<tokio::time::Instant>>,
+    /// The peer's headers showed a switch deeper than this node will take.
+    too_deep: std::sync::atomic::AtomicBool,
 }
 
 #[derive(Default, Clone, Copy)]
@@ -691,6 +693,8 @@ struct LaneMarks {
     bodies_earned: u64,
     /// The counter when the open body phase began.
     bodies_snap: u64,
+    /// The counter when the open round began.
+    round_snap: u64,
 }
 
 /// Where a sync is for the pace lanes: which lane it is in, the time it has spent in that lane over the whole sync, and the units it has earned there.
@@ -722,10 +726,16 @@ impl SyncLanes {
         *self.last_arrival.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// A batch this node will not follow passed the header gate. It is no progress (nothing of it can be taken), so nothing is
-    /// credited; the sync is not idle either, so the zero-work rule counts from here.
-    pub fn note_still_proving(&self) {
+    /// Headers of a branch this node will not follow passed the header gate. It is no progress (nothing of it can be taken), so
+    /// nothing is credited and nothing more is declared; the sync is not idle either, so the zero-work rule counts from here.
+    pub fn note_too_deep(&self) {
+        self.too_deep.store(true, std::sync::atomic::Ordering::SeqCst);
         *self.last_arrival.lock().unwrap_or_else(|e| e.into_inner()) = Some(tokio::time::Instant::now());
+    }
+
+    /// Did the peer's headers show a switch deeper than this node will take? Readable however the sync ended.
+    pub fn is_too_deep(&self) -> bool {
+        self.too_deep.load(std::sync::atomic::Ordering::SeqCst)
     }
 
     /// `n` of the arrived headers passed the gate: they are verified now.
@@ -778,9 +788,13 @@ impl SyncLanes {
         let now = tokio::time::Instant::now();
         let mut m = self.marks.lock().unwrap_or_else(|e| e.into_inner());
         Self::close_phase(&mut m, now, counter);
-        *m = LaneMarks { begun: true, in_bodies: false, phase_started: Some(now), ..*m };
         let round = self.declared_round.swap(0, std::sync::atomic::Ordering::SeqCst);
-        self.declared_before.fetch_add(round, std::sync::atomic::Ordering::SeqCst);
+        // A round that verified nothing leaves no time behind it: else a peer that says its tip moved each time a batch is
+        // nearly in would lengthen its own ceiling by a batch a round, with no work shown.
+        if counter > m.round_snap {
+            self.declared_before.fetch_add(round, std::sync::atomic::Ordering::SeqCst);
+        }
+        *m = LaneMarks { begun: true, in_bodies: false, phase_started: Some(now), round_snap: counter, ..*m };
     }
 
     pub fn begin_bodies(&self, progress: &AtomicU64) {
@@ -1197,9 +1211,11 @@ impl AgcSynchronizer {
                         // DW-969: this depends on depth, not length, so it does not end the loop: the later prefixes are still proved,
                         // and the whole of what was asked for is what the stuck report weighs.
                         Err(AgcSyncError::Driver(e)) if is_cannot_follow(&e) && fork < local.height => {
+                            // Nothing more is declared: the ceiling stays that of one batch, whatever the peer sends, because
+                            // none of this can be applied. A node too slow to prove the whole branch in that time is cut, and
+                            // finishes at a later ask: the headers it proved are remembered and are not hashed again.
                             too_deep = true;
-                            lanes.note_still_proving();
-                            lanes.declare_upto((end + HEADER_ASK_BATCH).min(want));
+                            lanes.note_too_deep();
                         },
                         // Story 12.2: a RandomX seed this chain has never seen, not admitted NOW: retry later, never a fault.
                         Err(AgcSyncError::Driver(e)) if AgcStateError::is_seed_not_admitted_in(&e) => return Err(AgcSyncError::TryLater(e.to_string())),

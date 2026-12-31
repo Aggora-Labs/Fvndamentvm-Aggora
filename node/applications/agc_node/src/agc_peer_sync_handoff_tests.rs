@@ -439,4 +439,53 @@ mod set_aside {
         assert_eq!(driver.tip_claim().unwrap(), a.host.tip_claim().unwrap());
         assert!(!gate.is_boxed(&id, time::Instant::now()));
     }
+    /// A repair and a resync both end in a restart, on another chain, and the peer that was set aside is then the one to ask. It is asked
+    /// at the first poll, named by the operator or not, on an empty chain and on one with blocks. A box a peer earned by its conduct is
+    /// still there after the same restart.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_peer_set_aside_is_asked_at_the_first_poll_after_a_restart() {
+        use crate::{
+            agc_range_penalty::RangePenalties,
+            agc_standing::{self, StandingFile, Tables},
+            agc_sync_gate::NotHeavierBox,
+        };
+        let (a, b, wiped) = (mined(6, 1).await, mined(3, 2).await, mined(0, 3).await);
+        let (id, idler) = (node(24), node(25));
+        let peer = WirePeer::over(&a);
+        let before: Arc<dyn ChainModelDriver> = Arc::new(Own { host: b.host.clone(), past_the_cap: true });
+        let ours = before.tip_claim().unwrap();
+        let theirs = peer.tip_claim().await.unwrap();
+        let (gate, bans) = (SyncGate::new(Arc::new(ProvenLedger::new())), Arc::new(BanPolicy::new()));
+        poll(&HashSet::new(), &id, &peer, &AgcSynchronizer::new(before), &ours, theirs.clone(), &gate, &bans).await;
+        assert_set_aside(&HashSet::new(), &id, &ours, &gate, &bans);
+        let now = time::Instant::now();
+        gate.shared().boxed.insert(idler.as_bytes(), now + Duration::from_secs(3_600), now);
+
+        let tables = |proven: &Arc<ProvenLedger>, boxed: &Arc<NotHeavierBox>| Tables {
+            proven: proven.clone(),
+            bans: bans.clone(),
+            boxed: boxed.clone(),
+            ranges: Arc::new(RangePenalties::new()),
+        };
+        for (after, driver) in [("a resync", wiped.host.clone()), ("a repair", b.host.clone())] {
+            for forced in [HashSet::new(), [id.clone()].into_iter().collect::<HashSet<_>>()] {
+                let dir = tempfile::tempdir().unwrap();
+                let file = StandingFile::in_data_dir(dir.path(), NET);
+                file.save(&tables(&gate.shared().proven, &gate.shared().boxed)).unwrap();
+                let (proven, boxed) = (Arc::new(ProvenLedger::new()), Arc::new(NotHeavierBox::new()));
+                let shutdown = tari_shutdown::Shutdown::new();
+                let task = agc_standing::start(file, tables(&proven, &boxed), driver.as_ref(), shutdown.to_signal());
+                let restarted = SyncGate::with_box(proven, boxed);
+                let (now, ours) = (time::Instant::now(), driver.tip_claim().unwrap());
+                assert!(restarted.is_boxed(&idler, now), "{after}: a box earned by conduct is kept");
+                assert!(
+                    matches!(decide(&forced, &id, true, &theirs, &ours, &restarted, now), Decision::Sync(_)),
+                    "{after}, {} named peer(s): asked at the first poll",
+                    forced.len()
+                );
+                task.abort();
+                let _ = task.await;
+            }
+        }
+    }
 }
