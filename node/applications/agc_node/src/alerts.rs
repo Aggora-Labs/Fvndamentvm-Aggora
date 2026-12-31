@@ -8,8 +8,12 @@
 //
 // ⭐ **Story 27.9 (DW-1248): `clock_wrong`** - this computer's clock against the stamps of the blocks that arrive (`node_clock.rs`).
 //
+// ⭐ `blocks_slow`: blocks arrive far too slowly over a long window, whatever the peers claim. It sees what `stale` and `work_not_arriving` cannot: whoever holds
+// every connection claims no more work and lets one block through just before `stale` would be raised.
+//
 // - [`classify`] is PURE: signals in, the set of raised alerts out, with the suppression rules (`no_peers` and `cannot_follow` each suppress
-//   `stale`: a more specific cause is named instead; `pruned_history` does not, D-825, because a peer can cause it for free). It reads no clock and no global.
+//   `stale`: a more specific cause is named instead; `pruned_history` does not, D-825, because a peer can cause it for free). `blocks_slow` says the least, so
+//   every alert that already explains a slow tip suppresses it. It reads no clock and no global.
 // - [`Tracker`] holds the raw observations, turns them into [`Signals`] at a given instant, and records TRANSITIONS: one `AGC_ALERT raise <name>` or
 //   `AGC_ALERT clear <name>` line per transition, never one per poll and never a peer's text (Story 13.12).
 // - [`Alerts`] wraps a tracker in a mutex and a monotonic clock; [`global`] is the node's one. The sampler ([`spawn_sampler`]) feeds it the peer count, the tip and
@@ -69,6 +73,21 @@ pub const ALERT_RATE_WINDOW_SECS: u64 = ALERT_RATE_WINDOW_BLOCKS * AGC_TARGET_BL
 /// in 20 intervals with probability about 1.7e-5, about 2 in 100,000 (P(X<=4) for a Poisson mean of 20; block arrival is only approximately Poisson), while an eclipser feeding one block per 600 s gains 2).
 pub const ALERT_RATE_DIVISOR: u64 = 4;
 
+/// `blocks_slow`: the window is this many target block intervals (1,620 s at the 60 s target). The limit is the one the other rate alerts use: fewer than
+/// `1 / ALERT_RATE_DIVISOR` of the expected blocks, here fewer than 7 of 27.
+///
+/// Why 27. An honest network finds blocks as a Poisson process, one per target interval. The window slides, so windows that overlap count too. The alarm turns
+/// on when a block leaves the window and only 6 others are left in it. For a Poisson process that happens `P(Poisson(n) = 6)` times per interval (the other
+/// blocks do not depend on the one that leaves). A year has 525,960 intervals. So the false alarms in a year are `525,960 x e^-n x n^6 / 6!`: 1.15 for n = 26,
+/// 0.53 for n = 27. 27 is the smallest window that stays below one a year with this limit (every longer one does too). A simulation of 2,000 years sampled
+/// every [`SAMPLE_EVERY`] gave 0.49 and 1.12. Real block arrival is only approximately Poisson, because the difficulty follows the hash rate with a delay.
+///
+/// What it catches: one block every 599 s gives at most 3 in the window. Whoever wants to keep it quiet has to let 7 through every 27 minutes.
+pub const ALERT_SLOW_WINDOW_BLOCKS: u64 = 27;
+
+/// `blocks_slow`: the window's length in seconds. It is the longest window the tip's gains are kept for.
+pub const ALERT_SLOW_WINDOW_SECS: u64 = ALERT_SLOW_WINDOW_BLOCKS * AGC_TARGET_BLOCK_TIME;
+
 /// `work_not_arriving`: a peer's claim of more work counts as current for this long after it was last seen (seconds): two target intervals, a few polls (`POLL_INTERVAL` is 2 s).
 pub const ALERT_CLAIM_FRESH_SECS: u64 = 2 * AGC_TARGET_BLOCK_TIME;
 
@@ -103,10 +122,12 @@ pub enum Alert {
     OtherHistory,
     /// Story 27.9 (DW-1248).
     ClockWrong,
+    /// Blocks arrive far too slowly over a long window, and no more specific alert says why.
+    BlocksSlow,
 }
 
 impl Alert {
-    pub const ALL: [Alert; 11] = [
+    pub const ALL: [Alert; 12] = [
         Alert::NoPeers,
         Alert::Stale,
         Alert::CannotFollow,
@@ -118,6 +139,7 @@ impl Alert {
         Alert::GateHeld,
         Alert::OtherHistory,
         Alert::ClockWrong,
+        Alert::BlocksSlow,
     ];
 
     /// The stable name a scraper matches on (the log token and the route's `name`).
@@ -134,6 +156,7 @@ impl Alert {
             Alert::GateHeld => "gate_held",
             Alert::OtherHistory => "other_history",
             Alert::ClockWrong => "clock_wrong",
+            Alert::BlocksSlow => "blocks_slow",
         }
     }
 }
@@ -193,6 +216,10 @@ pub struct Signals {
     pub gained_in_window: u64,
     /// How long the tracker has watched the tip (the rate is not judged before a whole window).
     pub watched_for: u64,
+    /// Blocks the tip gained in the last [`ALERT_SLOW_WINDOW_SECS`].
+    pub gained_in_slow_window: u64,
+    /// How long the tip has been watched above the genesis (`0` while it is the genesis): waiting for the launch is not a slow chain.
+    pub watched_above_genesis_for: u64,
     /// When a peer was last seen claiming more work than ours.
     pub last_claim_more_work: Option<u64>,
     /// When the current unbroken run of gate-turned-away polls began (`None` when there is none).
@@ -259,6 +286,17 @@ pub fn classify(s: &Signals) -> Vec<Alert> {
     // nothing: a peer with enough work behind its headers can raise it on a healthy node. A tip that moves does not clear it: a node on a false chain is fed blocks too.
     // `cannot_follow` is the more specific word for the same split.
     let other_history = within(s.now, s.last_other_history, ALERT_OTHER_HISTORY_SECS) && !cannot_follow;
+    // `blocks_slow`: the same rate rule over a longer window and with no claim needed, so it also sees whoever holds every connection. A node that catches up
+    // gains many blocks and is far above the limit. It says the least about the cause, so any alert that already explains a slow tip is named instead.
+    let blocks_slow = s.watched_above_genesis_for >= ALERT_SLOW_WINDOW_SECS
+        && s.gained_in_slow_window * ALERT_RATE_DIVISOR < ALERT_SLOW_WINDOW_BLOCKS
+        && s.peers.is_some_and(|n| n >= 1)
+        && s.health == HealthKind::Healthy
+        && !no_peers
+        && !cannot_follow
+        && !stale
+        && !work_not_arriving
+        && !gate_held;
     let mut out = Vec::new();
     for (alert, raised) in [
         (Alert::NoPeers, no_peers),
@@ -272,6 +310,7 @@ pub fn classify(s: &Signals) -> Vec<Alert> {
         (Alert::GateHeld, gate_held),
         (Alert::OtherHistory, other_history),
         (Alert::ClockWrong, s.clock.is_some()),
+        (Alert::BlocksSlow, blocks_slow),
     ] {
         if raised {
             out.push(alert);
@@ -318,7 +357,10 @@ pub struct Tracker {
     top_range: Option<(String, usize)>,
     /// When the tip was first read (the rate is judged only after a whole window).
     first_tip_read: Option<u64>,
-    /// `(when, blocks)` for each rise of the tip's height, kept for one window.
+    /// When a tip above the genesis was first read.
+    first_block_read: Option<u64>,
+    /// `(when, blocks)` for each rise of the tip's height, kept for [`ALERT_SLOW_WINDOW_SECS`]. Bounded: one sample adds at most one entry and the samples are
+    /// [`SAMPLE_EVERY`] apart, so there are at most 324.
     gains: Vec<(u64, u64)>,
     /// The highest tip height read so far (a gain is only a height above it).
     tip_high: Option<u64>,
@@ -357,6 +399,7 @@ impl Tracker {
             outbound_zero_since: None,
             top_range: None,
             first_tip_read: None,
+            first_block_read: None,
             gains: Vec::new(),
             tip_high: None,
             last_claim_more_work: None,
@@ -391,6 +434,9 @@ impl Tracker {
         // Story 20.25: blocks gained are heights ABOVE the high-water mark seen so far (a catch-up counts every block it applied); a reorg down and back up
         // gains none, so churn cannot silence `work_not_arriving` or `gate_held`.
         if let Some((after, _)) = &tip {
+            if *after > 0 {
+                self.first_block_read.get_or_insert(now);
+            }
             match self.tip_high {
                 None => self.tip_high = Some(*after),
                 Some(high) if *after > high => {
@@ -401,7 +447,7 @@ impl Tracker {
             }
         }
         // Entries dated in the future (a backward step of the clock) are dropped too, so they cannot inflate the count.
-        self.gains.retain(|(at, _)| *at <= now && now.saturating_sub(*at) < ALERT_RATE_WINDOW_SECS);
+        self.gains.retain(|(at, _)| *at <= now && now.saturating_sub(*at) < ALERT_SLOW_WINDOW_SECS);
         if tip != self.tip {
             self.tip_changed_at = tip.as_ref().map(|_| now);
             self.tip = tip;
@@ -490,6 +536,11 @@ impl Tracker {
         self.verifier_faults_seen = Some(count);
     }
 
+    /// Blocks the tip gained in the last `window` seconds (`window` is at most [`ALERT_SLOW_WINDOW_SECS`]).
+    fn gained_in(&self, now: u64, window: u64) -> u64 {
+        self.gains.iter().filter(|(at, _)| now.saturating_sub(*at) < window).map(|(_, n)| *n).sum()
+    }
+
     pub fn signals(&self, now: u64) -> Signals {
         Signals {
             now,
@@ -508,8 +559,10 @@ impl Tracker {
             outbound: self.outbound,
             outbound_zero_since: self.outbound_zero_since,
             top_range: self.top_range.clone(),
-            gained_in_window: self.gains.iter().filter(|(at, _)| now.saturating_sub(*at) < ALERT_RATE_WINDOW_SECS).map(|(_, n)| *n).sum(),
+            gained_in_window: self.gained_in(now, ALERT_RATE_WINDOW_SECS),
             watched_for: self.first_tip_read.map_or(0, |first| now.saturating_sub(first)),
+            gained_in_slow_window: self.gained_in(now, ALERT_SLOW_WINDOW_SECS),
+            watched_above_genesis_for: self.first_block_read.map_or(0, |first| now.saturating_sub(first)),
             last_claim_more_work: self.last_claim_more_work,
             gate_run_since: self.gate_run_since,
             last_other_history: self.last_other_history,
@@ -542,7 +595,7 @@ impl Tracker {
             },
             Alert::WorkNotArriving => format!(
                 "a peer claims more work than this node has and the tip gained {} block(s) in {ALERT_RATE_WINDOW_BLOCKS} target intervals ({ALERT_RATE_WINDOW_SECS} s; fewer than {} is far below the {ALERT_RATE_WINDOW_BLOCKS} expected)",
-                self.gains.iter().filter(|(at, _)| now.saturating_sub(*at) < ALERT_RATE_WINDOW_SECS).map(|(_, n)| *n).sum::<u64>(),
+                self.gained_in(now, ALERT_RATE_WINDOW_SECS),
                 ALERT_RATE_WINDOW_BLOCKS / ALERT_RATE_DIVISOR
             ),
             Alert::GateHeld => format!(
@@ -550,6 +603,11 @@ impl Tracker {
                 now.saturating_sub(self.gate_run_since.unwrap_or(now))
             ),
             Alert::ClockWrong => self.clock.verdict().map(ClockError::detail).unwrap_or_default(),
+            Alert::BlocksSlow => format!(
+                "the tip gained {} block(s) in {ALERT_SLOW_WINDOW_BLOCKS} target intervals ({ALERT_SLOW_WINDOW_SECS} s; fewer than {} is far below the {ALERT_SLOW_WINDOW_BLOCKS} expected): the peers held here may be keeping blocks back, or the network has lost much of its hash rate. Compare the tip with a node you trust",
+                self.gained_in(now, ALERT_SLOW_WINDOW_SECS),
+                ALERT_SLOW_WINDOW_BLOCKS.div_ceil(ALERT_RATE_DIVISOR)
+            ),
             Alert::OtherHistory => "a peer holds a chain that parts from ours deeper than this node can follow: one of the two is not the network's. Compare the tip with a node you trust. If this node is on the wrong chain it stays there until you resync it from scratch".to_string(),
         }
     }
@@ -1032,7 +1090,7 @@ mod tests {
         let names: Vec<_> = Alert::ALL.iter().map(|a| a.name()).collect();
         assert_eq!(
             names,
-            ["no_peers", "stale", "cannot_follow", "pruned_history", "verifier_fault", "no_outbound", "range_concentrated", "work_not_arriving", "gate_held", "other_history", "clock_wrong"]
+            ["no_peers", "stale", "cannot_follow", "pruned_history", "verifier_fault", "no_outbound", "range_concentrated", "work_not_arriving", "gate_held", "other_history", "clock_wrong", "blocks_slow"]
         );
     }
 
@@ -1255,6 +1313,163 @@ mod tests {
         a.sample_connections(Some((4, Some(("198.51.0.0/16".into(), 3)))), 0);
         a.sample(Some(5), Some((5, "aa".into())), "healthy", 0);
         assert_eq!(a.report().alerts.iter().map(|v| v.name.as_str()).collect::<Vec<_>>(), ["range_concentrated"], "the wrapper raises through the same channel");
+    }
+
+    /// Samples `t` as the live sampler does, every `SAMPLE_EVERY` from `from` to `to` (both after `T0`). The tip is at `height(secs)`. Returns what was
+    /// raised at each sample, with its time.
+    fn sampled(t: &mut Tracker, from: u64, to: u64, height: impl Fn(u64) -> u64) -> Vec<(u64, Vec<Alert>)> {
+        let step = SAMPLE_EVERY.as_secs();
+        (from / step + 1..=to / step)
+            .map(|i| {
+                let secs = i * step;
+                let h = height(secs);
+                t.observe_tip(T0 + secs, Some((h, format!("h{h}"))), "healthy");
+                t.evaluate(T0 + secs, 0);
+                (secs, classify(&t.signals(T0 + secs)))
+            })
+            .collect()
+    }
+
+    /// Whoever holds every connection claims no more work and lets one block through every 599 s. `stale` never fires, `work_not_arriving` has no claim to go
+    /// on. `blocks_slow` fires once a whole window has been watched, and nothing else does.
+    #[test]
+    fn alerts_blocks_slow_sees_one_block_every_599_s_that_nothing_else_sees() {
+        let mut t = base(2);
+        let seen = sampled(&mut t, 0, 6 * ALERT_SLOW_WINDOW_SECS, |secs| 5 + secs / 599);
+        for (secs, raised) in &seen {
+            let expected: &[Alert] = if *secs < ALERT_SLOW_WINDOW_SECS { &[] } else { &[Alert::BlocksSlow] };
+            assert_eq!(raised, expected, "{secs} s");
+        }
+        assert!(t.report().alerts[0].detail.contains("in 27 target intervals") && t.report().alerts[0].detail.contains("fewer than 7"), "{:?}", t.report());
+        // blocks come normally again: it clears once the window holds a quarter of the expected blocks
+        let end = 6 * ALERT_SLOW_WINDOW_SECS;
+        let high = 5 + end / 599;
+        let seen = sampled(&mut t, end, end + ALERT_SLOW_WINDOW_SECS, |secs| high + (secs - end) / AGC_TARGET_BLOCK_TIME);
+        assert!(seen.iter().filter(|(secs, _)| *secs >= end + 7 * AGC_TARGET_BLOCK_TIME).all(|(_, raised)| raised.is_empty()), "{seen:?}");
+        assert!(t.report().alerts.is_empty());
+    }
+
+    /// Where the limit sits: 7 blocks in the window are enough, 6 are not.
+    #[test]
+    fn alerts_blocks_slow_is_raised_under_a_quarter_of_the_expected_blocks() {
+        for (gained, expected) in [(6, vec![Alert::BlocksSlow]), (7, vec![])] {
+            let mut t = base(2);
+            t.observe_tip(T0 + ALERT_SLOW_WINDOW_SECS - 1, Some((5 + gained, "bb".into())), "healthy");
+            assert!(raised_at(&mut t, T0 + ALERT_SLOW_WINDOW_SECS - 1).is_empty(), "not before a whole window");
+            assert_eq!(raised_at(&mut t, T0 + ALERT_SLOW_WINDOW_SECS), expected, "{gained} blocks");
+        }
+    }
+
+    /// An honest network: blocks as a Poisson process at one per target interval (a fixed seed, about two months of blocks).
+    #[test]
+    fn alerts_blocks_slow_is_quiet_for_a_seeded_honest_series() {
+        let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+        // In one sample step the number of blocks is Poisson with this mean; drawn by inversion.
+        let mean = SAMPLE_EVERY.as_secs() as f64 / AGC_TARGET_BLOCK_TIME as f64;
+        let mut t = base(2);
+        let mut height = 5_u64;
+        for i in 1..=1_000_000_u64 {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            let u = (state >> 11) as f64 / (1_u64 << 53) as f64;
+            let (mut blocks, mut term) = (0_u64, (-mean).exp());
+            let mut below = term;
+            while u > below {
+                blocks += 1;
+                term *= mean / blocks as f64;
+                below += term;
+            }
+            height += blocks;
+            let at = T0 + i * SAMPLE_EVERY.as_secs();
+            t.observe_tip(at, Some((height, format!("h{height}"))), "healthy");
+            let s = t.signals(at);
+            // the count itself, not only the alert: `stale` would hide an alarm raised beside it
+            assert!(
+                s.watched_above_genesis_for < ALERT_SLOW_WINDOW_SECS || s.gained_in_slow_window * ALERT_RATE_DIVISOR >= ALERT_SLOW_WINDOW_BLOCKS,
+                "{} blocks in the window at sample {i}",
+                s.gained_in_slow_window
+            );
+            assert!(!classify(&s).contains(&Alert::BlocksSlow));
+        }
+        assert!(height > 80_000, "the series has its blocks: {height}");
+    }
+
+    /// Quiet at the genesis however long the node waits there, for a whole window after its first block, and while it catches up.
+    #[test]
+    fn alerts_blocks_slow_is_quiet_at_the_genesis_and_while_catching_up() {
+        let mut t = Tracker::new();
+        // waiting for the launch, so that `stale` says nothing that could hide an alarm
+        t.set_genesis_stamp(u64::MAX);
+        t.observe_peers(T0, 2);
+        t.observe_tip(T0, Some((0, "gg".into())), "healthy");
+        let launch = 3 * ALERT_SLOW_WINDOW_SECS;
+        let seen = sampled(&mut t, 0, launch, |_| 0);
+        assert!(seen.iter().all(|(_, raised)| raised.is_empty()), "{seen:?}");
+        // blocks start, slowly: not judged before a whole window of them has been watched
+        let seen = sampled(&mut t, launch, launch + 2 * ALERT_SLOW_WINDOW_SECS, |secs| 1 + (secs - launch) / 599);
+        let first = launch + SAMPLE_EVERY.as_secs();
+        for (secs, raised) in &seen {
+            assert_eq!(raised.is_empty(), *secs < first + ALERT_SLOW_WINDOW_SECS, "{secs} s: {raised:?}");
+        }
+        // a catch-up: many blocks a sample, for longer than a window
+        let mut behind = base(2);
+        let seen = sampled(&mut behind, 0, 3 * ALERT_SLOW_WINDOW_SECS, |secs| 5 + secs);
+        assert!(seen.iter().all(|(_, raised)| raised.is_empty()), "{seen:?}");
+    }
+
+    /// Every alert that already explains a slow tip is named instead, and a node that is not healthy raises nothing about its rate.
+    #[test]
+    fn alerts_blocks_slow_is_not_raised_beside_a_more_specific_alert() {
+        let slow = |change: fn(&mut Signals)| {
+            let mut t = base(2);
+            t.observe_tip(T0 + ALERT_SLOW_WINDOW_SECS - 1, Some((6, "bb".into())), "healthy");
+            let mut s = t.signals(T0 + ALERT_SLOW_WINDOW_SECS);
+            change(&mut s);
+            classify(&s)
+        };
+        assert_eq!(slow(|_| {}), [Alert::BlocksSlow]);
+        assert_eq!(slow(|s| s.tip_changed_at = Some(s.now - ALERT_STALE_SECS)), [Alert::Stale]);
+        assert_eq!(slow(|s| s.last_claim_more_work = Some(s.now)), [Alert::WorkNotArriving]);
+        assert_eq!(slow(|s| s.gate_run_since = Some(s.now - ALERT_GATE_HELD_SECS)), [Alert::GateHeld]);
+        assert_eq!(slow(|s| s.health = HealthKind::Stuck), [Alert::CannotFollow]);
+        assert_eq!(
+            slow(|s| {
+                s.peers = Some(0);
+                s.peers_zero_since = Some(s.now - ALERT_NO_PEERS_SECS);
+            }),
+            [Alert::NoPeers]
+        );
+        // no connection, not yet for long enough to say `no_peers`
+        assert!(slow(|s| s.peers = Some(0)).is_empty());
+        for health in [HealthKind::Poisoned, HealthKind::Unavailable, HealthKind::Unknown] {
+            let mut s = base(2).signals(T0 + ALERT_SLOW_WINDOW_SECS);
+            s.health = health;
+            s.tip_changed_at = None;
+            assert!(classify(&s).is_empty(), "{health:?}");
+        }
+    }
+
+    /// The gains are kept for one long window and no longer: one entry a sample at most.
+    #[test]
+    fn alerts_the_gains_kept_are_bounded() {
+        let mut t = base(2);
+        sampled(&mut t, 0, 3 * ALERT_SLOW_WINDOW_SECS, |secs| 5 + secs);
+        assert_eq!(t.gains.len() as u64, ALERT_SLOW_WINDOW_SECS / SAMPLE_EVERY.as_secs());
+        assert_eq!(t.gains.len(), 324);
+    }
+
+    /// The incident runbook is what an operator opens on `AGC_ALERT raise` (DW-2410): every alert has a row there, and no row names one that is gone.
+    #[test]
+    fn the_incident_runbook_has_a_row_for_every_alert() {
+        let runbook = include_str!("../../../../docs/operations/incident-runbook.md");
+        let (_, section) = runbook.split_once("\n## 1. ").expect("the runbook's section on the alerts");
+        let section = section.split("\n## ").next().unwrap_or_default();
+        let mut rows: Vec<&str> = section.lines().filter_map(|line| line.strip_prefix("| `")?.split_once('`')).map(|(name, _)| name).collect();
+        let mut names: Vec<&str> = Alert::ALL.iter().map(|a| a.name()).collect();
+        rows.sort_unstable();
+        names.sort_unstable();
+        assert_eq!(rows, names, "docs/operations/incident-runbook.md section 1: one row for each alert");
     }
 
     /// ⛔ The alerts are a view: no other file of the node reads the tracker back into a decision. Only the feeders (`agc_peer_sync.rs`, `lib.rs`) and the route name it.

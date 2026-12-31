@@ -35,6 +35,11 @@ const LOG_TARGET: &str = "agc::bounded_listener";
 pub const MAX_SERVICE_CONNECTIONS: usize = 64;
 /// How long the HTTP services wait for a client, so that idle ones do not keep the others out.
 pub const HTTP_PATIENCE: Patience = Patience { next_request: Duration::from_secs(10), in_request: Duration::from_secs(180) };
+/// The same for gRPC, which speaks HTTP/2: the server writes frames of its own while it works on a call, so a write does not mean the client has its
+/// answer. Both waits are the long one.
+pub const GRPC_PATIENCE: Patience = Patience { next_request: Duration::from_secs(180), in_request: Duration::from_secs(180) };
+/// A gRPC client speaks first and at once, so a connection that has said nothing is closed much sooner.
+pub const GRPC_FIRST_WORD: Duration = Duration::from_secs(10);
 /// At most one line in this time says that connections were refused.
 const REFUSED_LOG_EVERY: Duration = Duration::from_secs(60);
 /// After an accept that failed because the process is out of files or memory.
@@ -54,6 +59,7 @@ pub struct BoundedListener {
     service: &'static str,
     slots: Arc<Semaphore>,
     patience: Option<Patience>,
+    first_word: Option<Duration>,
     refused: u64,
     last_said: Option<Instant>,
 }
@@ -65,7 +71,13 @@ impl BoundedListener {
     }
 
     fn with_slots(inner: TcpListener, service: &'static str, patience: Option<Patience>, slots: usize) -> Self {
-        Self { inner, service, slots: Arc::new(Semaphore::new(slots)), patience, refused: 0, last_said: None }
+        Self { inner, service, slots: Arc::new(Semaphore::new(slots)), patience, first_word: None, refused: 0, last_said: None }
+    }
+
+    /// With patience, how long a new connection may take to say its first word, when that is not `next_request`.
+    pub fn first_word_within(mut self, limit: Duration) -> Self {
+        self.first_word = Some(limit);
+        self
     }
 
     /// The next connection there is room for. One there is no room for is closed.
@@ -91,8 +103,9 @@ impl BoundedListener {
             if let Err(e) = stream.set_nodelay(true) {
                 warn!(target: LOG_TARGET, "{}: cannot set TCP_NODELAY: {e}", self.service);
             }
-            let silence = self.patience.map(|patience| (patience, Box::pin(sleep(patience.next_request))));
-            return (BoundedStream { stream, silence, _slot: slot }, addr);
+            let first_word = self.first_word;
+            let silence = self.patience.map(|patience| (patience, Box::pin(sleep(first_word.unwrap_or(patience.next_request)))));
+            return (BoundedStream { stream, silence, heard: false, _slot: slot }, addr);
         }
     }
 
@@ -134,13 +147,16 @@ impl axum::serve::Listener for BoundedListener {
 pub struct BoundedStream {
     stream: TcpStream,
     silence: Option<(Patience, Pin<Box<Sleep>>)>,
+    /// Whether the client has sent anything yet.
+    heard: bool,
     _slot: OwnedSemaphorePermit,
 }
 
 impl BoundedStream {
-    /// After an answer it is the client's turn again.
+    /// After an answer it is the client's turn again. What is written before the client has said anything answers nothing: an HTTP/2 server greets
+    /// a new connection, and that must not give a silent one more time.
     fn answered(&mut self, written: &Poll<io::Result<usize>>) {
-        if let (Some((patience, timer)), Poll::Ready(Ok(_))) = (&mut self.silence, written) {
+        if let (true, Some((patience, timer)), Poll::Ready(Ok(_))) = (self.heard, &mut self.silence, written) {
             timer.as_mut().reset(Instant::now() + patience.next_request);
         }
     }
@@ -152,6 +168,7 @@ impl AsyncRead for BoundedStream {
         let read = Pin::new(&mut this.stream).poll_read(cx, buf);
         if let Some((patience, timer)) = &mut this.silence {
             if read.is_ready() {
+                this.heard = true;
                 timer.as_mut().reset(Instant::now() + patience.in_request);
             } else {
                 ready!(timer.as_mut().poll(cx));
@@ -204,6 +221,8 @@ mod tests {
         io::{AsyncReadExt, AsyncWriteExt},
         time::timeout,
     };
+    use tonic::transport::Channel;
+    use tonic_health::pb::{HealthCheckRequest, health_check_response, health_client::HealthClient};
 
     use super::*;
 
@@ -316,6 +335,75 @@ mod tests {
         assert_eq!(slots.available_permits(), 0);
         drop(served);
         assert_eq!(slots.available_permits(), 1);
+    }
+
+    /// Quicker stand-ins for gRPC's waits, in the same proportion: the first word is due long before the rest.
+    const QUICK_GRPC: Patience = Patience { next_request: Duration::from_secs(20), in_request: Duration::from_secs(20) };
+    const QUICK_FIRST_WORD: Duration = Duration::from_secs(2);
+
+    /// The listener behind a real gRPC server, as `run_grpc` puts it.
+    async fn serve_grpc() -> (SocketAddr, tonic_health::server::HealthReporter) {
+        let inner = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = inner.local_addr().unwrap();
+        let listener = BoundedListener::new(inner, "test", Some(QUICK_GRPC)).first_word_within(QUICK_FIRST_WORD);
+        let (reporter, service) = tonic_health::server::health_reporter();
+        tokio::spawn(tonic::transport::Server::builder().add_service(service).serve_with_incoming(listener.into_stream()));
+        (addr, reporter)
+    }
+
+    async fn grpc_client(addr: SocketAddr) -> Result<HealthClient<Channel>, tonic::transport::Error> {
+        Ok(HealthClient::new(Channel::from_shared(format!("http://{addr}")).unwrap().connect().await?))
+    }
+
+    async fn grpc_call(addr: SocketAddr) -> bool {
+        let Ok(mut client) = grpc_client(addr).await else { return false };
+        client.check(HealthCheckRequest { service: String::new() }).await.is_ok()
+    }
+
+    /// DW-2412: every slot held by a connection that says nothing, and then the owner calls.
+    #[tokio::test]
+    async fn silent_connections_do_not_keep_a_grpc_call_out_for_long() {
+        let (addr, _reporter) = serve_grpc().await;
+        let start = Instant::now();
+        let mut silent = Vec::new();
+        for _ in 0..MAX_SERVICE_CONNECTIONS {
+            silent.push(TcpStream::connect(addr).await.unwrap());
+        }
+        assert!(!grpc_call(addr).await, "a call got in though every slot was held");
+        timeout(WAIT, async {
+            while !grpc_call(addr).await {
+                sleep(Duration::from_millis(100)).await;
+            }
+        })
+        .await
+        .expect("silent connections kept the call out");
+        assert!(start.elapsed() >= QUICK_FIRST_WORD, "{:?}", start.elapsed());
+        assert!(start.elapsed() < QUICK_GRPC.next_request / 2, "only after the long wait: {:?}", start.elapsed());
+    }
+
+    /// A call the node answers long after the client's last word: the server's own HTTP/2 frames must not shorten the wait.
+    #[tokio::test]
+    async fn a_grpc_client_that_waits_for_the_node_is_not_cut() {
+        let (addr, reporter) = serve_grpc().await;
+        let mut client = grpc_client(addr).await.unwrap();
+        let mut watch = client.watch(HealthCheckRequest { service: String::new() }).await.unwrap().into_inner();
+        watch.message().await.unwrap().expect("the status now");
+        sleep(QUICK_FIRST_WORD * 3).await;
+        reporter.set_service_status("", tonic_health::ServingStatus::NotServing).await;
+        let late = timeout(WAIT, watch.message()).await.unwrap().expect("cut while the call was open").expect("the stream ended");
+        assert_eq!(late.status, health_check_response::ServingStatus::NotServing as i32);
+    }
+
+    #[test]
+    fn grpc_waits_a_short_time_for_the_first_word_only() {
+        assert!(GRPC_FIRST_WORD <= HTTP_PATIENCE.next_request);
+        // The server writes frames of its own while it works on a call, so the wait after a write is as long as a call may take.
+        assert_eq!(GRPC_PATIENCE.next_request, GRPC_PATIENCE.in_request);
+        assert!(GRPC_PATIENCE.in_request >= HTTP_PATIENCE.in_request);
+        let lib = include_str!("lib.rs");
+        assert!(lib.contains("\"gRPC\", Some(bounded_listener::GRPC_PATIENCE))"), "gRPC waits for ever");
+        assert!(lib.contains(".first_word_within(bounded_listener::GRPC_FIRST_WORD)"), "gRPC waits long for a first word");
+        assert!(lib.contains("outside_warning(grpc_address)"), "nothing warns at start");
     }
 
     /// What the node may hold at its default settings, against the 1,024 open files most systems allow a process.

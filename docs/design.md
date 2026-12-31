@@ -1736,7 +1736,7 @@ The record of what is built is the matrix an internal security record (not publi
    - **[measured: Story 16.17]** (`testnet/results/story-16-17/eclipse_16_17-20261116T170519.json` and the files beside it, 2026-11-16, at `77690d05` with 13 uncommitted node files, eleven nodes on loopback). Against nine passive hostile peers, one honest reachable peer brought the victim to the honest tip in 8.1 to 8.2 s, and in 3.5 s with `force_sync_peers` naming it.
 
    **Without such a peer, an eclipsed node follows what its peers show it.**
-   - **The alerts** of Story 20.25 (`no_outbound`, `range_concentrated`, `work_not_arriving`, `gate_held`) and of Story 16.20 (`stale`, `cannot_follow`) give a reason to look, not proof. None of them sees a total eclipse whose peers claim no more work than the node has ([`eclipse-runbook.md`](operations/eclipse-runbook.md) §4) [by test: `story_20_25_`].
+   - **The alerts** of Story 20.25 (`no_outbound`, `range_concentrated`, `work_not_arriving`, `gate_held`), of Story 16.20 (`stale`, `cannot_follow`) and `blocks_slow` give a reason to look, not proof. Of a total eclipse whose peers claim no more work than the node has, only `stale` and `blocks_slow` can speak, and only while blocks reach the node far too slowly ([`eclipse-runbook.md`](operations/eclipse-runbook.md) §4) [by test: `story_20_25_`, `alerts_blocks_slow_`].
    - **What the operator can do:**
      - compare tips with a node they trust;
      - pin peers, or set `connect_only` (Story 20.16); a pinned peer whose serving budget is spent is left alone for 30 s (240 s before DW-1770 was fixed; item 5);
