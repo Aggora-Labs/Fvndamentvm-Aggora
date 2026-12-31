@@ -491,6 +491,7 @@ mod set_aside {
         }
         let driver: Arc<dyn ChainModelDriver> = b.host.clone();
         let ours = driver.tip_claim().unwrap();
+        // The engine alone holds the first leg, whatever the sync counts; the second is what the sync itself must refuse to count.
         for altered in [false, true] {
             let peer = LowSplit { inner: WirePeer::over(&a), altered, tips: AtomicUsize::new(0) };
             let theirs = peer.tip_claim().await.unwrap();

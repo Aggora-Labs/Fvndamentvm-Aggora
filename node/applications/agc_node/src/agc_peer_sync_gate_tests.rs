@@ -2747,6 +2747,18 @@ async fn dw_2423_a_body_served_again_does_not_lengthen_the_ceiling() {
     assert!(r.elapsed <= sync_ceiling(4), "{:?}", r.elapsed);
 }
 
+/// Bodies served again are not new work either, however long the ceiling: the peer shows a whole branch of headers, which is worth two hours,
+/// and then the same bodies of it in every round.
+#[tokio::test(start_paused = true)]
+async fn dw_2423_bodies_served_again_under_a_long_ceiling_do_not_keep_the_gate() {
+    let _turn = crate::drop_counters::counter_turn();
+    let whole = tari_core::base_node::sync::agc_sync::MAX_AGC_SYNC_HEADERS;
+    let r = hold_of(Repeater { bodies: 127, fork: FORK - 1, ..Repeater::new(whole, 0, Duration::ZERO) }).await;
+    let new_work = 127 * PER_BLOCK_BUDGET;
+    assert!(r.elapsed <= new_work + sync_ceiling(HEADER_ASK_BATCH) + 3 * PACE_CHECK, "{:?}", r.elapsed);
+    assert_aside_and_not_kept(&r);
+}
+
 /// What an honest peer's chain does in mid-sync: when it is asked for a header (or a body) at `at` blocks above the fork, it answers nothing,
 /// because it just replaced all but its first `keep` blocks, and it now holds `len`.
 #[derive(Clone, Copy)]
@@ -2935,5 +2947,40 @@ async fn dw_2423_many_quick_rounds_near_the_tip_are_not_cut() {
     for finds in [1, 2] {
         let peer = LivePeer { finds, grows: AtomicU64::new(300), round_trip: Duration::from_millis(700), ..LivePeer::new(FORK, 1, Vec::new()) };
         taken_whole("near the tip", &peer).await;
+    }
+}
+
+/// A short branch over a slow link, whose last block is replaced three times while its bodies come: the headers that must come again are not
+/// new work, but the peer is not dripping.
+#[tokio::test(start_paused = true)]
+async fn dw_2423_a_short_branch_sent_again_over_a_slow_link_is_not_a_drip() {
+    let _turn = crate::drop_counters::counter_turn();
+    let again = Moves { body: true, at: 40, keep: 39, len: 40 };
+    let peer = LivePeer {
+        per_header: Duration::from_millis(2_500),
+        round_trip: Duration::from_millis(50),
+        ..LivePeer::new(FORK - 1, 40, vec![again, again, again])
+    };
+    taken_whole("a short branch", &peer).await;
+}
+
+/// The time with nothing new is the time spent waiting for the peer: this node's own switch to a branch, however long, is not held against
+/// the peer that sent it. The same time spent waiting in the body phase is.
+#[tokio::test(start_paused = true)]
+async fn dw_2423_this_nodes_own_switch_is_not_time_with_nothing_new() {
+    use crate::agc_sync_gate::{NothingNew, NOTHING_NEW_LIMIT};
+    for switching in [true, false] {
+        let (lanes, progress) = (tari_core::base_node::sync::agc_sync::SyncLanes::new(), AtomicU64::new(1));
+        let mut nothing_new = NothingNew::default();
+        lanes.begin_round(&progress);
+        lanes.begin_bodies(&progress);
+        if switching {
+            lanes.peer_is_done();
+        }
+        time::sleep(2 * NOTHING_NEW_LIMIT).await;
+        assert_eq!(nothing_new.too_long(&lanes, 1, time::Instant::now()), !switching);
+        lanes.begin_round(&progress);
+        time::sleep(NOTHING_NEW_LIMIT + Duration::from_secs(1)).await;
+        assert!(nothing_new.too_long(&lanes, 1, time::Instant::now()), "the next round waits for the peer again");
     }
 }

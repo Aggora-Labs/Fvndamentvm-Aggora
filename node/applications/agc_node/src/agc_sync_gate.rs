@@ -98,32 +98,36 @@ pub fn lane_behind(lanes: &SyncLanes, verified: u64, now: tokio::time::Instant, 
         return false;
     }
     let r = lanes.read(verified, now, sync_started);
-    r.units < pace_floor(r.time)
+    // This line asks how fast the peer sends, not whether it is new (that is `NothingNew`'s question): what had to come again counts in both lanes.
+    let again = if r.in_bodies { 0 } else { lanes.repeated_headers() };
+    r.units.saturating_add(again) < pace_floor(r.time)
 }
 
-/// **The longest a sync may go on in its header lane with nothing new**: the ceiling of one batch, so the slowest batch the pace line allows
-/// still arrives inside it, and far above what an honest peer needs to send a whole branch of headers again after its tip moved (about 41 s for
-/// 1,440 on a thin link). It is also the longest hold of a peer whose branch is too deep. **No new constant:** both numbers are the ceiling's.
+/// **The longest a sync may wait for its peer with nothing new**, in headers and bodies alike: the ceiling of one batch, so the slowest batch the
+/// pace line allows still arrives inside it. A peer whose tip moved has this long to send again what this node already saw: 1,440 headers on a thin
+/// link take about 41 s, and at the slowest pace allowed it is 70 blocks. It is also the longest hold of a peer whose branch is too deep.
+/// **No new constant:** both numbers are the ceiling's.
 pub const NOTHING_NEW_LIMIT: Duration = Duration::from_secs(PER_BLOCK_BUDGET.as_secs() * HEADER_ASK_BATCH + SYNC_SLACK.as_secs());
 
-/// **Is a sync still showing this node something new?** The pace line lets a burst of headers pay for hours of the header lane, which is right
-/// only while more is coming. This is the header lane's time with nothing to show for it: it grows with the time spent outside the body phases, and
-/// each unit of work that is new to the sync ([`SyncLanes::new_units`]) takes [`PER_BLOCK_BUDGET`] off it, never below zero, so nothing is saved up.
+/// **Is a sync still showing this node something new?** The pace line lets a burst of headers pay for hours of the header lane, and counts what is
+/// sent again, which is right only while something new is coming too. This is the time with nothing to show for it: it grows with the time spent
+/// waiting for the peer (not with this node's own switch to a branch), and each unit of work that is new to the sync ([`SyncLanes::new_units`])
+/// takes [`PER_BLOCK_BUDGET`] off it, never below zero, so nothing is saved up.
 #[derive(Default)]
 pub struct NothingNew {
     idle: Duration,
-    header_time: Duration,
+    waited: Duration,
     units: u64,
 }
 
 impl NothingNew {
-    /// Read the lanes at `now`: has the header lane gone [`NOTHING_NEW_LIMIT`] without new work? `false` while nothing was verified, which is the
+    /// Read the lanes at `now`: has the sync waited [`NOTHING_NEW_LIMIT`] without new work? `false` while nothing was verified, which is the
     /// zero-work rule's case.
     pub fn too_long(&mut self, lanes: &SyncLanes, verified: u64, now: tokio::time::Instant) -> bool {
-        let (header_time, units) = (lanes.header_time(now), lanes.new_units());
+        let (waited, units) = (lanes.waited(now), lanes.new_units());
         let paid = PER_BLOCK_BUDGET.saturating_mul(u32::try_from(units.saturating_sub(self.units)).unwrap_or(u32::MAX));
-        self.idle = (self.idle + header_time.saturating_sub(self.header_time)).saturating_sub(paid);
-        (self.header_time, self.units) = (header_time, units);
+        self.idle = (self.idle + waited.saturating_sub(self.waited)).saturating_sub(paid);
+        (self.waited, self.units) = (waited, units);
         verified > 0 && self.idle > NOTHING_NEW_LIMIT
     }
 }

@@ -715,7 +715,7 @@ fn releases_box(end: &End, verified: u64) -> bool {
 ///   found (`SyncLanes::declared`, summed over the rounds, at most `MAX_DECLARED_LEN`), never the peer's claimed height. Until a fork is found it is the
 ///   ceiling of one block (35 s: the slack); the deadline moves when a round declares. Not a ban.
 /// - **The pace lanes (Story 20.11):** headers and bodies each have their own line (`lane_behind`), so copied headers pre-pay nothing of the bodies' pace.
-/// - **New work only:** a header counts once in a sync, and a header lane with nothing new for `NOTHING_NEW_LIMIT` ends with the peer set aside for the
+/// - **New work only:** a header and its body count once in a sync, and a sync that waits `NOTHING_NEW_LIMIT` with nothing new ends with the peer set aside for the
 ///   short period (`NothingNew`). Not a ban, and not kept on disk.
 /// - **Pre-emption:** a proven peer may cancel this sync through `lease.cancel` while it has verified nothing; dropping the sync future then
 ///   leaves our chain untouched (headers are staged only after the proof-of-work gate, and that is what the counter counts).
@@ -864,7 +864,7 @@ pub(crate) async fn sync_and_report(
             lease.shared.boxed.set_aside(peer.as_bytes(), now + period, now);
             crate::drop_counters::note(
                 crate::drop_counters::DropReason::SyncSetAside,
-                format!("peer {peer}: {verified} verified step(s) in {:?}, and nothing new for {NOTHING_NEW_LIMIT:?} of headers; it loses the sync gate and its claims read NotHeavier for {period:?} (not a ban)", sync_started.elapsed()),
+                format!("peer {peer}: {verified} verified step(s) in {:?}, and nothing new in {NOTHING_NEW_LIMIT:?} of waiting; it loses the sync gate and its claims read NotHeavier for {period:?} (not a ban)", sync_started.elapsed()),
             );
         },
         End::Ceiling => {
@@ -990,7 +990,7 @@ mod tests {
         assert!(releases_box(&End::Ceiling, 1));
         assert!(releases_box(&End::Done(Err(ok)), 1));
         assert!(!releases_box(&End::Ceiling, 0), "no verified work");
-        for cut in [End::NoWork, End::Dripping, End::Preempted] {
+        for cut in [End::NoWork, End::Dripping, End::NothingNew, End::Preempted] {
             assert!(!releases_box(&cut, 7));
         }
         assert!(!releases_box(&End::Done(Err(AgcSyncError::ClaimNotMet { claimed: 2, delivered: 1 })), 7));

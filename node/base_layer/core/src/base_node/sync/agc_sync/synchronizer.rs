@@ -703,6 +703,8 @@ struct SeenWork {
     units: u64,
     /// The new blocks the open round showed: its new headers, and one more for each piece of a new block that came in pieces.
     round_blocks: u64,
+    /// The headers that passed the gate and were not new.
+    repeated: u64,
 }
 
 #[derive(Default, Clone, Copy)]
@@ -716,6 +718,10 @@ struct LaneMarks {
     bodies_earned: u64,
     /// The counter when the open body phase began.
     bodies_snap: u64,
+    /// The time the phases that ended spent waiting for the peer.
+    waited: std::time::Duration,
+    /// When the peer had sent all of the open round: from here on this node is at its own work.
+    peer_done: Option<tokio::time::Instant>,
 }
 
 /// Where a sync is for the pace lanes: which lane it is in, the time it has spent in that lane over the whole sync, and the units it has earned there.
@@ -795,6 +801,7 @@ impl SyncLanes {
     fn close_phase(m: &mut LaneMarks, now: tokio::time::Instant, counter: u64) {
         if let Some(since) = m.phase_started {
             let spent = now.saturating_duration_since(since);
+            m.waited += m.peer_done.take().unwrap_or(now).saturating_duration_since(since);
             if m.in_bodies {
                 m.body_time += spent;
                 m.bodies_earned = m.bodies_earned.saturating_add(counter.saturating_sub(m.bodies_snap));
@@ -809,6 +816,7 @@ impl SyncLanes {
     fn credit_headers(&self, keys: &[FixedHash]) -> u64 {
         let mut s = self.seen.lock().unwrap_or_else(|e| e.into_inner());
         let mut new = 0;
+        let passed = keys.len() as u64;
         for key in keys {
             if s.headers.contains_key(key) {
                 continue;
@@ -822,6 +830,7 @@ impl SyncLanes {
         }
         s.units += new;
         s.round_blocks += new;
+        s.repeated += passed - new;
         new
     }
 
@@ -851,11 +860,20 @@ impl SyncLanes {
         self.seen.lock().unwrap_or_else(|e| e.into_inner()).units
     }
 
-    /// The time this sync has spent outside its body phases, over all its rounds.
-    pub fn header_time(&self, now: tokio::time::Instant) -> std::time::Duration {
+    /// The headers that came again and passed the gate. They are no verified work, but the peer did send them.
+    pub fn repeated_headers(&self) -> u64 {
+        self.seen.lock().unwrap_or_else(|e| e.into_inner()).repeated
+    }
+
+    /// The peer has sent all of this round, and this node goes on to its own work: to weigh the branch and switch to it can take it minutes.
+    pub fn peer_is_done(&self) {
+        self.marks.lock().unwrap_or_else(|e| e.into_inner()).peer_done = Some(tokio::time::Instant::now());
+    }
+
+    /// The time this sync has waited for its peer, in both lanes and over all its rounds.
+    pub fn waited(&self, now: tokio::time::Instant) -> std::time::Duration {
         let m = *self.marks.lock().unwrap_or_else(|e| e.into_inner());
-        let open = m.phase_started.filter(|_| !m.in_bodies).map_or(std::time::Duration::ZERO, |s| now.saturating_duration_since(s));
-        m.header_time + open
+        m.waited + m.phase_started.map_or(std::time::Duration::ZERO, |s| m.peer_done.unwrap_or(now).saturating_duration_since(s))
     }
 
     pub fn begin_round(&self, progress: &AtomicU64) {
@@ -1421,7 +1439,8 @@ impl AgcSynchronizer {
                             Err(_) if peer_moved(peer, peer_hash, claimed).await? => continue 'round,
                             Err(e) => return Err(e),
                         };
-                        progress.fetch_add(1, std::sync::atomic::Ordering::SeqCst); // Story 12.15: a body matched to its header
+                        // Story 12.15: a body matched to its header. One that came in an earlier round keeps the peer's pace and is not new.
+                        progress.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                         lanes.credit_body(&keys[(next - fork - 1) as usize], std::mem::take(&mut pieces));
                         round_bytes = round_bytes.saturating_add(bytes.len() as u128);
                         if round_bytes > self.max_bytes {
@@ -1433,6 +1452,7 @@ impl AgcSynchronizer {
                 }
                 // ⚠️ Peak memory is about twice the held branch (this copy for fork choice, the original for the reorg): two times
                 // `max_bytes` at most, plus our own replaced branch.
+                lanes.peer_is_done();
                 let held = branch.clone();
                 not_preempted(progress)?;
                 match self.drive(move |d| d.choose_fork_bytes(fork, held)).await {
