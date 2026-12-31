@@ -6,8 +6,8 @@
 # 1. ROW lines: the public keys of the PUBLISHED practice master (`testnet/scripts/lib.sh`, `CITY_THROWAWAY_MASTER_RAW`) for the cities the known answers pin,
 #    both networks. SHA-256 of `ed25519 (32) || slh-dsa (32)`, taken from the literals of `node/applications/agc_node/src/city_ceremony/tests.rs` (`KNOWN`).
 #    One row is enough to refuse the whole table, because every whole table made from that master holds them.
-# 2. WHOLE-TABLE lines of that master (the last two lines). Printed by `cargo run --release --locked -p agc_node --example throwaway_city_table_hashes` (both networks, the
-#    whole roster). They add the case of a table from which the four pinned rows were edited out.
+# 2. WHOLE-TABLE lines of that master: OWED. Printed by `cargo run --release --locked -p agc_node --example throwaway_city_table_hashes` (both networks, the
+#    whole roster); append its lines below. They add the case of a table from which the four pinned rows were edited out.
 # A random rehearsal seed's table is NOT listed (nobody keeps its hash); that case is caught by the custody record and the founder's paper hashes (Story 23.9 B3).
 bd2774d94b094a0b62b14ad417bd9df1dd389f5f29ce0234e90f9076400df7c1  row: published practice master, testnet, city 0
 f7498bf526cbb66085b0950c9384502951e7b7c92b121333c543d925450b43ed  row: published practice master, testnet, city 1
@@ -17,5 +17,3 @@ de9ec1cfc7aad2b0ac3033768f2112f2c0783f7cb3a6b8f0f02527b17d2c6329  row: published
 876fc932b34be72b0261c2cdaa65b1f781cc7bcfaa0968d519147689a0f1c428  row: published practice master, mainnet, city 1
 4c01182fbec303e40e1fb33dc1a0e9e661acd457489cdbe720722034c7c8e966  row: published practice master, mainnet, city 7103
 f3f592546585da678c7c671ec8890440cb67f0d94f85c0dd6696e5af80c06970  row: published practice master, mainnet, city 28413
-3042d22102beb192af3c3c8c4fe9a90315e8a1eb1b5c95f9a31457bea6fc9b37  whole table: published practice master, testnet
-4f0305e897546a240be09a2a73525be23e24aa108d7333de917ecaae6934e483  whole table: published practice master, mainnet

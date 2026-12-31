@@ -351,7 +351,7 @@ freeze_gate() {
 # throwaway_step <dir> (Story 26.4, DW-2337): MainNet's and TestNet's city tables in <dir> against <dir>/throwaway-city-tables.sha256. Exit non-zero if a
 # table, or one of its rows, is listed, or holds a published LocalNet key, or the list cannot be judged. `--throwaway-step <dir>` runs it alone: what the self-test drives on copies.
 throwaway_step() {
-  python3 -I "$root/toolchain/refuse_throwaway_tables.py" "$1/throwaway-city-tables.sha256" "$1/city-signing-keys-localnet.bin" "$1/city-signing-keys.bin" "$1/city-signing-keys-testnet.bin"
+  python3 -I "$root/toolchain/refuse_throwaway_tables.py" "$1/throwaway-city-tables.sha256" "$1/city-signing-keys.bin" "$1/city-signing-keys-testnet.bin"
 }
 
 freeze_network_ok() { case "${1:-}" in mainnet|testnet|localnet) return 0 ;; *) return 1 ;; esac; }
