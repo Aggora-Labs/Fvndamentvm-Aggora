@@ -743,6 +743,9 @@ fn story_1_28_a_freeze_build_refuses_no_vk_no_toolchain_check_and_an_external_in
         .output()
         .expect("bash");
     assert!(out.status.success() && String::from_utf8_lossy(&out.stdout).contains("freeze flags for mainnet: ok"), "the outer call's own inner run is not refused: {out:?}");
+    // A variable that leaves checks of the toolchain out is refused like the flag that leaves them all out.
+    let out = with_env(&[("AGC_SKIP_PLONK", "1")]);
+    assert!(out.status.code() == Some(1) && lines(&out).len() == 1 && lines(&out)[0].contains("refuses AGC_SKIP_PLONK"), "{out:?}");
     // The real thing, in the outer call and before any work: the refusal line is the FIRST stderr line, stdout is empty, nothing is built (it returns at once).
     for (args, env_inner, first) in [
         (&["--freeze", "mainnet", "--no-vk"][..], false, NO_VK),

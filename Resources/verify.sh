@@ -24,11 +24,11 @@
 #      inputs file edited but NOT re-pinned is refused too, by its hash.
 #   7. Story 23.3 (D-844): the three city key files (MainNet's placeholder, TestNet's copy of it since Story 6.7a, LocalNet's; 28,414 hybrid rows of 64 bytes each): their sha256 pins, each generator's --verify, and the throwaway-table refuse-list.
 set -euo pipefail
-# `--throwaway-step <dir>` (Story 26.4, DW-2337) runs step 7's refusal alone, on <dir>'s list and two tables: what the self-test drives on copies.
+# `--throwaway-step <dir>` (Story 26.4, DW-2337) runs step 7's refusal alone, on <dir>'s list and tables: what the self-test drives on copies.
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# throwaway_step <dir>: MainNet's and TestNet's tables against <dir>/throwaway-city-tables.sha256. LocalNet's own table is published on purpose and is never checked.
+# throwaway_step <dir>: MainNet's and TestNet's tables against <dir>/throwaway-city-tables.sha256. LocalNet's own table is published on purpose: it is never checked, and no other table may hold a key of it.
 throwaway_step() {
-  python3 -I "$here/../toolchain/refuse_throwaway_tables.py" "$1/throwaway-city-tables.sha256" "$1/city-signing-keys.bin" "$1/city-signing-keys-testnet.bin"
+  python3 -I "$here/../toolchain/refuse_throwaway_tables.py" "$1/throwaway-city-tables.sha256" "$1/city-signing-keys-localnet.bin" "$1/city-signing-keys.bin" "$1/city-signing-keys-testnet.bin"
 }
 if [ "${1:-}" = --throwaway-step ]; then
   [ "$#" = 2 ] || { echo "usage: $0 --throwaway-step <dir>" >&2; exit 2; }
