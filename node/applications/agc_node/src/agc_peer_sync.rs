@@ -659,17 +659,21 @@ async fn judge_exit(
     }
     let period = no_work_period(end, took, bans.map_or(DEFAULT_SHORT_BAN_PERIOD, |b| b.period(BanTerm::Short)));
     let now = time::Instant::now();
-    if lease.lanes.is_too_deep() {
-        // The claim is unmet because this node would not take the branch, which is as true of an honest peer: the same box as one
-        // whose headers were all proved gets, which a restart forgets.
-        lease.shared.boxed.set_aside(peer.as_bytes(), now + period, now);
-    } else {
-        lease.shared.boxed.insert(peer.as_bytes(), now + period, now);
-    }
+    box_peer(peer, lease, now + period, now);
     crate::drop_counters::note(
-        crate::drop_counters::DropReason::SyncNoWorkBox,
+        if lease.lanes.is_too_deep() { crate::drop_counters::DropReason::SyncSetAside } else { crate::drop_counters::DropReason::SyncNoWorkBox },
         format!("peer {peer}: its sync ended with no verified work (claim unmet: {unmet}); its claims read NotHeavier for {period:?} (not a ban)"),
     );
+}
+
+/// Box a peer that lost the gate. One that showed a branch deeper than this node will take did no work FOR US, which is as true of an
+/// honest peer on the other side of a split: a repair or a resync makes it the peer to ask, so a restart forgets its box.
+fn box_peer(peer: &NodeId, lease: &Lease, until: time::Instant, now: time::Instant) {
+    if lease.lanes.is_too_deep() {
+        lease.shared.boxed.set_aside(peer.as_bytes(), until, now);
+    } else {
+        lease.shared.boxed.insert(peer.as_bytes(), until, now);
+    }
 }
 
 /// **The most blocks a sync declares for its ceiling** (one branch round, `MAX_BRANCH_LEN`): a long chain above the fork does not make
@@ -754,7 +758,8 @@ pub(crate) async fn sync_and_report(
             biased;
             _ = lease.lanes.declared_changed() => {
                 declared = lease.lanes.declared().min(MAX_DECLARED_LEN);
-                ceiling = sync_ceiling(declared);
+                // Never lowered: a round that verified nothing leaves the sum, but the time it was given is already running.
+                ceiling = ceiling.max(sync_ceiling(declared));
                 ceil.as_mut().reset(sync_started + ceiling);
             },
             r = &mut sync => break End::Done(r),
@@ -825,7 +830,7 @@ pub(crate) async fn sync_and_report(
         End::NoWork => {
             let period = bans.map_or(DEFAULT_BAN_PERIOD, |b| b.period(BanTerm::Long));
             let now = time::Instant::now();
-            lease.shared.boxed.insert(peer.as_bytes(), now + period, now);
+            box_peer(peer, lease, now + period, now);
             // Story 16.30: counted under `sync.no_work_box` (and warned, rate-limited, by the counter).
             crate::drop_counters::note(
                 crate::drop_counters::DropReason::SyncNoWorkBox,
@@ -835,7 +840,7 @@ pub(crate) async fn sync_and_report(
         End::Dripping => {
             let period = bans.map_or(DEFAULT_BAN_PERIOD, |b| b.period(BanTerm::Long));
             let now = time::Instant::now();
-            lease.shared.boxed.insert(peer.as_bytes(), now + period, now);
+            box_peer(peer, lease, now + period, now);
             let floor = if cut_by_bytes { "its piece stream's bytes for a block, under the pace floor of one full piece" } else { "under the pace floor of one" };
             crate::drop_counters::note(
                 crate::drop_counters::DropReason::SyncNoWorkBox,

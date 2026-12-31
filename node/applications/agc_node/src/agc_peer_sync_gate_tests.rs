@@ -2479,6 +2479,10 @@ struct DeepPeer {
     extends_first: bool,
     extended: std::sync::atomic::AtomicBool,
     tips: AtomicU64,
+    /// Send this many headers of the deep branch, then nothing more.
+    stalls_after: Option<u64>,
+    /// After the first answer, claim another tip only this many blocks above the fork, and stay there.
+    then_only: Option<u64>,
 }
 
 impl DeepPeer {
@@ -2492,6 +2496,8 @@ impl DeepPeer {
             extends_first: false,
             extended: Default::default(),
             tips: AtomicU64::new(0),
+            stalls_after: None,
+            then_only: None,
         }
     }
 
@@ -2513,8 +2519,10 @@ impl AgcSyncPeer for DeepPeer {
         let (height, tip, work) = if self.on_our_chain() {
             (FORK + 1, hash(98), 1_000)
         } else {
-            let moved = if self.moves_after.is_some() { self.tips.fetch_add(1, Ordering::SeqCst) } else { 0 };
-            (FORK - 2 + self.headers, hash(100 + u8::try_from(moved % 100).unwrap()), 2_000)
+            let asked = if self.moves_after.is_some() { self.tips.fetch_add(1, Ordering::SeqCst) } else { 0 };
+            let moved = if self.then_only.is_some() { asked.min(1) } else { asked };
+            let headers = if moved > 0 { self.then_only.unwrap_or(self.headers) } else { self.headers };
+            (FORK - 2 + headers, hash(100 + u8::try_from(moved % 100).unwrap()), 2_000)
         };
         Ok(Some(AgcTipClaim { height, hash: tip, work: Some(work), pruned_below: None, floor_advertised: true }))
     }
@@ -2525,6 +2533,9 @@ impl AgcSyncPeer for DeepPeer {
         let before = start - self.fork() - 1;
         let serve = self.moves_after.map_or(asked, |most| most.saturating_sub(before).min(asked));
         for i in before + 1..=before + serve {
+            if self.stalls_after.is_some_and(|n| i > n) {
+                std::future::pending::<()>().await;
+            }
             if !(self.remembers && i <= self.came.load(Ordering::SeqCst)) {
                 time::sleep(self.per_header).await;
             }
@@ -2576,6 +2587,33 @@ async fn a_peer_that_keeps_moving_without_verified_work_does_not_lengthen_its_ce
         assert_eq!(r.elapsed, sync_ceiling(HEADER_ASK_BATCH), "{most} headers a round");
         assert_eq!(r.lease.verified(), 0, "{most} headers a round");
     }
+}
+
+/// A peer whose link stalls after it showed the deep branch is boxed for the long period, as any peer that stalls, but the box is not
+/// kept: after a resync it is one of the peers to ask.
+#[tokio::test(start_paused = true)]
+async fn a_peer_that_stalls_after_a_branch_too_deep_is_boxed_and_not_kept() {
+    let _turn = crate::drop_counters::counter_turn();
+    let peer = DeepPeer { stalls_after: Some(HEADER_ASK_BATCH), ..DeepPeer::new(2 * HEADER_ASK_BATCH, Duration::from_millis(10)) };
+    let r = sync_of(too_deep_driver(10), &peer, node(90), Lease::detached()).await;
+    let (boxed, now) = (&r.lease.shared.boxed, time::Instant::now());
+    assert!(r.elapsed < sync_ceiling(HEADER_ASK_BATCH), "cut for the stall, not at the ceiling: {:?}", r.elapsed);
+    assert!(boxed.is_boxed(r.peer.as_bytes(), now + DEFAULT_SHORT_BAN_PERIOD + Duration::from_secs(1)), "for the long period");
+    assert!(boxed.snapshot().is_empty(), "a restart forgets it");
+    assert!(!r.bans.is_banned(r.peer.as_bytes()));
+}
+
+/// A round that verified nothing gives no more time, and it takes none back: a peer on a thin link whose chain is replaced by a short one
+/// while its first headers arrive is heard to the end.
+#[tokio::test(start_paused = true)]
+async fn a_new_round_of_fewer_blocks_does_not_shorten_the_ceiling() {
+    let _turn = crate::drop_counters::counter_turn();
+    let peer =
+        DeepPeer { moves_after: Some(HEADER_ASK_BATCH - 1), then_only: Some(2), ..DeepPeer::new(HEADER_ASK_BATCH, Duration::from_millis(700)) };
+    let driver = too_deep_driver(10);
+    let r = sync_of(driver.clone(), &peer, node(90), Lease::detached()).await;
+    assert!(r.elapsed > sync_ceiling(2), "the case needs a first round longer than the second one's own ceiling: {:?}", r.elapsed);
+    assert_eq!(driver.weighed.load(Ordering::SeqCst), 2, "the second round was heard to its end");
 }
 
 /// The short ceiling does not keep a slow node from its verdict. It needs longer than one ceiling for the whole branch; it is cut once,
