@@ -8,7 +8,7 @@ use tari_comms::protocol::rpc::SESSION_LINE_LEVEL;
 const SHIPPED: &str = include_str!("../log4rs_sample.yml");
 
 #[test]
-fn the_shipped_log_file_keeps_no_line_for_a_session_a_peer_opens() {
+fn the_shipped_log_file_keeps_no_line_for_a_session() {
     let dir = tempfile::tempdir().unwrap();
     let base = dir.path().to_str().unwrap().replace('\\', "/");
     let config_file = dir.path().join("log4rs.yml");
@@ -19,6 +19,9 @@ fn the_shipped_log_file_keeps_no_line_for_a_session_a_peer_opens() {
         logger.log(&Record::builder().target(target).level(level).args(format_args!("{text}")).build());
     };
     say("comms::rpc::server", SESSION_LINE_LEVEL, "a-session-line");
+    // The lines for a session this node opens, as when it passes a payment on.
+    say("comms::rpc::client", Level::Debug, "a-session-line");
+    say("comms::connection_manager::peer_connection", Level::Debug, "a-session-line");
     say("comms::rpc::server", Level::Info, "an-info-line");
     // The other `comms` targets stay at debug: the eclipse runbook reads lines of theirs.
     say("comms::dht::connectivity", Level::Debug, "a-line-of-another-target");

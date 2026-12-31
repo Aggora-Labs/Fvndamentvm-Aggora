@@ -21,6 +21,9 @@ const NET: Network = Network::LocalNet;
 /// Every payment here is worth far more than a fee, so no note is dust.
 const VALUE: u64 = 5_000_000_000;
 
+/// Held by a test that watches 2^24 counters: that takes about 2 GB, so one at a time.
+static BIG: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn tmp(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("agc-story-24-7b-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
@@ -581,13 +584,79 @@ fn story_24_7b_a_malformed_pair_state_is_refused_and_never_read_with_a_pair_miss
         ("the last pair id", payee(vec![rec(u64::MAX, &hex64('1'), 0)])),
         ("a counter past any honest use", payee(vec![rec(0, &hex64('1'), 1 << 40)])),
         ("one key in two records", payee(vec![rec(0, &hex64('1'), 0), rec(1, &hex64('1'), 0)])),
-        ("counters whose total is past any honest use", payee((0..3).map(|i| rec(i, &hex64(char::from(b'a' + i as u8)), 1 << 23)).collect())),
     ] {
         assert!(Payee::from_snapshot(keys(), &snap).is_err(), "{what}: refused, not read with a pair missing");
     }
+    let _alone = BIG.lock();
+    // Two pairs whose counters together pass 2^24: a file the wallet itself saves once its payers have paid that often, so it must read.
+    let many = payee((0..2).map(|i| rec(i, &hex64(char::from(b'a' + i as u8)), (1 << 23) + 1)).collect());
+    assert_eq!(Payee::from_snapshot(keys(), &many).expect("no bound on the total").pairs().len(), 2);
     let payer = |pairs: serde_json::Value| -> PayerSnapshot { serde_json::from_value(serde_json::json!({"pairs": pairs, "seen": []})).unwrap() };
     let sending = |sent: Vec<String>| serde_json::json!([{"to": hex64('3'), "key": hex64('4'), "trailer": hex64('5'), "sent": sent}]);
     assert!(Payer::from_snapshot(&payer(sending(vec![hex64('6')]))).is_ok(), "a well-formed payer reads");
     assert!(Payer::from_snapshot(&payer(sending(vec![]))).is_err(), "a pair with no payment recorded is refused");
     assert!(Payer::from_snapshot(&payer(sending(vec![plus.clone()]))).is_err(), "a leading plus in a commitment is refused");
+}
+
+/// A wallet file whose pair went past 2^24, as an earlier version saved it and then refused it at every open for a scan, opens, scans on and finds the next payment.
+#[test]
+fn a_file_an_earlier_version_saved_and_refused_scans_again() {
+    let _alone = BIG.lock();
+    let mut h = Hasher::new().unwrap();
+    let dir = tmp("blocked");
+    let mut bob = Wallet::new(&mut h, &dir, "bob");
+    let (key, at) = ([7u8; 32], (1u64 << 24) + 6);
+    let hex: String = key.iter().map(|b| format!("{b:02x}")).collect();
+    // The pair's handshake is in block 1, which the wallet has scanned.
+    let mut chain = Chain::default();
+    chain.pad(1);
+    bob.scan(&mut h, &mut chain);
+    let saved = serde_json::json!({"pairs": [{"pair": 0, "key": hex, "highest": at, "since": 1, "first_value": 0}], "next_pair": 1, "forgotten": 0});
+    bob.store.stage_pair_state(None, Some(serde_json::from_value(saved).unwrap()));
+    bob.store.set_default_city(3).unwrap(); // any save writes the staged state
+    let (path, entropy, pk) = (bob.path.clone(), bob.entropy.clone(), bob.keys.address().pk);
+    drop(bob);
+
+    let mut bob = Wallet::open(&mut h, &entropy, path);
+    push_repeat(&mut h, &mut chain, &key, &pk, at + 1);
+    bob.scan(&mut h, &mut chain);
+    assert_eq!(bob.notes().len(), 1);
+}
+
+/// Block `tip + 1` holds the payment at `counter` of a pair, with a change output nobody here holds.
+fn push_repeat(h: &mut Hasher, chain: &mut Chain, key: &[u8; 32], pk: &Field, counter: u64) {
+    let epoch = wallet::view::epoch_of_height(NET, chain.tip_height() + 1);
+    let out = seal_recipient(h, key, counter, pk, VALUE + counter, &rseed(), epoch).unwrap();
+    let change = seal_change_nobody_holds(h, &[5; 32], 1, &rseed(), epoch).unwrap();
+    chain.push("repeat", vec![Sealed { out, trailer: None }, Sealed { out: change, trailer: None }]);
+}
+
+/// `rescan --from N` keeps a pair whose handshake is below N with its highest counter, and reads the blocks above again. Every payment in them is found again, also one
+/// whose counter is far below the highest: past counters stay matched. The blocks are read by a wallet file that was closed and opened, as the command does it.
+#[test]
+fn a_rescan_from_a_block_finds_every_payment_again() {
+    let mut h = Hasher::new().unwrap();
+    let dir = tmp("rescan-from");
+    let mut bob = Wallet::new(&mut h, &dir, "bob");
+    let (entropy, path, pk) = (bob.entropy.clone(), bob.path.clone(), bob.keys.address().pk);
+    let hs = handshake(bob.keys.pair_address()).unwrap();
+    let mut chain = Chain::default();
+    let first = seal_recipient(&mut h, &hs.pair_key, 0, &pk, VALUE, &rseed(), wallet::view::epoch_of_height(NET, 1)).unwrap();
+    let change = seal_change_nobody_holds(&mut h, &[5; 32], 1, &rseed(), 0).unwrap();
+    chain.push("handshake", vec![Sealed { out: first, trailer: Some(Box::new(hs.trailer)) }, Sealed { out: change, trailer: None }]);
+    // One payment a block, each as far ahead as a payer may go, then one mined very late.
+    for i in 1..=100 {
+        push_repeat(&mut h, &mut chain, &hs.pair_key, &pk, i * 32);
+    }
+    push_repeat(&mut h, &mut chain, &hs.pair_key, &pk, 33);
+    bob.scan(&mut h, &mut chain);
+    let live = bob.notes();
+    assert_eq!(live.len(), 102);
+    drop(bob);
+    for from in [2, 10, 101, 102] {
+        let mut bob = Wallet::open(&mut h, &entropy, path.clone());
+        assert!(bob.store.rescan(from).unwrap().notes_removed > 0);
+        bob.scan(&mut h, &mut chain);
+        assert_eq!(bob.notes(), live, "rescan --from {from}");
+    }
 }

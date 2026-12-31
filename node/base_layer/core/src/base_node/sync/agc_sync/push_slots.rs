@@ -62,13 +62,18 @@ struct Slots {
 pub const MAX_CONCURRENT_RELAY_CALLS: usize = 4;
 /// How many of those slots one peer may hold: with the ceiling at 4, one peer can never hold them all, so other peers' relays are admitted.
 pub const MAX_RELAY_CALLS_PER_PEER: usize = 2;
+/// **DW-2404: the relay slots no inbound stranger may take**, beside the [`MAX_CONCURRENT_RELAY_CALLS`] general ones, for the same peers the
+/// push's [`MAX_DIALLED_PUSH_CALLS`] is kept for (this node dialled them, or the operator named them). One peer's full share, added rather than
+/// carved out so every other peer is served as before. The cost is at most this many more items in admission at once (I-10). Node policy,
+/// never consensus. `[CANDIDATE]`.
+pub const MAX_DIALLED_RELAY_CALLS: usize = MAX_RELAY_CALLS_PER_PEER;
 
 /// The admission slots of one RPC: per peer, with a node-wide ceiling. The push slots and the relay slots are two of these.
 #[derive(Debug)]
 pub struct PushSlots {
     slots: Mutex<Slots>,
     ceiling: usize,
-    /// Story 20.12a: slots beside `ceiling` that only a chosen peer may take (0 for the relay slots).
+    /// Story 20.12a: slots beside `ceiling` that only a chosen peer may take.
     reserved: usize,
     per_peer_max: usize,
 }
@@ -114,9 +119,10 @@ impl PushSlots {
         Self { slots: Mutex::new(Slots::default()), ceiling, reserved: 0, per_peer_max }
     }
 
-    /// **Story 12.4 (DW-385): the relay slots**, [`MAX_CONCURRENT_RELAY_CALLS`] node-wide and [`MAX_RELAY_CALLS_PER_PEER`] a peer.
+    /// **Story 12.4 (DW-385): the relay slots**, [`MAX_CONCURRENT_RELAY_CALLS`] general and [`MAX_DIALLED_RELAY_CALLS`] reserved (DW-2404)
+    /// node-wide, [`MAX_RELAY_CALLS_PER_PEER`] a peer.
     pub fn for_relay() -> Self {
-        Self::with_limits(MAX_CONCURRENT_RELAY_CALLS, MAX_RELAY_CALLS_PER_PEER)
+        Self { reserved: MAX_DIALLED_RELAY_CALLS, ..Self::with_limits(MAX_CONCURRENT_RELAY_CALLS, MAX_RELAY_CALLS_PER_PEER) }
     }
 
     /// A general slot for `peer`, or `None` if the general ceiling is reached or `peer` already holds its share.
@@ -934,11 +940,16 @@ mod tests {
         let _e = slots.try_acquire_for(b"e", true).expect("a chosen peer takes a general slot when the reserved one is held");
         drop(d);
         let _f = slots.try_acquire_for(b"f", true).expect("the reserved slot freed on drop");
-        // the relay slots reserve nothing: `chosen` changes nothing there
+        // DW-2404: the relay slots keep a share too. A stranger fills the general ones and takes none of the kept ones.
         let relay = Arc::new(RelaySlots::for_relay());
-        let held: Vec<_> = (0..MAX_CONCURRENT_RELAY_CALLS as u8).map(|i| relay.try_acquire_for(&[i], true).expect("under the ceiling")).collect();
-        assert!(relay.try_acquire_for(b"x", true).is_none());
-        drop(held);
+        let held: Vec<_> = (0..MAX_CONCURRENT_RELAY_CALLS as u8).map(|i| relay.try_acquire(&[i]).expect("under the ceiling")).collect();
+        assert!(relay.try_acquire(b"x").is_none(), "a stranger takes no reserved slot");
+        let kept: Vec<_> = (0..MAX_DIALLED_RELAY_CALLS as u8)
+            .map(|i| relay.try_acquire_for(&[100 + i], true).expect("a kept slot"))
+            .collect();
+        assert!(relay.try_acquire_for(b"x", true).is_none(), "the node-wide bound: general plus reserved");
+        assert_eq!(relay.held(), MAX_CONCURRENT_RELAY_CALLS + MAX_DIALLED_RELAY_CALLS);
+        drop((held, kept));
         assert_eq!(relay.held(), 0);
     }
 

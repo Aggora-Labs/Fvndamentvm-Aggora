@@ -19,9 +19,12 @@ use zeroize::Zeroize;
 
 /// `W`: the payee watches this many tags past the highest counter it has matched, and the payer is never more than `W - 1` past the last confirmed one.
 pub const WINDOW: u64 = 32;
-/// The highest counter a wallet file may claim for one pair when it is read back. A file that names more is malformed (it would make the wallet derive that many tags
-/// before it read a block): no honest wallet reaches it, since a pair's counter is one payment to one person.
-const MAX_SNAPSHOT_COUNTER: u64 = 1 << 24;
+/// The most payments a payer makes under one pair, and how far below the highest matched counter the payee still watches. A payer that keeps to it has every
+/// counter it ever used watched; one that pays on past it is watched over this many counters, so what one pair costs the payee stops growing.
+pub const PAIR_REACH: u64 = 1 << 24;
+/// A highest counter no scan can reach (each `W` counters take a payment in a block): a wallet file that names one is malformed. ⛔ Never a bound a payer can
+/// reach by paying, on one pair or on their total: the wallet would save a file it then refuses to read.
+const ABSURD_COUNTER: u64 = 1 << 40;
 /// A pair key is used for a repeat payment only once its handshake is this deep (the tip's own block counts as 1).
 pub const CONFIRM_DEPTH: u64 = 10;
 /// A new pair is also looked for this many blocks before its handshake: a reorganisation can mine a repeat first. A day at the 60 s target.
@@ -236,7 +239,7 @@ impl Payer {
         let mut pairs = Vec::with_capacity(s.pairs.len());
         for r in &s.pairs {
             // A pair is made with its first payment, so one with none recorded, or with more than any honest use, is a file that does not read.
-            if r.sent.is_empty() || r.sent.len() as u64 > MAX_SNAPSHOT_COUNTER {
+            if r.sent.is_empty() || r.sent.len() as u64 > PAIR_REACH {
                 return Err(SnapshotError);
             }
             pairs.push(Sending {
@@ -272,6 +275,10 @@ fn confirmed(seen: &HashMap<Field, Option<u64>>, cm: &Field, tip: u64) -> bool {
 }
 
 fn repeat_allowed(p: &Sending, seen: &HashMap<Field, Option<u64>>, tip: u64) -> bool {
+    // The payee's reach ends there, and so does what `Payer::from_snapshot` reads: the next payment starts a new pair.
+    if p.sent.len() as u64 >= PAIR_REACH {
+        return false;
+    }
     if !p.sent.first().is_some_and(|cm| confirmed(seen, cm, tip)) {
         return false;
     }
@@ -518,6 +525,28 @@ struct Receiving {
     first_value: u64,
 }
 
+/// The counters watched for a pair whose highest matched one is `highest`.
+fn watched(highest: u64) -> std::ops::RangeInclusive<u64> {
+    highest.saturating_sub(PAIR_REACH)..=highest.saturating_add(WINDOW)
+}
+
+type Tags = HashMap<[u8; RECIPIENT_TAG_LEN], Vec<(u64, u64)>>;
+
+fn watch(tags: &mut Tags, key: &PairKey, pair: u64, n: u64) {
+    // Room for one: a tag nearly always has one pair, and a long pair has millions of tags.
+    tags.entry(recipient_tag(key, n)).or_insert_with(|| Vec::with_capacity(1)).push((pair, n));
+}
+
+fn unwatch(tags: &mut Tags, key: &PairKey, pair: u64, n: u64) {
+    let tag = recipient_tag(key, n);
+    if let Some(v) = tags.get_mut(&tag) {
+        v.retain(|at| *at != (pair, n));
+        if v.is_empty() {
+            tags.remove(&tag);
+        }
+    }
+}
+
 /// What a caller may read of a pair.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PairInfo {
@@ -535,7 +564,7 @@ pub struct Payee {
     /// A hash of each pair key -> its pair ([`key_id`]), so no map holds a copy of a key.
     by_key: HashMap<[u8; 32], u64>,
     /// tag -> every `(pair, counter)` that has it. One tag may belong to many pairs.
-    tags: HashMap<[u8; RECIPIENT_TAG_LEN], Vec<(u64, u64)>>,
+    tags: Tags,
     /// `(first_value, since, pair)` of the idle pairs: the first is the one forgotten.
     idle: BTreeSet<(u64, u64, u64)>,
     notes: BTreeMap<Field, Found>,
@@ -761,15 +790,9 @@ impl Payee {
     /// The payee a wallet file kept, over `keys`. A snapshot that does not read is an error, never a payee with fewer pairs.
     pub fn from_snapshot(keys: PairKeys, s: &PayeeSnapshot) -> Result<Payee, SnapshotError> {
         let mut payee = Payee::new(keys);
-        // The tags a load derives are one per counter of every pair, so the bound is on their total, not on each pair alone (10,000 pairs at the per-pair bound is a hang).
-        let mut work: u64 = 0;
         for r in &s.pairs {
-            // A counter past any honest use, or a pair id that cannot be followed by another, is a file that does not read (never a hang deriving its tags).
-            if r.highest > MAX_SNAPSHOT_COUNTER || r.pair == u64::MAX || payee.pairs.contains_key(&r.pair) {
-                return Err(SnapshotError);
-            }
-            work = work.saturating_add(r.highest);
-            if work > MAX_SNAPSHOT_COUNTER {
+            // A counter no chain can hold, or a pair id that cannot be followed by another, is a file that does not read.
+            if r.highest >= ABSURD_COUNTER || r.pair == u64::MAX || payee.pairs.contains_key(&r.pair) {
                 return Err(SnapshotError);
             }
             let key = zeroize::Zeroizing::new(unhex32(&r.key)?);
@@ -806,8 +829,8 @@ impl Payee {
     fn add_pair(&mut self, key: PairKey, since: u64, first_value: u64) -> u64 {
         let pair = self.next_pair;
         self.next_pair += 1;
-        for n in 0..=WINDOW {
-            self.tags.entry(recipient_tag(&key, n)).or_default().push((pair, n));
+        for n in watched(0) {
+            watch(&mut self.tags, &key, pair, n);
         }
         self.by_key.insert(key_id(&key), pair);
         self.idle.insert((first_value, since, pair));
@@ -818,9 +841,8 @@ impl Payee {
 
     /// A pair as a wallet file kept it: the tags it watches follow from its highest counter, as [`Payee::add_pair`] and [`Payee::advance`] made them.
     fn restore_pair(&mut self, pair: u64, key: PairKey, highest: u64, since: u64, first_value: u64) {
-        // `highest` is bounded by `from_snapshot` and by what a scan can reach; `saturating_add` keeps even a caller that did not check from overflowing.
-        for n in 0..=highest.saturating_add(WINDOW) {
-            self.tags.entry(recipient_tag(&key, n)).or_default().push((pair, n));
+        for n in watched(highest) {
+            watch(&mut self.tags, &key, pair, n);
         }
         self.by_key.insert(key_id(&key), pair);
         if highest == 0 {
@@ -837,14 +859,8 @@ impl Payee {
         if p.highest == 0 {
             self.idle.remove(&(p.first_value, p.since, pair));
         }
-        for n in 0..=p.highest.saturating_add(WINDOW) {
-            let tag = recipient_tag(&p.key, n);
-            if let Some(v) = self.tags.get_mut(&tag) {
-                v.retain(|(id, _)| *id != pair);
-                if v.is_empty() {
-                    self.tags.remove(&tag);
-                }
-            }
+        for n in watched(p.highest) {
+            unwatch(&mut self.tags, &p.key, pair, n);
         }
     }
 
@@ -992,10 +1008,13 @@ impl Payee {
             self.idle.remove(&(p.first_value, p.since, pair));
         }
         self.dirty = true;
-        let from = p.highest + WINDOW + 1;
+        let (was, now) = (watched(p.highest), watched(counter));
         p.highest = counter;
-        for n in from..=counter + WINDOW {
-            self.tags.entry(recipient_tag(&p.key, n)).or_default().push((pair, n));
+        for n in *was.start()..*now.start() {
+            unwatch(&mut self.tags, &p.key, pair, n);
+        }
+        for n in was.end() + 1..=*now.end() {
+            watch(&mut self.tags, &p.key, pair, n);
         }
     }
 
@@ -1033,5 +1052,65 @@ impl Payee {
         }
         self.look_back.clear();
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod bound_tests {
+    use super::*;
+    use crate::keys::Keys;
+    use agc_constants::Network;
+
+    /// What a wallet saves it must read again, however far a payer went, and a counter that is no longer watched leaves nothing behind.
+    /// ONE test, because each pair at this counter takes about 2 GB and the tests of a file run side by side.
+    #[test]
+    fn a_pair_paid_past_the_bound_saves_loads_and_goes_on() {
+        const BOUND: u64 = 1 << 24;
+        let mut h = Hasher::new().unwrap();
+        let keys = Keys::generate(Network::LocalNet, &mut h).unwrap().1;
+        let (pair_keys, pk, key) = (keys.pair_keys().clone(), keys.address().pk, [9u8; 32]);
+        let mut paid = |n: u64| PairTx { epoch: 0, trailer: None, outputs: vec![seal_recipient(&mut h, &key, n, &pk, n, &[1; 32], 0).unwrap()] };
+        let blocks: Vec<PairTx> = [BOUND + 20, BOUND + 20 + WINDOW, 19 + WINDOW, 20 + WINDOW].into_iter().map(&mut paid).collect();
+        let file = |highest: u64| PayeeSnapshot {
+            pairs: vec![ReceivingRec { pair: 0, key: hex(&key), highest, since: 1, first_value: 0 }],
+            next_pair: 1,
+            ..Default::default()
+        };
+
+        let mut payee = Payee::from_snapshot(pair_keys.clone(), &file(BOUND - 10)).unwrap();
+        assert_eq!(payee.process_block(&mut h, &blocks[..1], 2).unwrap().len(), 1);
+        let saved = payee.snapshot();
+        assert_eq!(saved.pairs[0].highest, BOUND + 20);
+        drop(payee);
+
+        let mut payee = Payee::from_snapshot(pair_keys, &saved).expect("the wallet reads what it saved");
+        assert_eq!(payee.process_block(&mut h, &blocks[1..2], 3).unwrap().len(), 1, "the next payment is found");
+        // As far below the highest counter as a payer that keeps to the bound can go, and one further.
+        assert_eq!(payee.process_block(&mut h, &blocks[2..3], 4).unwrap().len(), 0);
+        assert_eq!(payee.process_block(&mut h, &blocks[3..], 5).unwrap().len(), 1);
+        assert_eq!(payee.tags.values().map(Vec::len).sum::<usize>() as u64, BOUND + WINDOW + 1, "what is watched stops growing");
+        payee.rewind(0);
+        assert!(payee.tags.is_empty(), "a pair that goes takes every tag with it");
+    }
+
+    /// The payer's side: it stops where the payee's reach and the wallet file's bound do, and handshakes anew.
+    #[test]
+    fn a_payer_starts_a_new_pair_before_one_passes_the_bound() {
+        const BOUND: usize = 1 << 24;
+        let mut h = Hasher::new().unwrap();
+        let to = Keys::generate(Network::LocalNet, &mut h).unwrap().1.pair_address().clone();
+        // Zeroed, so these pages are never touched. Only the first and the last count.
+        let mut sent = vec![[0u8; 32]; BOUND - 1];
+        (sent[0], sent[BOUND - 2]) = ([1; 32], [2; 32]);
+        let mut payer = Payer::new();
+        payer.seen = HashMap::from([([1; 32], Some(1)), ([2; 32], Some(1))]);
+        payer.pairs.push(Sending { to: address_id(&to), key: PairKey::new([3; 32]), sent, trailer: [0; 32] });
+        payer.set_tip(CONFIRM_DEPTH);
+        assert!(!payer.will_handshake(&to));
+        let last = payer.pay(&mut h, &to, 1, &[4; 32], 0).unwrap();
+        assert_eq!((last.counter, last.trailer.is_none()), (BOUND as u64 - 1, true), "the last one a file holds");
+        assert!(payer.will_handshake(&to));
+        let next = payer.pay(&mut h, &to, 1, &[5; 32], 0).unwrap();
+        assert_eq!((next.counter, next.trailer.is_some()), (0, true), "a new pair, not a longer one");
     }
 }

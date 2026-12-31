@@ -483,6 +483,7 @@ mod story_16_36_tests {
     /// within `SEND_DEADLINE` plus two `POLL_INTERVAL`s of its arrival. Control: no dead peer, every honest peer pushed once and a second dispatch pushes none.
     #[tokio::test(start_paused = true)]
     async fn story_16_36_b4_peers_that_never_answer_a_push_never_cost_an_honest_peer_its_block() {
+        let _turn = crate::drop_counters::counter_turn();
         const HONEST: u16 = 4;
         for dead in [0u16, 1, (MAX_CONCURRENT_SENDS - 1) as u16, MAX_CONCURRENT_SENDS as u16] {
             let pushed: Arc<Mutex<Vec<NodeId>>> = Arc::new(Mutex::new(Vec::new()));
@@ -562,6 +563,7 @@ mod story_16_36_tests {
     /// B4, the source peer: a block that came FROM a listed honest peer is never pushed back to it, is not recorded for it, and takes no permit; the others are pushed.
     #[tokio::test(start_paused = true)]
     async fn story_16_36_b4_the_peer_a_block_came_from_is_skipped_unrecorded_and_takes_no_permit() {
+        let _turn = crate::drop_counters::counter_turn();
         let pushed: Arc<Mutex<Vec<NodeId>>> = Arc::new(Mutex::new(Vec::new()));
         let log = pushed.clone();
         let send = move |_: (), p: NodeId, _b: RelayBlock| {
@@ -612,6 +614,7 @@ mod story_16_30_tests {
     /// `block_relay.superseded`: the tip moved on. Counted, not a drop, and the unreadable-tip counter does not move.
     #[test]
     fn story_16_30_a_block_that_is_no_longer_the_tip_is_a_supersession() {
+        let _turn = crate::drop_counters::counter_turn();
         let (s, u) = (count(DropReason::BlockRelaySuperseded), count(DropReason::BlockRelayTipUnreadable));
         let r: Result<Result<Result<_, String>, String>, String> = Ok(Ok(Ok(tip([1u8; 32]))));
         assert!(!tip_allows_push(r, &block_of(1)));
@@ -626,6 +629,7 @@ mod story_16_30_tests {
     /// `block_relay.tip_unreadable`: a failed read, a failed task and a timeout each count one.
     #[test]
     fn story_16_30_a_tip_that_could_not_be_read_is_a_counted_drop() {
+        let _turn = crate::drop_counters::counter_turn();
         let u = count(DropReason::BlockRelayTipUnreadable);
         let a: Result<Result<Result<Option<DrivenTip>, String>, String>, String> = Ok(Ok(Err("db".into())));
         let b: Result<Result<Result<Option<DrivenTip>, String>, String>, String> = Ok(Err("join".into()));
@@ -638,6 +642,7 @@ mod story_16_30_tests {
 
     #[test]
     fn story_16_30_no_connection_list_is_counted() {
+        let _turn = crate::drop_counters::counter_turn();
         let before = count(DropReason::BlockRelayNoConnectionList);
         let r: Result<Vec<()>, String> = Err("gone".into());
         assert!(drop_counters::list_or_drop(r, DropReason::BlockRelayNoConnectionList, "a new block goes unpushed").is_none());
@@ -647,6 +652,7 @@ mod story_16_30_tests {
     /// `block_relay.no_permit`: a dispatch with every permit held skips each peer, counts one per peer, records nothing and spawns nothing.
     #[tokio::test]
     async fn story_16_30_a_push_skipped_at_the_permit_cap_is_counted() {
+        let _turn = crate::drop_counters::counter_turn();
         let before = count(DropReason::BlockRelayNoPermit);
         let permits = Arc::new(Semaphore::new(MAX_CONCURRENT_SENDS));
         let _held: Vec<_> = (0..MAX_CONCURRENT_SENDS).map(|_| permits.clone().try_acquire_owned().unwrap()).collect();
@@ -660,6 +666,7 @@ mod story_16_30_tests {
     /// `block_relay.send_failed`: a timeout and an error each count one and say the ledger should forget; an answered push does not count.
     #[test]
     fn story_16_30_a_push_that_timed_out_or_failed_is_counted() {
+        let _turn = crate::drop_counters::counter_turn();
         let before = count(DropReason::BlockRelaySendFailed);
         let started = time::Instant::now();
         let b = block_of(1);
@@ -675,6 +682,7 @@ mod story_16_30_tests {
     /// `block_relay.over_frame`: a block over one RPC frame is a deferral (the poll carries it); one that fits is not counted.
     #[test]
     fn story_16_30_a_block_over_one_frame_is_a_deferral() {
+        let _turn = crate::drop_counters::counter_turn();
         let before = count(DropReason::BlockRelayOverFrame);
         let frame = tari_comms::protocol::rpc::RPC_MAX_FRAME_SIZE;
         assert!(!over_frame(&peer(1), &block_of(1)));
@@ -685,6 +693,7 @@ mod story_16_30_tests {
 
     #[test]
     fn story_16_30_the_block_queue_dropping_its_oldest_is_counted() {
+        let _turn = crate::drop_counters::counter_turn();
         let q = BlockRelayQueue::with_cap(1);
         q.push(block_of(1));
         q.push(block_of(2));
@@ -776,6 +785,7 @@ mod story_20_12a_tests {
     /// and a send skipped for the cap stays unrecorded so it can be sent later.
     #[tokio::test(start_paused = true)]
     async fn story_20_12a_a_peer_holds_at_most_its_cap_of_block_pushes() {
+        let _turn = crate::drop_counters::counter_turn();
         let node = |n: u8| NodeId::try_from(&[n; NodeId::byte_size()][..]).unwrap();
         let sends: Arc<Mutex<Vec<NodeId>>> = Arc::default();
         let log = sends.clone();

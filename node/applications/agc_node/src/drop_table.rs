@@ -51,7 +51,7 @@ const TABLE: &[Row] = &[
 
 /// Sites that look like a drop and are not one, and why. Not counted, on purpose.
 const NOT_A_DROP: &[(&str, &str)] = &[
-    ("agc_relay.rs::send_one", "an answered send, accepted or refused, is the peer's decision, not a drop"),
+    ("agc_relay.rs::send_one", "an answered send, accepted, refused or banned, is the peer's decision, not a drop (a busy answer is a failed send: retried, and counted if given up)"),
     ("agc_block_relay.rs::settle_round (an answered push)", "an answered push, even \"needs sync\", is the peer's decision; the poll syncs it"),
     ("agc_peer_sync.rs::report_error", "a ban is the ban policy's own accounting (`FaultClass`); the peer was refused for a named fault, nothing admitted was lost"),
     ("agc_peer_sync.rs::sync_and_report (End::Preempted)", "a proven peer took the gate before this sync verified anything; ours is unchanged and nothing is lost"),

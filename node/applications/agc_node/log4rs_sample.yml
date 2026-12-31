@@ -158,6 +158,11 @@ loggers:
   # `debug` these lines say which peer sent something, and when. Set to `debug` only to diagnose.
   comms::rpc::server:
     level: info
+  # The same for the sessions this node opens itself: one for each peer it passes a payment on to.
+  comms::rpc::client:
+    level: info
+  comms::connection_manager::peer_connection:
+    level: info
   # Route log events sent to the "p2p" logger to the "network" appender
   p2p:
     level: debug

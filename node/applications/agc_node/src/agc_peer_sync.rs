@@ -1093,6 +1093,7 @@ mod tests {
     /// **Story 20.25 (alert 4's counter):** a poll the gate turns away moves `sync.gate_busy` by one, and nothing else of the drop table moves.
     #[tokio::test]
     async fn story_20_25_a_poll_turned_away_by_the_gate_is_counted() {
+        let _turn = crate::drop_counters::counter_turn();
         use crate::drop_counters::{count, DropReason};
         let gate = new_gate();
         let now = time::Instant::now();
