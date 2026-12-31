@@ -22,6 +22,9 @@ Public_keys/**
 # Wallet files
 *.agcw
 *.agcw-*
+*.agcw.*
+/wallet/outbox/
+/wallet/archive/
 
 # Proving keys, compiled circuits and setup files are rebuilt from pinned inputs
 circuits/plonk/**/*.pk
