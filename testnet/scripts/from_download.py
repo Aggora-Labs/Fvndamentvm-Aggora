@@ -111,7 +111,15 @@ class Box:
     @staticmethod
     def missing() -> str | None:
         """What this machine lacks: then nothing runs, and nothing reads as failed."""
-        return None if shutil.which("docker") else "docker is not installed"
+        if not shutil.which("docker"):
+            return "docker is not installed"
+        # On some systems the kernel's AppArmor rules stop a process in a container from signalling another one. The page's stop command then
+        # fails there whatever the page says, so such a machine cannot judge the page.
+        try:
+            j.docker("run", "--rm", "--network", "none", "--label", j.LABEL, j.release_image(), "bash", "-c", "sleep 60 & kill $!", timeout=600)
+        except j.Fail as why:
+            return f"a process in a container here cannot stop another one: {str(why).strip()[-300:]}"
+        return None
 
     def start(self) -> None:
         j.docker("info", "--format", "{{.MemTotal}}")

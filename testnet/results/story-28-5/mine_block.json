@@ -1,0 +1,174 @@
+{
+ "story": "28.5",
+ "label": "[CANDIDATE]",
+ "scope": "A private TestNet on one machine, one operator, from the release archive. Nothing about a public network, other hardware, or a difficulty above the floor.",
+ "started": "2026-12-31 22:01:22 +0100",
+ "commit": "f847e8235f7933df67f32e744a3369937666fd70",
+ "tree_dirty": false,
+ "work": "/tmp/agc-download-8umt45vv",
+ "archive": {
+  "name": "agc-f847e8235f79-linux-x86_64.tar.gz",
+  "sha256": "276ffc4b16677ca8430cc5fc6428283cd9b5b4b9fb577e37e7d2c3f0c99da356"
+ },
+ "seconds": 205,
+ "verdict": "PASS",
+ "error": null,
+ "measured": {
+  "hashes_per_second": 147.99144044650959,
+  "average_seconds_expected": 405,
+  "mine_seconds": 135.9
+ },
+ "checks": {
+  "download_unpacked": {
+   "result": "passed",
+   "what": "the page unpacks the archive and every file matches its SHA256SUMS",
+   "detail": "14 files of the archive match SHA256SUMS"
+  },
+  "private_network": {
+   "result": "passed",
+   "what": "the node set up with the page's commands prints the seed node's genesis id and answers its miner",
+   "detail": "one genesis, one tip"
+  },
+  "lowest_difficulty": {
+   "result": "passed",
+   "what": "the next block's target is TestNet's lowest difficulty, the figure the page names",
+   "detail": "target 60000"
+  },
+  "block_accepted": {
+   "result": "passed",
+   "what": "one block, with proof of work at or above that difficulty, accepted by the node",
+   "detail": "height 1, difficulty 86761, randomx-light"
+  },
+  "on_both_nodes": {
+   "result": "passed",
+   "what": "that block is the tip of the newcomer's node and of the seed node",
+   "detail": "both nodes' tip is 02e528aafae99963\u2026"
+  },
+  "page_stops_node": {
+   "result": "passed",
+   "what": "the page's stop commands leave no node running",
+   "detail": "0 agc_node processes after the page's stop commands"
+  },
+  "everything_stopped": {
+   "result": "passed",
+   "what": "every container and network this run made is gone",
+   "detail": "every container and network of the run is gone"
+  }
+ },
+ "commands": [
+  {
+   "block": "unpack",
+   "command": "cd ~/agc-download",
+   "seconds": 0.2,
+   "output": ""
+  },
+  {
+   "block": "unpack",
+   "command": "tar -xzf agc-*.tar.gz",
+   "seconds": 1.6,
+   "output": ""
+  },
+  {
+   "block": "unpack",
+   "command": "cd agc-*-linux-x86_64",
+   "seconds": 0.1,
+   "output": ""
+  },
+  {
+   "block": "unpack",
+   "command": "sha256sum -c SHA256SUMS",
+   "seconds": 0.3,
+   "output": "LICENSE: OK\nMANIFEST.txt: OK\nNOTICE: OK\nREADME.txt: OK\nagc-report.sh: OK\nbin/agc-wallet: OK\nbin/agc_miner: OK\nbin/agc_node: OK\nplonk/agc_payment.pk: OK\nplonk/agc_payment.vk: OK\nplonk/agc_payment2.pk: OK\nplonk/agc_payment2.vk: OK\nplonk/agc_prover: OK\nseeds.toml: OK\n"
+  },
+  {
+   "block": "run",
+   "command": "pwd",
+   "seconds": 0.2,
+   "output": "/home/reader/agc-download/agc-f847e8235f79-linux-x86_64\n"
+  },
+  {
+   "block": "network",
+   "command": "SEEDS='\"9c05116d46b535854679396d22e5ac0d2fc6f718353265aa8c994aaab137a25f::/ip4/11.80.0.10/tcp/18189\"'",
+   "seconds": 0.2,
+   "output": ""
+  },
+  {
+   "block": "node",
+   "command": "bin/agc_node --network testnet --base-path ~/agc --init --non-interactive-mode",
+   "seconds": 0.2,
+   "output": "Initializing logging according to \"/home/reader/agc/testnet/config/base_node/log4rs.yml\"\n"
+  },
+  {
+   "block": "node",
+   "command": "echo \"peer_seeds = [$SEEDS]\" > ~/agc/testnet/config/seeds.toml",
+   "seconds": 0.1,
+   "output": ""
+  },
+  {
+   "block": "node",
+   "command": "bin/agc_node --network testnet --print-genesis-id",
+   "seconds": 0.6,
+   "output": "d8483500d82966419f949aae5b512dd87f8b07400b510b81f9311ea900e4b5c2\n"
+  },
+  {
+   "block": "node",
+   "command": "nohup bin/agc_node --network testnet --base-path ~/agc --non-interactive-mode -p base_node.mining_enabled=true > ~/agc/node.out 2>&1 &",
+   "seconds": 0.2,
+   "output": ""
+  },
+  {
+   "block": "node",
+   "command": "echo $! > ~/agc/node.pid",
+   "seconds": 0.2,
+   "output": ""
+  },
+  {
+   "block": "rate",
+   "command": "bin/agc_miner --hashrate-seconds 10",
+   "seconds": 11.9,
+   "output": "{\"build_seconds\":1.03444\u2026(224 characters)\n"
+  },
+  {
+   "block": "wallet",
+   "command": "bin/agc-wallet create --network test",
+   "seconds": 0.5,
+   "output": "Your keys are created on this device and never leave it. No one, including AGC, can recover them for you.\nThe passphrase protects the files on this device. It is not your recovery. Your seed is.\nWhose word this wallet takes (D-803): it trusts your own node, and a second node of your choosing can cross-check it.\nThe wallet checks for itself the blocks it scans (their hashes, back to its genesis) and whether a coin opens with your keys; it checks no proof of work.\nWhat a node says of a payment, the tip or a city is that node's word; a second node (--second-node) can contradict it, and two that agree are not proof.\nNeither can show a chain both repeat, or hide from your node which addresses you ask about. Read wallet/README.md, \"What this wallet trusts\".\n\nYour seed. It is shown once. Write it on paper and keep it off this device:\n  [seed word]\n  [seed word]\n  [seed word]\n  [seed word]\n  [seed word]\n  [seed word]\n  [seed word]\n  [seed word]\n  [seed word]\n  [seed word]\n  [seed word]\n  [seed word]\n  [seed word]\n  [seed word]\n  [seed word]\n  [seed word]\n  [seed word]\n  [seed word]\n  [seed word]\n  [seed word]\n  [seed word]\n  [seed word]\n  [seed word]\n  [seed word]\n\nIf you lose this device and your seed, your coins are gone. AGC cannot help, because AGC never had your keys.\n\nEnter word 3 (or type the acknowledgement to skip): Backup not confirmed. Losing this device would lose your coins permanently.\n\nWallet created at /home/reader/.local/share/agc-wallet/wallet.agcw.\nYour address: AssrMU5RsBUxxpoGLY9EcEcJ\u2026(1186 characters) (TestNet; this wallet file is for that network only: pass --network test with later commands)\nNo city chosen yet. Coins you hold still lose value each month; until you choose, the wallet will ask you which city to send it to when you spend.\n"
+  },
+  {
+   "block": "probe",
+   "command": "bin/agc_miner --grpc http://127.0.0.1:18142 --network testnet --probe",
+   "seconds": 0.6,
+   "output": "{\"future_time_limit\":240\u2026(241 characters)\n"
+  },
+  {
+   "block": "keys",
+   "command": "bin/agc-wallet coinbase-keys --from 1 --count 100 --network test > ~/agc/keys.txt",
+   "seconds": 0.5,
+   "output": ""
+  },
+  {
+   "block": "mine",
+   "command": "bin/agc_miner --grpc http://127.0.0.1:18142 --network testnet --difficulty 60000 --coinbase-keys ~/agc/keys.txt --blocks 1",
+   "seconds": 135.9,
+   "output": "agc_miner: proof of work: randomx-light, 8 thread(s), target difficulty 60000\nagc_miner: one-time coinbase keys for heights 1 to 100\nagc_miner: height 1 solved: nonce 20928, difficulty 86761 (target 60000), 21299 hashes in 134.2 s\n{\"achieved\":86761,\"block_bytes\":469,\"degraded\":false,\"hash\":\"02e528aafae999633383632e0469cb29ce7fd7ef91937f61c559cc63d77e1105\",\"header_bytes\":377,\"height\":1,\"monerod\":\"not submitted\",\"other_list_items\":0,\"payments\":0,\"payments_dropped\":0,\"pow_path\":\"randomx-light\",\"stamp\":1798750946,\"stamp_mode\":\"template\",\"two_input_payments\":0}\n"
+  },
+  {
+   "block": "check",
+   "command": "bin/agc_miner --grpc http://127.0.0.1:18142 --network testnet --probe",
+   "seconds": 0.6,
+   "output": "{\"future_time_limit\":240\u2026(252 characters)\n"
+  },
+  {
+   "block": "stop",
+   "command": "kill \"$(cat ~/agc/node.pid)\"",
+   "seconds": 0.2,
+   "output": ""
+  },
+  {
+   "block": "stop",
+   "command": "while kill -0 \"$(cat ~/agc/node.pid)\" 2>/dev/null; do sleep 1; done",
+   "seconds": 0.2,
+   "output": ""
+  }
+ ]
+}
