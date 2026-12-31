@@ -456,6 +456,7 @@ fn run_freeze_script(args: &[&str]) -> std::process::Output {
         .arg(FREEZE_SCRIPT)
         .args(args)
         .env_remove("AGC_GENESIS_INNER")
+        .env_remove("AGC_SKIP_PLONK")
         .env_remove("AGC_GENESIS_OUTER_PID")
         .output()
         .expect("bash runs genesis/build.sh")
@@ -726,7 +727,7 @@ fn story_1_28_a_freeze_build_refuses_no_vk_no_toolchain_check_and_an_external_in
     // G16: an externally set AGC_GENESIS_INNER (no AGC_GENESIS_OUTER_PID, or one that is not the parent's) is refused ...
     let with_env = |envs: &[(&str, &str)]| {
         let mut c = std::process::Command::new("bash");
-        c.arg(FREEZE_SCRIPT).args(["--freeze-flags-check", "mainnet"]).env_remove("AGC_GENESIS_INNER").env_remove("AGC_GENESIS_OUTER_PID");
+        c.arg(FREEZE_SCRIPT).args(["--freeze-flags-check", "mainnet"]).env_remove("AGC_GENESIS_INNER").env_remove("AGC_SKIP_PLONK").env_remove("AGC_GENESIS_OUTER_PID");
         for (k, v) in envs {
             c.env(k, v);
         }
@@ -740,6 +741,7 @@ fn story_1_28_a_freeze_build_refuses_no_vk_no_toolchain_check_and_an_external_in
     let out = std::process::Command::new("bash")
         .args(["-c", "AGC_GENESIS_OUTER_PID=$$ AGC_GENESIS_INNER=1 bash \"$0\" --freeze-flags-check mainnet; rc=$?; exit $rc", FREEZE_SCRIPT])
         .env_remove("AGC_GENESIS_INNER")
+        .env_remove("AGC_SKIP_PLONK")
         .output()
         .expect("bash");
     assert!(out.status.success() && String::from_utf8_lossy(&out.stdout).contains("freeze flags for mainnet: ok"), "the outer call's own inner run is not refused: {out:?}");
@@ -756,7 +758,7 @@ fn story_1_28_a_freeze_build_refuses_no_vk_no_toolchain_check_and_an_external_in
         (&["--freeze", "mainnet"][..], true, INNER),
     ] {
         let mut c = std::process::Command::new("bash");
-        c.arg(FREEZE_SCRIPT).args(args).env_remove("AGC_GENESIS_INNER").env_remove("AGC_GENESIS_OUTER_PID");
+        c.arg(FREEZE_SCRIPT).args(args).env_remove("AGC_GENESIS_INNER").env_remove("AGC_SKIP_PLONK").env_remove("AGC_GENESIS_OUTER_PID");
         if env_inner {
             c.env("AGC_GENESIS_INNER", "1");
         }
