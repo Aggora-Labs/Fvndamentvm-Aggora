@@ -34,6 +34,8 @@ struct Script {
     /// Heights to serve templates as, one a template. Such a block is at a height the real chain is not at, so it is kept,
     /// not applied.
     heights: VecDeque<u64>,
+    /// What the node answers when asked for a block's hash, one a question; a question past these is refused.
+    hashes: VecDeque<Result<[u8; 32], String>>,
     /// `None`: that request is answered well.
     template: VecDeque<Option<Status>>,
     submit: VecDeque<Status>,
@@ -55,6 +57,8 @@ struct FakeNode {
     kept: Vec<ProtoBlock>,
     /// The scripted height of the template in hand.
     scripted: Option<u64>,
+    /// The heights a block's hash was asked for.
+    asked: Vec<u64>,
 }
 
 struct FakeTip(Option<Vec<u8>>);
@@ -115,6 +119,11 @@ impl MinerNode for FakeNode {
         }
     }
 
+    async fn block_hash(&mut self, height: u64) -> Result<[u8; 32], String> {
+        self.asked.push(height);
+        self.script.hashes.pop_front().unwrap_or_else(|| Err("no such block".into()))
+    }
+
     fn tip_source(&self) -> FakeTip {
         // Another block is the tip only while a target out of reach is worked on: a solve that can end is not dropped.
         FakeTip(self.script.tip.clone().filter(|_| self.target == u64::MAX))
@@ -130,6 +139,7 @@ struct Run {
     submitted_at: Vec<Instant>,
     templates: usize,
     kept: Vec<ProtoBlock>,
+    asked: Vec<u64>,
 }
 
 impl Run {
@@ -168,7 +178,7 @@ async fn run(config: LoopConfig, script: Script, monerod: Monerod, solver: Optio
     )
     .unwrap();
     ChainModelDriver::apply_genesis(&host).unwrap();
-    let mut node = FakeNode { driver: Arc::new(host), script, templates: 0, target: 0, submitted_at: Vec::new(), kept: Vec::new(), scripted: None };
+    let mut node = FakeNode { driver: Arc::new(host), script, templates: 0, target: 0, submitted_at: Vec::new(), kept: Vec::new(), scripted: None, asked: Vec::new() };
     let (mut lines, said, events) = (Vec::new(), Mutex::new(Vec::new()), Mutex::new(Vec::new()));
     let result = tokio::time::timeout(
         Duration::from_secs(120),
@@ -197,6 +207,7 @@ async fn run(config: LoopConfig, script: Script, monerod: Monerod, solver: Optio
         events: events.into_inner().unwrap(),
         submitted_at: node.submitted_at,
         kept: node.kept,
+        asked: node.asked,
         templates: node.templates,
     }
 }
@@ -300,29 +311,83 @@ async fn story_25_10_a_block_built_on_an_old_tip_is_replaced_at_once() {
     assert_eq!(r.count("does not answer") + r.count("refused the block"), 0, "an ordinary race is no fault: {:?}", r.said);
 }
 
+/// The proof-of-work data of a kept block at `height`.
+fn pow_data_of(block: &ProtoBlock, height: u64) -> MoneroPowData {
+    let bytes = &block.header.as_ref().unwrap().pow.as_ref().unwrap().pow_data;
+    let rules = BaseNodeConsensusManager::builder(Network::TestNet).build().unwrap();
+    MoneroPowData::deserialize_with_mode(&mut bytes.as_slice(), CoinbasePrefixMode::for_height(&rules, height)).unwrap()
+}
+
+/// The seed of the built-in template at `height` on TestNet, where the node gave `block_hash`.
+fn seed(height: u64, block_hash: Option<[u8; 32]>) -> Vec<u8> {
+    crate::miner_pow::built_in_seed(Network::TestNet, height, block_hash).to_vec()
+}
+
 /// One run of the miner over an edge where the built-in template's seed changes: each block is solved under the seed of its
 /// own height, so the solver's memory is built again in between.
 #[tokio::test(flavor = "multi_thread")]
 async fn one_run_mines_over_a_change_of_the_built_in_seed() {
     let edge = crate::miner_pow::BUILT_IN_SEED_BLOCKS;
-    let script = Script { heights: VecDeque::from([edge - 1, edge]), targets: VecDeque::from([20, 20]), ..Script::default() };
+    let script = Script {
+        heights: VecDeque::from([edge - 1, edge]),
+        targets: VecDeque::from([20, 20]),
+        hashes: VecDeque::from([Ok([7; 32])]),
+        ..Script::default()
+    };
     let mut solver = Solver::new(SolveMode::Light, 1).unwrap();
     let r = run(LoopConfig { network: Network::TestNet, ..config(2) }, script, canned_daemon(), Some(&mut solver)).await;
     assert_eq!((r.result.clone(), r.kept.len()), (Ok(()), 2), "{:?}", r.said);
-    let mut seeds = Vec::new();
-    for (height, block) in [edge - 1, edge].into_iter().zip(&r.kept) {
-        let bytes = &block.header.as_ref().unwrap().pow.as_ref().unwrap().pow_data;
-        let rules = BaseNodeConsensusManager::builder(Network::TestNet).build().unwrap();
-        let data = MoneroPowData::deserialize_with_mode(&mut bytes.as_slice(), CoinbasePrefixMode::for_height(&rules, height)).unwrap();
-        let mut want = MoneroTemplate::canned().unwrap();
-        want.use_built_in_seed(Network::TestNet, height);
-        assert_eq!(hex::encode(data.randomx_key()), want.seed_hex, "height {height}");
+    assert_eq!(r.asked, [2_048], "only the block after the edge needs a block's hash");
+    for (height, block_hash, block) in [(edge - 1, None, &r.kept[0]), (edge, Some([7; 32]), &r.kept[1])] {
+        let data = pow_data_of(block, height);
+        assert_eq!(data.randomx_key(), seed(height, block_hash), "height {height}");
         // A solver that had not built its memory again would have solved under the other seed.
         let hash = Solver::new(SolveMode::Light, 1).unwrap().hash_of(&data).unwrap();
         assert!(Difficulty::little_endian_difficulty(&hash).unwrap().as_u64() >= 20, "height {height}");
-        seeds.push(want.seed_hex);
     }
-    assert_ne!(seeds[0], seeds[1], "the seed changes at the edge");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_seeds_block_is_asked_for_once_and_again_after_a_rewind_below_it() {
+    let (first, second) = ([1; 32], [2; 32]);
+    // 3,000 is a rewind that leaves block 2,048 below the next block; 2,048 is one that does not.
+    let heights = [4_096, 4_097, 3_000, 4_096, 2_048, 4_096];
+    let script = Script { heights: heights.into(), hashes: VecDeque::from([Ok(first), Ok(second)]), ..Script::default() };
+    let r = run(LoopConfig { network: Network::TestNet, ..config(6) }, script, canned_daemon(), None).await;
+    assert_eq!((r.result.clone(), r.kept.len()), (Ok(()), 6), "{:?}", r.said);
+    assert_eq!(r.asked, [2_048, 2_048]);
+    let want = [Some(first), Some(first), None, Some(first), None, Some(second)];
+    for ((height, block_hash), block) in heights.into_iter().zip(want).zip(&r.kept) {
+        assert_eq!(pow_data_of(block, height).randomx_key(), seed(height, block_hash), "height {height}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_node_that_does_not_give_the_seeds_block_stops_the_miner() {
+    let script = Script { heights: VecDeque::from([4_096]), hashes: VecDeque::from([Err("timed out".into())]), ..Script::default() };
+    let r = run(LoopConfig { network: Network::TestNet, ..config(1) }, script, canned_daemon(), None).await;
+    let e = r.result.clone().unwrap_err();
+    assert!(e.contains("block at height 2048") && e.contains("timed out") && e.contains("Not mining with another seed"), "{e}");
+    assert_eq!((r.asked, r.kept.len(), r.lines.len()), (vec![2_048], 0, 0));
+}
+
+/// The node's real public-note read names the chain's block at a height, and says so where it has none.
+#[tokio::test]
+async fn the_hash_of_a_block_is_read_from_the_public_notes() {
+    let rules = BaseNodeConsensusManager::builder(NET).build().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let factory = tari_core::proof_of_work::randomx_factory::RandomXFactory::default();
+    let host = ChainModelHost::start(NET, rules, dir.path(), LMDBConfig::default(), factory).unwrap();
+    ChainModelDriver::apply_genesis(&host).unwrap();
+    let driver: Arc<dyn ChainModelDriver> = Arc::new(host);
+    let ask = |height| {
+        let request = tari_rpc::AgcPublicNotesRequest { start_height: height, end_height: height + 1 };
+        crate::grpc::agc_public_notes::respond(Some(driver.clone()), request)
+    };
+    let tip = driver.tip().unwrap().unwrap();
+    assert_eq!(hash_in(&ask(0).await.unwrap(), 0).unwrap().to_vec(), tip.hash.to_vec());
+    let e = hash_in(&ask(2_048).await.unwrap(), 2_048).unwrap_err();
+    assert!(e.contains("no block at height 2048"), "{e}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
