@@ -117,6 +117,7 @@ pub mod miner_stamp;
 #[cfg(test)]
 mod story_19_12_gen;
 pub mod panic_hook;
+mod stop_signals;
 #[cfg(feature = "metrics")]
 mod metrics;
 mod utils;
@@ -328,6 +329,17 @@ pub async fn run_base_node_with_cli(
     // Story 21.13: a build that can lie to wallets runs on LocalNet alone; refused here too, before a database opens, for a caller that is not `main`.
     #[cfg(feature = "localnet-lying-node")]
     lying_node::check_start_env(config.base_node.network).map_err(|e| ExitError::new(ExitCode::ConfigError, e))?;
+
+    // Without a terminal, SIGINT and SIGTERM stop the node in order. Listened for from here, so that a stop
+    // asked for during the start is kept.
+    let stop_requested = if cli.non_interactive_mode {
+        Some(
+            stop_signals::watch(stop_signals::STOP_HARD_EXIT_GRACE, |code| std::process::exit(code))
+                .map_err(|e| ExitError::new(ExitCode::UnknownError, format!("cannot listen for stop signals: {e}")))?,
+        )
+    } else {
+        None
+    };
 
     let (grpc_address, auth, tls_identity) = prepare_grpc_params(&config).await?;
 
@@ -590,6 +602,15 @@ pub async fn run_base_node_with_cli(
     }
 
     info!(target: LOG_TARGET, "Minotari base node has STARTED");
+    // Only now, when everything is up, does a stop request shut the node down.
+    if let Some(mut requested) = stop_requested {
+        let shutdown = shutdown.clone();
+        task::spawn(async move {
+            requested.wait().await;
+            shutdown.trigger();
+            info!(target: LOG_TARGET, "Stop signal received. Shutting the node down.");
+        });
+    }
     main_loop.cli_loop(cli.disable_splash_screen).await;
     ctx.wait_for_shutdown().await;
     // Story 20.14: the standing file's task writes once more when the shutdown fires; give that write a moment to finish before the process ends.
