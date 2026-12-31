@@ -28,16 +28,6 @@ use std::{
 
 use tari_comms::connection_manager::PoolAddressGroup;
 
-use crate::agc_service::junk_defence::{
-    GENERAL_BURST,
-    GENERAL_REFILL_PER_SEC,
-    GRADUATION_VALID,
-    NEW_PEER_BURST,
-    NEW_PEER_REFILL_PER_SEC,
-    VERIFY_COST_TWO_INPUT_US,
-    VERIFY_COST_US,
-};
-
 /// How many pushed blocks may be in judgement at once, node-wide. A block costs a proof-of-work check, then (on the tip) a full apply;
 /// the host applies one at a time anyway, so more would only queue bytes in memory (I-10). These are the GENERAL slots, open to every
 /// peer; Story 20.12a adds [`MAX_DIALLED_PUSH_CALLS`] beside them.
@@ -240,20 +230,8 @@ impl FreePushes {
     }
 }
 
-/// **The relayed payments whose proof failed that all strangers together may cost this node in a second, and at once** (`[ESTIMATE]`, node policy).
-/// The pool's junk budget keeps half for peers with a payment history (`agc_service/junk_defence.rs`). Of the other, general half, strangers may spend two
-/// thirds; what is left is always there for the peers this node dialled or its operator named. The limit is at this door because the door knows the
-/// connection. A payment that is admitted, or refused before its proof is checked, spends nothing.
-pub const STRANGER_PROOFS_PER_SEC: u64 = GENERAL_REFILL_PER_SEC * 2 / 3;
-pub const STRANGER_PROOF_BURST: u64 = GENERAL_BURST * 2 / 3;
-// With every stranger's payment priced as the dearer shape, two dialled newcomers' whole burst and four at their full rate still fit beside the strangers.
-const _: () = assert!(STRANGER_PROOF_BURST * VERIFY_COST_TWO_INPUT_US + 2 * NEW_PEER_BURST * VERIFY_COST_TWO_INPUT_US <= GENERAL_BURST * VERIFY_COST_US);
-const _: () = assert!(
-    STRANGER_PROOFS_PER_SEC * VERIFY_COST_TWO_INPUT_US + 4 * NEW_PEER_REFILL_PER_SEC * VERIFY_COST_TWO_INPUT_US <=
-        GENERAL_REFILL_PER_SEC * VERIFY_COST_US
-);
 /// **The failed proofs one address range (an IPv4 /16, an IPv6 /32) may send in one [`FREE_PUSH_WINDOW`] while the strangers' tokens
-/// are scarce** (under half of [`STRANGER_PROOF_BURST`]). Four identities' worth: each is banned at its fourth. An honest node checks a payment before it
+/// are scarce** (under half of the burst). Four identities' worth: each is banned at its fourth. An honest node checks a payment before it
 /// relays it, so none of its proofs fail; a conflict it relays may be checked and held, which keeps its token and not its range's place. The strangers' rate
 /// is 26 x 60 / 16, about 98 ranges' worth, so a few ranges cannot use it up. While the tokens are not scarce no range is refused: the peers of one range
 /// (one home router, one mobile operator) share what comes back. A source with no range (loopback, a Tor forwarder's peers) is held to the tokens only.
@@ -290,11 +268,17 @@ impl ProofCharge {
     }
 }
 
-/// **The strangers' part of the general half of the junk budget**, at the door that knows the connection. See [`STRANGER_PROOFS_PER_SEC`]
-/// and [`STRANGER_PROOFS_PER_RANGE`]. A sender with [`GRADUATION_VALID`] admitted payments is not held to it: the pool's reserved half stands
+/// **The strangers' part of the general half of the junk budget**, at the door that knows the connection. The
+/// service names the numbers; see also [`STRANGER_PROOFS_PER_RANGE`]. A sender with `history` admitted payments is not held to it: the pool's reserved half stands
 /// behind it, until a proof of its fails. Time is passed in.
 #[derive(Debug)]
 pub struct StrangerProofs {
+    /// Tokens a second.
+    per_sec: u64,
+    /// Tokens at once.
+    burst: u64,
+    /// The admitted payments that free a sender.
+    history: u32,
     state: Mutex<ProofTokens>,
     ranges: FreePushes,
 }
@@ -311,11 +295,14 @@ struct ProofTokens {
     logged: Option<Instant>,
 }
 
-impl Default for StrangerProofs {
-    fn default() -> Self {
+impl StrangerProofs {
+    pub fn new(per_sec: u64, burst: u64, history: u32) -> Self {
         Self {
+            per_sec,
+            burst,
+            history,
             state: Mutex::new(ProofTokens {
-                milli: STRANGER_PROOF_BURST * 1_000,
+                milli: burst * 1_000,
                 refilled: None,
                 admitted: HashMap::new(),
                 refused: 0,
@@ -324,23 +311,21 @@ impl Default for StrangerProofs {
             ranges: FreePushes::with_limits(FREE_PUSH_WINDOW, STRANGER_PROOFS_PER_RANGE),
         }
     }
-}
 
-impl StrangerProofs {
     /// Lets one payment of the stranger `sender` through to the pool at `now`, or `None`: "offer it again shortly", never a verdict.
     pub fn try_charge(&self, sender: &[u8], range: Option<PoolAddressGroup>, now: Instant) -> Option<ProofCharge> {
         let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        if s.admitted.get(sender).is_some_and(|n| *n >= GRADUATION_VALID) {
+        if s.admitted.get(sender).is_some_and(|n| *n >= self.history) {
             return Some(ProofCharge::free());
         }
         let since = *s.refilled.get_or_insert(now);
         // elapsed ms x tokens a second = thousandths of a token; the part of a millisecond stays for the next refill
         let elapsed = u64::try_from(now.saturating_duration_since(since).as_millis()).unwrap_or(u64::MAX);
         if elapsed > 0 {
-            s.milli = s.milli.saturating_add(elapsed.saturating_mul(STRANGER_PROOFS_PER_SEC)).min(STRANGER_PROOF_BURST * 1_000);
+            s.milli = s.milli.saturating_add(elapsed.saturating_mul(self.per_sec)).min(self.burst * 1_000);
             s.refilled = Some(since + Duration::from_millis(elapsed));
         }
-        let scarce = s.milli < STRANGER_PROOF_BURST * 1_000 / 2;
+        let scarce = s.milli < self.burst * 1_000 / 2;
         let charge = range.and_then(|r| self.ranges.try_charge(r, now));
         let range_spent = range.is_some() && charge.is_none();
         if s.milli < 1_000 || (scarce && range_spent) {
@@ -374,7 +359,7 @@ impl StrangerProofs {
             ProofOutcome::Kept | ProofOutcome::NotChecked => {},
         }
         if charge.token && outcome != ProofOutcome::Kept {
-            s.milli = s.milli.saturating_add(1_000).min(STRANGER_PROOF_BURST * 1_000);
+            s.milli = s.milli.saturating_add(1_000).min(self.burst * 1_000);
         }
         if let Some(range) = charge.range {
             self.ranges.refund(range);
@@ -1295,7 +1280,7 @@ mod tests {
     /// A range is refused only while the strangers' tokens are scarce, what costs nothing comes back, and a sender with a history is not held.
     #[test]
     fn dw_1073_stranger_proofs_are_limited_together_and_by_range_and_refunded() {
-        let p = StrangerProofs::default();
+        let p = crate::base_node::sync::agc_sync::service::stranger_proofs();
         let t0 = Instant::now();
         let range = |n: u8| Some(PoolAddressGroup::Ip(std::net::IpAddr::from([203, n, 0, 0])));
         let spend = |n: u8, now| p.try_charge(&[n], range(n), now).map(|c| p.settle(&[n], c, ProofOutcome::Failed)).is_some();
@@ -1304,29 +1289,29 @@ mod tests {
             p.settle(b"honest", c, ProofOutcome::NotChecked);
         }
         let one_range = (0..1_000).filter(|_| spend(1, t0)).count() as u64;
-        assert_eq!(one_range, STRANGER_PROOF_BURST / 2 + 1, "one range, past its share, stops once tokens are scarce");
+        assert_eq!(one_range, super::super::STRANGER_PROOF_BURST / 2 + 1, "one range, past its share, stops once tokens are scarce");
         assert!(spend(2, t0), "another range still has some");
         assert!(p.try_charge(b"x", None, t0).is_some(), "a source with no range is held to the tokens only");
         let rest = (0..200u8).filter(|n| spend(10 + n, t0)).count() as u64;
-        assert_eq!(one_range + 2 + rest, STRANGER_PROOF_BURST, "all strangers together: the burst and no more");
+        assert_eq!(one_range + 2 + rest, super::super::STRANGER_PROOF_BURST, "all strangers together: the burst and no more");
         assert_eq!((p.log_due(t0).is_some(), p.log_due(t0)), (true, None), "the operator's line is written once a minute");
         // time brings the tokens back, and with them the first range
         let later = t0 + Duration::from_secs(1);
-        assert_eq!((0..200u8).filter(|n| spend(10 + n, later)).count() as u64, STRANGER_PROOFS_PER_SEC);
+        assert_eq!((0..200u8).filter(|n| spend(10 + n, later)).count() as u64, super::super::STRANGER_PROOFS_PER_SEC);
         assert!(spend(1, t0 + Duration::from_secs(10)), "tokens are not scarce: its range is not refused");
 
         // a conflict that is checked and held spends the token, and does not count against its range
-        let p = StrangerProofs::default();
+        let p = crate::base_node::sync::agc_sync::service::stranger_proofs();
         let mut held = 0;
         while let Some(c) = p.try_charge(b"relayer", range(1), t0) {
             p.settle(b"relayer", c, ProofOutcome::Kept);
             held += 1;
         }
-        assert_eq!(held, STRANGER_PROOF_BURST, "all the tokens, past the range's own share");
+        assert_eq!(held, super::super::STRANGER_PROOF_BURST, "all the tokens, past the range's own share");
 
         // a history is earned by admitted payments and lost by one proof that fails
-        let p = StrangerProofs::default();
-        for _ in 0..GRADUATION_VALID {
+        let p = crate::base_node::sync::agc_sync::service::stranger_proofs();
+        for _ in 0..p.history {
             let c = p.try_charge(b"h", range(1), t0).expect("tokens");
             p.settle(b"h", c, ProofOutcome::Admitted);
         }

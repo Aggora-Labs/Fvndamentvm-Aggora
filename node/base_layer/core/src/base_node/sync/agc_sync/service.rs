@@ -50,6 +50,15 @@ use crate::{
             PUSH_REFUSED,
             PUSH_TOO_OLD,
         },
+        junk_defence::{
+            GENERAL_BURST,
+            GENERAL_REFILL_PER_SEC,
+            GRADUATION_VALID,
+            NEW_PEER_BURST,
+            NEW_PEER_REFILL_PER_SEC,
+            VERIFY_COST_TWO_INPUT_US,
+            VERIFY_COST_US,
+        },
         nonce_seed,
         serve_fetch,
         AgcCompactBlock,
@@ -209,6 +218,26 @@ impl<T> FetchCache<T> {
 
 type AnnouncedCache = Arc<Mutex<FetchCache>>;
 
+/// **The relayed payments whose proof failed that all strangers together may cost this node in a second, and at once** (`[ESTIMATE]`, node policy).
+/// The pool's junk budget keeps half for peers with a payment history (`agc_service/junk_defence.rs`). Of the other, general half, strangers may spend two
+/// thirds; what is left is always there for the peers this node dialled or its operator named. The limit is at this door because the door knows the
+/// connection. A payment that is admitted, or refused before its proof is checked, spends nothing.
+pub const STRANGER_PROOFS_PER_SEC: u64 = GENERAL_REFILL_PER_SEC * 2 / 3;
+pub const STRANGER_PROOF_BURST: u64 = GENERAL_BURST * 2 / 3;
+// With every stranger's payment priced as the dearer shape, two dialled newcomers' whole burst and four at their full rate still fit beside the strangers.
+const _: () = assert!(STRANGER_PROOF_BURST * VERIFY_COST_TWO_INPUT_US + 2 * NEW_PEER_BURST * VERIFY_COST_TWO_INPUT_US <= GENERAL_BURST * VERIFY_COST_US);
+const _: () = assert!(
+    STRANGER_PROOFS_PER_SEC * VERIFY_COST_TWO_INPUT_US + 4 * NEW_PEER_REFILL_PER_SEC * VERIFY_COST_TWO_INPUT_US <=
+        GENERAL_REFILL_PER_SEC * VERIFY_COST_US
+);
+/// The admitted payments after which a stranger is not held to that share: the pool's own count for its reserved half.
+const STRANGER_HISTORY: u32 = GRADUATION_VALID;
+
+/// The strangers' share, from the pool's numbers.
+pub(super) fn stranger_proofs() -> StrangerProofs {
+    StrangerProofs::new(STRANGER_PROOFS_PER_SEC, STRANGER_PROOF_BURST, STRANGER_HISTORY)
+}
+
 /// **Story 16.25:** cloning the service shares every piece of its state (the driver, the sessions, the bans, the windows, the fetch cache: all
 /// `Arc`s), so the version-2 service ([`AgcPiecesRpcService`]) is the SAME service seen through another trait, never a second copy of it.
 #[derive(Clone)]
@@ -328,7 +357,7 @@ impl AgcSyncRpcService {
             driver,
             bans,
             relay_slots: Arc::new(RelaySlots::for_relay()),
-            stranger_proofs: Arc::new(StrangerProofs::default()),
+            stranger_proofs: Arc::new(stranger_proofs()),
             response_budget: MAX_AGC_SYNC_RESPONSE_BYTES,
             relay_secret: rand::random(),
             announced: Arc::new(Mutex::new(FetchCache::default())),
