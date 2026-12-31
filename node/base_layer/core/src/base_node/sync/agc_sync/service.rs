@@ -81,6 +81,7 @@ use crate::{
         StreamPace,
         StreamSession,
         StreamSessions,
+        SessionRefusal,
         STREAM_IDLE_LIMIT,
         DECODE_WEIGHT,
         FETCH_HIT_UNIT_BYTES,
@@ -257,7 +258,7 @@ pub struct AgcSyncRpcService {
 
 /// A stream's holds: the peer's own session (Story 12.3) and its place under the node-wide cap (Story 15.3). Both free on drop.
 pub struct StreamHold {
-    _session: StreamSession,
+    session: StreamSession,
     _place: ServingStream,
 }
 
@@ -439,6 +440,7 @@ impl AgcSyncRpcService {
     /// peer, a loopback or exempt source). A free node id costs nothing; an address does.
     ///
     /// ⭐ **Story 20.12b (DW-1142):** a `chosen` peer ([`Self::is_chosen`]) may take the places and bytes kept back, and is not counted by address.
+    /// Of the strangers' places, the last half is for networks that hold none ([`ServingBudget::open_places`]); any other network is told "retry later".
     pub(super) fn open_session(
         &self,
         request_peer: &[u8],
@@ -451,15 +453,24 @@ impl AgcSyncRpcService {
         }
         let session = self
             .sessions
-            .try_open_from(request_peer, source.filter(|_| !chosen))
-            .ok_or_else(|| RpcStatus::forbidden("this peer (or its address) already has its share of sync streams open; one at a time"))?;
+            .try_open_within(request_peer, source.filter(|_| !chosen), self.serving.open_places(), Instant::now())
+            .map_err(|why| match why {
+                SessionRefusal::ShareOpen => {
+                    RpcStatus::forbidden("this peer (or its address) already has its share of sync streams open; one at a time")
+                },
+                // the peer did nothing wrong and may ask again soon, as when every place is taken
+                SessionRefusal::NetworkWaits => {
+                    self.serving.note_refusal();
+                    self.budget_refusal("no place left for this network")
+                },
+            })?;
         let place = self.serving.try_open_stream_for(kind, chosen, self.now()).map_err(|why| {
             self.budget_refusal(match why {
                 ServingRefusal::Spent => "bytes spent",
                 ServingRefusal::TooManyStreams => "streams full",
             })
         })?;
-        Ok(StreamHold { _session: session, _place: place })
+        Ok(StreamHold { session, _place: place })
     }
 
     /// **Story 20.12b: did this node choose the peer, for the reserved share of its serving?** The RPC server's priority (it dialled the peer and the
@@ -722,8 +733,8 @@ impl AgcSyncService for AgcSyncRpcService {
         task::spawn(async move {
             // Story 12.3 (`map-network.md` G11): a header is read out of its whole block, so the READ is metered, as the block streams'
             // is: the stream stops after the header whose block crossed the budget, and the requester asks again from where it stopped.
+            let mut pace = StreamPace::new(tx.max_capacity()).of(&session.session);
             let mut session = Some(session);
-            let mut pace = StreamPace::new(tx.max_capacity());
             let mut read: u64 = 0;
             let end = start.saturating_add(count);
             for height in start..end {
@@ -807,8 +818,8 @@ impl AgcSyncService for AgcSyncRpcService {
                 let _ = utils::mpsc::send_all(&tx, vec![Err(refused)]).await;
                 return;
             }
+            let mut pace = StreamPace::new(tx.max_capacity()).of(&session.session);
             let mut session = Some(session);
-            let mut pace = StreamPace::new(tx.max_capacity());
             let mut sent: u64 = 0;
             let end = start.saturating_add(count);
             for height in start..end {
@@ -901,8 +912,8 @@ impl AgcSyncService for AgcSyncRpcService {
                 let _ = utils::mpsc::send_all(&tx, vec![Err(refused)]).await;
                 return;
             }
+            let mut pace = StreamPace::new(tx.max_capacity()).of(&session.session);
             let mut session = Some(session);
-            let mut pace = StreamPace::new(tx.max_capacity());
             let end = start.saturating_add(count);
             // The budget meters the bytes this node READS (the full blocks), the cost a peer makes it pay, as the full
             // path does.
@@ -1508,11 +1519,17 @@ fn peer_refusal_reason(kind: u32, reason: String) -> String {
 /// node-wide place. The requester asks again: from where it stopped, or, cut inside a block on the pieces stream, from where that call began.
 async fn send_or_give_up<T>(tx: &mpsc::Sender<T>, item: T, size: u64, idle: std::time::Duration, pace: &mut StreamPace) -> bool {
     let started = tokio::time::Instant::now();
-    if !matches!(tokio::time::timeout(idle, tx.send(item)).await, Ok(Ok(()))) {
-        return false;
+    match tokio::time::timeout(idle, tx.send(item)).await {
+        Ok(Ok(())) => {},
+        Ok(Err(_)) => return false,
+        Err(_) => {
+            pace.note_cut();
+            return false;
+        },
     }
     let keeps_up = pace.sent(size, started.elapsed());
     if !keeps_up {
+        pace.note_cut();
         debug!(target: LOG_TARGET, "a sync stream gave up its place: its requester takes it below the rate floor");
     }
     keeps_up
@@ -1610,8 +1627,8 @@ impl AgcPiecesService for AgcPiecesRpcService {
                 let _ = tx.send(Err(refused)).await;
                 return;
             }
+            let mut pace = StreamPace::new(tx.max_capacity()).of(&session.session);
             let mut session = Some(session);
-            let mut pace = StreamPace::new(tx.max_capacity());
             let mut sent: u64 = 0;
             let end = start.saturating_add(count);
             for height in start..end {
@@ -2271,8 +2288,13 @@ mod story_20_12b_tests {
 
     /// Four address ranges, four streams each, every stream read at one item per 59 s. Returns how many were admitted; the readers run on.
     async fn drip_from_four_ranges(service: &AgcSyncRpcService, mock: &RpcRequestMock) -> usize {
+        drip_from_ranges(service, mock, 4).await
+    }
+
+    /// The same from `ranges` address ranges.
+    async fn drip_from_ranges(service: &AgcSyncRpcService, mock: &RpcRequestMock, ranges: u8) -> usize {
         let mut admitted = 0;
-        for range in 0..4u8 {
+        for range in 0..ranges {
             let source = IpAddr::V4(Ipv4Addr::new(203, range, 113, 1));
             for i in 0..MAX_STREAMS_PER_ADDRESS as u8 {
                 let request = mock.request_with_context_from(
@@ -2430,7 +2452,8 @@ mod story_20_12b_tests {
         let control = median(&service_over(genesis_bytes(), 1), &mock).await;
 
         let service = service_over(genesis_bytes(), 1);
-        assert_eq!(drip_from_four_ranges(&service, &mock).await, MAX_CONCURRENT_STREAMS - RESERVED_CHOSEN_STREAMS);
+        // eight ranges fill the strangers' places
+        assert_eq!(drip_from_ranges(&service, &mock, 8).await, MAX_CONCURRENT_STREAMS - RESERVED_CHOSEN_STREAMS);
         let attacked = median(&service, &mock).await;
         assert!(attacked <= control + Duration::from_secs(1), "control {control:?}, under the drip {attacked:?}");
 
@@ -2512,6 +2535,84 @@ mod story_20_12b_tests {
         let (chosen_sent, chosen_refused) = tally(open.into_inner()).await;
         assert!(!chosen_refused, "a chosen peer is served from the reserve all the way through");
         assert_eq!(chosen_sent, 4, "and gets the whole of it, where the stranger got {sent}");
+    }
+
+    /// A block stream asked for from `source`.
+    async fn open_from(service: &AgcSyncRpcService, mock: &RpcRequestMock, who: u8, source: [u8; 4]) -> Result<Blocks, RpcStatus> {
+        let message = AgcSyncBlocksRequest { start_height: 1, count: MAX_AGC_SYNC_BLOCKS };
+        let request = mock.request_with_context_from(node(who), Some(IpAddr::from(source)), message);
+        service.sync_agc_blocks(request).await.map(|s| s.into_inner())
+    }
+
+    /// One network holds at most the open places, whatever its addresses: newcomers of other networks are served beside it, one each, until all twelve
+    /// places are in use.
+    #[tokio::test]
+    async fn dw_1497_one_network_cannot_keep_newcomers_of_other_networks_from_syncing() {
+        let service = service_over(genesis_bytes(), 1);
+        let mock = RpcRequestMock::new(create_peer_manager());
+        let general = MAX_CONCURRENT_STREAMS - RESERVED_CHOSEN_STREAMS;
+        let mut held = Vec::new();
+        for i in 0..general as u8 {
+            let address = [203, 0, i / MAX_STREAMS_PER_ADDRESS as u8, 1];
+            held.extend(open_from(&service, &mock, i, address).await.ok());
+        }
+        assert_eq!(held.len(), general / 2, "one network, three addresses: the open places and no more");
+        for n in 0..(general / 2) as u8 {
+            held.push(open_from(&service, &mock, 100 + n, [198, n, 0, 1]).await.expect("a newcomer of a network that holds none"));
+        }
+        open_from(&service, &mock, 120, [192, 1, 0, 1]).await.expect_err("twelve places, and seven networks hold them");
+        assert_eq!(read_all(open(&service, &mock, 121, CHOSEN, 5).await.expect("a chosen peer has its own")).await, 5);
+    }
+
+    /// The honest side: one address alone does not keep the rest of its network out, and while the node is not busy a network is served as before.
+    #[tokio::test]
+    async fn dw_1497_one_address_does_not_shut_its_own_network_out() {
+        let service = service_over(genesis_bytes(), 1);
+        let mock = RpcRequestMock::new(create_peer_manager());
+        let mut held = Vec::new();
+        for who in 0..MAX_STREAMS_PER_ADDRESS as u8 {
+            held.push(open_from(&service, &mock, who, [203, 0, 1, 1]).await.expect("the address's share"));
+        }
+        held.push(open_from(&service, &mock, 50, [203, 0, 2, 1]).await.expect("a neighbour"));
+        held.push(open_from(&service, &mock, 51, [203, 0, 3, 1]).await.expect("and another"));
+        let refused = open_from(&service, &mock, 52, [203, 0, 4, 1]).await.expect_err("the open places are in use and its network holds some");
+        assert_eq!(refused.as_status_code(), tari_comms::protocol::rpc::RpcStatusCode::General);
+        assert!(refused.details().contains("retry later"), "the requester comes back soon only on these words: {}", refused.details());
+        let refused = open_from(&service, &mock, 53, [203, 0, 1, 1]).await.expect_err("a fifth stream of one address");
+        assert_eq!(refused.as_status_code(), tari_comms::protocol::rpc::RpcStatusCode::Forbidden);
+        drop(held);
+        while service.serving_budget().streams_open() > 0 {
+            task::yield_now().await;
+        }
+        open_from(&service, &mock, 52, [203, 0, 4, 1]).await.expect("served once they end");
+    }
+
+    /// A stream this node cuts, for a reader too slow or for one that stopped, is remembered against its network. One that ends is not.
+    #[tokio::test(start_paused = true)]
+    async fn dw_1497_a_cut_stream_makes_its_network_wait_for_the_kept_places() {
+        let service = service_over(genesis_bytes(), 1);
+        let mock = RpcRequestMock::new(create_peer_manager());
+        // cut for taking nothing
+        let unread = open_from(&service, &mock, 1, [203, 0, 1, 1]).await.expect("a place");
+        // cut for the rate
+        let mut slow = open_from(&service, &mock, 2, [203, 1, 1, 1]).await.expect("a place");
+        while slow.recv().await.is_some() {
+            time::sleep(DRIP).await;
+        }
+        // ends of itself
+        let mut honest = open_from(&service, &mock, 3, [203, 2, 1, 1]).await.expect("a place");
+        while honest.recv().await.is_some() {}
+        drop(unread);
+        while service.serving_budget().streams_open() > 0 {
+            task::yield_now().await;
+        }
+        let mut held = Vec::new();
+        for i in 0..6u8 {
+            held.push(open_from(&service, &mock, 10 + i, [198, 51, i / 4, 1]).await.expect("an open place"));
+        }
+        open_from(&service, &mock, 20, [203, 0, 9, 1]).await.expect_err("its network's stream was cut for taking nothing");
+        open_from(&service, &mock, 21, [203, 1, 9, 1]).await.expect_err("its network's stream was cut for its rate");
+        open_from(&service, &mock, 22, [203, 2, 9, 1]).await.expect("an honest network's newcomer");
     }
 
     /// A peer the operator named is not held to its address's cap, which strangers of that address have filled.

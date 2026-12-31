@@ -40,6 +40,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Test scripts: `testnet/scripts/two_host_session.py` runs the attack legs between two machines with one command, refuses to start on a busy machine, and runs on one machine as a dry run (Story 27.6). The gate-chaining leg has no two-machine mode yet, and one two-machine session is recorded in `testnet/results/two-host/` (8 of 8 runs passed, one LAN with shaped links). `[CANDIDATE]`.
 
 ### Fixed
+- Node: the places for serving a sync to peers this node did not choose are shared out by network (DW-1497): one network holds at most six of the twelve, and the others are kept for networks that hold none. A network that must wait is told "retry later". It changes no rule of the chain. `[CANDIDATE]`.
 - Node: the limits by address and by network on request sessions, handshakes and streams hold for every inbound peer (DW-1126). It changes no rule of the chain. `[CANDIDATE]`.
 - Node: a node says where its tip is while it switches to a longer chain: `GET /get_agc_tip` and `GetAgcTip` answer with the tip held before the switch and `switching` set, instead of waiting for the switch to end. Every other question about the chain still waits, and blocks are applied and checked as before (Story 25.11). No rule of the chain changes. `[CANDIDATE]`.
 - Node: two places for admitting relayed items are kept for the peers the node dialled or the operator named, as one already is for a pushed block. It changes no rule of the chain. `[CANDIDATE]`.

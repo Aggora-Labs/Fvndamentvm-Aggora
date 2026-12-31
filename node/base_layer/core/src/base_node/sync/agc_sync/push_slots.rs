@@ -18,7 +18,11 @@
 // sender's ADDRESS RANGE ([`FreePushes`]), never against its node id. Node policy, never consensus. `[CANDIDATE]`.
 use std::{
     collections::{HashMap, VecDeque},
-    sync::{Arc, Mutex},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+        Mutex,
+    },
     time::{Duration, Instant},
 };
 
@@ -243,7 +247,57 @@ struct OpenStreams {
     /// **Story 18.8 (DW-947): streams open per source bucket** (an IPv4 address or an IPv6 /64: Story 18.7's `per_source_key`, read by the RPC
     /// server from the connection and handed down in the request's context), never per node id, which costs nothing to multiply.
     per_source: HashMap<std::net::IpAddr, usize>,
+    /// When this node last cut a stream of a network. At most [`MAX_CUT_NETWORKS`]; when full, the oldest is dropped.
+    cuts: HashMap<std::net::IpAddr, Instant>,
 }
+
+impl OpenStreams {
+    fn note_cut(&mut self, network: std::net::IpAddr, now: Instant) {
+        if !self.cuts.contains_key(&network) && self.cuts.len() >= MAX_CUT_NETWORKS {
+            if let Some(oldest) = self.cuts.iter().min_by_key(|(_, at)| **at).map(|(k, _)| *k) {
+                self.cuts.remove(&oldest);
+            }
+        }
+        self.cuts.insert(network, now);
+    }
+
+    /// May `source`'s network take one of the places kept for networks that hold none?
+    fn is_newcomer(&self, source: std::net::IpAddr, now: Instant) -> bool {
+        let network = network_of(source);
+        !self.per_source.keys().any(|held| network_of(*held) == network) &&
+            !self.cuts.get(&network).is_some_and(|at| now.saturating_duration_since(*at) < STREAM_CUT_WAIT)
+    }
+}
+
+/// The network a source bucket belongs to: the IPv4 /16 or the IPv6 /32, as in `pool_address_group`.
+fn network_of(source: std::net::IpAddr) -> std::net::IpAddr {
+    match source {
+        std::net::IpAddr::V4(ip) => {
+            let [a, b, _, _] = ip.octets();
+            std::net::IpAddr::from([a, b, 0, 0])
+        },
+        std::net::IpAddr::V6(ip) => {
+            let [a, b, ..] = ip.segments();
+            std::net::IpAddr::from([a, b, 0, 0, 0, 0, 0, 0])
+        },
+    }
+}
+
+/// **How long after this node cut one of its streams a network is not a newcomer** (`[ESTIMATE]`, node policy): five rate windows, so a holder
+/// that lets its stream be cut does not have one of the kept places back a moment later. It only waits for the kept places: while the node is not
+/// busy the network is served as before.
+pub const STREAM_CUT_WAIT: Duration = Duration::from_secs(5 * STREAM_RATE_WINDOW.as_secs());
+/// Why [`StreamSessions::try_open_within`] gave no session.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SessionRefusal {
+    /// The peer, or its address, already has its share open: it must end one first.
+    ShareOpen,
+    /// The places any network may take are in use, and the peer's network is not a newcomer: it may ask again shortly.
+    NetworkWaits,
+}
+
+/// How many networks' cuts are remembered (I-10).
+pub const MAX_CUT_NETWORKS: usize = 1_024;
 
 /// **Story 18.8 (DW-947, I-10): the most sync streams one source bucket may hold open at once** (`[ESTIMATE]`, local policy, never consensus). A quarter of
 /// [`MAX_CONCURRENT_STREAMS`]: one address range, whatever its node ids, can hold no more than a quarter of the node's stream places, so
@@ -284,12 +338,27 @@ pub struct StreamPace {
     window: VecDeque<(Duration, u64)>,
     waited: Duration,
     bytes: u64,
+    /// The session's own mark that this node cut the stream ([`StreamSession`]).
+    cut: Option<Arc<AtomicBool>>,
 }
 
 impl StreamPace {
     /// A stream whose channel holds `capacity` items.
     pub fn new(capacity: usize) -> Self {
-        Self { capacity, queued: VecDeque::new(), window: VecDeque::new(), waited: Duration::ZERO, bytes: 0 }
+        Self { capacity, queued: VecDeque::new(), window: VecDeque::new(), waited: Duration::ZERO, bytes: 0, cut: None }
+    }
+
+    /// The pace of `session`'s stream, so that a cut is remembered against the network the session came from.
+    pub fn of(mut self, session: &StreamSession) -> Self {
+        self.cut = Some(session.cut.clone());
+        self
+    }
+
+    /// This node cut the stream: its requester stopped taking items, or took them below the floor. A requester that left is not cut.
+    pub fn note_cut(&self) {
+        if let Some(cut) = &self.cut {
+            cut.store(true, Ordering::Relaxed);
+        }
     }
 
     /// Records an item of `size` bytes queued after `waited`. `false`: the requester is under the floor and the stream gives up its places.
@@ -324,6 +393,8 @@ pub struct StreamSession {
     owner: Arc<StreamSessions>,
     peer: Vec<u8>,
     source: Option<std::net::IpAddr>,
+    /// Set when this node cuts the stream ([`StreamPace::note_cut`]).
+    cut: Arc<AtomicBool>,
 }
 
 impl Drop for StreamSession {
@@ -331,6 +402,9 @@ impl Drop for StreamSession {
         let mut open = self.owner.open.lock().unwrap_or_else(|e| e.into_inner());
         open.peers.remove(&self.peer);
         if let Some(key) = self.source {
+            if self.cut.load(Ordering::Relaxed) {
+                open.note_cut(network_of(key), Instant::now());
+            }
             if let Some(n) = open.per_source.get_mut(&key) {
                 *n = n.saturating_sub(1);
                 if *n == 0 {
@@ -360,20 +434,37 @@ impl StreamSessions {
     /// **Story 18.8:** the session for `peer` reading from `source` (its per-source bucket, or `None` for a priority peer, a loopback or exempt source:
     /// those are not counted), or `None` if `peer` already has one open or `source` already holds its share.
     pub fn try_open_from(self: &Arc<Self>, peer: &[u8], source: Option<std::net::IpAddr>) -> Option<StreamSession> {
+        self.try_open_within(peer, source, usize::MAX, Instant::now()).ok()
+    }
+
+    /// [`Self::try_open_from`], where only the first `open_places` counted streams may be any network's ([`ServingBudget::open_places`]).
+    /// Past them a session is for a network (an IPv4 /16, an IPv6 /32) that holds none and had none cut in the last [`STREAM_CUT_WAIT`].
+    pub fn try_open_within(
+        self: &Arc<Self>,
+        peer: &[u8],
+        source: Option<std::net::IpAddr>,
+        open_places: usize,
+        now: Instant,
+    ) -> Result<StreamSession, SessionRefusal> {
         let mut open = self.open.lock().unwrap_or_else(|e| e.into_inner());
         if open.peers.contains(peer) {
-            return None;
+            return Err(SessionRefusal::ShareOpen);
         }
         if let (Some(cap), Some(key)) = (self.per_address, source) {
             if open.per_source.get(&key).copied().unwrap_or(0) >= cap {
-                return None;
+                return Err(SessionRefusal::ShareOpen);
+            }
+        }
+        if let Some(key) = source {
+            if open.per_source.values().sum::<usize>() >= open_places && !open.is_newcomer(key, now) {
+                return Err(SessionRefusal::NetworkWaits);
             }
         }
         open.peers.insert(peer.to_vec());
         if let Some(key) = source {
             *open.per_source.entry(key).or_insert(0) += 1;
         }
-        Some(StreamSession { owner: self.clone(), peer: peer.to_vec(), source })
+        Ok(StreamSession { owner: self.clone(), peer: peer.to_vec(), source, cut: Arc::default() })
     }
 
     /// Streams open from `source` now (tests).
@@ -645,9 +736,11 @@ pub const MAX_CONCURRENT_STREAMS: usize = 16;
 /// **Story 20.12b (DW-1142): the stream places no stranger may take**, of the [`MAX_CONCURRENT_STREAMS`]. A chosen peer is one this node dialled (and that
 /// answered), one in its proven ledger within the per-range limit (both read by the RPC server, `SessionOrigin::priority`) or one the operator
 /// pinned; never anything a peer says. A quarter, one address bucket's share ([`MAX_STREAMS_PER_ADDRESS`]): strangers hold at most twelve places (a chosen
-/// peer may use any of the sixteen), so three address ranges still fill the strangers' share. Carved out, not added, so the node-wide bound (I-10) is
-/// unchanged. `[ESTIMATE]`.
+/// peer may use any of the sixteen). Of those twelve only the first half is open to every network ([`ServingBudget::open_places`]). Carved out,
+/// not added, so the node-wide bound (I-10) is unchanged. `[ESTIMATE]`.
 pub const RESERVED_CHOSEN_STREAMS: usize = MAX_CONCURRENT_STREAMS / 4;
+// One address's cap is below the places open to every network, or one address could shut its own network out.
+const _: () = assert!(MAX_STREAMS_PER_ADDRESS < (MAX_CONCURRENT_STREAMS - RESERVED_CHOSEN_STREAMS) / 2);
 /// **Story 20.12b: the serving bytes of a window no stranger may spend**: a quarter, as the places, 256 MiB. For block bodies it is four response
 /// budgets, so a chosen peer can make progress with the strangers' share gone; of headers the chosen peers' part is 128 MiB ([`HEADER_SERVING_BYTES`]).
 /// A read is charged after it is made, so strangers' reads in flight can overshoot into it by one block each. `[ESTIMATE]`.
@@ -879,6 +972,19 @@ impl ServingBudget {
         Ok(ServingStream { owner: self.clone(), chosen })
     }
 
+    /// **How many of the strangers' places any network may take**: half of them, 6 of 12. The other half goes one to a network that holds none
+    /// ([`StreamSessions::try_open_within`]), so one network never holds more than six places and a newcomer of another network finds one while fewer
+    /// than seven networks read. More than one address's cap, so one address leaves room for the rest of its network (a mobile operator's customers);
+    /// two addresses can fill the six. The price: with six places in use, a network that holds one is told to retry later. A budget that keeps nothing
+    /// for chosen peers splits nothing.
+    pub fn open_places(&self) -> usize {
+        if self.reserved_streams == 0 {
+            usize::MAX
+        } else {
+            self.max_streams.saturating_sub(self.reserved_streams) / 2
+        }
+    }
+
     /// Counts a refusal made inside a stream (the bucket emptied mid-stream) for the log line.
     pub fn note_refusal(&self) {
         self.bucket.lock().unwrap_or_else(|e| e.into_inner()).refused += 1;
@@ -1022,6 +1128,49 @@ mod tests {
         drop(s1);
         assert_eq!(sessions.held_by(&a), 1);
         assert!(sessions.try_open_from(b"x3", Some(a)).is_some(), "freed on drop");
+    }
+
+    /// Past the open places a session is only for a network that holds none, and a network whose stream was cut waits for one of those.
+    #[test]
+    fn dw_1497_the_last_places_go_to_networks_that_hold_none_and_had_none_cut() {
+        let sessions = Arc::new(StreamSessions::for_service());
+        let ip = |s: &str| Some(s.parse::<std::net::IpAddr>().unwrap());
+        let now = Instant::now();
+        let open = |peer: &[u8], from, at| sessions.try_open_within(peer, from, 2, at).ok();
+        let a = open(b"a", ip("203.0.1.1"), now).expect("an open place");
+        let b = open(b"b", ip("203.0.2.1"), now).expect("an open place, the same network");
+        let refusal = |peer: &[u8], from| sessions.try_open_within(peer, from, 2, now).err();
+        assert_eq!(refusal(b"c", ip("203.0.3.1")), Some(SessionRefusal::NetworkWaits), "its network holds two");
+        assert_eq!(refusal(b"a", ip("203.0.3.1")), Some(SessionRefusal::ShareOpen), "a peer has one stream");
+        let d = open(b"d", ip("198.51.100.1"), now).expect("a network that holds none");
+        assert!(open(b"e", ip("198.51.7.1"), now).is_none(), "one kept place a network");
+        let _v6 = open(b"f", ip("2001:db8:1::"), now).expect("an IPv6 /32 is a network");
+        assert!(open(b"g", ip("2001:db8:2::"), now).is_none());
+        assert!(open(b"h", None, now).is_some(), "a source that is not counted (loopback, exempt) is not held to it");
+
+        // a requester that leaves is not cut; one this node cuts waits for the kept places, not for the open ones
+        drop(d);
+        let d = open(b"d", ip("198.51.100.1"), now).expect("it left of itself");
+        StreamPace::new(1).of(&d).note_cut();
+        drop(d);
+        let after = Instant::now();
+        assert!(open(b"d", ip("198.51.9.9"), after).is_none(), "its network was cut a moment ago");
+        assert!(open(b"d", ip("198.51.9.9"), after + STREAM_CUT_WAIT).is_some(), "the wait ends");
+        drop((a, b));
+        assert!(open(b"d", ip("198.51.9.9"), after).is_some(), "a node that is not busy serves it at once");
+    }
+
+    /// The memory of cuts is bounded, the oldest dropped first.
+    #[test]
+    fn dw_1497_the_memory_of_cuts_is_bounded() {
+        let mut open = OpenStreams::default();
+        let t0 = Instant::now();
+        let network = |i: usize| std::net::IpAddr::from([1 + (i / 256) as u8, (i % 256) as u8, 0, 0]);
+        for i in 0..=MAX_CUT_NETWORKS {
+            open.note_cut(network(i), t0 + Duration::from_millis(i as u64));
+        }
+        assert_eq!(open.cuts.len(), MAX_CUT_NETWORKS);
+        assert!(!open.cuts.contains_key(&network(0)) && open.cuts.contains_key(&network(MAX_CUT_NETWORKS)));
     }
 
     #[test]
