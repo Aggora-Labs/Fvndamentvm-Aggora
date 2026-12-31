@@ -251,6 +251,8 @@ enum HostCommand {
     PruningFloor(Reply<Result<Option<u64>, AgcStateError>>),
     /// Story 2.6j: the header-first gate (chain + proof of work, no payment read).
     CheckHeaders(u64, Vec<Vec<u8>>, Option<Vec<u8>>, Reply<Result<(), AgcStateError>>),
+    /// Weigh the headers of a branch this node will not switch to, for its stuck report (`longer`: the peer's chain goes on).
+    ReportUnfollowable(u64, Vec<Vec<u8>>, bool, Option<Vec<u8>>, Reply<Result<(), AgcStateError>>),
     /// Story 3.3c: offer a payment (wire bytes) from `sender` to the host's mempool, under the junk-proof defence (JR-9). Story 14.8a: the
     /// `bool` says the bytes are a TWO-input payment (the caller's shape, from the relay's kind or the gRPC route's exact length): they are
     /// decoded as that shape only, never reinterpreted.
@@ -747,6 +749,14 @@ impl ChainModelHost {
                                 let checked = state.check_headers_bytes(fork_height, &headers);
                                 drop(shown);
                                 let _ = reply.send(checked);
+                            },
+                            HostCommand::ReportUnfollowable(fork_height, headers, longer, from_peer, reply) => {
+                                let _origin = state.origin_scope(from_peer);
+                                // The same proofs of work as the header check above, so the tip is shown meanwhile too.
+                                let shown = ShowWhileBusy::new(&busy_tip_for_thread, state, &note_for_thread, false);
+                                let weighed = state.report_unfollowable_headers(fork_height, &headers, longer);
+                                drop(shown);
+                                let _ = reply.send(weighed);
                             },
                             HostCommand::BuildTemplate(coinbase, header_bytes, reply) => {
                                 let now = std::time::SystemTime::now()
@@ -2750,6 +2760,10 @@ impl ChainModelDriver for ChainModelHost {
 
     fn report_tip_while_busy(&self) -> Option<BusyTip> {
         self.busy_tip.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    fn report_unfollowable(&self, fork_height: u64, headers: Vec<Vec<u8>>, longer: bool, from_peer: Option<Vec<u8>>) -> Result<(), DriverError> {
+        self.ask(|r| HostCommand::ReportUnfollowable(fork_height, headers, longer, from_peer, r))?.map_err(classify_state)
     }
 
     fn health(&self) -> Result<DriverHealth, DriverError> {

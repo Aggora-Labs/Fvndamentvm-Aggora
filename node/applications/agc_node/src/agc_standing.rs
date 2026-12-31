@@ -5,7 +5,8 @@
 //
 // * the proven ledger (who delivered a block this node applied, and how long that standing lasts, Story 20.5),
 // * AGC's bans (`BanPolicy`'s ledger, which the relay, push and stream doors consult),
-// * the `NotHeavier` boxes (peers that lost the sync gate with no verified work).
+// * the `NotHeavier` boxes (peers that lost the sync gate with no verified work). A peer only set aside because its branch cannot be taken from
+//   this node's chain is NOT written: a repair or a resync changes that chain. And the sync loop frees the peers `force_sync_peers` names.
 //
 // ⛔ **Node-local policy, never consensus.** The file is under the node's data directory, not in the chain database; no wire format, validity rule
 // or constant moves. **Seed credits (`pow_gate.rs`, DW-612) are NOT kept** (see the Spec Change Log of Story 20.14): a path of `consensus_paths.txt`,

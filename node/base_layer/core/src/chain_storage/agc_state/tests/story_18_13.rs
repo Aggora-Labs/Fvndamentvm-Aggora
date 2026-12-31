@@ -189,3 +189,34 @@ fn a_prefix_one_unit_lighter_over_the_like_for_like_span_is_not_reported() {
     x.choose_fork(6, &branch).expect_err("refused");
     assert!(x.stuck().is_none(), "one unit lighter is not reported");
 }
+
+/// The report a sync makes from headers alone, told that the peer's chain goes on. "It goes on" is the peer's word, so the prefix
+/// must be as heavy as this node's blocks above the fork AND as its newest: old history that was mined easier proves nothing.
+#[test]
+fn a_report_from_headers_needs_the_prefix_to_reach_this_nodes_newest_blocks_too() {
+    let n = MAX_BRANCH_LEN + 2;
+    let (mut x, branch) = past_the_cap(n, n);
+    let headers: Vec<Vec<u8>> = branch[..MAX_BRANCH_LEN as usize].iter().map(|b| borsh::to_vec(&b.header).unwrap()).collect();
+
+    // The whole of a branch this long is lighter than all of this node's blocks above the fork: nothing to say.
+    x.report_unfollowable_headers(6, &headers, false).expect("weighed");
+    assert!(x.stuck().is_none(), "a whole lighter branch is not reported");
+
+    // This node's newest block is one unit harder than the prefix's span of the same length just above the fork.
+    let tip = x.tip().unwrap().expect("a tip").height;
+    let honest = x.require_record(tip).unwrap();
+    let mut harder = x.require_record(tip).unwrap();
+    harder.target_difficulty += 1;
+    x.write_record(tip, &harder).unwrap();
+    x.commit_unaligned_for_fixture().unwrap();
+    x.report_unfollowable_headers(6, &headers, true).expect("weighed");
+    assert!(x.stuck().is_none(), "lighter than the newest blocks: not reported");
+
+    x.write_record(tip, &honest).unwrap();
+    x.commit_unaligned_for_fixture().unwrap();
+    x.report_unfollowable_headers(6, &headers, true).expect("weighed");
+    let report = x.stuck().expect("as heavy as both spans: reported");
+    assert_eq!((report.fork_height, report.branch_len, report.branch_tip_height), (6, MAX_BRANCH_LEN + 1, 6 + MAX_BRANCH_LEN));
+    x.clear_stuck_if_reached();
+    assert!(x.stuck().is_some(), "a report on a cut branch is not cleared by reaching the prefix's work");
+}

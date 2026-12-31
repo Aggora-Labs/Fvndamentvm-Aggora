@@ -1123,6 +1123,61 @@ async fn agc_sync_an_announced_block_refused_because_our_tip_moved_is_not_the_se
     assert!(matches!(handler.handle_new_block_bytes(theirs[0].to_bytes().unwrap()).await, Err(AgcAnnounceError::Local(_))));
 }
 
+// ---- a split past the rewind cap: headers are enough to refuse it, and to say so --------------------------------------------
+
+/// Once the headers show that the switch would be deeper than this node will take, no body is asked for, whether the peer's
+/// branch is the heavier or the lighter one. A heavier one is still reported.
+#[tokio::test]
+async fn agc_sync_a_split_past_the_rewind_cap_downloads_no_body() {
+    for peer_len in [6u64, 3] {
+        let (da, db_) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let (mut x, mut y, common) = two_states_true_j(1);
+        let a_branch = extend(&mut x, peer_len, 50);
+        let b_branch = extend(&mut y, 4, 70);
+        let a = host_in(da.path());
+        apply_all(&a, &common);
+        apply_all(&a, &a_branch);
+        let b = host_with_depth(db_.path(), 2);
+        apply_all(&b, &common);
+        apply_all(&b, &b_branch);
+        let before = b.tip().unwrap();
+        let peer = ServicePeer::new(&a);
+
+        let out = AgcSynchronizer::new(driver_of(&b)).sync_with(&peer).await.expect("not the peer's fault");
+        assert!(out.cannot_follow, "{out:?}");
+        assert_eq!(peer.blocks_asked.load(Ordering::SeqCst), 0, "no body of a branch that cannot be applied");
+        assert_eq!(b.tip().unwrap(), before);
+        let health = b.health().unwrap();
+        assert_eq!(matches!(health, StateHealth::Stuck(_)), peer_len > 4, "stuck exactly for the heavier one: {health:?}");
+    }
+}
+
+/// The sync holds at most one branch's worth of a longer peer chain. A split past the cap is then judged like for like, from the
+/// headers it does hold, and the report outlives the node's own next block.
+#[tokio::test]
+async fn agc_sync_a_split_past_the_cap_on_a_longer_peer_chain_reports_stuck() {
+    let (da, db_) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (mut x, mut y, common) = two_states_true_j(1);
+    let a_branch = extend(&mut x, 10, 50);
+    let b_branch = extend(&mut y, 8, 70);
+    let a = host_in(da.path());
+    apply_all(&a, &common);
+    apply_all(&a, &a_branch);
+    let b = host_with_depth(db_.path(), 2);
+    apply_all(&b, &common);
+    apply_all(&b, &b_branch);
+
+    let out = AgcSynchronizer::new(driver_of(&b))
+        .with_max_branch_len(4)
+        .sync_with(&ServicePeer::new(&a))
+        .await
+        .expect("not the peer's fault");
+    assert!(out.cannot_follow, "{out:?}");
+    assert!(matches!(b.health().unwrap(), StateHealth::Stuck(_)), "says so: {:?}", b.health());
+    apply_all(&b, &extend(&mut y, 1, 90));
+    assert!(matches!(b.health().unwrap(), StateHealth::Stuck(_)), "and still says so after its own next block: {:?}", b.health());
+}
+
 // ---- second follow-up review (2026-10-15): whose fault, and a branch longer than one round ---------------------------------------
 
 /// A driver over a real host that fails as THIS node would (a store fault, a verifier outage) on fork choice or inside the reorg,

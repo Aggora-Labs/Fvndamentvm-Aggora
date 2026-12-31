@@ -466,6 +466,10 @@ struct GateDriver {
     refuse_apply: bool,
     /// The longest prefix the header gate has passed.
     gated: Arc<AtomicU64>,
+    /// The refusal of a branch that parts below our tip, when this node takes none (see [`past_the_cap`]).
+    too_deep: Option<Box<dyn Fn() -> DriverError + Send + Sync>>,
+    /// The headers of such a branch that were weighed for the stuck report.
+    weighed: AtomicU64,
 }
 
 impl GateDriver {
@@ -478,6 +482,8 @@ impl GateDriver {
             reorg_switches: false,
             refuse_apply: false,
             gated: Arc::new(AtomicU64::new(0)),
+            too_deep: None,
+            weighed: AtomicU64::new(0),
         })
     }
 }
@@ -495,11 +501,18 @@ impl ChainModelDriver for GateDriver {
     fn hash_at(&self, h: u64) -> Result<Option<FixedHash>, DriverError> {
         Ok((h <= FORK).then(|| hash(h as u8)))
     }
-    fn check_headers_bytes_from(&self, _fork: u64, headers: Vec<Vec<u8>>, _from: Option<Vec<u8>>) -> Result<(), DriverError> {
+    fn check_headers_bytes_from(&self, fork: u64, headers: Vec<Vec<u8>>, _from: Option<Vec<u8>>) -> Result<(), DriverError> {
         if self.refuse_headers {
             return Err(DriverError::Unavailable("refused".into()));
         }
+        if let Some(refusal) = self.too_deep.as_ref().filter(|_| fork < self.tip.lock().unwrap().height) {
+            return Err(refusal());
+        }
         self.gated.fetch_max(headers.len() as u64, Ordering::SeqCst);
+        Ok(())
+    }
+    fn report_unfollowable(&self, _: u64, headers: Vec<Vec<u8>>, _: bool, _: Option<Vec<u8>>) -> Result<(), DriverError> {
+        self.weighed.fetch_max(headers.len() as u64, Ordering::SeqCst);
         Ok(())
     }
     fn apply_genesis(&self) -> Result<DrivenBlock, DriverError> {
@@ -1077,7 +1090,7 @@ struct ArchiveRun {
 }
 
 /// One sync of `rpc` by identity `peer`, under `lease`.
-async fn sync_of(driver: Arc<GateDriver>, rpc: &Archive, peer: NodeId, lease: Lease) -> ArchiveRun {
+async fn sync_of(driver: Arc<GateDriver>, rpc: &dyn AgcSyncPeer, peer: NodeId, lease: Lease) -> ArchiveRun {
     let before = driver.tip().unwrap().unwrap().height;
     let dyn_driver: Arc<dyn ChainModelDriver> = driver.clone();
     let ours = dyn_driver.tip_claim().unwrap();
@@ -2427,4 +2440,208 @@ async fn story_28_9_a_peer_sharing_not_even_the_genesis_is_said_on_the_console_o
     assert!(notice.due(2, t + Duration::from_secs(60)).is_none(), "not again within the hour");
     assert!(notice.due(2, t + Duration::from_secs(7_200)).is_none(), "nothing new");
     assert!(notice.due(3, t + Duration::from_secs(7_200)).is_some(), "still happening");
+}
+
+// ---- a branch deeper than this node will take ----------------------------------------------------------------------------------------
+
+/// The real engine's refusal of a branch it cannot follow. The rewind cap is a day of blocks, so it is taken from the engine's other
+/// bound of the same kind (a branch longer than the cap), which the synchronizer reads the same way.
+fn past_the_cap() -> Box<dyn Fn() -> DriverError + Send + Sync> {
+    use tari_core::{chain_storage::agc_selector::ChainModelHost, consensus::BaseNodeConsensusManager, proof_of_work::randomx_factory::RandomXFactory};
+    let net = tari_common::configuration::Network::LocalNet;
+    let dir = tempfile::tempdir().unwrap();
+    let rules = BaseNodeConsensusManager::builder(net).build().unwrap();
+    let host = ChainModelHost::start(net, rules, dir.path(), tari_storage::lmdb_store::LMDBConfig::default(), RandomXFactory::default()).unwrap();
+    ChainModelDriver::apply_genesis(&host).unwrap();
+    let too_long = usize::try_from(tari_core::base_node::sync::agc_sync::MAX_AGC_SYNC_HEADERS).unwrap() + 1;
+    Box::new(move || {
+        let _held = &dir;
+        host.check_headers_bytes(0, vec![vec![0u8]; too_long]).expect_err("longer than a branch may be")
+    })
+}
+
+fn too_deep_driver(work_after_apply: u64) -> Arc<GateDriver> {
+    let mut driver = GateDriver::new(work_after_apply);
+    Arc::get_mut(&mut driver).unwrap().too_deep = Some(past_the_cap());
+    driver
+}
+
+/// A peer whose chain parts from ours below our tip. A header takes `per_header`, unless it is one of those that already came in an
+/// earlier sync and `remembers` is set: that stands for a node whose own hashing is the slow part, and which does not hash a header twice.
+struct DeepPeer {
+    headers: u64,
+    per_header: Duration,
+    remembers: bool,
+    came: AtomicU64,
+    /// Serve this many headers above the fork and no more, and claim another tip at each ask: every round then ends in "the peer moved".
+    moves_after: Option<u64>,
+    /// First serve the one block above our tip, on our chain, and only then show the deep branch.
+    extends_first: bool,
+    extended: std::sync::atomic::AtomicBool,
+    tips: AtomicU64,
+    /// Send this many headers of the deep branch, then nothing more.
+    stalls_after: Option<u64>,
+    /// Once headers have come, claim another tip only this many blocks above the fork, and stay there.
+    then_only: Option<u64>,
+}
+
+impl DeepPeer {
+    fn new(headers: u64, per_header: Duration) -> Self {
+        Self {
+            headers,
+            per_header,
+            remembers: false,
+            came: AtomicU64::new(0),
+            moves_after: None,
+            extends_first: false,
+            extended: Default::default(),
+            tips: AtomicU64::new(0),
+            stalls_after: None,
+            then_only: None,
+        }
+    }
+
+    fn on_our_chain(&self) -> bool {
+        self.extends_first && !self.extended.load(Ordering::SeqCst)
+    }
+
+    fn fork(&self) -> u64 {
+        if self.on_our_chain() { FORK } else { FORK - 2 }
+    }
+}
+
+#[async_trait::async_trait]
+impl AgcSyncPeer for DeepPeer {
+    async fn tip(&self) -> Result<Option<(u64, FixedHash)>, AgcSyncError> {
+        Ok(self.tip_claim().await?.map(|c| (c.height, c.hash)))
+    }
+    async fn tip_claim(&self) -> Result<Option<AgcTipClaim>, AgcSyncError> {
+        let (height, tip, work) = if self.on_our_chain() {
+            (FORK + 1, hash(98), 1_000)
+        } else {
+            let asked = if self.moves_after.is_some() { self.tips.fetch_add(1, Ordering::SeqCst) } else { 0 };
+            let moved = if self.then_only.is_some() { self.came.load(Ordering::SeqCst).min(1) } else { asked };
+            let headers = if moved > 0 { self.then_only.unwrap_or(self.headers) } else { self.headers };
+            (FORK - 2 + headers, hash(100 + u8::try_from(moved % 100).unwrap()), 2_000)
+        };
+        Ok(Some(AgcTipClaim { height, hash: tip, work: Some(work), pruned_below: None, floor_advertised: true }))
+    }
+    async fn find_split(&self, points: Vec<(u64, FixedHash)>) -> Result<Option<u64>, AgcSyncError> {
+        Ok(points.iter().map(|(h, _)| *h).find(|h| *h <= self.fork()))
+    }
+    async fn headers_credited(&self, start: u64, asked: u64, lanes: &tari_core::base_node::sync::agc_sync::SyncLanes) -> Result<Vec<proto::core::AgcBlockHeader>, AgcSyncError> {
+        let before = start - self.fork() - 1;
+        let serve = self.moves_after.map_or(asked, |most| most.saturating_sub(before).min(asked));
+        for i in before + 1..=before + serve {
+            if self.stalls_after.is_some_and(|n| i > n) {
+                std::future::pending::<()>().await;
+            }
+            if !(self.remembers && i <= self.came.load(Ordering::SeqCst)) {
+                time::sleep(self.per_header).await;
+            }
+            self.came.fetch_max(i, Ordering::SeqCst);
+            lanes.note_header_arrived();
+        }
+        Ok((0..serve).map(|_| a_block().0).collect())
+    }
+    async fn headers(&self, _: u64, _: u64) -> Result<Vec<proto::core::AgcBlockHeader>, AgcSyncError> {
+        unreachable!("the synchronizer asks with its lanes")
+    }
+    async fn blocks(&self, _: u64, _: u64) -> Result<Vec<proto::core::AgcBlock>, AgcSyncError> {
+        assert!(self.on_our_chain(), "no body of a branch that is too deep is asked for");
+        self.extended.store(true, Ordering::SeqCst);
+        let block = get_agc_genesis_block(tari_common::configuration::Network::LocalNet);
+        Ok(vec![proto::core::AgcBlock::try_from(&block).map_err(|e| AgcSyncError::Task(e.to_string()))?])
+    }
+}
+
+/// Held aside for the short period only, not banned, not credited, and nothing of it for the standing file.
+fn assert_aside_and_not_kept(r: &ArchiveRun) {
+    let (boxed, now) = (&r.lease.shared.boxed, time::Instant::now());
+    assert!(boxed.is_boxed(r.peer.as_bytes(), now));
+    assert!(!boxed.is_boxed(r.peer.as_bytes(), now + DEFAULT_SHORT_BAN_PERIOD + Duration::from_secs(1)), "for the short period only");
+    assert!(boxed.snapshot().is_empty(), "a restart forgets it: the chain may be another one by then");
+    assert!(!r.bans.is_banned(r.peer.as_bytes()) && !proven(r));
+}
+
+/// A peer that sends one good header every 5 s of a branch this node will never take holds the gate for the ceiling of ONE batch. Each
+/// batch used to raise the ceiling by another, so the same drip held it for two hours.
+#[tokio::test(start_paused = true)]
+async fn a_slow_header_drip_of_a_branch_too_deep_holds_the_gate_for_one_batch_only() {
+    let _turn = crate::drop_counters::counter_turn();
+    let whole = tari_core::base_node::sync::agc_sync::MAX_AGC_SYNC_HEADERS;
+    let r = sync_of(too_deep_driver(10), &DeepPeer::new(whole, PER_BLOCK_BUDGET), node(90), Lease::detached()).await;
+    assert_eq!(r.elapsed, sync_ceiling(HEADER_ASK_BATCH));
+    assert_eq!(r.lease.verified(), 0, "none of it is work done for this node");
+    assert_aside_and_not_kept(&r);
+}
+
+/// Nor does a new round lengthen the hold: a peer that says its tip moved each time a batch is in, or is one header short of being in.
+#[tokio::test(start_paused = true)]
+async fn a_peer_that_keeps_moving_without_verified_work_does_not_lengthen_its_ceiling() {
+    let _turn = crate::drop_counters::counter_turn();
+    for most in [HEADER_ASK_BATCH, HEADER_ASK_BATCH - 1] {
+        let whole = tari_core::base_node::sync::agc_sync::MAX_AGC_SYNC_HEADERS;
+        let peer = DeepPeer { moves_after: Some(most), ..DeepPeer::new(whole, Duration::from_millis(4_500)) };
+        let r = sync_of(too_deep_driver(10), &peer, node(90), Lease::detached()).await;
+        assert_eq!(r.elapsed, sync_ceiling(HEADER_ASK_BATCH), "{most} headers a round");
+        assert_eq!(r.lease.verified(), 0, "{most} headers a round");
+    }
+}
+
+/// A peer whose link stalls after it showed the deep branch is boxed for the long period, as any peer that stalls, but the box is not
+/// kept: after a resync it is one of the peers to ask.
+#[tokio::test(start_paused = true)]
+async fn a_peer_that_stalls_after_a_branch_too_deep_is_boxed_and_not_kept() {
+    let _turn = crate::drop_counters::counter_turn();
+    let peer = DeepPeer { stalls_after: Some(HEADER_ASK_BATCH), ..DeepPeer::new(2 * HEADER_ASK_BATCH, Duration::from_millis(10)) };
+    let r = sync_of(too_deep_driver(10), &peer, node(90), Lease::detached()).await;
+    let (boxed, now) = (&r.lease.shared.boxed, time::Instant::now());
+    assert!(r.elapsed < sync_ceiling(HEADER_ASK_BATCH), "cut for the stall, not at the ceiling: {:?}", r.elapsed);
+    assert!(boxed.is_boxed(r.peer.as_bytes(), now + DEFAULT_SHORT_BAN_PERIOD + Duration::from_secs(1)), "for the long period");
+    assert!(boxed.snapshot().is_empty(), "a restart forgets it");
+    assert!(!r.bans.is_banned(r.peer.as_bytes()));
+}
+
+/// A round that verified nothing gives no more time, and it takes none back: a peer on a thin link whose chain is replaced by a short one
+/// while its first headers arrive is heard to the end.
+#[tokio::test(start_paused = true)]
+async fn a_new_round_of_fewer_blocks_does_not_shorten_the_ceiling() {
+    let _turn = crate::drop_counters::counter_turn();
+    let peer =
+        DeepPeer { moves_after: Some(HEADER_ASK_BATCH - 1), then_only: Some(2), ..DeepPeer::new(HEADER_ASK_BATCH, Duration::from_millis(700)) };
+    let driver = too_deep_driver(10);
+    let r = sync_of(driver.clone(), &peer, node(90), Lease::detached()).await;
+    assert!(r.elapsed > sync_ceiling(2), "the case needs a first round longer than the second one's own ceiling: {:?}", r.elapsed);
+    assert_eq!(driver.weighed.load(Ordering::SeqCst), 2, "the second round was heard to its end");
+}
+
+/// The short ceiling does not keep a slow node from its verdict. It needs longer than one ceiling for the whole branch; it is cut once,
+/// and at the next ask it goes on from the headers it already proved, and the whole of what it asked for is weighed for the stuck report.
+#[tokio::test(start_paused = true)]
+async fn a_node_too_slow_for_one_ceiling_judges_a_branch_too_deep_at_a_later_ask() {
+    let _turn = crate::drop_counters::counter_turn();
+    let whole = tari_core::base_node::sync::agc_sync::MAX_AGC_SYNC_HEADERS;
+    let peer = DeepPeer { remembers: true, ..DeepPeer::new(whole, Duration::from_millis(400)) };
+    let (driver, ledger) = (too_deep_driver(10), Lease::detached());
+    let first = sync_of(driver.clone(), &peer, node(90), next_lease(&ledger)).await;
+    assert_eq!(first.elapsed, sync_ceiling(HEADER_ASK_BATCH), "the case needs a node slower than one ceiling");
+    assert_eq!(driver.weighed.load(Ordering::SeqCst), 0);
+    let second = sync_of(driver.clone(), &peer, node(90), next_lease(&ledger)).await;
+    assert!(second.elapsed < sync_ceiling(HEADER_ASK_BATCH), "{:?}", second.elapsed);
+    assert_eq!(driver.weighed.load(Ordering::SeqCst), whole);
+    assert_aside_and_not_kept(&second);
+}
+
+/// A peer whose block this node applied in the same sync is not set aside for the deep branch it shows next: it is a peer that delivers.
+#[tokio::test(start_paused = true)]
+async fn a_peer_that_applied_a_block_before_its_branch_too_deep_is_not_set_aside() {
+    let _turn = crate::drop_counters::counter_turn();
+    let driver = too_deep_driver(1_000);
+    let peer = DeepPeer { extends_first: true, ..DeepPeer::new(HEADER_ASK_BATCH, Duration::ZERO) };
+    let r = sync_of(driver.clone(), &peer, node(90), Lease::detached()).await;
+    assert_eq!(driver.weighed.load(Ordering::SeqCst), HEADER_ASK_BATCH, "it did reach the branch it cannot follow");
+    assert_eq!(r.applied, 1);
+    assert!(!r.lease.shared.boxed.is_boxed(r.peer.as_bytes(), time::Instant::now()));
+    assert!(proven(&r));
 }
