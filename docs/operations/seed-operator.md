@@ -161,7 +161,7 @@ peer_seeds = [
 
 If it runs but stops answering after a split of the network, it may be switching to a longer chain: do not restart it on silence alone ([`incident-runbook.md`](incident-runbook.md) §2.4).
 
-A stop ends the process at once; the node has no orderly shutdown on the signal that `systemd` sends. It is built to open again at its last saved block.
+A stop shuts the node down in order, on the signal that `systemd` sends (SIGTERM). If that takes more than 60 seconds, the node ends itself; it is built to open again at its last saved block.
 
 If it stays down:
 

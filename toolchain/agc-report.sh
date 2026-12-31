@@ -69,7 +69,7 @@ place() {
 # The names of the node's drop counters (drop_counters.rs). The warning of one ends with words about a peer, after "last:", which are never written.
 DROP_NAMES=" relay.no_connection_list relay.queue_full relay.attempts_spent relay.retry_window relay.retry_queue_full relay.deferred \
 block_relay.queue_full block_relay.tip_unreadable block_relay.superseded block_relay.no_connection_list block_relay.no_permit block_relay.send_failed \
-block_relay.over_frame sync.no_connection_list sync.no_work_box sync.ceiling sync.gate_busy "
+block_relay.over_frame sync.no_connection_list sync.no_work_box sync.ceiling sync.gate_busy sync.set_aside "
 
 # The node's messages that may be written: words made here from the captured numbers and fixed words.
 node_words() {

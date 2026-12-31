@@ -2583,7 +2583,15 @@ fn story_21_6_localhost_connects_to_the_literal_loopback_address() {
     assert_eq!(other.load(Ordering::SeqCst), 0, "the listener on [::1] was not reached");
 
     // Nothing on 127.0.0.1 at this port: the wallet fails, and says which address `localhost` is.
-    let alone = std::net::TcpListener::bind("[::1]:0").expect("the IPv6 loopback");
+    // The port is held on 127.0.0.1 by the near end of a connection, which answers nobody, so no other test's node can come to listen there.
+    let far = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let (_held, alone) = (0..50)
+        .find_map(|_| {
+            let held = std::net::TcpStream::connect(far.local_addr().unwrap()).unwrap();
+            let port = held.local_addr().unwrap().port();
+            std::net::TcpListener::bind(("::1", port)).ok().map(|alone| (held, alone))
+        })
+        .expect("a port free on the IPv6 loopback");
     let port = alone.local_addr().unwrap().port();
     let other = counting(alone);
     let answer = short_deadline(&format!("localhost:{port}")).submit(&wire);

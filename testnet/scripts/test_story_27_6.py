@@ -22,26 +22,33 @@ sys.path.insert(0, str(HERE))
 import addr_net as AN  # noqa: E402
 import attack_matrix as M  # noqa: E402
 import connection_legs as CL  # noqa: E402
+import gate_chain_external as GX  # noqa: E402
 import hostplan as HP  # noqa: E402
+import link_shaper as LS  # noqa: E402
 import two_host_session as T  # noqa: E402
 
 PEER = {"pk": "ab" * 32, "node_id": "cd" * 13, "v4": "192.0.2.7", "grpc": "127.0.0.1:30200", "http": "http://127.0.0.1:30201"}
 NAMED = f"2026-01-01 Peer connection for node '{PEER['node_id']}' transitioned from Connecting to Connected"
 
 
+# A leg with no two-machine mode: no real one is left, and the session still has to plan one, never run it and say why.
+UNBUILT = {"name": "unbuilt-2h", "matrix": None, "minutes": 0, "what": "a leg with no two-machine mode", "not_run": "no two-machine mode yet: not built"}
+
+
 def machine(**over):
     return {"cores": 8, "load1": 0.5, "mem_available_mb": 16000, "busy": [], "sessions": [], "ports_in_use": [], "head": "a" * 40,
             "sha256": {"agc_node": "1", "agc_miner": "2", "agc_hostile_peer": "3"}, "containers": [], "networks": [], "image": True, "docker_error": None,
-            "require_file_present": False, **over}
+            "require_file_present": False, "tmux": True, **over}
 
 
 class Plan(unittest.TestCase):
-    def test_story_27_6_twelve_runs_leg_by_leg_baseline_first_and_the_gate_leg_planned_as_not_run(self):
+    def test_story_27_6_twelve_runs_leg_by_leg_baseline_first_and_none_left_out(self):
         plan = T.planned([x["name"] for x in T.LEGS], list(T.PROFILES))
         self.assertEqual(len(plan), 12)
         self.assertEqual([p["profile"] for p in plan[:4]], ["LAN", "HOME", "THIN", "FAR"])
-        self.assertEqual({p["leg"] for p in plan if p["not_run"]}, {"gate-chain-2h"})
-        self.assertEqual({p["matrix"] for p in plan if not p["not_run"]}, {"stream-pin", "identity-churn"})
+        self.assertEqual([p["id"] for p in plan if p["not_run"]], [])
+        self.assertEqual({p["matrix"] for p in plan}, {"stream-pin", "gate-chain", "identity-churn"})
+        self.assertEqual({p["leg"] for p in plan if p["console"]}, {"gate-chain-2h"})
         for p in plan:
             self.assertIn(p["profile"], T.LS.PROFILES)
             if p["matrix"]:
@@ -66,6 +73,9 @@ class Plan(unittest.TestCase):
                 mock.patch.object(T.subprocess, "run", side_effect=AssertionError("ran")), contextlib.redirect_stdout(out):
             self.assertEqual(T.main(["plan"]), 0)
         self.assertIn("two_host_session.py run", out.getvalue())
+        self.assertNotIn("NOT RUN", out.getvalue())
+        with mock.patch.object(T, "LEGS", [*T.LEGS, UNBUILT]), contextlib.redirect_stdout(out):
+            self.assertEqual(T.main(["plan"]), 0)
         self.assertIn("NOT RUN", out.getvalue())
 
 
@@ -139,9 +149,10 @@ class Judges(unittest.TestCase):
         self.assertNotIn("192.0.2.7", json.dumps(T.link_counts(stats)))
 
     def test_story_27_6_the_schedule_wants_every_planned_leg_started_and_stopped_with_nothing_left(self):
-        plan = T.planned(["stream-pin-2h", "gate-chain-2h"], ["LAN"])
+        with mock.patch.object(T, "LEGS", [*T.LEGS, UNBUILT]):
+            plan = T.planned(["stream-pin-2h", "unbuilt-2h"], ["LAN"])
         ran = {"id": "stream-pin-2h.LAN", "started": "t", "stopped": "t", "verdict": "pass", "leftovers": []}
-        skipped = {"id": "gate-chain-2h.LAN", "verdict": "not_run"}
+        skipped = {"id": "unbuilt-2h.LAN", "verdict": "not_run"}
         self.assertEqual(T.schedule_problems(plan, [ran, skipped]), [])
         self.assertEqual(T.exit_code(plan, [ran, skipped]), 0)
         self.assertEqual(T.exit_code(plan, [{**ran, "verdict": "fail"}, skipped]), 1)
@@ -155,7 +166,9 @@ class Judges(unittest.TestCase):
     def test_story_27_6_the_one_machine_figures_are_read_from_the_recorded_results(self):
         texts = {n: (T.REPO / n).read_text() for n in T.ONE_MACHINE_RESULTS}
         figures = T.one_machine_figures(texts)
-        self.assertEqual(sorted(figures), ["identity-churn", "stream-pin"])
+        self.assertEqual(sorted(figures), ["gate-chain", "identity-churn", "stream-pin"])
+        gate = next(x for x in texts[T.ONE_MACHINE_RESULTS[0]].splitlines() if x.startswith("| gate-chain "))
+        self.assertIn(figures["gate-chain"], gate)
         line = next(x for x in texts[T.ONE_MACHINE_RESULTS[0]].splitlines() if x.startswith("| stream-pin "))
         self.assertIn(figures["stream-pin"], line)
         row = {"id": "stream-pin-2h.THIN", "matrix": "stream-pin", "profile": "THIN", "honest_block_s": 1.5, "bound_s": 275.0, "verdict": "not_run"}
@@ -189,7 +202,7 @@ class Legs(unittest.TestCase):
         for bad in ("{}", "x", json.dumps({**PEER, "v4": "127.0.0.1"}), json.dumps({**PEER, "v4": "nowhere"})):
             with self.assertRaises(AN.Fail):
                 M.external_peer(bad)
-        self.assertEqual([r["name"] for r in M.TABLE if M.takes_external_peer(r)], ["stream-pin", "stream-drip", "identity-churn"])
+        self.assertEqual([r["name"] for r in M.TABLE if M.takes_external_peer(r)], ["stream-pin", "stream-drip", "gate-chain", "identity-churn"])
 
     def test_story_27_6_a_banned_or_boxed_honest_peer_fails_and_a_silent_log_is_invalid(self):
         peer = self.peer()
@@ -410,6 +423,310 @@ class Stop(unittest.TestCase):
             AN.say("teardown")
 
 
+HONEST_ID, HONEST_PK = "cd" * 13, "ab" * 32
+
+
+def stamp(at):
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(at)) + f".{int(at % 1 * 1e6):06d}"
+
+
+def moved(at, state):
+    return f"{stamp(at)} Peer connection for node '{HONEST_ID}' transitioned from Connecting to {state}"
+
+
+def opened(direction):
+    return f"2026-01-01 PeerConnected(Node ID: {HONEST_ID[:16]}, Direction: {direction}, Id: 1)"
+
+
+class GateChain(unittest.TestCase):
+    """The two-machine gate-chaining leg: what can take a pass away, and what it starts. No agc_node, no docker."""
+
+    T0 = 1_800_000_000.0
+
+    def evidence(self, *lines):
+        return GX.link_evidence(HONEST_ID, list(lines), self.T0, self.T0 + 40)
+
+    def test_story_27_6_an_honest_peer_never_reached_is_a_problem_however_long_the_run(self):
+        for lines in ((), (moved(self.T0 + 1, "Failed"),), (moved(self.T0 + 60, "Connected"), opened("Outbound"))):
+            why = GX.link_problems(self.evidence(*lines), "Outbound")
+            self.assertEqual(len(why), 1, why)
+            self.assertIn("never reached", why[0])
+            self.assertIn(M.NEVER_CONNECTED, why[0])      # it ends the session: a later run would fail the same way
+
+    def test_story_27_6_the_honest_link_must_open_soon_stay_up_and_go_the_right_way(self):
+        up = [moved(self.T0 + 2, "Connected"), opened("Outbound")]
+        got = self.evidence(*up)
+        self.assertEqual((got["connected_after_s"], got["connected_share"], got["directions"]), (2.0, 1.0, ["Outbound"]))
+        self.assertEqual(GX.link_problems(got, "Outbound"), [])
+        self.assertIn("directions ['Outbound'], Inbound wanted", GX.link_problems(got, "Inbound")[0])
+        self.assertIn("Inbound", GX.link_problems(self.evidence(*up, opened("Inbound")), "Outbound")[0])
+        self.assertIn("over 15 s", GX.link_problems(self.evidence(moved(self.T0 + 30, "Connected"), opened("Outbound")), "Outbound")[0])
+        flapping = self.evidence(*up, moved(self.T0 + 10, "Disconnected"))
+        self.assertIn("does not hold", GX.link_problems(flapping, "Outbound")[0])
+        self.assertEqual(GX.link_problems(self.evidence(moved(self.T0 - 5, "Connected"), opened("Outbound")), "Outbound"), [])
+
+    def test_story_27_6_an_attack_that_held_nothing_is_not_held(self):
+        held = {"armed": True, "hostile": [{"turns": 1}, {"turns": 3}]}
+        self.assertEqual(GX.attack_held(held, 2)["verdict"], "pass")
+        for report in ({}, {"armed": False, "hostile": held["hostile"]}, {"armed": True, "hostile": [{"turns": 1}, {"turns": 0}]},
+                       {"armed": True, "hostile": [{"turns": 1}]}, {"armed": True, "hostile": []}):
+            self.assertEqual(GX.attack_held(report, 2)["verdict"], "invalid", report)
+
+    def runs(self, run_s=2.0, red_s=204.0, setup=1.0, turns=1, standing=NAMED):
+        peer = M.external_peer(json.dumps(PEER))
+        one = {"leg_error": None, "resources": {}, "status_line": {}, "standing": M.peer_standing(standing, peer),
+               "report": {"verdict": "pass", "reasons": ["served"], "armed": True, "hostile": [{"turns": turns}],
+                          "honest_peer": {"delivered_s": run_s}}}
+        red = json.loads(json.dumps(one))
+        red["report"]["honest_peer"]["delivered_s"] = red_s
+        red["honest_link"] = {"connected_after_s": setup}
+        alone = {"delivered_s": 1.0, "standing": M.peer_standing(NAMED, peer)}
+        return one, red, alone
+
+    def judged(self, **kw):
+        one, red, alone = self.runs(**kw)
+        return GX.judge(one, red, alone, {"bound_s": 295.0}, 1)
+
+    def test_story_27_6_the_gate_leg_passes_only_on_the_one_machine_rule_and_all_it_adds(self):
+        good = self.judged()
+        self.assertEqual(good["verdict"], "pass", good["reasons"])
+        self.assertEqual((good["honest_block"]["seconds"], good["red_control"]["read_red"]), (2.0, True))
+        self.assertEqual(self.judged(turns=0)["verdict"], "invalid")                       # the attack held nothing
+        self.assertEqual(self.judged(run_s=300.0, red_s=900.0)["verdict"], "fail")         # over the bound
+        self.assertEqual(self.judged(run_s=None)["verdict"], "fail")                       # never delivered over a link that held
+        self.assertEqual(self.judged(red_s=3.0)["verdict"], "invalid")                     # the control did not read red
+        slow = self.judged(red_s=9.0, setup=8.0)                                           # it read "red" only by the time it took to connect
+        self.assertEqual(slow["verdict"], "invalid")
+        self.assertIn("connection took to open", " ".join(slow["reasons"]))
+        nid = PEER["node_id"]
+        banned = self.judged(standing=f"{NAMED}\npeer {nid}: x (banned for ban_period: ClaimNotMet)")
+        self.assertEqual(banned["verdict"], "fail")
+        boxed = self.judged(standing=f"{NAMED}\npeer {nid}: no verified progress; it loses the sync gate and its claims read NotHeavier for 1h")
+        self.assertEqual(boxed["verdict"], "fail")
+        self.assertEqual(self.judged(standing="nothing of it")["verdict"], "invalid")      # its log never names the honest peer
+
+    def test_story_27_6_a_run_with_no_honest_link_withdraws_the_tool_s_verdict(self):
+        one, red, alone = self.runs()
+        one["leg_error"] = "the honest link does not hold"
+        M.HS.withdraw(one["report"])
+        self.assertEqual(GX.judge(one, red, alone, {"bound_s": 295.0}, 1)["verdict"], "invalid")
+
+    def leg(self, alone_s, order, **kw):
+        tmp = Path(tempfile.mkdtemp(prefix="agc-two-host-test-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / "prefix.tar").write_bytes(b"x")
+        one, red, alone = self.runs(**kw)
+        alone["delivered_s"] = alone_s
+        alone["leg_error"] = None if alone_s is not None else "nothing arrived"
+        peer = M.external_peer(json.dumps({**PEER, "gate": {"prefix": "prefix.tar", "prefix_hash": "11" * 32, "honest_tip": "22" * 32}}))
+
+        def attack(variant, *a):
+            order.append(variant)
+            return red if variant == "red" else one
+
+        with mock.patch.object(GX.Path, "home", lambda: tmp), mock.patch.object(GX, "alone_run", lambda *a: order.append("alone") or alone), \
+                mock.patch.object(GX, "attack_run", attack), mock.patch.object(GX.AN, "all_prefixed", lambda: ([], [])), \
+                mock.patch.object(GX.AN, "safe_run_dir", lambda: None), mock.patch.object(GX.AN, "RUN", tmp / "run"), \
+                mock.patch.object(GX.HS, "RUN", tmp / "hs"), mock.patch.object(GX.M, "honest_tip", lambda p: {"hash": "22" * 32}):
+            return GX.run(M.row("gate-chain"), {"deadline_s": 20, "poll_s": 2, "tip_timeout_s": 10},
+                          {"ZERO_WORK_LIMIT": 15, "REQUEST_DEADLINE": 20, "STRANGER_RANGE_INTERVAL": 60}, peer)
+
+    def test_story_27_6_the_gate_leg_runs_alone_first_and_stops_without_that_control(self):
+        bound = {"bound_s": 295.0, "formula": "f"}
+        with mock.patch.object(GX.M, "gate_bound", lambda *a: bound):
+            order: list = []
+            got = self.leg(1.0, order, turns=1)
+            self.assertEqual(order, ["alone", "run", "red"])
+            self.assertEqual(got["setup"]["hostile_identities"], M.row("gate-chain")["hostile_ids"])
+            self.assertEqual(got["verdict"], "invalid")      # 1 identity held, 10 were asked
+            for alone_s in (None, 296.0):
+                order = []
+                got = self.leg(alone_s, order)
+                self.assertEqual((order, got["verdict"]), (["alone"], "invalid"), got["reasons"])
+
+    def test_story_27_6_the_gate_leg_needs_the_honest_node_s_chain(self):
+        with self.assertRaises(AN.Fail) as got:
+            GX.run(M.row("gate-chain"), {}, {}, M.external_peer(json.dumps(PEER)))
+        self.assertIn("two_host_session.py", str(got.exception))
+
+    def test_story_27_6_the_network_is_removed_whatever_the_run_does(self):
+        peer = {"gate": {"prefix_hash": "11" * 32}}
+        removed = []
+        with mock.patch.object(GX.AN, "ensure_network", side_effect=KeyboardInterrupt), mock.patch.object(GX, "teardown", removed.append), \
+                self.assertRaises(KeyboardInterrupt):
+            GX.one_network("run", peer, Path("/none"), 10, lambda *a: None)
+        self.assertEqual(removed, [None])
+
+    def test_story_27_6_the_hostile_identities_share_the_target_s_network_and_the_honest_peer_does_not(self):
+        target = {"name": "agc-addr-node9", "pk": "11" * 32, "v4": "10.244.0.19"}
+        donor = {"pk": "22" * 32, "v4": "10.241.0.11"}
+        argv = GX.tool_argv(target, donor, "33" * 32, M.row("gate-chain")["hostile_ids"])
+        self.assertEqual(argv[argv.index("--network") + 1], "container:agc-addr-node9")
+        self.assertEqual(argv[argv.index("--target-addr") + 1], f"/ip4/127.0.0.1/tcp/{AN.PORTS['p2p']}")
+        self.assertEqual(argv[argv.index("--ids") + 1], "10")
+        self.assertNotIn("NET_ADMIN", " ".join(argv))
+        with mock.patch.object(GX.AN, "node_args", lambda n, seed: ["n", "--non-interactive-mode", "-p",
+                               "base_node.p2p.transport.tcp.listener_address=/ip4/10.244.0.19/tcp/28110"]):
+            args = GX.target_args({})
+        self.assertEqual(args, ["n", "-p", f"base_node.p2p.transport.tcp.listener_address=/ip4/0.0.0.0/tcp/{AN.PORTS['p2p']}"])
+
+    def test_story_27_6_only_the_gate_leg_with_a_peer_runs_the_external_runner(self):
+        tmp = Path(tempfile.mkdtemp(prefix="agc-two-host-test-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        said = {"verdict": "invalid", "reasons": [f"{PEER['v4']}:28110 and {Path.home()}/x", "192.0.2.70 is another"]}
+        seen = []
+        for name in ("agc_node", "agc_miner", "agc_hostile_peer"):
+            (tmp / name).write_text(name)
+        with mock.patch.object(M.AN, "BIN", tmp), mock.patch.object(M.AN, "EX", tmp), mock.patch.object(M, "node_numbers", lambda: {}), \
+                mock.patch.object(M.LV, "node_constants", lambda repo: {}), mock.patch.object(GX, "run", lambda *a: seen.append("external") or dict(said)), \
+                mock.patch.object(M, "run_loopback_leg", lambda *a: seen.append("loopback") or dict(said)), contextlib.redirect_stdout(io.StringIO()):
+            M.run_leg("gate-chain", None, tmp)
+            alone = (tmp / "gate-chain.json").read_text()
+            M.run_leg("gate-chain", M.external_peer(json.dumps(PEER)), tmp)
+        self.assertEqual(seen, ["loopback", "external"])
+        self.assertIn(PEER["v4"], alone)
+        got = json.loads((tmp / "gate-chain.json").read_text())
+        self.assertEqual((got["network"], got["reasons"][0]), ("addr", "<honest>:28110 and ~/x"))
+        self.assertEqual(got["reasons"][1], "192.0.2.70 is another")
+        self.assertIn("127.0.0.1", got["network_note"])
+
+
+class GateSession(unittest.TestCase):
+    """What the session does for the gate leg on the honest side."""
+
+    def test_story_27_6_the_red_control_s_dialling_is_asked_for_and_stopped_by_the_leg(self):
+        dials, out = [], io.StringIO()
+        read, write = os.pipe()
+        stream = os.fdopen(read)
+        with mock.patch.dict(GX.CFG, {"dial_every_s": 0.02}), contextlib.redirect_stdout(out), os.fdopen(write, "w") as leg:
+            relay = T.Relay(stream, lambda pk, first: dials.append((pk, first)))
+            say = lambda text: (leg.write(text + "\n"), leg.flush())      # noqa: E731
+            say("a line of the leg")
+            say('@@two-host dial {"pk": "nonsense; quit"}')
+            time.sleep(0.2)
+            self.assertEqual(dials, [])
+            say('@@two-host dial {"pk": "' + "ef" * 32 + '"}')
+            end = time.monotonic() + 10
+            while len(dials) < 3 and time.monotonic() < end:
+                time.sleep(0.02)
+            say("@@two-host stop")
+            time.sleep(0.2)
+            count = len(dials)
+            time.sleep(0.2)
+            self.assertEqual(len(dials), count)
+        relay.close()
+        stream.close()
+        self.assertEqual(dials[:3], [("ef" * 32, True), ("ef" * 32, False), ("ef" * 32, False)])
+        self.assertEqual(out.getvalue(), "a line of the leg\n")
+        self.assertEqual(len(relay.errors), 1)
+
+    def test_story_27_6_the_dial_link_stops_and_the_asked_one_says_when(self):
+        said: list = []
+        link = GX.AskedLink("ef" * 32, said.append)
+        link.stop()
+        self.assertEqual(said, [])
+        link.start()
+        link.stop()
+        link.stop()
+        self.assertEqual(said, ['dial {"pk": "' + "ef" * 32 + '"}', "stop"])
+        self.assertLessEqual(link.since, link.until)
+        dialled: list = []
+        with mock.patch.dict(GX.CFG, {"dial_every_s": 0.02}):
+            own = GX.DialLink(dialled.append)
+            own.start()
+            time.sleep(0.15)
+            own.stop()
+        self.assertEqual(dialled[0], True)
+        self.assertFalse(any(dialled[1:]))
+        self.assertEqual(own.dials, len(dialled))
+        self.assertEqual(GX.dial_commands("k", "/a", True), ["add-peer k /a", "dial-peer k"])
+        self.assertEqual(GX.dial_commands("k", "/a", False), ["dial-peer k"])
+
+    def test_story_27_6_the_honest_node_s_chain_is_mined_copied_while_stopped_then_built_on(self):
+        tmp = Path(tempfile.mkdtemp(prefix="agc-two-host-test-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        peer = T.ConsolePeer(tmp, "192.0.2.7", "THIN", "10.244.0.19:28110")
+        data = GX.chain_dir(peer.dir)
+        for part in GX.PARTS:
+            (data / part).mkdir(parents=True)
+            (data / part / "f").write_text(part)
+        order: list = []
+        peer.console = mock.Mock(open_shell=lambda timeout: order.append("shell"), alive=lambda: True)
+        with mock.patch.object(peer, "stop_node", lambda: order.append("stop")), mock.patch.object(peer, "start_node", lambda: order.append("start")), \
+                mock.patch.object(peer, "mine", lambda n: order.append(f"mine {n}") or ("11" * 32 if n == 40 else "22" * 32)), \
+                mock.patch.object(T.HonestPeer, "start_shaper", lambda self: order.append("shaper")):
+            peer.start_shaper()
+        self.assertEqual(order, ["mine 40", "stop", "start", "mine 5", "shaper", "shell"])
+        self.assertEqual(peer.chain, {"prefix_hash": "11" * 32, "honest_tip": "22" * 32})
+        listed = subprocess.run(["tar", "-tf", str(peer.prefix)], capture_output=True, text=True, check=True).stdout.split()
+        self.assertEqual(sorted(x for x in listed if x.endswith("/f")), ["agc_blocks/f", "agc_state/f"])
+        self.assertEqual(peer.fronts(), ["--front", f"192.0.2.7:28110=127.0.0.1:{T.CFG['real_p2p']}",
+                                         "--reverse-front", f"127.0.0.1:{T.CFG['red_front']}=10.244.0.19:28110"])
+
+    def test_story_27_6_a_pass_needs_traffic_through_every_front(self):
+        one, none = {"to_node_bytes": 9, "from_node_bytes": 9}, {"to_node_bytes": 0, "from_node_bytes": 0}
+        word = lambda verdict, fronts: T.run_verdict({"verdict": verdict, "reasons": ["why"]}, None, [], {"fronts": fronts})["verdict"]      # noqa: E731
+        self.assertEqual(word("pass", [one, one]), "pass")
+        self.assertEqual(word("pass", [one, none]), "invalid")      # the red control never went through the shaper
+        self.assertEqual(word("fail", [one, none]), "fail")         # a red is not hidden by a control that was not made
+        self.assertEqual(word("fail", [none, one]), "invalid")
+        self.assertEqual(word("pass", []), "invalid")
+
+    def test_story_27_6_the_gate_leg_needs_tmux_on_both_sides_and_a_miner_on_this_one(self):
+        self.assertEqual(T.preflight_problems(machine(), machine(), False, None, 0.5, True), [])
+        got = T.preflight_problems(machine(tmux=False), machine(tmux=False, sha256={"agc_node": "1"}), False, None, 0.5, True)
+        self.assertEqual(len([x for x in got if "tmux is missing" in x]), 2, got)
+        self.assertTrue(any("this machine: agc_miner is not built" in x for x in got), got)
+        self.assertEqual(T.preflight_problems(machine(tmux=False), machine(tmux=False), False, None, 0.5), [])
+
+    def test_story_27_6_the_chain_is_copied_under_the_other_side_s_home(self):
+        tmp = Path(tempfile.mkdtemp(prefix="agc-two-host-test-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / "there").mkdir()
+        (tmp / "prefix.tar").write_bytes(bytes(range(256)) * 1000)
+        side = T.Side(None, str(tmp))      # the same shell line `ssh` carries, run here
+        with mock.patch.dict(os.environ, {"HOME": str(tmp / "there")}):
+            side.put(tmp / "prefix.tar", f"{T.PREFIX_DIR}/s x.tar")
+        self.assertEqual((tmp / "there" / T.PREFIX_DIR / "s x.tar").read_bytes(), (tmp / "prefix.tar").read_bytes())
+        with mock.patch.dict(os.environ, {"HOME": "/dev/null"}), self.assertRaises(T.Refused):
+            side.put(tmp / "prefix.tar", "a/b.tar")
+        self.assertNotIn("-n", T.Side("victim", "/r").argv("cat"))      # `ssh -n` would send an empty file
+
+    def test_story_27_6_the_red_control_s_way_to_the_victim_is_an_ssh_forward(self):
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        made, asked = [], []
+        real = subprocess.Popen
+
+        def popen(argv, **kw):      # stands where ssh stands: it holds the local port, as ssh does once the forward stands
+            asked.append(argv)
+            made.append(real([sys.executable, "-c", f"import socket,time; s=socket.socket(); s.bind(('127.0.0.1',{port})); s.listen(); time.sleep(60)"]))
+            return made[-1]
+
+        side = argparse.Namespace(ssh="victim")
+        with mock.patch.object(T.subprocess, "Popen", popen), mock.patch.dict(T.CFG, {"forward": port, "tunnel_wait_s": 20}):
+            p = T.open_forward_tunnel(side, GX.target_p2p())
+        self.addCleanup(lambda: (p.kill(), p.wait()))
+        argv = asked[0]
+        self.assertEqual(argv[0], "ssh")
+        self.assertEqual(argv[-3:], ["-L", f"127.0.0.1:{port}:{GX.target_address()['v4']}:{AN.PORTS['p2p']}", "victim"])
+        self.assertIn("-N", argv)
+        self.assertIn("ExitOnForwardFailure=yes", argv)
+        T.stop_process(p, 10)
+        with mock.patch.object(T.subprocess, "Popen", lambda argv, **kw: real([sys.executable, "-c", "raise SystemExit(255)"])), \
+                mock.patch.dict(T.CFG, {"forward": port, "tunnel_wait_s": 20}), self.assertRaises(T.Refused):
+            T.open_forward_tunnel(side, GX.target_p2p())
+
+    def test_story_27_6_the_shaper_s_reverse_front_gives_the_dialler_its_own_link(self):
+        profile = LS.PROFILES["HOME"]
+        front, back = LS.Shaper(["127.0.0.1:1=127.0.0.1:2"], profile, reverse_fronts=["127.0.0.1:3=127.0.0.1:4"]).fronts
+        self.assertEqual((front.down.rate_bps, front.up.rate_bps), (profile.down_bps, profile.up_bps))
+        self.assertEqual((back.down.rate_bps, back.up.rate_bps), (profile.up_bps, profile.down_bps))
+        with self.assertRaises(ValueError):
+            LS.Shaper(["127.0.0.1:1=127.0.0.1:2"], profile, reverse_fronts=["127.0.0.1:1=127.0.0.1:4"])
+
+
 # Stands where `attack_matrix.py` stands in a clone: the session's own shell line starts it, and the real parser reads the peer the session describes.
 FAKE_LEG = """import json, os, sys, time
 sys.path.insert(0, {here!r})
@@ -418,11 +735,18 @@ args = dict(zip(sys.argv[1::2], sys.argv[2::2]))
 peer = M.external_peer(args["--honest-peer"])
 if os.environ.get("FAKE_LEG") == "hang":
     time.sleep(600)
+reasons = [peer["profile"]]
+if args["--leg"] == "gate-chain":      # what the red control says to the session, and the chain it was given
+    print('@@two-host dial {{"pk": "' + "ef" * 32 + '"}}', flush=True)
+    time.sleep(0.5)
+    print("@@two-host stop", flush=True)
+    print("a line of the leg", flush=True)
+    reasons.append(peer["gate"]["honest_tip"] + " " + peer["gate"]["prefix"])
 if os.environ.get("FAKE_LEG_BROKE"):
     open(f"{{args['--out']}}/{{args['--leg']}}.json", "w").write(json.dumps({{"verdict": "not_run", "reasons": [os.environ["FAKE_LEG_BROKE"]]}}))
     sys.exit(2)
 open(f"{{args['--out']}}/{{args['--leg']}}.json", "w").write(json.dumps(
-    {{"verdict": "pass", "reasons": [peer["profile"]], "honest_block": {{"seconds": 1.0, "bound_s": 275.0}}}}))
+    {{"verdict": "pass", "reasons": reasons, "honest_block": {{"seconds": 1.0, "bound_s": 275.0}}}}))
 """
 
 
@@ -454,6 +778,21 @@ class FakePeer:
         return {"fronts": [{"connections": 1, "to_node_bytes": 5, "from_node_bytes": 5}]}
 
 
+class FakeConsolePeer(FakePeer):
+    dialled: list = []
+
+    def __init__(self, base, address, profile, red_target):
+        super().__init__(base, address, profile)
+        self.prefix, self.red_target = base / "prefix.tar", red_target
+        self.chain = {"prefix_hash": "11" * 32, "honest_tip": "22" * 32}
+
+    def dial(self, pk, first):
+        self.dialled.append((pk, first))
+
+    def stats(self):
+        return {"fronts": [{"connections": 1, "to_node_bytes": 5, "from_node_bytes": 5}] * 2}
+
+
 class Session(unittest.TestCase):
     """The whole command on one machine, with a stand-in for the node and for the leg: real shell lines and real processes."""
 
@@ -466,12 +805,14 @@ class Session(unittest.TestCase):
             (self.tmp / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(T.REPO / name, self.tmp / name)
         FakePeer.events = []
+        FakeConsolePeer.dialled, self.copied = [], []
         self.machine = machine()
         self.unreachable = None
 
     def run_session(self, *extra, load=0.1, env=None, memory=16000):
         out = io.StringIO()
         with mock.patch.object(T, "REPO", self.tmp), mock.patch.object(T, "HonestPeer", FakePeer), mock.patch.object(T, "probe", lambda *a: self.machine), \
+                mock.patch.object(T, "ConsolePeer", FakeConsolePeer), mock.patch.object(T.Side, "put", lambda side, source, to: self.copied.append(to)), \
                 mock.patch.object(T, "listening", lambda ports: []), mock.patch.object(T.os, "getloadavg", lambda: (load, load, load)), \
                 mock.patch.object(T, "reach_problem", lambda side, address: self.unreachable, create=True), \
                 mock.patch.object(T.AN, "mem_available_mb", lambda: memory), \
@@ -486,9 +827,17 @@ class Session(unittest.TestCase):
     def test_story_27_6_each_planned_leg_is_started_and_stopped_as_planned(self):
         code, out = self.run_session()
         self.assertEqual(code, 0, out)
-        self.assertIn("schedule: OK: 8 of 8 runs started and stopped, 4 planned as NOT RUN", out)
-        self.assertEqual(FakePeer.events, [(e, p) for _leg in range(2) for p in T.PROFILES for e in ("start", "stop")])
+        self.assertIn("schedule: OK: 12 of 12 runs started and stopped, 0 planned as NOT RUN", out)
+        self.assertEqual(FakePeer.events, [(e, p) for _leg in range(3) for p in T.PROFILES for e in ("start", "stop")])
         s = self.session()
+        gate = s["runs"][4:8]
+        self.assertEqual([r["id"] for r in gate], [f"gate-chain-2h.{p}" for p in T.PROFILES])
+        self.assertEqual([r["reasons"] for r in gate], [[p, f"{'22' * 32} {T.PREFIX_DIR}/s-gate-chain-2h.{p}.tar"] for p in T.PROFILES])
+        self.assertEqual(self.copied, [f"{T.PREFIX_DIR}/s-gate-chain-2h.{p}.tar" for p in T.PROFILES])
+        self.assertEqual(FakeConsolePeer.dialled[0], ("ef" * 32, True))      # the red control's dialling is this side's
+        self.assertTrue(all(r["honest_dials"] >= 1 and r["honest_dial_errors"] == 0 for r in gate), gate)
+        self.assertIn("a line of the leg", out)
+        self.assertNotIn("@@two-host", out)
         self.assertEqual(s["schedule_problems"], [])
         self.assertEqual([r["id"] for r in s["runs"]], s["planned"])
         self.assertEqual([r["reasons"] for r in s["runs"][:4]], [[p] for p in T.PROFILES])
@@ -542,17 +891,26 @@ class Session(unittest.TestCase):
         runs = self.session()["runs"]
         self.assertEqual({r["verdict"] for r in runs}, {"not_run"})
         self.assertEqual(runs[0]["reasons"], [said])
-        for r in runs[1:4] + runs[8:]:
+        for r in runs[1:]:
             self.assertIsNone(r.get("started"))
             self.assertIn("in stream-pin-2h.LAN the victim never connected", r["reasons"][0])
-        for r in runs[4:8]:      # planned as NOT RUN: their own reason stays
-            self.assertIn("no two-machine mode yet", r["reasons"][0])
-        self.assertIn("schedule: NOT KEPT: 1 of 8", out)
+        self.assertIn("schedule: NOT KEPT: 1 of 12", out)
+
+    def test_story_27_6_a_leg_with_no_two_machine_mode_is_planned_and_never_started(self):
+        said = "Fail: the recreated victim did not dial its honest peer: it never connected"
+        with mock.patch.object(T, "LEGS", [*T.LEGS, UNBUILT]):
+            code, out = self.run_session("--legs", "stream-pin-2h,unbuilt-2h", "--profiles", "LAN")
+            self.assertEqual(code, 0, out)
+            self.assertIn("1 of 1 runs started and stopped, 1 planned as NOT RUN", out)
+            self.assertEqual(self.session()["runs"][1]["reasons"], [UNBUILT["not_run"]])
+            shutil.rmtree(self.tmp / "testnet" / "results" / "two-host")
+            self.run_session("--legs", "stream-pin-2h,unbuilt-2h", "--profiles", "LAN", env={"FAKE_LEG_BROKE": said})
+            self.assertEqual(self.session()["runs"][1]["reasons"], [UNBUILT["not_run"]])      # its own reason stays
 
     def test_story_27_6_any_other_broken_leg_does_not_end_the_session(self):
         code, out = self.run_session(env={"FAKE_LEG_BROKE": "Fail: a hostile container printed no line"})
         self.assertEqual(code, 2, out)
-        self.assertEqual(len(FakePeer.events), 16)
+        self.assertEqual(len(FakePeer.events), 24)
 
 
 # Stands where `agc_node` stands: `--init` writes an identity, and a run answers the tip query on the port it is given.
@@ -623,7 +981,7 @@ import addr_net as AN
 import two_host_session as T
 T.REPO = AN.BIN = pathlib.Path({tmp!r})
 AN.PORTS["p2p"] = {p2p}
-T.CFG.update({{"grpc": {grpc}, "http": {http}, "real_p2p": {real}, "sample_every_s": 0.1, "up_wait_s": 30}})
+T.CFG.update({{"grpc": {grpc}, "http": {http}, "real_p2p": {real}, "red_front": {red}, "forward": {forward}, "sample_every_s": 0.1, "up_wait_s": 30}})
 T.probe = lambda *a: {machine!r}
 T.reach_problem = lambda *a: None
 T.check_address = lambda a: a
@@ -656,7 +1014,7 @@ class Signalled(unittest.TestCase):
         node = tmp / "agc_node"
         node.write_text(FAKE_NODE.format(python=sys.executable, pk="ab" * 32, nid="cd" * 13))
         node.chmod(0o755)
-        ports = {k: free_port() for k in ("p2p", "grpc", "http", "real")}
+        ports = {k: free_port() for k in ("p2p", "grpc", "http", "real", "red", "forward")}
         (tmp / "driver.py").write_text(DRIVER.format(here=str(HERE), tmp=str(tmp), machine=machine(), **ports))
         held = [("127.0.0.1", ports["http"]), ("127.0.0.1", ports["p2p"])]      # the node's and the shaper's
         # SIGINT ignored at the start, as a shell's background job has it

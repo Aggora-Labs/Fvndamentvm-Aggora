@@ -8,6 +8,10 @@
   python3 testnet/scripts/two_host_session.py probe       this machine's state as JSON (what `preflight` reads on the other side)
   python3 testnet/scripts/two_host_session.py reach       the short-lived container alone (what `preflight` runs on the other side)
 
+THE GATE-CHAINING LEG (`gate_chain_external.py`) needs more of this side: the honest node mines the chain every node starts from, its chain directories
+are copied to the victim's machine, and its command shell (a tmux session here) makes it DIAL the victim in the leg's red control, through a second
+front of the shaper that an `ssh -L` leads on to the victim's container.
+
 WHO RUNS WHAT. The session runs on the machine of the ONE honest peer (a node here, behind `link_shaper.py`). The victim and the attackers run on the
 other machine, in the containers of `addr_net.py`; the legs are `attack_matrix.py`'s, with `--honest-peer`. It reaches that machine over `ssh`
 (`--victim-ssh NAME --victim-repo PATH`, a clone at the same commit with its binaries built), and leads the peer's gRPC and HTTP ports there with
@@ -20,7 +24,7 @@ honest peer banned or boxed on a slow link is a failure. Exit status: 0 both goo
 schedule was not kept. A leg the plan marks NOT RUN is listed, and is not a fault of the schedule.
 
 WHAT A RESULT DOES NOT SHOW. One operator; the link shaper is a user-space shaper, and a shaper measures a shaper; the attackers are beside the victim,
-not across the link. The honest block's time starts before the block is mined, so it holds the tunnel round trips of the mining. `[CANDIDATE]`.
+not across the link (the gate-chaining ones are on its own loopback, so no address limit holds them). The honest block's time starts before the block is mined, so it holds the tunnel round trips of the mining. `[CANDIDATE]`.
 """
 from __future__ import annotations
 
@@ -44,25 +48,28 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import addr_net as AN  # noqa: E402
 import attack_matrix as M  # noqa: E402
+import gate_chain_external as GX  # noqa: E402
+import hostile_serve as HS  # noqa: E402
 import hostplan as HP  # noqa: E402
 import link_shaper as LS  # noqa: E402
 
 # Numbers live in dicts (test_liveness.Guard). The load and memory limits are estimates, and every one has an option.
 CFG = {"start_load_share": 0.5, "stop_load_share": 0.75, "stop_samples": 3, "mem_floor_mb": 1500, "honest_need_mb": 2000, "sample_every_s": 5,
        "near_bound": 0.8, "repeats": 2, "grpc": 28111, "http": 28112, "real_p2p": 28113, "tunnel_base": 30200, "up_wait_s": 120, "tunnel_wait_s": 30,
+       "red_front": 28114, "forward": 30210,      # the gate leg's red control: the shaper's second front, and where `ssh -L` leads to the victim
        "leg_timeout_s": 3600, "stop_wait_s": 300}
 BUSY_PROGRAMS = ("agc_node", "agc_miner", "agc_hostile_peer", "xmrig", "monerod", "cargo", "cargo-nextest", "rustc")
 BUSY_SCRIPTS = ("attack_matrix.py", "hostile_serve.py", "push_squat.py", "pow_legs.py", "list_activation_e2e.py", "two_host_session.py", "unittest", "pytest")
 BUSY_SESSION_PREFIXES = ("agc",)      # the harness's own tmux sessions
 PROFILES = ("LAN", "HOME", "THIN", "FAR")      # LAN is the baseline: the shaper relays and counts and shapes nothing
-# `minutes` is an [ESTIMATE] of one run, used for the schedule's arithmetic only.
+HONEST_SESSION = "agc-2h-honest"      # the tmux session of the honest node's command shell
+PREFIX_DIR = "scratch-tmp/agc-gate-prefix"      # under the home directory of the victim's side: the chain its nodes start from
+# `minutes` is an [ESTIMATE] of one run, used for the schedule's arithmetic only. `console`: the leg needs the honest node's chain and command shell.
 LEGS = (
     {"name": "stream-pin-2h", "matrix": "stream-pin", "minutes": 6,
      "what": "header streams that are never read, against the victim; one honest block mined on the honest peer"},
-    {"name": "gate-chain-2h", "matrix": None, "minutes": 0,
-     "what": "hostile identities that serve headers and hold the block requests, while the victim dials the honest peer",
-     "not_run": "no two-machine mode yet: hostile_serve.py tells the target to dial through its console and runs every process on loopback; "
-                "a loopback run is never put in its place"},
+    {"name": "gate-chain-2h", "matrix": "gate-chain", "minutes": 15, "console": True,
+     "what": "hostile identities that serve headers and hold the block requests, while the victim dials the honest peer"},
     {"name": "outbound-eviction-2h", "matrix": "identity-churn", "minutes": 9,
      "what": "identity churn against the victim while it holds one outbound connection to the honest peer"},
 )
@@ -108,7 +115,7 @@ def planned(legs: list[str], profiles: list[str]) -> list[dict]:
     if bad or not legs or not profiles:
         raise Refused(f"unknown or empty selection {bad}: legs {known}, profiles {list(PROFILES)}")
     return [{"id": f"{x['name']}.{p}", "leg": x["name"], "matrix": x["matrix"], "profile": p, "repeat": 0, "minutes": x["minutes"],
-             "not_run": x.get("not_run")} for x in LEGS if x["name"] in legs for p in PROFILES if p in profiles]
+             "console": x.get("console", False), "not_run": x.get("not_run")} for x in LEGS if x["name"] in legs for p in PROFILES if p in profiles]
 
 
 def with_repeats(plan: list[dict], at: int, seconds: float | None, bound_s: float | None) -> list[dict]:
@@ -160,7 +167,7 @@ def victim_need_mb() -> int:
     return M.CFG["nodes"] * AN.PLAN["mb_per_node"] + AN.PLAN["mb_base"]
 
 
-def preflight_problems(victim: dict, honest: dict, same_machine: bool, require_file: str | None, load_share: float) -> list[str]:
+def preflight_problems(victim: dict, honest: dict, same_machine: bool, require_file: str | None, load_share: float, console: bool = False) -> list[str]:
     """Everything that stops a session before anything is started, each named. `victim` and `honest` are `probe`'s readings."""
     if same_machine:
         bad = busy_problems("this machine", victim, victim_need_mb() + CFG["honest_need_mb"], load_share)
@@ -177,6 +184,11 @@ def preflight_problems(victim: dict, honest: dict, same_machine: bool, require_f
         bad.append("this machine: agc_node is not built")
     elif victim["sha256"].get("agc_node") and victim["sha256"]["agc_node"] != honest["sha256"]["agc_node"]:
         bad.append("the two agc_node binaries differ: copy the victim machine's build, or build the same commit the same way")
+    if console:      # the gate-chaining leg
+        bad += [f"{label}: tmux is missing (the gate-chaining leg drives a node's command shell)"
+                for label, side in (("the victim's machine", victim), ("this machine", honest)) if not side.get("tmux")]
+        if not honest["sha256"].get("agc_miner"):
+            bad.append("this machine: agc_miner is not built (the honest node mines the gate-chaining leg's chain)")
     if victim["head"] != honest["head"]:
         bad.append(f"the two clones are not at one commit: {victim['head'][:12]} there, {honest['head'][:12]} here")
     for p in honest["ports_in_use"]:
@@ -207,10 +219,12 @@ class LoadStop:
         return (max((s["load1"] for s in self.samples), default=None), min((s["mem_available_mb"] for s in self.samples), default=None))
 
 
-def link_crossed(stats: dict | None) -> bool:
-    """The victim really reached the honest peer through the shaper: bytes went both ways."""
+def link_crossed(stats: dict | None, every: bool = False) -> bool:
+    """The victim really reached the honest peer through the shaper: bytes went both ways through its first front. With `every`, through each front
+    (the second is the gate leg's red control: the honest node dialled the victim through it)."""
     fronts = (stats or {}).get("fronts") or []
-    return any(f.get("to_node_bytes", 0) > 0 and f.get("from_node_bytes", 0) > 0 for f in fronts)
+    crossed = [f.get("to_node_bytes", 0) > 0 and f.get("from_node_bytes", 0) > 0 for f in fronts]
+    return bool(crossed) and (all(crossed) if every else crossed[0])
 
 
 def run_verdict(leg: dict | None, stopped: str | None, died: list[str], stats: dict | None) -> dict:
@@ -221,8 +235,9 @@ def run_verdict(leg: dict | None, stopped: str | None, died: list[str], stats: d
         return {"verdict": "invalid", "reasons": [f"{' and '.join(died)} died during the leg"]}
     if not leg or not leg.get("verdict"):
         return {"verdict": "not_run", "reasons": ["the leg wrote no result"]}
-    if leg["verdict"] != "not_run" and not link_crossed(stats):
-        return {"verdict": "invalid", "reasons": ["the shaper counted no traffic both ways: the victim did not reach the honest peer through it"]}
+    if leg["verdict"] != "not_run" and not link_crossed(stats, every=leg["verdict"] == "pass"):
+        return {"verdict": "invalid", "reasons": ["the shaper counted no traffic both ways: the victim did not reach the honest peer through it",
+                                                  *leg.get("reasons", [])]}
     return {"verdict": leg["verdict"], "reasons": leg.get("reasons", [])}
 
 
@@ -300,9 +315,10 @@ def gate_text(plan: list[dict], require_file: str | None) -> str:
             + (f", then create {require_file} with your commit and the time" if require_file else "") + ", and wait until the session says it is done.")
 
 
-def honest_argv(node_bin: Path, node_dir: Path, address: str) -> list[str]:
-    """The honest peer: gRPC, HTTP and the real p2p listener on 127.0.0.1; it advertises the shaper on `address`, on the containers' p2p port."""
-    a = [str(node_bin), "-b", str(node_dir), "--network", "localnet", "--non-interactive-mode", "--disable-splash-screen", "--grpc-enabled",
+def honest_argv(node_bin: Path, node_dir: Path, address: str, console: bool = False) -> list[str]:
+    """The honest peer: gRPC, HTTP and the real p2p listener on 127.0.0.1; it advertises the shaper on `address`, on the containers' p2p port.
+    With `console` it has its command shell (it then needs a terminal)."""
+    a = [str(node_bin), "-b", str(node_dir), "--network", "localnet", *([] if console else ["--non-interactive-mode"]), "--disable-splash-screen", "--grpc-enabled",
          "--grpc-address", f"/ip4/127.0.0.1/tcp/{CFG['grpc']}"]
     for k, v in (("p2p.transport.type", "tcp"), ("p2p.transport.tcp.listener_address", f"/ip4/127.0.0.1/tcp/{CFG['real_p2p']}"),
                  ("p2p.public_addresses", f"/ip4/{address}/tcp/{AN.PORTS['p2p']}"), ("p2p.allow_test_addresses", "true"), ("use_libtor", "false"),
@@ -412,14 +428,14 @@ def port_holders(ports: list[int]) -> dict[str, str]:
 
 
 def honest_ports() -> list[tuple[str, int]]:
-    return [("127.0.0.1", CFG[k]) for k in ("grpc", "http", "real_p2p")] + [("0.0.0.0", AN.PORTS["p2p"])]
+    return [("127.0.0.1", CFG[k]) for k in ("grpc", "http", "real_p2p", "red_front", "forward")] + [("0.0.0.0", AN.PORTS["p2p"])]
 
 
 def probe(require_file: str | None = None, also_busy: tuple[str, ...] = ()) -> dict:
     """This machine, as the preflight judges it. It only reads."""
     procs, mine = read_processes()
     out = {"cores": os.cpu_count() or 1, "load1": os.getloadavg()[0], "mem_available_mb": AN.mem_available_mb(), "busy": busy_processes(procs, mine, also_busy),
-           "sessions": tmux_sessions(), "ports_in_use": listening(honest_ports()),
+           "sessions": tmux_sessions(), "tmux": bool(shutil.which("tmux")), "ports_in_use": listening(honest_ports()),
            "head": subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True, text=True, check=False).stdout.strip(),
            "sha256": {}, "containers": None, "networks": None, "image": False, "docker_error": None,
            "require_file_present": bool(require_file) and Path(require_file).expanduser().exists()}
@@ -505,6 +521,17 @@ class Side:
         except subprocess.TimeoutExpired as e:
             raise Refused(f"the victim's side did not answer within {timeout:.0f} s") from e
 
+    def put(self, source: Path, relative: str) -> None:
+        """Copy a file to `relative` under the home directory of the victim's side."""
+        target = f'"$HOME"/{shlex.quote(relative)}'
+        try:
+            r = subprocess.run(self.argv(f"mkdir -p \"$(dirname {target})\" && cat > {target}"), input=source.read_bytes(), capture_output=True,
+                               timeout=300, check=False, start_new_session=True)
+        except subprocess.TimeoutExpired as e:
+            raise Refused("the victim's side did not take the file within 300 s") from e
+        if r.returncode != 0:
+            raise Refused(f"the copy to the victim's side failed ({r.returncode}): {r.stderr.decode(errors='replace').strip()[-300:]}")
+
     def tool(self, script: str, *args: str) -> str:
         return f"cd {shlex.quote(self.repo)} && {shlex.quote(self.python)} testnet/scripts/{script} " + " ".join(shlex.quote(a) for a in args)
 
@@ -577,17 +604,29 @@ class HonestPeer:
         pk = AN.init_node(self.dir)
         ident = (self.dir / "localnet" / "config" / "base_node_id.json").read_text()
         node_id = json.loads("\n".join(ln for ln in ident.splitlines() if not ln.lstrip().startswith("//")))["node_id"]
+        self.start_node()
+        self.start_shaper()
+        return pk, node_id
+
+    def start_node(self) -> None:
         with unbroken():
             self.node = self._spawn(honest_argv(AN.BIN / "agc_node", self.dir, self.address), "honest-node.log")
+
+    def fronts(self) -> list[str]:
+        return ["--front", f"{self.address}:{AN.PORTS['p2p']}=127.0.0.1:{CFG['real_p2p']}"]
+
+    def start_shaper(self) -> None:
         with unbroken():
             self.shaper = self._spawn([sys.executable, str(HERE / "link_shaper.py"), "--profile", self.profile, "--stats", str(self.stats_file),
-                                       "--front", f"{self.address}:{AN.PORTS['p2p']}=127.0.0.1:{CFG['real_p2p']}"], "shaper.log")
+                                       *self.fronts()], "shaper.log")
+        self.wait_up(lambda: AN.tip_at(f"http://127.0.0.1:{CFG['http']}") and self.stats_file.exists())
+
+    def wait_up(self, ready) -> None:
         end = time.monotonic() + CFG["up_wait_s"]
-        while not (AN.tip_at(f"http://127.0.0.1:{CFG['http']}") and self.stats_file.exists()):
+        while not ready():
             if self.died() or time.monotonic() > end:
                 raise Refused(f"the honest peer or its shaper did not come up (see the logs in {self.dir.parent})")
             time.sleep(0.5)
-        return pk, node_id
 
     def died(self) -> list[str]:
         return [name for name, p in (("the honest node", self.node), ("the link shaper", self.shaper)) if p is not None and p.poll() is not None]
@@ -612,6 +651,172 @@ class HonestPeer:
 
     def alive(self) -> list[str]:
         return [name for name, p in (("the honest node", self.node), ("the link shaper", self.shaper)) if p is not None and p.poll() is None]
+
+
+class ConsolePeer(HonestPeer):
+    """The honest peer of the gate-chaining leg: the node runs in a tmux window, for its command shell; before the shaper opens, it mines the chain
+    every node starts from, that chain is kept in `prefix.tar`, and it mines its own blocks above it. `red_target` is where the shaper's second front
+    leads: the victim's listener."""
+
+    def __init__(self, base: Path, address: str, profile: str, red_target: str) -> None:
+        super().__init__(base, address, profile)
+        self.red_target, self.console, self.node_pid = red_target, None, None
+        self.prefix = base / "prefix.tar"
+        self.chain: dict = {}
+
+    def start_node(self) -> None:
+        argv = honest_argv(AN.BIN / "agc_node", self.dir, self.address, console=True)
+        line = f"exec env HOME={shlex.quote(str(self.dir))} " + " ".join(shlex.quote(x) for x in argv)
+        console = GX.Console(HONEST_SESSION, line)
+        with unbroken():
+            console.start(self.dir.parent / "honest-node.log")
+            self.console, self.node_pid = console, console.pid()
+        self.wait_up(lambda: AN.tip_at(f"http://127.0.0.1:{CFG['http']}"))
+
+    def stop_node(self) -> None:
+        if self.console is None:
+            return
+        if self.node_pid and self.console.alive():
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(self.node_pid, signal.SIGTERM)
+            end = time.monotonic() + 60
+            while self.console.alive() and time.monotonic() < end:
+                time.sleep(0.2)
+            if self.console.alive():
+                with contextlib.suppress(ProcessLookupError):
+                    os.kill(self.node_pid, signal.SIGKILL)
+        self.console.kill()
+        self.console = self.node_pid = None
+
+    def mine(self, blocks: int) -> str:
+        """Mine on the honest node and return the hash of its new tip."""
+        node, end = {"grpc": f"127.0.0.1:{CFG['grpc']}", "i": 0}, time.monotonic() + CFG["up_wait_s"]
+        while True:
+            try:
+                want = AN.mine(node, blocks)[-1]["hash"]
+                break
+            except AN.Fail:      # its gRPC may not be up yet; a part of the blocks mined is not tried again
+                tip = AN.tip_at(f"http://127.0.0.1:{CFG['http']}")
+                if time.monotonic() > end or (tip or {}).get("height"):
+                    raise
+                time.sleep(1)
+        self.wait_up(lambda: (AN.tip_at(f"http://127.0.0.1:{CFG['http']}") or {}).get("hash") == want)
+        return want
+
+    def start_shaper(self) -> None:
+        prefix_hash = self.mine(HS.PREFIX_BLOCKS)
+        self.stop_node()      # its database is copied while nothing writes to it
+        data = GX.chain_dir(self.dir)
+        AN.run(["tar", "-C", str(data), "-cf", str(self.prefix), *GX.PARTS])
+        self.start_node()
+        self.chain = {"prefix_hash": prefix_hash, "honest_tip": self.mine(HS.HONEST_BLOCKS)}
+        super().start_shaper()
+        self.console.open_shell(CFG["up_wait_s"])
+
+    def fronts(self) -> list[str]:
+        return [*super().fronts(), "--reverse-front", f"127.0.0.1:{CFG['red_front']}={self.red_target}"]
+
+    def dial(self, pk: str, first: bool) -> None:
+        self.console.cmds(GX.dial_commands(pk, f"/ip4/127.0.0.1/tcp/{CFG['red_front']}", first))
+
+    def died(self) -> list[str]:
+        gone = self.console is not None and not self.console.alive()
+        return (["the honest node"] if gone else []) + (["the link shaper"] if self.shaper is not None and self.shaper.poll() is not None else [])
+
+    def rss_kb(self) -> int | None:
+        try:
+            return M._status_kb(Path(f"/proc/{self.node_pid}/status").read_text(), "VmRSS")
+        except (OSError, TypeError):
+            return None
+
+    def stop(self) -> None:
+        stop_process(self.shaper, 30)
+        self.stop_node()
+        for f in self.logs:
+            f.close()
+
+    def alive(self) -> list[str]:
+        up = self.console is not None and self.console.alive()
+        return (["the honest node"] if up else []) + (["the link shaper"] if self.shaper is not None and self.shaper.poll() is None else [])
+
+
+class Relay:
+    """Passes a leg's output through, and makes the honest node dial the victim from the leg's `dial` line until its `stop` line."""
+
+    def __init__(self, stream, dial) -> None:
+        self.stream, self.dial, self.lock = stream, dial, threading.Lock()
+        self.want: str | None = None
+        self.added: set[str] = set()
+        self.dials, self.errors, self.done = 0, [], threading.Event()
+        self.reader = threading.Thread(target=self._read, daemon=True)
+        self.dialler = threading.Thread(target=self._dial, daemon=True)
+        self.wake = threading.Event()
+        self.reader.start()
+        self.dialler.start()
+
+    def line(self, text: str) -> None:
+        if not text.startswith(GX.MARK):
+            sys.stdout.write(text)
+            sys.stdout.flush()
+            return
+        word, _, rest = text[len(GX.MARK):].strip().partition(" ")
+        pk = None
+        if word == "dial":
+            try:
+                pk = str(json.loads(rest)["pk"])
+            except (ValueError, KeyError, TypeError):
+                pk = ""
+            if not GX.HEX64.match(pk):      # it goes into a command shell
+                self.errors.append("the leg asked for a dial with no plain public key")
+                return
+        with self.lock:
+            self.want = pk
+        self.wake.set()
+
+    def _read(self) -> None:
+        for text in self.stream:
+            try:
+                self.line(text)
+            except OSError:      # the terminal is gone: the leg's lines are still read, or it would block
+                pass
+
+    def _dial(self) -> None:
+        while not self.done.is_set():
+            with self.lock:
+                pk = self.want
+            if pk:
+                try:
+                    self.dial(pk, pk not in self.added)
+                    self.added.add(pk)
+                    self.dials += 1
+                except Exception as e:      # noqa: BLE001. Recorded; the leg judges the link from the victim's own log
+                    self.errors.append(str(e)[:200])
+            self.wake.wait(GX.CFG["dial_every_s"])
+            self.wake.clear()
+
+    def close(self) -> None:
+        self.done.set()
+        self.wake.set()
+        self.reader.join(timeout=30)
+        self.dialler.join(timeout=60)
+
+
+def open_forward_tunnel(side: Side, target: str) -> subprocess.Popen:
+    """This machine's `forward` port leads to the victim's listener `target`, over its own ssh connection."""
+    argv = HP.tunnel_argv({"name": "victim", "ssh": side.ssh}, [], reverse=False)
+    argv[-1:-1] = ["-L", f"127.0.0.1:{CFG['forward']}:{target}"]
+    p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, start_new_session=True)
+    end = time.monotonic() + CFG["tunnel_wait_s"]
+    try:
+        while not listening([("127.0.0.1", CFG["forward"])]):      # ssh holds the port once the forward stands
+            if p.poll() is not None or time.monotonic() > end:
+                raise Refused(f"the tunnel to the victim's listener on {side.ssh} did not open (port {CFG['forward']} in use here?)")
+            time.sleep(0.2)
+    except BaseException:
+        with unbroken():
+            stop_process(p, 10)
+        raise
+    return p
 
 
 def open_reverse_tunnel(side: Side) -> tuple[subprocess.Popen, int, int]:
@@ -645,18 +850,32 @@ def one_run(entry: dict, side: Side, a, address: str, row: dict, samples: list) 
     run_dir = f"{a.out}/{a.session}/{entry['id']}"
     cores = os.cpu_count() or 1
     watch = LoadStop(a.stop_load if a.stop_load is not None else CFG["stop_load_share"] * cores, a.mem_floor_mb, CFG["stop_samples"])
-    peer, leg_proc, tunnel, leg, died, stopped = HonestPeer(base, address, entry["profile"]), None, None, None, [], None
+    console = entry.get("console", False)
+    forward, relay, prefix_name = None, None, f"{PREFIX_DIR}/{a.session}-{entry['id']}.tar"
+    if console:
+        peer = ConsolePeer(base, address, entry["profile"], f"127.0.0.1:{CFG['forward']}" if side.ssh else GX.target_p2p())
+    else:
+        peer = HonestPeer(base, address, entry["profile"])
+    leg_proc, tunnel, leg, died, stopped = None, None, None, [], None
     try:
         pk, node_id = peer.start()
         grpc, http = CFG["grpc"], CFG["http"]
         if side.ssh:
             tunnel, grpc, http = open_reverse_tunnel(side)
         record = peer_record(pk, node_id, address, entry["profile"], grpc, http)
+        if console:
+            if side.ssh:
+                forward = open_forward_tunnel(side, GX.target_p2p())
+            side.put(peer.prefix, prefix_name)
+            record["gate"] = {**peer.chain, "prefix": prefix_name}
         low = watch.add(0.0, os.getloadavg()[0], AN.mem_available_mb(), peer.rss_kb())
         if low:
             raise Refused(f"not started, by the load rule: {low}")
         with unbroken():
-            leg_proc = subprocess.Popen(side.argv(leg_script(side.repo, side.python, run_dir, entry["matrix"], record)), start_new_session=True)
+            leg_proc = subprocess.Popen(side.argv(leg_script(side.repo, side.python, run_dir, entry["matrix"], record)), start_new_session=True,
+                                        **({"stdout": subprocess.PIPE, "text": True, "errors": "replace"} if console else {}))
+            if console:
+                relay = Relay(leg_proc.stdout, peer.dial)
             row["started"] = time.strftime("%Y-%m-%d %H:%M:%S %z")
         t0 = time.monotonic()
         while leg_proc.poll() is None:
@@ -690,6 +909,7 @@ def one_run(entry: dict, side: Side, a, address: str, row: dict, samples: list) 
                     AN.say(f"{entry['id']}: the leg could not be stopped cleanly: {e}")      # the peer below is still stopped
                     leg_proc.kill()
             stop_process(tunnel, 10)
+            stop_process(forward, 10)
             peer.stop()      # at once, while the leg is still tearing down: a teardown takes minutes
             if asked:
                 try:
@@ -697,6 +917,14 @@ def one_run(entry: dict, side: Side, a, address: str, row: dict, samples: list) 
                 except subprocess.TimeoutExpired as e:
                     AN.say(f"{entry['id']}: the leg could not be stopped cleanly: {e}")
                     leg_proc.kill()
+            if relay is not None:
+                relay.close()
+                row["honest_dials"], row["honest_dial_errors"] = relay.dials, len(relay.errors)
+            if console:
+                try:
+                    side.sh(f'rm -f "$HOME"/{shlex.quote(prefix_name)}', 60)
+                except Refused as e:
+                    AN.say(f"{entry['id']}: the copied chain stays on the victim's side: {e}")
             if leg_proc is not None:
                 row["stopped"] = time.strftime("%Y-%m-%d %H:%M:%S %z")
             samples.append({"id": entry["id"], "samples": watch.samples})
@@ -710,6 +938,7 @@ def one_run(entry: dict, side: Side, a, address: str, row: dict, samples: list) 
                 after = side.probe(None, ())
                 held = listening(honest_ports())
                 row["leftovers"] = leftover_problems(after["containers"] or [], after["networks"] or [], held, peer.alive(), port_holders(held))
+                row["leftovers"] += [f"tmux session {x} is left on the victim's machine" for x in after.get("sessions", []) if x == GX.SESSION]
                 if after["containers"] is None:
                     row["leftovers"].append(f"docker could not be read after the run: {after['docker_error']}")
                 if after["containers"] or after["networks"]:      # the preflight saw none: what is there now is this run's
@@ -721,7 +950,7 @@ def cmd_run(plan: list[dict], side: Side, a) -> int:
     victim, honest = side.probe(a.require_file, tuple(a.busy)), probe(None, tuple(a.busy))
     if not side.ssh:
         honest = victim
-    bad = preflight_problems(victim, honest, not side.ssh, a.require_file, a.start_load_share)
+    bad = preflight_problems(victim, honest, not side.ssh, a.require_file, a.start_load_share, any(p["console"] and not p["not_run"] for p in plan))
     if not bad:      # last: it makes a container, so only on machines that passed everything else
         why = reach_problem(side, address)
         bad = [why] if why else []
@@ -784,6 +1013,8 @@ def plan_text(plan: list[dict], a) -> str:
              f"on the honest peer's address); about {CFG['honest_need_mb']} MB free needed.",
              f"The victim's machine: {M.CFG['nodes']} containers of addr_net.py (all but the victim are stopped), the hostile containers, agc_miner; "
              f"about {victim_need_mb()} MB free needed."
+             + (f" The gate-chaining leg instead: 2 node containers and 1 hostile one in the target's network, a tmux session {GX.SESSION}; on this machine "
+                f"agc_miner, a tmux session {HONEST_SESSION} and ports {CFG['red_front']} and {CFG['forward']}." if any(p["console"] for p in plan) else "")
              + (f" Ports {CFG['tunnel_base']} and {CFG['tunnel_base'] + 1} there lead back to the peer (ssh -R)." if a.victim_ssh else
                 " Both are this machine (dry run)."),
              f"The firewall on this machine must accept TCP {AN.PORTS['p2p']} from the victim's machine (on one machine: from the containers); "

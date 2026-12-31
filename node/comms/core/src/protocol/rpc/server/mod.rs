@@ -79,7 +79,7 @@ use crate::{
     BytesMut,
     Substream,
     bounded_executor::BoundedExecutor,
-    connection_manager::{PoolAddressGroup, TOR_GROUP_MAX_SESSIONS, inbound_network_key, inbound_pool_group, network_share, pool_address_group},
+    connection_manager::{PoolAddressGroup, TOR_GROUP_MAX_SESSIONS, UNKNOWN_SOURCE, inbound_network_key, inbound_pool_group, network_share, pool_address_group},
     framing,
     framing::CanonicalFraming,
     message::MessageExt,
@@ -456,7 +456,7 @@ const DEFAULT_MAXIMUM_PENDING_HANDSHAKES_PER_CLIENT: usize = 4;
 
 /// How long the accept loop waits for the connectivity manager to name the connection of an inbound substream
 /// (Story 18.7). Past it the peer is treated as an inbound stranger with no known address: it may not use the
-/// reserved slots, and it is not counted per address.
+/// reserved slots, and it is counted with every other such peer in one bucket (`UNKNOWN_SOURCE`).
 const CONNECTION_LOOKUP_TIMEOUT: Duration = Duration::from_secs(1);
 
 /// The shortest interval between two warnings about the same kind of handshake problem
@@ -832,8 +832,12 @@ where
         // session, so the policy reads the direction and the real remote address, never anything the peer says.
         let (priority, address, proven_range, origin) = class;
         // Story 20.28: the Tor group (loopback on a node set behind a Tor forwarder) has its own cap
+        let general = self.executor.max_available().saturating_sub(self.effective_reserve());
         let session_cap = match address {
             Some(key) if self.config.tor_forwarder_loopback && key == crate::connection_manager::TOR_GROUP_SOURCE => Some(TOR_GROUP_MAX_SESSIONS),
+            // Peers whose connection could not be read may be several honest ones, so together they get a network's share
+            // (17 of 70 by default), not one address's 8.
+            Some(UNKNOWN_SOURCE) => self.config.maximum_sessions_per_address.map(|max| network_share(general, max)),
             _ => self.config.maximum_sessions_per_address,
         };
         if let (Some(max), Some(key)) = (session_cap, address) {
@@ -853,7 +857,6 @@ where
                 );
             }
             if self.config.network_share_of_sessions && let Some(network) = inbound_network_key(key) {
-                let general = self.executor.max_available().saturating_sub(self.effective_reserve());
                 let share = network_share(general, max);
                 let held = self.sessions_where(|address| inbound_network_key(*address) == Some(network));
                 if held >= share {
@@ -912,8 +915,8 @@ where
 
     /// Story 18.7. `(priority, address, proven_range, origin)` for `node_id`: priority is a peer this node dialled (its connection
     /// is outbound) or one the proven check names, the latter within the cap per address range (Story 20.5); the address is
-    /// the per-address bucket of an inbound stranger, `None` for a priority peer, an exempt source (loopback,
-    /// `address_exempt_cidrs`) or when the connection is unknown; `proven_range` is the range this peer holds the proven
+    /// the per-address bucket of an inbound stranger, `None` for a priority peer or an exempt source (loopback,
+    /// `address_exempt_cidrs`), and one shared bucket when the connection is unknown; `proven_range` is the range this peer holds the proven
     /// exemption from if its session is accepted. Nobody is priority while neither a
     /// reservation nor an address cap is configured. `origin` (Story 20.12a) is what services are told about the connection: whether
     /// it was dialled and its range, for a proven or a dialled peer too.
@@ -923,7 +926,9 @@ where
             .await
             .ok()
             .flatten();
-        let origin = connection.as_ref().map_or_else(SessionOrigin::default, |c| SessionOrigin {
+        // Peers whose connection could not be read share one range, as they share one bucket below
+        let unknown = SessionOrigin { dialled: false, range: Some(PoolAddressGroup::Ip(UNKNOWN_SOURCE)) };
+        let origin = connection.as_ref().map_or(unknown, |c| SessionOrigin {
             dialled: c.direction().is_outbound(),
             range: pool_address_group(c.address(), &self.config.address_exempt_cidrs),
         });
@@ -963,7 +968,7 @@ where
                 }
             }
         }
-        let address = connection.and_then(|c| {
+        let address = connection.map_or(Some(UNKNOWN_SOURCE), |c| {
             crate::connection_manager::per_source_key_tor(
                 c.address(),
                 &self.config.address_exempt_cidrs,

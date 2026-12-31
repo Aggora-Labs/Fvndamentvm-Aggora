@@ -849,9 +849,8 @@ pub fn send_through_node(
     // Story 21.26a: the record is on disk BEFORE the payment is (so no payment file, offered now or later, is without one) and before any node is sent a byte.
     store.record_sent_with_payer(std::slice::from_ref(&record), &payer).map_err(|e| after_scan(&crate::words::sent_not_recorded(&e)))?;
     let local = store.local_key().map_err(|e| after_scan(&e))?;
-    let kept = write_outbox(outbox, &wire, &local).map_err(|e| after_scan(&e))?;
-    // The marker is written BEFORE the bytes leave, so a kill or a hung node mid-offer still leaves the guard; a node's answer about THESE bytes settles it.
-    mark_unanswered(&kept).map_err(|e| after_scan(&format!("the unanswered-offer marker could not be written ({e}); the payment is kept at {} and was not offered", kept.display())))?;
+    // The marker is there BEFORE the bytes leave, so a kill or a hung node mid-offer still leaves the guard; a node's answer about THESE bytes settles it.
+    let kept = write_outbox_unanswered(outbox, &wire, &local).map_err(|e| after_scan(&e))?;
     match offer(&wire, transport) {
         Ok(offered) => {
             settle_marker(&kept, offered);
@@ -873,9 +872,10 @@ fn marker_of(payment: &Path) -> PathBuf {
     payment.with_extension(UNANSWERED_EXTENSION)
 }
 
-/// Records that `payment`'s offer is not settled yet (written before the bytes leave): until it is, `send` and `sweep` build nothing else.
-fn mark_unanswered(payment: &Path) -> std::io::Result<()> {
-    std::fs::write(marker_of(payment), b"offered, no answer\n")
+/// Records that `payment`'s offer is not settled yet (written before the bytes leave): until it is, `send` and `sweep` build nothing else. Written as the payment
+/// file is (synced, renamed into place, the directory synced): a payment file without its marker reads as accepted.
+fn mark_unanswered(payment: &Path) -> Result<(), SendError> {
+    send::write_wire(b"offered, no answer\n", &marker_of(payment))
 }
 
 /// The marker goes: the payment is settled, or it has left the outbox.
@@ -992,17 +992,82 @@ fn move_aside(outbox: &Path, kept: &Path, sub: &str) -> Result<PathBuf, String> 
     }
     std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir).map_err(|e| format!("the directory could not be made: {e}"))?;
     std::fs::rename(kept, &t).map_err(|e| e.to_string())?;
+    // The new place, the old one and the directory that may have just been made, before a caller clears a marker. The file HAS moved: a sync that fails is not
+    // said as a move that failed.
+    for synced in [Some(dir.as_path()), kept.parent(), Some(outbox)].into_iter().flatten() {
+        let _ = sync_dir(synced);
+    }
     Ok(t)
+}
+
+/// Makes the entries of `dir` durable (an empty path is the current directory).
+fn sync_dir(dir: &Path) -> std::io::Result<()> {
+    let dir = if dir.as_os_str().is_empty() { Path::new(".") } else { dir };
+    std::fs::File::open(dir)?.sync_all()
+}
+
+/// A wallet file that was moved elsewhere and linked back leaves what is kept beside a wallet where the link is. The wallet acts on the target, so it would not
+/// see those: a payment with no answer among them would not stop the next one. `Err` names the first such thing, in words.
+pub fn check_left_beside_link(link: &Path, target: &Path) -> Result<(), String> {
+    let beside = |p: &Path| p.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new(".")).to_path_buf();
+    let (here, there) = (beside(link), beside(target));
+    let mut left = None;
+    if std::fs::canonicalize(&here).ok() != std::fs::canonicalize(&there).ok() {
+        let outbox = outbox_dir(link);
+        for dir in [outbox.clone(), outbox.join(REFUSED), outbox.join(ABANDONED), archive_dir(link)] {
+            if let (None, Some(file)) = (&left, payment_files(&dir)?.into_iter().next()) {
+                let place = dir.strip_prefix(outbox.parent().unwrap_or(Path::new(""))).unwrap_or(&dir);
+                left = Some((file, there.join(place)));
+            }
+        }
+    }
+    // The record is named after the wallet file, so it is left behind by a link under another name even in the same directory.
+    let record = crate::founder::sidecar_path(link);
+    let wanted = crate::founder::sidecar_path(target);
+    if left.is_none() && record.exists() && std::fs::canonicalize(&record).ok() != std::fs::canonicalize(&wanted).ok() {
+        left = Some((record, wanted));
+    }
+    let Some((file, to)) = left else { return Ok(()) };
+    Err(format!(
+        "{} is a link to {}. The wallet keeps its payment files and its checkpoint record beside the file itself, and {} is beside the link. Nothing was changed. If it is this wallet's, move it to {}; if it is another wallet's, run again with --wallet {}.",
+        link.display(),
+        target.display(),
+        file.display(),
+        to.display(),
+        target.display()
+    ))
 }
 
 /// Writes a payment to the outbox (the directory is made, mode 0700, if it is not there), sealed under `key` (Story 22.14).
 pub fn write_outbox(outbox: &Path, wire: &[u8], key: &crate::seal::LocalKey) -> Result<PathBuf, SendError> {
-    use std::os::unix::fs::DirBuilderExt;
-    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(outbox).map_err(|e| SendError::Io(format!("{}: {e}", outbox.display())))?;
-    // ⭐ Story 22.14: sealed, and named by a keyed hash.
-    let path = sealed_outbox_file(key, outbox, wire);
+    let path = outbox_file_for(outbox, wire, key)?;
     send::write_sealed(key, wire, &path)?;
     Ok(path)
+}
+
+/// [`write_outbox`] for a payment about to be offered: its marker is on disk first, so a machine that stops between the two never leaves a payment file that
+/// reads as accepted. A marker left with no payment is stale, and [`unresolved_payment`] removes it.
+fn write_outbox_unanswered(outbox: &Path, wire: &[u8], key: &crate::seal::LocalKey) -> Result<PathBuf, SendError> {
+    let path = outbox_file_for(outbox, wire, key)?;
+    let marked = || mark_unanswered(&path).map_err(|e| SendError::Io(format!("the unanswered-offer marker could not be written, so the payment was not offered ({e})")));
+    marked()?;
+    send::write_sealed(key, wire, &path)?;
+    // Wallets in one directory share the outbox: another one's `send` may have taken the marker for a stale one before the payment was there.
+    if !is_unanswered(&path) {
+        marked()?;
+    }
+    Ok(path)
+}
+
+/// The outbox (made if it is not there) and the name `wire` has in it.
+fn outbox_file_for(outbox: &Path, wire: &[u8], key: &crate::seal::LocalKey) -> Result<PathBuf, SendError> {
+    use std::os::unix::fs::DirBuilderExt;
+    let io = |e: std::io::Error| SendError::Io(format!("{}: {e}", outbox.display()));
+    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(outbox).map_err(io)?;
+    // The first payment makes the directory, and the files synced into it are no safer than its own entry.
+    sync_dir(outbox.parent().unwrap_or(Path::new("."))).map_err(io)?;
+    // ⭐ Story 22.14: named by a keyed hash.
+    Ok(sealed_outbox_file(key, outbox, wire))
 }
 
 /// Stops keeping a path for each held note whose spend is recorded (the spend key's and every bound award key's), and records which notes those are.
@@ -1171,8 +1236,7 @@ pub fn sweep_through_node_checked_removing(
     // Story 21.26a: recorded as `send_through_node` does it; the recipient is this wallet's own address.
     store.record_sent(&[built.sent_record(network)]).map_err(|e| after_scan(&crate::words::sent_not_recorded(&e)))?;
     let local = store.local_key().map_err(|e| after_scan(&e))?;
-    let kept = write_outbox(outbox, &built.wire, &local).map_err(|e| after_scan(&e))?;
-    mark_unanswered(&kept).map_err(|e| after_scan(&format!("the unanswered-offer marker could not be written ({e}); the payment is kept at {} and was not offered", kept.display())))?;
+    let kept = write_outbox_unanswered(outbox, &built.wire, &local).map_err(|e| after_scan(&e))?;
     match offer(&built.wire, transport) {
         Ok(offered) => {
             settle_marker(&kept, offered);
@@ -1183,5 +1247,57 @@ pub fn sweep_through_node_checked_removing(
             Err(SendStop::Refused { node: node.to_string(), reason, kept, passed_epoch, not_moved, undone: undone_by(&report) })
         },
         Err(e) => Err(SendStop::Unreachable { why: e.to_string(), kept, undone: undone_by(&report) }),
+    }
+}
+
+#[cfg(test)]
+mod marker_tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    /// The unanswered-offer marker is written as the payment file is: a new file, synced, renamed into place, its directory synced (`send::write_wire`). A write
+    /// into the old file, with no sync, can be lost when the machine stops, and the payment then reads as accepted. Seen here by the new file: a second name of
+    /// the old marker keeps the old bytes.
+    #[test]
+    fn the_unanswered_marker_is_written_the_crash_safe_way() {
+        let dir = std::env::temp_dir().join(format!("agc-wallet-marker-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let payment = dir.join("p.agcpay");
+        let (marker, old) = (marker_of(&payment), dir.join("old"));
+        std::fs::write(&marker, b"before").unwrap();
+        std::fs::hard_link(&marker, &old).unwrap();
+        mark_unanswered(&payment).unwrap();
+        assert!(is_unanswered(&payment));
+        assert_eq!(std::fs::read(&old).unwrap(), b"before", "the marker was written into the old file, not put in its place whole");
+        assert_eq!(std::fs::metadata(&marker).unwrap().permissions().mode() & 0o777, 0o600);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// The marker is there before the payment is: where it cannot be written no payment file is left, and where the payment cannot be written the marker left
+    /// alone is stale. It stops nothing and the next look removes it.
+    #[test]
+    fn a_payment_to_be_offered_is_never_in_the_outbox_without_its_marker() {
+        let dir = std::env::temp_dir().join(format!("agc-wallet-marked-first-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let key = crate::seal::LocalKey::of_entropy(&[7; 32]);
+        let (outbox, wire) = (dir.join("outbox"), vec![1u8; crate::send::wire_size()]);
+        let payment = sealed_outbox_file(&key, &outbox, &wire);
+        // A directory in a file's place: the rename onto it fails.
+        std::fs::create_dir_all(marker_of(&payment)).unwrap();
+        assert!(write_outbox_unanswered(&outbox, &wire, &key).is_err());
+        assert!(!payment.exists(), "a payment was written that has no marker");
+        std::fs::remove_dir(marker_of(&payment)).unwrap();
+
+        std::fs::create_dir(&payment).unwrap();
+        assert!(write_outbox_unanswered(&outbox, &wire, &key).is_err());
+        assert!(marker_of(&payment).is_file(), "the marker was not written first");
+        assert_eq!(unresolved_payment(&outbox), None, "a marker alone stops nothing");
+        assert!(!marker_of(&payment).exists(), "and it is removed");
+        std::fs::remove_dir(&payment).unwrap();
+
+        assert_eq!(write_outbox_unanswered(&outbox, &wire, &key).unwrap(), payment);
+        assert_eq!(unresolved_payment(&outbox), Some(payment));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

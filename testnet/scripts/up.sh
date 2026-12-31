@@ -348,6 +348,10 @@ for i in $(seq 0 $((NODES - 1))); do
   "$AGC_NODE" -b "$RUN/node$i" --network "$NETWORK" --init --disable-splash-screen </dev/null >/dev/null 2>&1 || true
   idf="$RUN/node$i/$NETWORK/config/base_node_id.json"
   [ -f "$idf" ] || die "agc_node --init did not create $idf"
+  # The shipped log leaves out the lines for each session, which name a peer and a time. A measurement that times a session asks for them.
+  if [ "${AGC_LOG_SESSIONS:-0}" = 1 ]; then
+    sed -i '/^  comms::connection_manager::peer_connection:$/,/level:/s/level: info/level: debug/' "$RUN/node$i/$NETWORK/config/base_node/log4rs.yml"
+  fi
   PK[$i]="$(sed '/^\/\//d' "$idf" | jq -r .public_key)"
   [[ "${PK[$i]}" =~ ^[0-9a-f]{64}$ ]] || die "node $i: $idf has no usable public_key ('${PK[$i]}')"
 done

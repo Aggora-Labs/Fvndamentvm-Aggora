@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RESOURCES = ROOT / "Resources"
 LIST = "throwaway-city-tables.sha256"
+LOCALNET = "city-signing-keys-localnet.bin"
 TABLES = ("city-signing-keys.bin", "city-signing-keys-testnet.bin")
 SCRIPTS = (ROOT / "Resources/verify.sh", ROOT / "genesis/build.sh")
 
@@ -35,7 +36,7 @@ class ThrowawayTables(unittest.TestCase):
     def copy(self):
         work = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, work)
-        for name in (LIST, *TABLES):
+        for name in (LIST, LOCALNET, *TABLES):
             shutil.copyfile(RESOURCES / name, work / name)
         return work
 
@@ -75,6 +76,24 @@ class ThrowawayTables(unittest.TestCase):
             table[city * 64:(city + 1) * 64] = row
             (work / name).write_bytes(table)
             self.assert_both(work, f"row {city} is a key made from a throwaway seed")
+
+    def test_a_table_holding_a_published_localnet_key_is_refused(self):
+        published = (RESOURCES / LOCALNET).read_bytes()
+        last = len(published) // 64 - 1
+        for name in TABLES:
+            for row, half in ((0, 0), (8, 32), (last, 0), (last, 32)):   # one half of a hybrid key is enough
+                with self.subTest(table=name, row=row, half=half):
+                    work = self.copy()
+                    table = bytearray((work / name).read_bytes())
+                    at = row * 64 + half
+                    table[at:at + 32] = published[at:at + 32]
+                    (work / name).write_bytes(table)
+                    self.assert_both(work, f"row {row} holds one of LocalNet's published keys")
+
+    def test_a_missing_localnet_table_refuses(self):
+        work = self.copy()
+        (work / LOCALNET).unlink()
+        self.assert_both(work, "FAILED")
 
     def test_the_list_carries_every_practice_row(self):
         listed = set(re.findall(r"(?m)^([0-9a-f]{64})  ", (RESOURCES / LIST).read_text()))
