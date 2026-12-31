@@ -178,7 +178,14 @@ pub enum Class {
 /// A bounded box of peers whose claims read `NotHeavier` until a time (D-216: for `ban_period`). It is not a ban.
 pub struct NotHeavierBox {
     capacity: usize,
-    until: Mutex<HashMap<Vec<u8>, Instant>>,
+    until: Mutex<HashMap<Vec<u8>, Held>>,
+}
+
+/// One box: when it ends, and whether a restart keeps it.
+#[derive(Clone, Copy)]
+struct Held {
+    until: Instant,
+    kept: bool,
 }
 
 impl NotHeavierBox {
@@ -191,15 +198,29 @@ impl NotHeavierBox {
     }
 
     pub fn insert(&self, peer: &[u8], until: Instant, now: Instant) {
+        self.put(peer, Held { until, kept: true }, now);
+    }
+
+    /// Box a peer whose branch cannot be taken from THIS node's chain. It says nothing against the peer, and it is wrong as soon as
+    /// the chain is another one, so it is never written to disk: a repair and a resync both restart the node, and the peer set
+    /// aside is then the very one to ask. A longer box the peer has for its own conduct stands.
+    pub fn set_aside(&self, peer: &[u8], until: Instant, now: Instant) {
+        let earned = self.until.lock().unwrap_or_else(|e| e.into_inner()).get(peer).is_some_and(|h| h.kept && h.until >= until);
+        if !earned {
+            self.put(peer, Held { until, kept: false }, now);
+        }
+    }
+
+    fn put(&self, peer: &[u8], held: Held, now: Instant) {
         let mut m = self.until.lock().unwrap_or_else(|e| e.into_inner());
-        m.retain(|_, u| *u > now);
+        m.retain(|_, h| h.until > now);
         if m.len() >= self.capacity && !m.contains_key(peer) {
             // full of live entries: the one that expires soonest (the oldest) goes
-            if let Some(k) = m.iter().min_by_key(|(_, u)| **u).map(|(k, _)| k.clone()) {
+            if let Some(k) = m.iter().min_by_key(|(_, h)| h.until).map(|(k, _)| k.clone()) {
                 m.remove(&k);
             }
         }
-        m.insert(peer.to_vec(), until);
+        m.insert(peer.to_vec(), held);
     }
 
     /// **Story 20.13 (E10): a boxed peer is released on proof** (verified work, or an applied block). Nothing happens to a peer that is not boxed.
@@ -208,18 +229,19 @@ impl NotHeavierBox {
     }
 
     pub fn is_boxed(&self, peer: &[u8], now: Instant) -> bool {
-        self.until.lock().unwrap_or_else(|e| e.into_inner()).get(peer).is_some_and(|u| *u > now)
+        self.until.lock().unwrap_or_else(|e| e.into_inner()).get(peer).is_some_and(|h| h.until > now)
     }
 
     pub fn len(&self) -> usize {
         self.until.lock().unwrap_or_else(|e| e.into_inner()).len()
     }
 
-    /// **Story 20.14 (E14): what a restart must keep.** Every live box and the time it has left.
+    /// **Story 20.14 (E14): what a restart must keep.** Every live box and the time it has left, but not a peer only
+    /// [`set_aside`](Self::set_aside).
     pub fn snapshot(&self) -> Vec<(Vec<u8>, Duration)> {
         let now = Instant::now();
         let m = self.until.lock().unwrap_or_else(|e| e.into_inner());
-        m.iter().filter(|(_, u)| **u > now).map(|(k, u)| (k.clone(), *u - now)).collect()
+        m.iter().filter(|(_, h)| h.kept && h.until > now).map(|(k, h)| (k.clone(), h.until - now)).collect()
     }
 
     /// **Story 20.14:** put a box back with `remaining` time left (nothing left is nothing restored; only a node id is boxed). Bounded as `insert`
@@ -598,6 +620,23 @@ mod tests {
         assert!(b.is_boxed(b"c", later) && b.is_boxed(b"d", later));
         // the real bound is never above NOT_HEAVIER_TRACKED
         assert_eq!(NotHeavierBox::with_capacity(usize::MAX).capacity, NOT_HEAVIER_TRACKED);
+    }
+
+    /// A peer set aside is boxed like any other, is not in what a restart keeps, and does not shorten or hide a box it earned.
+    #[test]
+    fn a_peer_set_aside_is_boxed_and_not_kept_and_an_earned_box_stands() {
+        let (b, now) = (NotHeavierBox::new(), Instant::now());
+        let (aside, earned) = (vec![1u8; NodeId::byte_size()], vec![2u8; NodeId::byte_size()]);
+        let (short, long) = (now + Duration::from_secs(240), now + Duration::from_secs(7_200));
+        b.set_aside(&aside, short, now);
+        b.insert(&earned, long, now);
+        b.set_aside(&earned, short, now);
+        assert!(b.is_boxed(&aside, now) && !b.is_boxed(&aside, short));
+        assert!(b.is_boxed(&earned, short), "the longer box stands");
+        assert_eq!(b.snapshot().into_iter().map(|(k, _)| k).collect::<Vec<_>>(), vec![earned]);
+        // the other way round: conduct after a set-aside is kept
+        b.insert(&aside, long, now);
+        assert_eq!(b.snapshot().len(), 2);
     }
 
     /// Story 20.13 (E10): a waiter on a slow link keeps its place across a poll cycle much longer than 6 s (here 25 s, inside `WAITER_TTL`): a later arrival that polls

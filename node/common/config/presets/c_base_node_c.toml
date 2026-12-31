@@ -455,9 +455,9 @@ excluded_dial_addresses = []
 # Enables the DHT to forward messages to other nodes in the network - communication nodes only (Default: false)
 #enable_forwarding = false
 
-# Wallet Query HTTP service details
-# `external_address` is optional, but if not set, then wallet wont be able to call our endpoint.
-# To serve wallets beyond this machine, set `listen_ip` to a reachable address (the default is loopback only) and make `external_address` reachable by them.
+# The node's read-only status service over HTTP: the tip, block hashes, the Foundation's state, the award counts and the alerts.
+# No wallet uses it (a wallet talks to the node over gRPC), and `external_address` is not needed.
+# Leave `listen_ip` on loopback, which is the default: whoever can reach the service can read this node's state and its alerts.
 # The service holds at most 64 connections at once, and closes one that asks for nothing for 10 seconds.
 [base_node.http_wallet_query_service]
 #port = 9000

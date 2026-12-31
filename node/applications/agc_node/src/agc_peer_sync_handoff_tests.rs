@@ -163,3 +163,329 @@ async fn a_granted_sync_holds_a_live_connection_and_skips_a_closed_one() {
     drop(requests);
     assert!(crate::agc_peer_sync::pin_for_sync(&conn).is_none());
 }
+
+// ---- a peer whose branch this node will not take is set aside for a short time ---------------------------------------------
+//
+// Two real nodes over LMDB, each with its own mined blocks, the peer served by the real sync service. Loopback in one process.
+
+mod set_aside {
+    use std::{
+        collections::HashSet,
+        sync::atomic::{AtomicUsize, Ordering},
+        time::Duration,
+    };
+
+    use tari_common::configuration::Network;
+    use tari_comms::protocol::rpc::{mock::RpcRequestMock, RpcStatus};
+    use tari_core::{
+        agc_service::{ban_policy::DEFAULT_SHORT_BAN_PERIOD, ProvenLedger},
+        base_node::sync::agc_sync::{claim_from_tip_response, AgcSyncRpcService, AgcSyncService, MAX_AGC_SYNC_HEADERS},
+        chain_storage::agc_selector::ChainModelHost,
+        consensus::BaseNodeConsensusManager,
+        proof_of_work::randomx_factory::RandomXFactory,
+        proto::{
+            self,
+            base_node::{AgcChainPoint, AgcFindChainSplitRequest, AgcSyncBlocksRequest, AgcSyncHeadersRequest},
+        },
+        test_helpers::create_peer_manager,
+    };
+    use tari_storage::lmdb_store::LMDBConfig;
+    use tari_transaction_components::{
+        consensus::{consensus_constants::PowAlgorithmConstants, ConsensusConstantsBuilder},
+        tari_proof_of_work::{Difficulty, PowAlgorithm},
+    };
+
+    use super::*;
+    use crate::{
+        agc_peer_sync::{decide, Decision, Verdict},
+        agc_sync_gate::SyncGate,
+        grpc::agc_blocks::{submit, template, ProtoCoinbase},
+        miner_pow::{build_pow_data, encode_pow_data, MoneroTemplate},
+    };
+
+    const NET: Network = Network::LocalNet;
+
+    struct Node {
+        host: Arc<ChainModelHost>,
+        _dir: tempfile::TempDir,
+    }
+
+    /// A node with `blocks` coinbase-only blocks of difficulty 1 above the genesis; `tag` keeps two nodes' blocks apart.
+    async fn mined(blocks: u8, tag: u8) -> Node {
+        let one = Difficulty::from_u64(1).unwrap();
+        let constants = ConsensusConstantsBuilder::new(NET)
+            .clear_proof_of_work()
+            .add_proof_of_work(PowAlgorithm::RandomXM, PowAlgorithmConstants { min_difficulty: one, max_difficulty: one, target_time: 60 })
+            .build();
+        let rules = BaseNodeConsensusManager::builder(NET).add_consensus_constants(constants).build().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let host = Arc::new(ChainModelHost::start(NET, rules.clone(), dir.path(), LMDBConfig::default(), RandomXFactory::default()).unwrap());
+        ChainModelDriver::apply_genesis(host.as_ref()).unwrap();
+        let driver: Arc<dyn ChainModelDriver> = host.clone();
+        for n in 1..=blocks {
+            let mut pk = vec![0u8; 32];
+            pk[30] = tag;
+            pk[31] = n;
+            let answer = template(Some(driver.clone()), ProtoCoinbase { pk, tag_field: vec![tag; 32] }).await.expect("template");
+            let block = answer.block.expect("block");
+            let height = block.header.as_ref().unwrap().height;
+            let mm = crate::merge_mining_hash_of(&block, NET).expect("merge-mining hash");
+            let (data, _) = build_pow_data(&rules, height, mm, MoneroTemplate::canned().unwrap()).unwrap();
+            let block = crate::with_pow_data(block, encode_pow_data(&data).unwrap()).expect("with pow");
+            submit(Some(driver.clone()), block).await.expect("the node takes its own block");
+        }
+        Node { host, _dir: dir }
+    }
+
+    /// The real sync service over a node, called in process.
+    struct WirePeer {
+        service: AgcSyncRpcService,
+        mock: RpcRequestMock,
+        bodies_asked: AtomicUsize,
+    }
+
+    impl WirePeer {
+        fn over(node: &Node) -> Self {
+            let driver: Arc<dyn ChainModelDriver> = node.host.clone();
+            Self {
+                service: AgcSyncRpcService::new(Some(driver)),
+                mock: RpcRequestMock::new(create_peer_manager()),
+                bodies_asked: AtomicUsize::new(0),
+            }
+        }
+    }
+
+    fn status(e: RpcStatus) -> AgcSyncError {
+        AgcSyncError::Transport(e.to_string())
+    }
+
+    #[async_trait::async_trait]
+    impl AgcSyncPeer for WirePeer {
+        async fn tip(&self) -> Result<Option<(u64, FixedHash)>, AgcSyncError> {
+            Ok(self.tip_claim().await?.map(|c| (c.height, c.hash)))
+        }
+
+        async fn tip_claim(&self) -> Result<Option<AgcTipClaim>, AgcSyncError> {
+            let r = self.service.get_agc_tip(self.mock.request_with_context(Default::default(), ())).await.map_err(status)?;
+            claim_from_tip_response(&r.into_message())
+        }
+
+        async fn find_split(&self, points: Vec<(u64, FixedHash)>) -> Result<Option<u64>, AgcSyncError> {
+            let msg = AgcFindChainSplitRequest {
+                points: points.into_iter().map(|(height, h)| AgcChainPoint { height, hash: h.to_vec() }).collect(),
+            };
+            let r = self.service.find_agc_chain_split(self.mock.request_with_context(Default::default(), msg)).await.map_err(status)?;
+            let r = r.into_message();
+            Ok(r.found.then_some(r.fork_height))
+        }
+
+        async fn headers(&self, start_height: u64, count: u64) -> Result<Vec<proto::core::AgcBlockHeader>, AgcSyncError> {
+            let req = self.mock.request_with_context(Default::default(), AgcSyncHeadersRequest { start_height, count });
+            let mut rx = self.service.sync_agc_headers(req).await.map_err(status)?.into_inner();
+            let mut out = Vec::new();
+            while let Some(item) = rx.recv().await {
+                out.push(item.map_err(status)?);
+            }
+            Ok(out)
+        }
+
+        async fn blocks(&self, start_height: u64, count: u64) -> Result<Vec<proto::core::AgcBlock>, AgcSyncError> {
+            self.bodies_asked.fetch_add(1, Ordering::SeqCst);
+            let req = self.mock.request_with_context(Default::default(), AgcSyncBlocksRequest { start_height, count });
+            let mut rx = self.service.sync_agc_blocks(req).await.map_err(status)?.into_inner();
+            let mut out = Vec::new();
+            while let Some(item) = rx.recv().await {
+                out.push(item.map_err(status)?);
+            }
+            Ok(out)
+        }
+    }
+
+    /// A node's own driver. With `past_the_cap`, it refuses a branch as the engine refuses one it cannot follow: the rewind cap is
+    /// a day of blocks, so the refusal is taken from the real engine's other bound of the same kind (a branch longer than the cap).
+    struct Own {
+        host: Arc<ChainModelHost>,
+        past_the_cap: bool,
+    }
+
+    impl Own {
+        fn refusal(&self) -> DriverError {
+            let too_long = vec![vec![0u8]; usize::try_from(MAX_AGC_SYNC_HEADERS).unwrap() + 1];
+            self.host.check_headers_bytes(0, too_long).expect_err("longer than a branch may be")
+        }
+    }
+
+    impl ChainModelDriver for Own {
+        fn tip(&self) -> Result<Option<DrivenTip>, DriverError> {
+            self.host.tip()
+        }
+        fn tip_claim(&self) -> Result<Option<(DrivenTip, Option<u128>)>, DriverError> {
+            self.host.tip_claim()
+        }
+        fn work_at(&self, h: u64) -> Result<Option<u128>, DriverError> {
+            self.host.work_at(h)
+        }
+        fn hash_at(&self, h: u64) -> Result<Option<FixedHash>, DriverError> {
+            self.host.hash_at(h)
+        }
+        fn block_bytes_at(&self, h: u64) -> Result<Option<Vec<u8>>, DriverError> {
+            self.host.block_bytes_at(h)
+        }
+        fn max_whole_block_bytes(&self) -> Result<u128, DriverError> {
+            self.host.max_whole_block_bytes()
+        }
+        fn check_headers_bytes_from(&self, fork: u64, headers: Vec<Vec<u8>>, from: Option<Vec<u8>>) -> Result<(), DriverError> {
+            if self.past_the_cap {
+                return Err(self.refusal());
+            }
+            self.host.check_headers_bytes_from(fork, headers, from)
+        }
+        fn apply_genesis(&self) -> Result<DrivenBlock, DriverError> {
+            ChainModelDriver::apply_genesis(self.host.as_ref())
+        }
+        fn apply_block_bytes(&self, b: Vec<u8>) -> Result<DrivenBlock, DriverError> {
+            self.host.apply_block_bytes(b)
+        }
+        fn choose_fork_bytes(&self, f: u64, b: Vec<Vec<u8>>) -> Result<DrivenForkChoice, DriverError> {
+            if self.past_the_cap {
+                return Err(self.refusal());
+            }
+            self.host.choose_fork_bytes(f, b)
+        }
+        fn reorg_or_restore_bytes(&self, f: u64, n: Vec<Vec<u8>>, o: Vec<Vec<u8>>) -> Result<DrivenReorg, DriverError> {
+            self.host.reorg_or_restore_bytes(f, n, o)
+        }
+        fn build_template(&self, c: Vec<u8>, h: usize) -> Result<DrivenTemplate, DriverError> {
+            self.host.build_template(c, h)
+        }
+        fn health(&self) -> Result<DriverHealth, DriverError> {
+            ChainModelDriver::health(self.host.as_ref())
+        }
+    }
+
+    /// One poll of `peer`, as `poll_one` makes it once it has the claim: the gate's decision, then the sync under its lease.
+    async fn poll(
+        forced: &HashSet<NodeId>,
+        id: &NodeId,
+        peer: &WirePeer,
+        synchronizer: &AgcSynchronizer,
+        ours: &Option<(DrivenTip, Option<u128>)>,
+        theirs: Option<AgcTipClaim>,
+        gate: &Arc<SyncGate>,
+        bans: &BanPolicy,
+    ) {
+        let now = time::Instant::now();
+        let Decision::Sync(ticket) = decide(forced, id, true, &theirs, ours, gate, now) else { panic!("this poll is to sync") };
+        sync_and_report(id, peer, theirs, synchronizer, ours, now, Some(bans), ticket.lease()).await;
+    }
+
+    /// The peer is held aside: whatever tip it claims next, it reads not heavier, and only for the short period. It is not banned.
+    fn assert_set_aside(forced: &HashSet<NodeId>, id: &NodeId, ours: &Option<(DrivenTip, Option<u128>)>, gate: &Arc<SyncGate>, bans: &BanPolicy) {
+        let other = Some(AgcTipClaim { height: 999, hash: hash(9), work: Some(u128::MAX), pruned_below: None, floor_advertised: true });
+        let now = time::Instant::now();
+        assert!(
+            matches!(decide(forced, id, true, &other, ours, gate, now), Decision::Skip(Verdict::NotHeavier)),
+            "a new claimed tip does not open the box"
+        );
+        assert!(!gate.is_boxed(id, now + DEFAULT_SHORT_BAN_PERIOD + Duration::from_secs(1)), "for the short period only");
+        assert!(!bans.is_banned(id.as_bytes()), "an honest peer on the other side of a split looks the same: never a ban");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_branch_past_the_rewind_cap_costs_no_body_and_sets_the_peer_aside() {
+        let (a, b) = (mined(6, 1).await, mined(3, 2).await);
+        let id = node(21);
+        // The same for a peer the operator named.
+        for forced in [HashSet::new(), [id.clone()].into_iter().collect::<HashSet<_>>()] {
+            let peer = WirePeer::over(&a);
+            let driver: Arc<dyn ChainModelDriver> = Arc::new(Own { host: b.host.clone(), past_the_cap: true });
+            let ours = driver.tip_claim().unwrap();
+            let theirs = peer.tip_claim().await.unwrap();
+            let (gate, bans) = (SyncGate::new(Arc::new(ProvenLedger::new())), BanPolicy::new());
+            poll(&forced, &id, &peer, &AgcSynchronizer::new(driver.clone()), &ours, theirs, &gate, &bans).await;
+            assert_eq!(peer.bodies_asked.load(Ordering::SeqCst), 0, "no body of a branch that cannot be applied");
+            assert_eq!(driver.tip_claim().unwrap(), ours);
+            assert_set_aside(&forced, &id, &ours, &gate, &bans);
+        }
+    }
+
+    /// Only a branch's worth of a longer chain is judged at once. When that part is not heavier nothing changes by asking again.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_cut_branch_that_is_not_heavier_sets_the_peer_aside() {
+        let (a, b) = (mined(6, 1).await, mined(3, 2).await);
+        let (id, none) = (node(22), HashSet::new());
+        let peer = WirePeer::over(&a);
+        let driver: Arc<dyn ChainModelDriver> = b.host.clone();
+        let ours = driver.tip_claim().unwrap();
+        let theirs = peer.tip_claim().await.unwrap();
+        let (gate, bans) = (SyncGate::new(Arc::new(ProvenLedger::new())), BanPolicy::new());
+        let synchronizer = AgcSynchronizer::new(driver.clone()).with_max_branch_len(2);
+        poll(&none, &id, &peer, &synchronizer, &ours, theirs, &gate, &bans).await;
+        assert_eq!(driver.tip_claim().unwrap(), ours, "nothing was taken");
+        assert_set_aside(&none, &id, &ours, &gate, &bans);
+    }
+
+    /// Unchanged: a heavier branch within the cap is taken, and its peer is not set aside.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_heavier_branch_within_the_cap_is_taken_and_its_peer_is_not_set_aside() {
+        let (a, b) = (mined(4, 1).await, mined(2, 2).await);
+        let (id, none) = (node(23), HashSet::new());
+        let peer = WirePeer::over(&a);
+        let driver: Arc<dyn ChainModelDriver> = b.host.clone();
+        let ours = driver.tip_claim().unwrap();
+        let theirs = peer.tip_claim().await.unwrap();
+        let (gate, bans) = (SyncGate::new(Arc::new(ProvenLedger::new())), BanPolicy::new());
+        poll(&none, &id, &peer, &AgcSynchronizer::new(driver.clone()), &ours, theirs, &gate, &bans).await;
+        assert_eq!(driver.tip_claim().unwrap(), a.host.tip_claim().unwrap());
+        assert!(!gate.is_boxed(&id, time::Instant::now()));
+    }
+    /// A repair and a resync both end in a restart, on another chain, and the peer that was set aside is then the one to ask. It is asked
+    /// at the first poll, named by the operator or not, on an empty chain and on one with blocks. A box a peer earned by its conduct is
+    /// still there after the same restart.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_peer_set_aside_is_asked_at_the_first_poll_after_a_restart() {
+        use crate::{
+            agc_range_penalty::RangePenalties,
+            agc_standing::{self, StandingFile, Tables},
+            agc_sync_gate::NotHeavierBox,
+        };
+        let (a, b, wiped) = (mined(6, 1).await, mined(3, 2).await, mined(0, 3).await);
+        let (id, idler) = (node(24), node(25));
+        let peer = WirePeer::over(&a);
+        let before: Arc<dyn ChainModelDriver> = Arc::new(Own { host: b.host.clone(), past_the_cap: true });
+        let ours = before.tip_claim().unwrap();
+        let theirs = peer.tip_claim().await.unwrap();
+        let (gate, bans) = (SyncGate::new(Arc::new(ProvenLedger::new())), Arc::new(BanPolicy::new()));
+        poll(&HashSet::new(), &id, &peer, &AgcSynchronizer::new(before), &ours, theirs.clone(), &gate, &bans).await;
+        assert_set_aside(&HashSet::new(), &id, &ours, &gate, &bans);
+        let now = time::Instant::now();
+        gate.shared().boxed.insert(idler.as_bytes(), now + Duration::from_secs(3_600), now);
+
+        let tables = |proven: &Arc<ProvenLedger>, boxed: &Arc<NotHeavierBox>| Tables {
+            proven: proven.clone(),
+            bans: bans.clone(),
+            boxed: boxed.clone(),
+            ranges: Arc::new(RangePenalties::new()),
+        };
+        for (after, driver) in [("a resync", wiped.host.clone()), ("a repair", b.host.clone())] {
+            for forced in [HashSet::new(), [id.clone()].into_iter().collect::<HashSet<_>>()] {
+                let dir = tempfile::tempdir().unwrap();
+                let file = StandingFile::in_data_dir(dir.path(), NET);
+                file.save(&tables(&gate.shared().proven, &gate.shared().boxed)).unwrap();
+                let (proven, boxed) = (Arc::new(ProvenLedger::new()), Arc::new(NotHeavierBox::new()));
+                let shutdown = tari_shutdown::Shutdown::new();
+                let task = agc_standing::start(file, tables(&proven, &boxed), driver.as_ref(), shutdown.to_signal());
+                let restarted = SyncGate::with_box(proven, boxed);
+                let (now, ours) = (time::Instant::now(), driver.tip_claim().unwrap());
+                assert!(restarted.is_boxed(&idler, now), "{after}: a box earned by conduct is kept");
+                assert!(
+                    matches!(decide(&forced, &id, true, &theirs, &ours, &restarted, now), Decision::Sync(_)),
+                    "{after}, {} named peer(s): asked at the first poll",
+                    forced.len()
+                );
+                task.abort();
+                let _ = task.await;
+            }
+        }
+    }
+}

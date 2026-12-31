@@ -4402,7 +4402,8 @@ impl<V: PaymentCheck> AgcChainState<V> {
             if let Err(e) = self.rewind_to(fork_height) {
                 // The branch was authenticated and found stronger (`choice` exists): a refusal to follow it is a stuck node.
                 if Self::cannot_follow(&e) {
-                    self.raise_stuck(fork_height, new_branch, new_branch.len(), choice.replacing_work(), &e);
+                    let hashes: Vec<FixedHash> = new_branch.iter().map(|b| b.header.hash_for_network(self.network)).collect();
+                    self.raise_stuck(fork_height, new_branch.len() as u64, &hashes, choice.replacing_work(), &e);
                 }
                 return Err(e);
             }
@@ -4443,37 +4444,63 @@ impl<V: PaymentCheck> AgcChainState<V> {
         }
         let usable = &new_branch[..new_branch.len().min(MAX_BRANCH_LEN as usize)];
         let Ok(facts) = self.authenticate_branch(fork_height, usable) else { return };
-        let replacing_work: u128 = facts.iter().fold(0u128, |a, f| a.saturating_add(u128::from(f.target)));
-        let prefix_work = replacing_work;
+        let hashes: Vec<FixedHash> = usable.iter().map(|b| b.header.hash_for_network(self.network)).collect();
+        self.weigh_unfollowable(fork_height, new_branch.len() as u64, &hashes, &facts, why);
+    }
+
+    /// **The stuck report from headers alone**: what a sync holds of a branch this node will not switch to, since it asks for no
+    /// body of one. `headers` are canonical header bytes on top of the block at `fork_height`; `longer` says the peer's chain goes
+    /// on past the last of them (the peer's word). They are chained and their proofs of work verified here as at every door, then
+    /// weighed by the rule `consider_stuck` uses. A report only: no fork is decided and no chain state changes. A branch this node
+    /// could follow is left to fork choice (`Ok`, nothing said).
+    pub fn report_unfollowable_headers(&mut self, fork_height: u64, headers: &[Vec<u8>], longer: bool) -> Result<(), AgcStateError> {
+        self.live()?;
+        let tip = self.require_tip()?;
+        self.check_branch_lengths(headers)?;
+        let Some(first) = headers.first() else { return Ok(()) };
+        self.check_first_block_bytes_not_identical(fork_height, first)?;
+        let Err(why) = self.check_branch_bounds(tip, fork_height, headers.len() as u64) else { return Ok(()) };
+        if !Self::cannot_follow(&why) {
+            return Err(why);
+        }
+        let headers = self.decode_headers_exact(headers)?;
+        let facts = self.authenticate_branch_headers(fork_height, &headers)?;
+        let hashes: Vec<FixedHash> = headers.iter().map(|h| h.hash_for_network(self.network)).collect();
+        // More than was weighed: the report is then one that progress up to the weighed blocks' work does not clear.
+        let branch_len = (headers.len() as u64).saturating_add(u64::from(longer));
+        self.weigh_unfollowable(fork_height, branch_len, &hashes, &facts, &why);
+        Ok(())
+    }
+
+    /// Raises the stuck report if an authenticated branch this node cannot follow is heavier. `hashes` and `facts` are the blocks
+    /// that were authenticated; `branch_len` is more than that when the branch goes on past them.
+    fn weigh_unfollowable(&mut self, fork_height: u64, branch_len: u64, hashes: &[FixedHash], facts: &[HeaderFacts], why: &AgcStateError) {
+        let Some(tip) = self.tip else { return };
+        let authenticated = hashes.len() as u64;
+        let Some(branch_tip_hash) = hashes.last().copied() else { return };
+        let branch_work: u128 = facts.iter().fold(0u128, |a, f| a.saturating_add(u128::from(f.target)));
         // The work of the chain being replaced, newest block first and **stopping once it is more than the branch can show**
         // (a cost cut, not a decision: what is handed to the comparer is the partial sum, which is already the larger).
-        let mut replaced_targets = Vec::new();
-        let mut sum = 0u128;
+        let mut replaced_work = 0u128;
         for h in ((fork_height + 1)..=tip.height).rev() {
             let Ok(record) = self.require_record(h) else { return };
-            replaced_targets.push(record.target_difficulty);
-            sum = sum.saturating_add(u128::from(record.target_difficulty));
-            if sum > replacing_work {
+            replaced_work = replaced_work.saturating_add(u128::from(record.target_difficulty));
+            if replaced_work > branch_work {
                 break;
             }
         }
-        let branch_hashes: Vec<FixedHash> = usable.iter().map(|b| b.header.hash_for_network(self.network)).collect();
         #[cfg(test)]
         let force = self.hooks.skip_fork_choice;
         #[cfg(not(test))]
         let force = false;
-        let decided = fork_choice::decide(
-            self.rules.chain_strength_comparer(),
-            fork_height,
-            tip,
-            &replaced_targets,
-            usable,
-            branch_hashes,
-            facts,
-            force,
-        );
-        if let Ok(choice) = decided {
-            self.raise_stuck(fork_height, new_branch, usable.len(), choice.replacing_work(), why);
+        let stronger = force ||
+            fork_choice::is_stronger(
+                self.rules.chain_strength_comparer(),
+                (fork_height.saturating_add(authenticated), branch_tip_hash, branch_work),
+                (tip.height, tip.hash, replaced_work),
+            );
+        if stronger {
+            self.raise_stuck(fork_height, branch_len, hashes, branch_work, why);
             return;
         }
         // Story 18.13 (DW-1095, D-828): the like-for-like report. The comparison above sets a prefix of at most `MAX_BRANCH_LEN` blocks against the work of the
@@ -4482,25 +4509,32 @@ impl<V: PaymentCheck> AgcChainState<V> {
         // the node SAYS (and lets `--repair-agc-state` run); it decides no fork and touches no rule: the refusal above stands, `choose_fork` is not consulted, and a
         // branch that is bad (authenticated above), or lighter over the like-for-like span, is not reported (D-82).
         // Only a TRUNCATED branch needs this: a whole branch is fully weighed by the comparison above, and its refusal to reorg is then a plain "not heavier".
-        if new_branch.len() <= usable.len() {
+        if branch_len <= authenticated {
             return;
         }
-        let span_end = tip.height.min(fork_height.saturating_add(usable.len() as u64));
-        let mut own_work = 0u128;
-        for h in (fork_height + 1)..=span_end {
-            let Ok(record) = self.require_record(h) else { return };
-            own_work = own_work.saturating_add(u128::from(record.target_difficulty));
+        // The prefix must be as heavy as that many of this node's blocks just above the fork AND as that many of its newest. The
+        // blocks above an old fork point can be far easier than what the chain is mined at now, and "the chain goes on" is only
+        // the peer's word: a prefix that does not reach the present difficulty says nothing about which chain is the network's.
+        let span = tip.height.saturating_sub(fork_height).min(authenticated);
+        let mut own_after_fork = 0u128;
+        let mut own_newest = 0u128;
+        for i in 0..span {
+            let (Ok(after), Ok(newest)) = (self.require_record(fork_height + 1 + i), self.require_record(tip.height - i)) else {
+                return;
+            };
+            own_after_fork = own_after_fork.saturating_add(u128::from(after.target_difficulty));
+            own_newest = own_newest.saturating_add(u128::from(newest.target_difficulty));
         }
-        if own_work > 0 && prefix_work >= own_work {
-            self.raise_stuck(fork_height, new_branch, usable.len(), prefix_work, why);
+        if own_after_fork > 0 && branch_work >= own_after_fork.max(own_newest) {
+            self.raise_stuck(fork_height, branch_len, hashes, branch_work, why);
         }
     }
 
     /// Records [`StuckReport`] and **logs it at `error` level, every time** (D-62 §2): the node refuses and otherwise keeps
     /// validating happily, so without this it is a node that cannot follow the chain while looking fine. Callers have
     /// established that the branch is authenticated and heavier (`consider_stuck`, or a `ForkChoice` in `reorg`).
-    /// `authenticated` is how many of `new_branch`'s blocks were authenticated (the prefix the work was summed over).
-    fn raise_stuck(&mut self, fork_height: u64, new_branch: &[AgcBlock], authenticated: usize, branch_work: u128, why: &AgcStateError) {
+    /// `hashes` are those of the blocks that were authenticated (the prefix the work was summed over), in order.
+    fn raise_stuck(&mut self, fork_height: u64, branch_len: u64, hashes: &[FixedHash], branch_work: u128, why: &AgcStateError) {
         let tip_height = self.tip.map_or(0, |t| t.height);
         let refusals = self.stuck.as_ref().map_or(0, |s| s.refusals).saturating_add(1);
         let fork_hash = self.require_record(fork_height).map(|r| r.hash).unwrap_or([0u8; 32]);
@@ -4522,17 +4556,16 @@ impl<V: PaymentCheck> AgcChainState<V> {
             }
             return;
         }
-        let last = authenticated.checked_sub(1).and_then(|i| new_branch.get(i));
         let report = StuckReport {
             tip_height,
             fork_height,
-            branch_len: new_branch.len() as u64,
+            branch_len,
             floor: self.roots.rewind_floor(),
             reason: why.to_string(),
             refusals,
             branch_work,
-            branch_tip_height: fork_height.saturating_add(authenticated as u64),
-            branch_tip_hash: last.map_or([0u8; 32], |b| fixed(&b.header.hash_for_network(self.network))),
+            branch_tip_height: fork_height.saturating_add(hashes.len() as u64),
+            branch_tip_hash: hashes.last().map_or([0u8; 32], fixed),
             fork_hash,
         };
         log::error!(
@@ -4789,19 +4822,21 @@ impl<V: PaymentCheck> AgcChainState<V> {
     /// The branch's chain and every header's proof of work, **from headers alone** (no body is needed, and none is read): the
     /// header half of `authenticate_branch`, which keeps its body checks interleaved. Both share `chain_branch_headers`,
     /// `authenticate_header_on` and `BranchSoFar::extend_with`, so there is one statement of each header rule.
-    fn authenticate_branch_headers(&self, fork_height: u64, headers: &[AgcBlockHeader]) -> Result<(), AgcStateError> {
+    fn authenticate_branch_headers(&self, fork_height: u64, headers: &[AgcBlockHeader]) -> Result<Vec<HeaderFacts>, AgcStateError> {
         let hashes = self.chain_branch_headers(fork_height, headers.iter())?;
         let mut branch = BranchSoFar::default();
+        let mut facts = Vec::with_capacity(headers.len());
         for (index, header) in headers.iter().enumerate() {
             #[cfg(test)]
             HEADER_AUTHENTICATIONS.with(|c| c.set(c.get() + 1));
             let parent_height = fork_height + index as u64;
             let f = self.authenticate_header_on(header, parent_height, hashes[index], fork_height, &branch)?;
             branch.extend_with(&f, header.height);
+            facts.push(f);
             // Story 25.4 (DW-2380): a finished header is progress.
             crate::chain_storage::chain_model_watchdog::beat();
         }
-        Ok(())
+        Ok(facts)
     }
 
     /// **Story 2.6j:** the hash this state's network gives the block whose canonical bytes these are, from its HEADER alone (no payment is
@@ -4881,8 +4916,8 @@ impl<V: PaymentCheck> AgcChainState<V> {
     /// A branch this node *cannot follow* (deeper than the rewind bound, below the retention floor: [`Self::cannot_follow`]) is
     /// STILL chained and proved before that bound is returned, so the bound error comes back only for headers that carried their
     /// proof of work, and a bad header comes back as its own error. That lets a sync tell an honest peer on a split deeper than this
-    /// node will take (not the peer's fault; the bodies go to fork choice, which raises the stuck report if the branch is heavier,
-    /// D-82) from a peer whose headers do not authenticate.
+    /// node will take (not the peer's fault; no body is asked for, and [`Self::report_unfollowable_headers`] raises the stuck report
+    /// if the branch is heavier, D-82) from a peer whose headers do not authenticate.
     pub fn check_headers_bytes(&self, fork_height: u64, headers: &[Vec<u8>]) -> Result<(), AgcStateError> {
         let tip = self.require_tip()?;
         self.check_branch_lengths(headers)?;

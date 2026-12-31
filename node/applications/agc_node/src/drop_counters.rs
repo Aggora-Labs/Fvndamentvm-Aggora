@@ -80,11 +80,13 @@ reasons! {
     SyncNoConnectionList => ("sync.no_connection_list", Drop),
     SyncNoWorkBox => ("sync.no_work_box", Drop),
     SyncCeiling => ("sync.ceiling", Drop),
+    // A peer whose branch this node cannot take from here (past the rewind cap, or a cut branch that is not heavier): asked again after the short period.
+    SyncSetAside => ("sync.set_aside", Deferral),
     // Story 20.25: a poll the sync gate turned away because another sync holds it (retried at the next poll). The `gate_held` alert reads a run of these.
     SyncGateBusy => ("sync.gate_busy", Deferral),
 }
 
-const N: usize = 17;
+const N: usize = 18;
 // `N` is the number of reasons above; the test `all_is_the_array_length` checks it against `ALL`.
 
 #[allow(clippy::declare_interior_mutable_const)]

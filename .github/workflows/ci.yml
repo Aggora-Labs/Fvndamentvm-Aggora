@@ -64,6 +64,10 @@ jobs:
         run: python3 testnet/scripts/test_install_join.py
       - name: The upgrade-and-go-back page and the run that tests it agree (Story 28.8)
         run: python3 testnet/scripts/test_upgrade_and_back.py
+      - name: The test coins page and the run that tests it agree, and each of its checks can fail (Story 28.4)
+        run: python3 testnet/scripts/test_test_coins.py
+      - name: The mine and pay pages and the runs that test them agree, and each of their checks can fail
+        run: python3 testnet/scripts/test_mine_block.py && python3 testnet/scripts/test_pay.py
       - name: Joining the parts of the honest corpus refuses anything but the whole
         run: python3 toolchain/test_join_honest_parts.py
       - name: Pick the jobs
