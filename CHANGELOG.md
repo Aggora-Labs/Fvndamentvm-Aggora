@@ -40,6 +40,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Test scripts: `testnet/scripts/two_host_session.py` runs the attack legs between two machines with one command, refuses to start on a busy machine, and runs on one machine as a dry run (Story 27.6). The gate-chaining leg has no two-machine mode yet, and one two-machine session is recorded in `testnet/results/two-host/` (8 of 8 runs passed, one LAN with shaped links). `[CANDIDATE]`.
 
 ### Fixed
+- Wallet: the wallet no longer saves payment-key state that it then refuses to read, however often its payers have paid it; a file an earlier version was stopped by reads again. A test asked for the old refusal of a high total, and now asks that such a file is read. The wallet makes at most 2^24 payments under one payment key, then starts a new one, and it watches for a payer's last 2^24 counters, which is all of them for a payer that does the same.
 - Node: a node says where its tip is while it switches to a longer chain: `GET /get_agc_tip` and `GetAgcTip` answer with the tip held before the switch and `switching` set, instead of waiting for the switch to end. Every other question about the chain still waits, and blocks are applied and checked as before (Story 25.11). No rule of the chain changes. `[CANDIDATE]`.
 - Node: a warning at start when DHT forwarding or Join propagation is turned on; neither is safe to run yet.
 - Node: a Join, Discovery or DiscoveryResponse message with a body over 32 KiB is dropped.
