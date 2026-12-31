@@ -34,7 +34,7 @@ The tool links these system libraries at run time: `libssl.so.3`, `libcrypto.so.
 
 **Two builds with one hash are a GATE before the first real key: no sitting 2, 3 or 4 is held until two machines have printed the same `sha256`.** Two builds on ONE machine (2026-12-25; 2 and 3 compile jobs) gave the same bytes. Nobody has yet built it on two machines and compared. The image fixes the system, the compilers, the crates (`--locked`), the build paths, the processor baseline and the one random number a dependency draws at compile time. Not excluded: a build script or a macro that writes its output in a varying order, and a C library build that looks at the processor it runs on. If the hashes differ, that is a defect to find, not to wave through.
 
-The image and the snapshot are trusted as downloaded (Docker checks the image against its digest, apt checks Ubuntu's signatures). Two machines agreeing does not show that the source is good.
+The image and the snapshot are trusted as downloaded (Docker checks the image against its digest, apt checks Ubuntu's signatures). The Rust compiler is trusted as downloaded too: its installer is pinned by hash, the compiler itself only by version, so two machines would fetch the same bad one. Two machines agreeing does not show that the source is good.
 
 ## The practice run
 

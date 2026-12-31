@@ -309,7 +309,7 @@ freeze_verdicts() {
 # freeze_refusals <network> [flags...]: D-921 item 2. A freeze build is a FULL build: it refuses --no-vk (the verification key is not rebuilt),
 # --no-toolchain-check (the toolchain is not checked) and an AGC_GENESIS_INNER that the outer call did not set (it skips the outer determinism diff;
 # the outer call tells its own inner runs by AGC_GENESIS_OUTER_PID, its pid, equal to their parent's). Each refusal is its own stderr line; non-zero
-# if any. A relaxation is Story 1.12's to rule, and is not built here.
+# if any. AGC_SKIP_PLONK is refused too: toolchain/check.sh leaves checks out under it. A relaxation is Story 1.12's to rule, and is not built here.
 freeze_refusals() {
   local bad=0 a
   shift
@@ -321,6 +321,10 @@ freeze_refusals() {
   done
   if [ -n "${AGC_GENESIS_INNER:-}" ] && [ "${AGC_GENESIS_OUTER_PID:-}" != "$PPID" ]; then
     echo "genesis/build.sh: FAIL: a freeze build refuses an externally set AGC_GENESIS_INNER: it skips the outer determinism diff" >&2
+    bad=1
+  fi
+  if [ -n "${AGC_SKIP_PLONK:-}" ]; then
+    echo "genesis/build.sh: FAIL: a freeze build refuses AGC_SKIP_PLONK: the Go binary, the setup files and the prover are not checked" >&2
     bad=1
   fi
   [ "$bad" = 0 ]
@@ -345,7 +349,7 @@ freeze_gate() {
 }
 
 # throwaway_step <dir> (Story 26.4, DW-2337): MainNet's and TestNet's city tables in <dir> against <dir>/throwaway-city-tables.sha256. Exit non-zero if a
-# table, or one of its rows, is listed, or the list cannot be judged. `--throwaway-step <dir>` runs it alone: what the self-test drives on copies.
+# table, or one of its rows, is listed, or holds a published LocalNet key, or the list cannot be judged. `--throwaway-step <dir>` runs it alone: what the self-test drives on copies.
 throwaway_step() {
   python3 -I "$root/toolchain/refuse_throwaway_tables.py" "$1/throwaway-city-tables.sha256" "$1/city-signing-keys.bin" "$1/city-signing-keys-testnet.bin"
 }
