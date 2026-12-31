@@ -13,7 +13,10 @@
 //   a send releases it at its deadline at the latest); the sent ledger is bounded per peer and in peers. A peer that is slow costs the
 //   node one permit for `SEND_DEADLINE`, not a thread and not the other peers.
 // - **Once per item per peer** (`SentLedger`), and never back to the peer the item came from.
-// - **DW-1037: a send that was skipped (no permit) or failed (timeout, RPC error) is RETRIED, boundedly, never silently dropped.** The ledger keeps
+// - **DW-2404: "busy" is not a decision.** A peer that answers it has not looked at the item, so the send counts as failed and is retried as
+//   one, under the bounds below. A peer's answer can therefore never make this node send it one item more than `MAX_ATTEMPTS` times in a row,
+//   no sooner than `RETRY_DELAY` apart. Every other answer (accepted, refused, banned) is final.
+// - **DW-1037: a send that was skipped (no permit) or failed (timeout, RPC error, busy) is RETRIED, boundedly, never silently dropped.** The ledger keeps
 //   the (peer, item) marked while a retry is pending (so a second announcement cannot double-send) and FORGETS it when the send is finally given up
 //   on, so a later announcement can try again. Bounds (I-10, the node's own number): at most `MAX_ATTEMPTS` real sends per (item, peer), a retry
 //   lives at most `RETRY_WINDOW`, at most `RETRY_CAP` retries are pending (drop oldest), one retry per `RETRY_DELAY`; no busy loop (the task sleeps
@@ -32,7 +35,7 @@ use rand::{rngs::StdRng, seq::SliceRandom, SeedableRng};
 use crate::drop_counters::{self, DropReason};
 use tari_comms::{CommsNode, peer_manager::NodeId};
 use tari_core::{
-    agc_service::{RelayItem, RelayQueue, SentLedger},
+    agc_service::{item_relay::OUTCOME_BUSY, RelayItem, RelayQueue, SentLedger},
     base_node::sync::agc_sync::AgcSyncClient,
     chain_storage::chain_model_driver::ChainModelDriver,
     proto::base_node::AgcRelayItemRequest,
@@ -53,7 +56,7 @@ pub const SEND_DEADLINE: Duration = Duration::from_secs(10);
 pub const MAX_CONCURRENT_SENDS: usize = 16;
 
 /// DW-1037. Real send attempts per (item, peer) before the node gives up (the first plus two retries). A peer that fails three times in a
-/// row is dead or refusing; the item still reaches it in the block that carries it.
+/// row is dead, refusing or still busy; the item still reaches it in the block that carries it.
 pub const MAX_ATTEMPTS: u32 = 3;
 /// The wait before a skipped or failed send is tried again (a permit is typically freed within a send's few ms; 500 ms keeps a loaded node from spinning).
 pub const RETRY_DELAY: Duration = Duration::from_millis(500);
@@ -334,10 +337,19 @@ async fn send_one(mut conn: tari_comms::connection_manager::PeerConnection, peer
         Err(_) => Err(format!("the send timed out after {SEND_DEADLINE:?}")),
         Ok(Err(e)) => Err(e),
         Ok(Ok(r)) => {
-            // An answered send (accepted or refused by the peer's admission) is final: the peer decided.
             debug!(target: LOG_TARGET, "peer {peer}: outcome {} {} in {:?}", r.outcome, r.reason, started.elapsed());
-            Ok(())
+            settled(r.outcome)
         },
+    }
+}
+
+/// What an answered send means for the (item, peer) pair: an answered send is final, the peer decided, except "busy" (DW-2404), which is
+/// no decision and is reported as a failed send, so it is retried.
+fn settled(outcome: u32) -> Result<(), String> {
+    if outcome == OUTCOME_BUSY {
+        Err("the peer answered busy".to_string())
+    } else {
+        Ok(())
     }
 }
 
@@ -1079,5 +1091,112 @@ mod story_22_19_shuffle {
         // `log::Level` orders Error < Warn < Info < Debug: a line at `Debug` is dropped by a logger set to `Info`.
         assert!(tari_comms::protocol::rpc::SESSION_LINE_LEVEL > log::Level::Info);
         assert!(tari_comms::protocol::rpc::SESSION_LINE_LEVEL > log::LevelFilter::Info);
+    }
+}
+
+/// DW-2404: a peer that answers "busy" has not decided, so it is asked again, under the retry bounds every failed send has.
+#[cfg(test)]
+mod dw_2404_busy_peer {
+    use tari_core::{
+        agc_service::item_relay::{OUTCOME_ACCEPTED, OUTCOME_BANNED, OUTCOME_REFUSED},
+        base_node::sync::agc_sync::RelaySlots,
+    };
+
+    use super::*;
+
+    fn peer(n: u8) -> NodeId {
+        NodeId::try_from(&[n; NodeId::byte_size()][..]).unwrap()
+    }
+
+    fn item(n: u8) -> RelayItem {
+        RelayItem { kind: 1, wire: vec![n; 8], from_peer: None }
+    }
+
+    /// Runs the dispatcher on tokio's paused clock until well past the retry window.
+    async fn run_out(d: &mut Dispatcher<()>) {
+        for _ in 0..((RETRY_WINDOW + SEND_DEADLINE).as_millis() / 50) {
+            for _ in 0..20 {
+                tokio::task::yield_now().await;
+            }
+            time::advance(Duration::from_millis(50)).await;
+            d.pump(Instant::now());
+        }
+    }
+
+    /// A peer whose answers are `answers` in turn, then the last one for ever. Returns the send function and the number of sends.
+    fn answering(answers: &'static [u32]) -> (SendFn<()>, Arc<Mutex<usize>>) {
+        let calls = Arc::new(Mutex::new(0usize));
+        let c = calls.clone();
+        let send: SendFn<()> = Arc::new(move |_c, _p, _i| {
+            let c = c.clone();
+            Box::pin(async move {
+                let n = {
+                    let mut g = c.lock().unwrap();
+                    *g += 1;
+                    *g - 1
+                };
+                settled(answers[n.min(answers.len() - 1)])
+            })
+        });
+        (send, calls)
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn dw_2404_a_peer_that_answers_busy_is_offered_the_item_again() {
+        let (send, calls) = answering(&[OUTCOME_BUSY, OUTCOME_ACCEPTED]);
+        let mut d = Dispatcher::new(send, MAX_CONCURRENT_SENDS, Instant::now());
+        d.offer(&item(1), vec![(peer(1), ())], Instant::now());
+        run_out(&mut d).await;
+        assert_eq!(*calls.lock().unwrap(), 2, "asked again after busy, and not after it accepted");
+        assert_eq!(d.lost, 0);
+        assert_eq!(d.ledger.sent_to(peer(1).as_bytes()), 1);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn dw_2404_a_peer_that_stays_busy_is_sent_the_item_at_most_max_attempts_times() {
+        let (send, calls) = answering(&[OUTCOME_BUSY]);
+        let mut d = Dispatcher::new(send, MAX_CONCURRENT_SENDS, Instant::now());
+        d.offer(&item(1), vec![(peer(1), ())], Instant::now());
+        run_out(&mut d).await;
+        assert_eq!(*calls.lock().unwrap(), MAX_ATTEMPTS as usize);
+        assert_eq!(d.lost, 1, "given up and counted");
+        assert!(d.retries.is_empty());
+        assert_eq!(d.ledger.sent_to(peer(1).as_bytes()), 0, "a later announcement may try again");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn dw_2404_accepted_refused_and_banned_are_final() {
+        for answer in [&[OUTCOME_ACCEPTED], &[OUTCOME_REFUSED], &[OUTCOME_BANNED]] {
+            let (send, calls) = answering(answer);
+            let mut d = Dispatcher::new(send, MAX_CONCURRENT_SENDS, Instant::now());
+            d.offer(&item(1), vec![(peer(1), ())], Instant::now());
+            run_out(&mut d).await;
+            assert_eq!(*calls.lock().unwrap(), 1, "outcome {}", answer[0]);
+        }
+    }
+
+    /// Items admitted together and offered to one peer that takes only its relay share at once all reach it. The receiver is the
+    /// node's own relay slots, each held for the time an admission takes.
+    #[tokio::test(start_paused = true)]
+    async fn dw_2404_items_sent_together_past_a_peers_relay_share_all_reach_it() {
+        let slots = Arc::new(RelaySlots::for_relay());
+        let taken: Arc<Mutex<std::collections::HashSet<[u8; 32]>>> = Arc::default();
+        let (s, t) = (slots.clone(), taken.clone());
+        let send: SendFn<()> = Arc::new(move |_c, _p, i| {
+            let (s, t) = (s.clone(), t.clone());
+            Box::pin(async move {
+                let Some(_slot) = s.try_acquire(b"the sender") else { return settled(OUTCOME_BUSY) };
+                time::sleep(Duration::from_millis(10)).await;
+                t.lock().unwrap().insert(i.id());
+                settled(OUTCOME_ACCEPTED)
+            })
+        });
+        let mut d = Dispatcher::new(send, MAX_CONCURRENT_SENDS, Instant::now());
+        for n in 0..8u8 {
+            d.offer(&item(n), vec![(peer(1), ())], Instant::now());
+        }
+        run_out(&mut d).await;
+        assert_eq!(taken.lock().unwrap().len(), 8, "an item the peer was too busy for never reached it");
+        assert_eq!(d.lost, 0);
     }
 }
