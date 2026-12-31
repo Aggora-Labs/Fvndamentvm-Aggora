@@ -401,6 +401,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_skipped_send_is_retried_and_delivered_once_a_permit_frees() {
+        let _turn = crate::drop_counters::counter_turn();
         let gate = Arc::new(Notify::new());
         let (send, log) = mock(0, Some(gate.clone()));
         let t0 = Instant::now();
@@ -438,6 +439,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_failing_send_is_retried_a_bounded_number_of_times_then_forgotten() {
+        let _turn = crate::drop_counters::counter_turn();
         let (send, log) = mock(usize::MAX, None);
         let spent_before = drop_counters::count(DropReason::RelayAttemptsSpent);
         let t0 = Instant::now();
@@ -464,6 +466,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_send_that_fails_once_is_delivered_by_the_retry_and_never_repeated() {
+        let _turn = crate::drop_counters::counter_turn();
         let (send, log) = mock(1, None);
         let t0 = Instant::now();
         let mut d = Dispatcher::new(send, 4, t0);
@@ -492,6 +495,7 @@ mod tests {
 
     #[tokio::test]
     async fn the_retry_queue_is_bounded_under_a_burst() {
+        let _turn = crate::drop_counters::counter_turn();
         let gate = Arc::new(Notify::new());
         let (send, _log) = mock(0, Some(gate));
         let t0 = Instant::now();
@@ -531,6 +535,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_dead_peer_holds_at_most_its_cap_and_never_starves_the_others() {
+        let _turn = crate::drop_counters::counter_turn();
         let release = Arc::new(Notify::new());
         let (send, log) = dead_peer_mock(peer(1), release.clone());
         let t0 = Instant::now();
@@ -580,6 +585,7 @@ mod tests {
     /// nine peers, one staller, 4 items a second for 60 s of dispatcher time (the clock is the `now` handed in, so no real time passes).
     #[tokio::test]
     async fn time_budget_r2_a_staller_never_starves_the_honest_peers() {
+        let _turn = crate::drop_counters::counter_turn();
         let release = Arc::new(Notify::new());
         let (send, log) = dead_peer_mock(peer(1), release.clone());
         let t0 = Instant::now();
@@ -704,6 +710,7 @@ mod tests {
 
     #[tokio::test]
     async fn story_16_30_a_send_with_no_permit_is_a_deferral_and_no_drop_counter_moves() {
+        let _turn = crate::drop_counters::counter_turn();
         let gate = Arc::new(Notify::new());
         let (send, _log) = mock(0, Some(gate));
         let t0 = Instant::now();
@@ -718,6 +725,7 @@ mod tests {
 
     #[tokio::test]
     async fn story_16_30_a_retry_that_outlives_its_window_is_counted_as_retry_window() {
+        let _turn = crate::drop_counters::counter_turn();
         let gate = Arc::new(Notify::new());
         let (send, _log) = mock(0, Some(gate));
         let t0 = Instant::now();
@@ -732,6 +740,7 @@ mod tests {
 
     #[tokio::test]
     async fn story_16_30_the_retry_queue_past_its_cap_counts_one_per_evicted_retry() {
+        let _turn = crate::drop_counters::counter_turn();
         let gate = Arc::new(Notify::new());
         let (send, _log) = mock(0, Some(gate));
         let t0 = Instant::now();
@@ -751,6 +760,7 @@ mod tests {
 
     #[tokio::test]
     async fn story_16_30_a_send_given_up_after_max_attempts_is_counted_as_attempts_spent() {
+        let _turn = crate::drop_counters::counter_turn();
         let (send, _log) = mock(usize::MAX, None);
         let t0 = Instant::now();
         let mut d = Dispatcher::new(send, 4, t0);
@@ -767,6 +777,7 @@ mod tests {
 
     #[test]
     fn story_16_30_the_relay_queue_dropping_its_oldest_is_counted() {
+        let _turn = crate::drop_counters::counter_turn();
         let q = RelayQueue::with_cap(1);
         q.push(item(1));
         q.push(item(2));
@@ -778,6 +789,7 @@ mod tests {
 
     #[test]
     fn story_16_30_no_connection_list_is_counted() {
+        let _turn = crate::drop_counters::counter_turn();
         let before = drop_counters::count(DropReason::RelayNoConnectionList);
         let r: Result<Vec<()>, String> = Err("the connectivity task is gone".into());
         assert!(drop_counters::list_or_drop(r, DropReason::RelayNoConnectionList, "an admitted item goes unsent").is_none());
@@ -979,6 +991,7 @@ mod property_fuzz {
     /// The short run (the ordinary suite): 12 seeds.
     #[tokio::test(start_paused = true)]
     async fn property_fuzz_every_item_peer_pair_is_delivered_or_counted_lost() {
+        let _turn = crate::drop_counters::counter_turn();
         run_cases(12, 1).await;
     }
 
@@ -986,6 +999,7 @@ mod property_fuzz {
     #[tokio::test(start_paused = true)]
     #[ignore = "Story 16.34: the night tier's long run (the maintainers' local CI runner (not published))"]
     async fn long_property_fuzz_every_item_peer_pair_is_delivered_or_counted_lost() {
+        let _turn = crate::drop_counters::counter_turn();
         run_cases(1_000, 1_000_000).await;
     }
 }
@@ -1026,6 +1040,7 @@ mod story_22_19_shuffle {
 
     #[tokio::test]
     async fn story_22_19_a_seed_repeats_and_two_items_are_offered_in_different_orders() {
+        let _turn = crate::drop_counters::counter_turn();
         let a1 = order(7, &item(1), 12).await;
         let a2 = order(7, &item(1), 12).await;
         assert_eq!(a1.len(), 12);
@@ -1058,6 +1073,7 @@ mod story_22_19_shuffle {
 
     #[tokio::test]
     async fn story_22_19_every_peer_is_among_the_first_sixteen_over_many_items() {
+        let _turn = crate::drop_counters::counter_turn();
         // 40 peers, 16 permits, sends that never finish: only the first 16 of each item's order get a permit.
         let mut seen = std::collections::HashSet::new();
         for k in 0..60u16 {
@@ -1143,6 +1159,7 @@ mod dw_2404_busy_peer {
 
     #[tokio::test(start_paused = true)]
     async fn dw_2404_a_peer_that_answers_busy_is_offered_the_item_again() {
+        let _turn = crate::drop_counters::counter_turn();
         let (send, calls) = answering(&[OUTCOME_BUSY, OUTCOME_ACCEPTED]);
         let mut d = Dispatcher::new(send, MAX_CONCURRENT_SENDS, Instant::now());
         d.offer(&item(1), vec![(peer(1), ())], Instant::now());
@@ -1154,6 +1171,7 @@ mod dw_2404_busy_peer {
 
     #[tokio::test(start_paused = true)]
     async fn dw_2404_a_peer_that_stays_busy_is_sent_the_item_at_most_max_attempts_times() {
+        let _turn = crate::drop_counters::counter_turn();
         let (send, calls) = answering(&[OUTCOME_BUSY]);
         let mut d = Dispatcher::new(send, MAX_CONCURRENT_SENDS, Instant::now());
         d.offer(&item(1), vec![(peer(1), ())], Instant::now());
@@ -1166,6 +1184,7 @@ mod dw_2404_busy_peer {
 
     #[tokio::test(start_paused = true)]
     async fn dw_2404_accepted_refused_and_banned_are_final() {
+        let _turn = crate::drop_counters::counter_turn();
         for answer in [&[OUTCOME_ACCEPTED], &[OUTCOME_REFUSED], &[OUTCOME_BANNED]] {
             let (send, calls) = answering(answer);
             let mut d = Dispatcher::new(send, MAX_CONCURRENT_SENDS, Instant::now());
@@ -1179,6 +1198,7 @@ mod dw_2404_busy_peer {
     /// node's own relay slots, each held for the time an admission takes.
     #[tokio::test(start_paused = true)]
     async fn dw_2404_items_sent_together_past_a_peers_relay_share_all_reach_it() {
+        let _turn = crate::drop_counters::counter_turn();
         let slots = Arc::new(RelaySlots::for_relay());
         let taken: Arc<Mutex<std::collections::HashSet<[u8; 32]>>> = Arc::default();
         let (s, t) = (slots.clone(), taken.clone());
