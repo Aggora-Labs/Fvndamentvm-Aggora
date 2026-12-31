@@ -18,6 +18,7 @@ Put the files (the archive, `MANIFEST.txt`, `packages.txt` and `SHA256SUMS`) in 
 
 ### 1. Checksums: did it arrive whole?
 
+<!-- verify:checksums -->
 ```sh
 cd ~/agc-download
 sha256sum -c SHA256SUMS
@@ -35,6 +36,7 @@ When the `release build` workflow runs on `main` and its comparison and clean-sy
 
 You need GitHub's `gh`, version 2.68.0 or later (Ubuntu 24.04's own package is older: see [cli.github.com](https://cli.github.com)), logged in with `gh auth login`. Put the whole commit from `MANIFEST.txt` in place of `COMMIT`:
 
+<!-- verify:record -->
 ```sh
 cd ~/agc-download
 for f in agc-*.tar.gz SHA256SUMS; do
@@ -63,6 +65,7 @@ You need a x86-64 Linux machine with `git` and Docker, a network connection, and
 
 Take the commit that the download names (its file name holds the first 12 characters, and `MANIFEST.txt` the whole of it):
 
+<!-- verify:build -->
 ```sh
 git clone https://github.com/Aggora-Labs/Fvndamentvm-Aggora.git agc
 cd agc
@@ -76,6 +79,7 @@ The script refuses a working tree with changes in it. It ends by printing the SH
 
 Still in the `agc` folder:
 
+<!-- verify:compare -->
 ```sh
 python3 -I toolchain/release_compare.py ~/agc-build ~/agc-download
 ```
@@ -84,9 +88,14 @@ It ends with status 0 when every byte is the same. Otherwise it ends with status
 
 To try your own build on a clean system (this needs `python3` too):
 
+<!-- verify:smoke -->
 ```sh
 bash toolchain/release_smoke.sh ~/agc-build
 ```
+
+## Tested how
+
+`toolchain/test_verify_a_build.py` runs the blocks of checks 1, 2 and 3 (compare only), as written here, on small stand-in files: unchanged files are accepted, and one changed byte in any of the four files is refused. In check 2, a stand-in takes the place of `gh`, so **GitHub's answer is not tested**. The two builds are not run.
 
 ## What the archive holds
 
