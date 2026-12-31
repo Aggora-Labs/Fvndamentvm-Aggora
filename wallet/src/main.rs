@@ -1379,6 +1379,12 @@ fn submit_cmd(io: &mut Io, path: &PathBuf, file: &str, node: Option<&str>, allow
             let place = wallet::route::place_of(file, &wallet::route::outbox_dir(path));
             Err(wallet::words::refused_on_submit(node, &reason, file, place))
         },
+        // Any other failure of the node call may come after bytes were sent (the first question carries the whole payment), as `send` takes it.
+        Err(submit::SubmitError::Unreachable(why)) => {
+            let place = wallet::route::place_of(file, &wallet::route::outbox_dir(path));
+            Err(wallet::words::no_answer_on_submit(&why, file, place))
+        },
+        // What is left stopped before a node was asked: the file could not be read, or is not a payment.
         Err(e) => Err(format!("The payment was not offered: {e}")),
     }
 }
