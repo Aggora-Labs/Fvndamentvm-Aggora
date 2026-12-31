@@ -69,6 +69,8 @@ use crate::{
         FreePush,
         FreePushes,
         HeaderWindows,
+        ProofCharge,
+        ProofOutcome,
         PushRefusalKind,
         PushRefusals,
         PushSlot,
@@ -82,12 +84,14 @@ use crate::{
         StreamSession,
         StreamSessions,
         SessionRefusal,
+        StrangerProofs,
         STREAM_IDLE_LIMIT,
         DECODE_WEIGHT,
         FETCH_HIT_UNIT_BYTES,
     },
     blocks::agc_block::AgcBlock,
     chain_storage::{
+        agc_selector::HELD_BESIDE_REASON,
         chain_model_driver::{ChainModelDriver, DriverError, DrivenItemKind, PaymentSubmitError},
     },
     proto,
@@ -242,6 +246,8 @@ pub struct AgcSyncRpcService {
     fetch_response_cap: usize,
     /// **Story 12.4 (DW-385):** the relay slots, per peer with a node-wide ceiling (was one process-wide semaphore).
     relay_slots: Arc<RelaySlots>,
+    /// What strangers' payments with a bad proof may take of the junk budget, together and by address range.
+    stranger_proofs: Arc<StrangerProofs>,
     /// **Story 12.4:** the ban policy (the driver's own, so the junk defence and this service share one ledger). `None` for a driver that
     /// keeps none: nobody is banned or refused for a ban.
     bans: Option<Arc<BanPolicy>>,
@@ -322,6 +328,7 @@ impl AgcSyncRpcService {
             driver,
             bans,
             relay_slots: Arc::new(RelaySlots::for_relay()),
+            stranger_proofs: Arc::new(StrangerProofs::default()),
             response_budget: MAX_AGC_SYNC_RESPONSE_BYTES,
             relay_secret: rand::random(),
             announced: Arc::new(Mutex::new(FetchCache::default())),
@@ -1441,9 +1448,29 @@ impl AgcSyncRpcService {
                 reason: "this node has no relay slot free for you, or already holds your share; offer it again shortly".to_string(),
             }));
         };
+        // A stranger's payment is held to the strangers' part of the junk budget, so that the rest is there for a peer this node chose. A chosen peer is
+        // charged nothing, and what it brings still counts towards its history.
+        let is_payment = matches!(kind, KIND_PAYMENT | KIND_TWO_INPUT_PAYMENT);
+        let charge = if is_payment && chosen {
+            Some((ProofCharge::free(), self.stranger_proofs.clone(), sender.clone()))
+        } else if is_payment {
+            let now = self.now();
+            let Some(charge) = self.stranger_proofs.try_charge(&sender, origin.range, now) else {
+                if let Some(refused) = self.stranger_proofs.log_due(now) {
+                    warn!(target: LOG_TARGET, "AGC_RELAY_PROOFS_SPENT: failed proofs from peers this node did not choose used up their share; payments put off so far {refused}");
+                }
+                return Ok(Response::new(AgcRelayItemResponse {
+                    outcome: OUTCOME_BUSY,
+                    reason: "this node has checked too many bad proofs from peers it does not know, so the payment was not checked; offer it again shortly".to_string(),
+                }));
+            };
+            Some((charge, self.stranger_proofs.clone(), sender.clone()))
+        } else {
+            None
+        };
         let answer = task::spawn_blocking(move || {
             let _permit = permit;
-            match kind {
+            let answer = match kind {
                 KIND_PAYMENT => driver.submit_payment(wire, sender),
                 // Story 14.8a: the kind names the shape; the bytes are never reinterpreted by their length.
                 KIND_TWO_INPUT_PAYMENT => driver.submit_two_input_payment(wire, sender),
@@ -1456,7 +1483,12 @@ impl AgcSyncRpcService {
                 KIND_TERM_REKEY => driver.submit_item(DrivenItemKind::TermRekey, wire, sender),
                 // `max_wire_bytes` named every kind this arm could be.
                 _ => Err(PaymentSubmitError::Refused("not an item kind".into())),
+            };
+            // settled here and not by the caller, whose call the peer can abandon
+            if let Some((charge, proofs, sender)) = charge {
+                proofs.settle(&sender, charge, proof_outcome(&answer));
             }
+            answer
         })
         .await
         .map_err(|e| RpcStatus::general(&format!("the relay task failed: {e}")))?;
@@ -1496,6 +1528,28 @@ impl AgcSyncRpcService {
 /// **Story 22.17 (D-836): the one thing a PEER is told when this node does not take its payment because it holds it, knows its coin is spent, or holds a
 /// conflicting one.** The wallet's door (gRPC) does not come through here and keeps the model's reason verbatim (Story 18.3 reads it).
 pub const PEER_REFUSAL_NOT_TAKEN: &str = "NotTaken: this node does not take this payment";
+
+/// What the pool did with the verification it budgets for a relayed payment, from its answer (`AgcMempool::submit_from` and
+/// `submit_or_hold_conflict`): an admitted payment has its charge back; a proof that failed, and a conflict that was verified and held, keep it; every
+/// other refusal came before the charge (the pool asks `would_admit` first). A driver that failed may have checked the proof, so its charge is kept too.
+fn proof_outcome(answer: &Result<(), PaymentSubmitError>) -> ProofOutcome {
+    match answer {
+        Ok(()) => ProofOutcome::Admitted,
+        Err(PaymentSubmitError::Refused(reason)) => {
+            // the names are the reasons' own (`Debug`), also inside a two-input payment's `Tuple`
+            let failed = reason.contains(&format!("{:?}", RejectReason::ProofVerificationFailed)) || reason.contains("ProofDecodeRejected");
+            if failed {
+                ProofOutcome::Failed
+            } else if reason == HELD_BESIDE_REASON {
+                ProofOutcome::Kept
+            } else {
+                ProofOutcome::NotChecked
+            }
+        },
+        Err(PaymentSubmitError::Busy(_) | PaymentSubmitError::Banned(_)) => ProofOutcome::NotChecked,
+        Err(PaymentSubmitError::Driver(_)) => ProofOutcome::Kept,
+    }
+}
 
 /// What a peer is told for a refused relayed item: for a payment (either shape), the reasons that say what this node's pool or chain holds become
 /// [`PEER_REFUSAL_NOT_TAKEN`]; every other reason, and every other kind of item, is unchanged. The names are the types' own (`Debug`), and the pool's
@@ -1767,6 +1821,7 @@ mod story_20_12a_tests {
 
     use super::*;
     use crate::{
+        agc_service::junk_defence::{JunkProofDefence, GRADUATION_VALID},
         base_node::sync::agc_sync::push_slots::{FREE_PUSHES_PER_RANGE, FREE_PUSH_WINDOW, MAX_CONCURRENT_PUSH_CALLS},
         base_node::sync::agc_sync::{MAX_CONCURRENT_RELAY_CALLS, MAX_RELAY_CALLS_PER_PEER},
         blocks::genesis_block::get_agc_genesis_block,
@@ -1794,7 +1849,18 @@ mod story_20_12a_tests {
         judged: AtomicUsize,
         /// While set, the model fails: this node's own fault.
         broken: AtomicBool,
+        /// The pool's real junk budget, on the test's clock, when a test sets it.
+        junk: Mutex<Option<Junk>>,
     }
+
+    struct Junk {
+        defence: JunkProofDefence<Vec<u8>>,
+        now: Arc<Mutex<Instant>>,
+        start: Instant,
+    }
+
+    /// The first byte of a payment whose proof fails; any other payment is good.
+    const BAD_PROOF: u8 = 1;
 
     impl Model {
         fn release(&self) {
@@ -1827,7 +1893,24 @@ mod story_20_12a_tests {
             Ok(Some(get_agc_genesis_block(NET).header.hash_for_network(NET)))
         }
 
-        fn submit_payment(&self, _: Vec<u8>, _: Vec<u8>) -> Result<(), PaymentSubmitError> {
+        /// The order of `AgcMempool::submit_from`: the ban, the budget, the proof, the record and the refund.
+        fn submit_payment(&self, wire: Vec<u8>, sender: Vec<u8>) -> Result<(), PaymentSubmitError> {
+            let mut junk = self.junk.lock().unwrap();
+            let Some(Junk { defence, now, start }) = junk.as_mut() else { return Ok(()) };
+            let ms = now.lock().unwrap().duration_since(*start).as_millis() as u64;
+            if defence.is_banned(&sender, ms) {
+                return Err(PaymentSubmitError::Banned("SenderBanned".into()));
+            }
+            if defence.admit_verification(&sender, ms).is_err() {
+                return Err(PaymentSubmitError::Busy("OverBudget".into()));
+            }
+            if wire[0] == BAD_PROOF {
+                let reason = RejectReason::ProofVerificationFailed;
+                defence.record(&sender, Err(&reason), ms);
+                return Err(PaymentSubmitError::Refused(format!("{reason:?}")));
+            }
+            defence.record(&sender, Ok(()), ms);
+            defence.refund_verification(&sender, ms);
             Ok(())
         }
 
@@ -2008,6 +2091,119 @@ mod story_20_12a_tests {
     async fn relay(svc: &AgcSyncRpcService, who: u8, origin: SessionOrigin) -> u32 {
         let request = AgcRelayItemRequest { kind: KIND_PAYMENT, wire: vec![0] };
         svc.relay_item_from(vec![who; 32], origin, request).await.unwrap().into_message().outcome
+    }
+
+    /// The service in front of the pool's real junk budget.
+    fn service_with_junk_budget() -> (AgcSyncRpcService, Arc<Mutex<Instant>>) {
+        let (svc, model, now) = service();
+        let start = *now.lock().unwrap();
+        *model.junk.lock().unwrap() = Some(Junk { defence: JunkProofDefence::new(0), now: now.clone(), start });
+        (svc, now)
+    }
+
+    async fn pay(svc: &AgcSyncRpcService, who: u32, origin: SessionOrigin, first_byte: u8) -> u32 {
+        let mut sender = vec![0xaa; 32];
+        sender[..4].copy_from_slice(&who.to_be_bytes());
+        let request = AgcRelayItemRequest { kind: KIND_PAYMENT, wire: vec![first_byte] };
+        svc.relay_item_from(sender, origin, request).await.unwrap().into_message().outcome
+    }
+
+    /// Ten seconds of bad proofs from 120 identities on `ranges` address ranges, ten each a second, a banned one replaced by a fresh one at once. Twice a
+    /// second `honest(n)` names a sender that offers a good payment. Returns when, in milliseconds, one was not admitted.
+    async fn put_off_under_a_flood(
+        svc: &AgcSyncRpcService,
+        now: &Mutex<Instant>,
+        ranges: u8,
+        honest: impl Fn(u32) -> (u32, SessionOrigin),
+    ) -> Vec<u64> {
+        const IDENTITIES: u32 = 120;
+        let mut next = 1_000_000;
+        let mut ids: Vec<u32> = (0..IDENTITIES).map(|i| next + i).collect();
+        next += IDENTITIES;
+        let mut put_off = Vec::new();
+        for tick in 0..100u32 {
+            for (i, id) in ids.iter_mut().enumerate() {
+                if pay(svc, *id, stranger((i % usize::from(ranges)) as u8), BAD_PROOF).await == OUTCOME_BANNED {
+                    *id = next;
+                    next += 1;
+                }
+            }
+            if tick % 5 == 0 {
+                let (who, origin) = honest(tick);
+                if pay(svc, who, origin, 0).await != OUTCOME_ACCEPTED {
+                    put_off.push(u64::from(tick) * 100);
+                }
+            }
+            *now.lock().unwrap() += Duration::from_millis(100);
+        }
+        put_off
+    }
+
+    /// Bad proofs from any number of fresh identities and ranges do not keep out a peer this node dialled or its operator named, though it
+    /// has no payment history yet (every honest offer here is by a new sender).
+    #[tokio::test]
+    async fn dw_1073_a_chosen_newcomers_payment_is_admitted_during_a_flood_of_bad_proofs() {
+        let (svc, now) = service_with_junk_budget();
+        let put_off = put_off_under_a_flood(&svc, &now, 120, |n| (n, dialled(200))).await;
+        assert_eq!(put_off, Vec::<u64>::new(), "a dialled newcomer");
+
+        let (svc, now) = service_with_junk_budget();
+        let mut named = vec![0xaa; 32];
+        named[..4].copy_from_slice(&7u32.to_be_bytes());
+        let svc = svc.with_chosen_peers(vec![named]);
+        let put_off = put_off_under_a_flood(&svc, &now, 120, |_| (7, stranger(200))).await;
+        assert_eq!(put_off, Vec::<u64>::new(), "a named peer that connected in");
+    }
+
+    /// A flood from a few address ranges, however many identities it uses, does not keep out a newcomer this node never dialled.
+    /// The bound, from the constants: four ranges have 4 x 16 failed proofs, the strangers' burst is 52 and 26 come back a second, so within one second.
+    #[tokio::test]
+    async fn dw_1073_a_newcomer_nobody_dialled_is_admitted_beside_a_flood_from_a_few_ranges() {
+        let (svc, now) = service_with_junk_budget();
+        let put_off = put_off_under_a_flood(&svc, &now, 4, |n| (n, stranger(200))).await;
+        assert!(put_off.iter().all(|ms| *ms < 1_000), "put off at {put_off:?} ms");
+    }
+
+    /// The honest side: with no flood, any number of newcomers behind one address are admitted, and a peer with a payment history is admitted
+    /// during the widest flood although nobody chose it.
+    #[tokio::test]
+    async fn dw_1073_honest_strangers_do_not_meet_the_limit() {
+        let (svc, now) = service_with_junk_budget();
+        for who in 0..300 {
+            assert_eq!(pay(&svc, who, stranger(1), 0).await, OUTCOME_ACCEPTED, "newcomer {who} of one range, all in one instant");
+        }
+        for _ in 0..GRADUATION_VALID {
+            assert_eq!(pay(&svc, 5_000, stranger(1), 0).await, OUTCOME_ACCEPTED);
+        }
+        let put_off = put_off_under_a_flood(&svc, &now, 120, |_| (5_000, stranger(1))).await;
+        assert_eq!(put_off, Vec::<u64>::new());
+    }
+
+    /// A peer that earned its history while this node was connected to it by its own dial keeps it when it next connects in.
+    #[tokio::test]
+    async fn dw_1073_a_history_earned_while_dialled_holds_after_an_inbound_reconnect() {
+        let (svc, now) = service_with_junk_budget();
+        for _ in 0..GRADUATION_VALID {
+            assert_eq!(pay(&svc, 5_000, dialled(1), 0).await, OUTCOME_ACCEPTED);
+        }
+        let put_off = put_off_under_a_flood(&svc, &now, 120, |_| (5_000, stranger(1))).await;
+        assert_eq!(put_off, Vec::<u64>::new());
+    }
+
+    /// Which answers of the pool mean that a proof was checked and its cost kept.
+    #[test]
+    fn dw_1073_only_a_checked_proof_is_charged() {
+        let refused = |r: RejectReason| proof_outcome(&Err(PaymentSubmitError::Refused(format!("{r:?}"))));
+        assert_eq!(refused(RejectReason::ProofVerificationFailed), ProofOutcome::Failed);
+        let undecodable = || RejectReason::ProofDecodeRejected(agc_plonk_verifier::Error::ProofLength { got: 7 });
+        assert_eq!(refused(undecodable()), ProofOutcome::Failed);
+        assert_eq!(refused(RejectReason::RootNotInWindow), ProofOutcome::NotChecked);
+        assert_eq!(refused(RejectReason::NullifierAlreadySpent), ProofOutcome::NotChecked);
+        let text = |t: &str| proof_outcome(&Err(PaymentSubmitError::Refused(t.into())));
+        assert_eq!(text(HELD_BESIDE_REASON), ProofOutcome::Kept, "a conflict is verified once and held");
+        assert_eq!(text(&format!("{:?}", MempoolRejectReason::NullifierConflict)), ProofOutcome::NotChecked, "a copy is a lookup");
+        assert_eq!(proof_outcome(&Err(PaymentSubmitError::Busy(String::new()))), ProofOutcome::NotChecked);
+        assert_eq!(proof_outcome(&Ok(())), ProofOutcome::Admitted);
     }
 
     /// Every general relay slot, held by two peers the node did not choose.
