@@ -2481,7 +2481,7 @@ struct DeepPeer {
     tips: AtomicU64,
     /// Send this many headers of the deep branch, then nothing more.
     stalls_after: Option<u64>,
-    /// After the first answer, claim another tip only this many blocks above the fork, and stay there.
+    /// Once headers have come, claim another tip only this many blocks above the fork, and stay there.
     then_only: Option<u64>,
 }
 
@@ -2520,7 +2520,7 @@ impl AgcSyncPeer for DeepPeer {
             (FORK + 1, hash(98), 1_000)
         } else {
             let asked = if self.moves_after.is_some() { self.tips.fetch_add(1, Ordering::SeqCst) } else { 0 };
-            let moved = if self.then_only.is_some() { asked.min(1) } else { asked };
+            let moved = if self.then_only.is_some() { self.came.load(Ordering::SeqCst).min(1) } else { asked };
             let headers = if moved > 0 { self.then_only.unwrap_or(self.headers) } else { self.headers };
             (FORK - 2 + headers, hash(100 + u8::try_from(moved % 100).unwrap()), 2_000)
         };
