@@ -21,10 +21,10 @@ Put the files (the archive, `MANIFEST.txt`, `packages.txt` and `SHA256SUMS`) in 
 <!-- verify:checksums -->
 ```sh
 cd ~/agc-download
-sha256sum -c SHA256SUMS
+sha256sum --strict -c SHA256SUMS
 ```
 
-Accepted: three lines that end in `OK`. A changed file is named with `FAILED`, and the command ends with status 1: do not use it.
+Accepted: three lines that end in `OK`. A changed file is named with `FAILED`, and the command ends with status 1: do not use it. A line of the list that cannot be read also ends it with status 1 (`--strict`).
 
 **This alone does not protect you from anyone.** `SHA256SUMS` comes from the same place as the files, so whoever can change a file can write a new checksum for it. It finds a broken or cut-off download. It helps against a changed file only if you got `SHA256SUMS`, or its lines, from somewhere that the person who changed the file could not reach.
 
@@ -46,7 +46,7 @@ for f in agc-*.tar.gz SHA256SUMS; do
     --source-ref refs/heads/main \
     --source-digest COMMIT && echo "ACCEPTED: $f" || echo "REFUSED: $f"
 done
-sha256sum -c SHA256SUMS
+sha256sum --strict -c SHA256SUMS
 ```
 
 You must see two `ACCEPTED` lines, then three `OK` lines, which tie `MANIFEST.txt` and `packages.txt` to the accepted `SHA256SUMS`. After any `REFUSED` line, those `OK` lines mean nothing. A file with one changed byte is refused, because GitHub holds no record for it. Keep all the options: without `--source-ref`, a record from a branch that never reached `main` would pass.

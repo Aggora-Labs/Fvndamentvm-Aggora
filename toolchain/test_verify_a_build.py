@@ -152,13 +152,16 @@ class Page(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn(f"`{archive_name()}`", out)
 
-    def test_a_damaged_line_in_the_list_is_refused_although_the_command_succeeds(self):
-        """`sha256sum -c` skips a line it cannot read, so the file on that line goes unchecked: the person must count the three `OK` lines."""
+    def test_a_damaged_line_in_the_list_is_refused_by_the_command_itself(self):
+        """Without `--strict`, `sha256sum -c` skips a line it cannot read and still ends with status 0, so the file on that line goes unchecked."""
         flip(self.download / archive_name(), 20)
         sums = self.download / "SHA256SUMS"
         sums.write_text("z" + sums.read_text()[1:])
-        accepted, out = self.checksums()
-        self.assertFalse(accepted, out)
+        for block in ("checksums", "record"):
+            script = self.blocks[block].replace("COMMIT", MEANT)
+            code, out = self.paste(script)
+            self.assertNotEqual(code, 0, f"{block}: {out}")
+            self.assertEqual(self.paste(script.replace(" --strict", ""))[0], 0, f"{block}: the case no longer shows what --strict is for")
 
     def test_a_new_checksum_list_hides_a_change_from_the_first_check_only(self):
         """What the page says of checksums: whoever can change a file can write a new list for it."""
