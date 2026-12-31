@@ -483,6 +483,7 @@ mod story_16_36_tests {
     /// within `SEND_DEADLINE` plus two `POLL_INTERVAL`s of its arrival. Control: no dead peer, every honest peer pushed once and a second dispatch pushes none.
     #[tokio::test(start_paused = true)]
     async fn story_16_36_b4_peers_that_never_answer_a_push_never_cost_an_honest_peer_its_block() {
+        let _turn = super::no_permit_counter_turn();
         const HONEST: u16 = 4;
         for dead in [0u16, 1, (MAX_CONCURRENT_SENDS - 1) as u16, MAX_CONCURRENT_SENDS as u16] {
             let pushed: Arc<Mutex<Vec<NodeId>>> = Arc::new(Mutex::new(Vec::new()));
@@ -589,6 +590,14 @@ mod story_16_36_tests {
     }
 }
 
+/// Tests that skip a push at a cap, or count such skips, take this first: `block_relay.no_permit` is one counter for the whole test process, so two of them at
+/// once would count each other's skips. A test that failed while holding it does not fail the others.
+#[cfg(test)]
+fn no_permit_counter_turn() -> std::sync::MutexGuard<'static, ()> {
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    TURN.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 #[cfg(test)]
 mod story_16_30_tests {
     use tari_common_types::types::FixedHash;
@@ -647,6 +656,7 @@ mod story_16_30_tests {
     /// `block_relay.no_permit`: a dispatch with every permit held skips each peer, counts one per peer, records nothing and spawns nothing.
     #[tokio::test]
     async fn story_16_30_a_push_skipped_at_the_permit_cap_is_counted() {
+        let _turn = super::no_permit_counter_turn();
         let before = count(DropReason::BlockRelayNoPermit);
         let permits = Arc::new(Semaphore::new(MAX_CONCURRENT_SENDS));
         let _held: Vec<_> = (0..MAX_CONCURRENT_SENDS).map(|_| permits.clone().try_acquire_owned().unwrap()).collect();
@@ -776,6 +786,7 @@ mod story_20_12a_tests {
     /// and a send skipped for the cap stays unrecorded so it can be sent later.
     #[tokio::test(start_paused = true)]
     async fn story_20_12a_a_peer_holds_at_most_its_cap_of_block_pushes() {
+        let _turn = super::no_permit_counter_turn();
         let node = |n: u8| NodeId::try_from(&[n; NodeId::byte_size()][..]).unwrap();
         let sends: Arc<Mutex<Vec<NodeId>>> = Arc::default();
         let log = sends.clone();
