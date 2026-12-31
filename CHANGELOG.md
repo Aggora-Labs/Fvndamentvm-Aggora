@@ -40,6 +40,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Test scripts: `testnet/scripts/two_host_session.py` runs the attack legs between two machines with one command, refuses to start on a busy machine, and runs on one machine as a dry run (Story 27.6). The gate-chaining leg has no two-machine mode yet, and one two-machine session is recorded in `testnet/results/two-host/` (8 of 8 runs passed, one LAN with shaped links). `[CANDIDATE]`.
 
 ### Fixed
+- Node: gRPC closes a connection that says nothing, and warns at start when it listens on more than this machine. The shipped settings no longer suggest opening the HTTP status service for wallets. No rule of the chain changes. `[CANDIDATE]`.
 - Operations: the incident runbook has a row for every alert the node raises, and a test keeps it so. No rule of the chain changes. `[CANDIDATE]`.
 - Node: the default log no longer records the sessions that peers open. The RPC server's target, `comms::rpc::server`, is now written from `info` up; the incident runbook (section 7) says what `network.log` still holds. A node that already has a `log4rs.yml` keeps it. No rule of the chain changes. `[CANDIDATE]`.
 - Node: a node says where its tip is while it switches to a longer chain: `GET /get_agc_tip` and `GetAgcTip` answer with the tip held before the switch and `switching` set, instead of waiting for the switch to end. Every other question about the chain still waits, and blocks are applied and checked as before (Story 25.11). No rule of the chain changes. `[CANDIDATE]`.
