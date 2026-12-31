@@ -195,7 +195,7 @@ impl Health {
     }
 }
 
-/// Where the Monero template comes from: a daemon, or (with no URL) the canned one.
+/// Where the Monero template comes from: a daemon, or (with no URL) the canned one, whose seed the block's height decides.
 pub struct Monerod {
     http: reqwest::Client,
     url: Option<String>,
@@ -221,6 +221,11 @@ impl Monerod {
 
     async fn call(&self, url: &str, body: &Value) -> Result<Value, reqwest::Error> {
         self.http.post(url).json(body).send().await?.error_for_status()?.json().await
+    }
+
+    /// No daemon was named: the template is the miner's own.
+    pub fn is_built_in(&self) -> bool {
+        self.url.is_none()
     }
 
     pub async fn template(&self) -> Result<MoneroTemplate, Fault> {
@@ -381,7 +386,7 @@ async fn mine_one<N: MinerNode>(
 ) -> Result<Value, Fault> {
     let network = config.network;
     // The Monero side first: a slow daemon must not age the node's template.
-    let monero = monerod.template().await?;
+    let mut monero = monerod.template().await?;
     let answer = node.template(seen.template).await?;
     let retry = |e: String| Fault::Retry(Trouble::Node, e);
     let mut block = answer.block.ok_or_else(|| retry("the node sent a template with no block".into()))?;
@@ -390,6 +395,10 @@ async fn mine_one<N: MinerNode>(
         .as_ref()
         .map(|h| (h.height, h.timestamp, h.prev_hash.clone()))
         .ok_or_else(|| retry("template has no header".into()))?;
+    // With no daemon to name a seed, the block's height names it.
+    if monerod.is_built_in() {
+        monero.use_built_in_seed(network, height);
+    }
     // Story 19.17a: the stamp rules of this height, from this miner's own rules (read, never typed).
     let constants = rules.consensus_constants(height);
     let (future_time_limit, median_count) = (constants.future_time_limit_seconds(), constants.median_timestamp_count());

@@ -6,7 +6,7 @@
 // This is the miner that replaces them for AGC. For each block it:
 //
 //   1. asks a regtest `monerod` for a block template (`get_block_template`), when `--monerod` is given, or uses a canned Monero
-//      template otherwise;
+//      template otherwise (on TestNet under a RandomX seed that changes with the height: `agc_node::miner_pow`);
 //   2. asks the AGC node for its template through `GetAgcBlockTemplate` (Story 2.6g) with this miner's coinbase output;
 //   3. takes the template's merge-mining hash and inserts it into the Monero coinbase as the merge-mining tag (one aux chain: the
 //      aux root is the hash itself), then builds the Monero proof-of-work data AGC verifies (`MoneroPowData`);
@@ -106,7 +106,8 @@ struct Args {
     /// How many blocks to mine.
     #[clap(long, default_value_t = 1)]
     blocks: u32,
-    /// A regtest monerod's address, e.g. http://127.0.0.1:28101. Omitted: a canned Monero template is used and nothing is submitted.
+    /// A regtest monerod's address, e.g. http://127.0.0.1:28101. Omitted: a canned Monero template is used and nothing is submitted. On testnet
+    /// its RandomX seed changes every 4,096 blocks.
     #[clap(long)]
     monerod: Option<String>,
     /// The Monero address the template pays (regtest; nothing is ever paid).

@@ -8,8 +8,12 @@ use std::{
     sync::{Mutex, atomic::AtomicUsize},
 };
 
-use tari_core::chain_storage::{agc_selector::ChainModelHost, chain_model_driver::ChainModelDriver};
+use tari_core::{
+    chain_storage::{agc_selector::ChainModelHost, chain_model_driver::ChainModelDriver},
+    proof_of_work::monero_rx::{CoinbasePrefixMode, MoneroPowData},
+};
 use tari_storage::lmdb_store::LMDBConfig;
+use tari_transaction_components::tari_proof_of_work::Difficulty;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpListener,
@@ -27,6 +31,9 @@ const MS: Duration = Duration::from_millis(1);
 /// What the fake node does to one request, before it lets the real handler answer.
 #[derive(Default)]
 struct Script {
+    /// Heights to serve templates as, one a template. Such a block is at a height the real chain is not at, so it is kept,
+    /// not applied.
+    heights: VecDeque<u64>,
     /// `None`: that request is answered well.
     template: VecDeque<Option<Status>>,
     submit: VecDeque<Status>,
@@ -44,6 +51,10 @@ struct FakeNode {
     /// The target of the template in hand.
     target: u64,
     submitted_at: Vec<Instant>,
+    /// The blocks of scripted heights, as they were submitted.
+    kept: Vec<ProtoBlock>,
+    /// The scripted height of the template in hand.
+    scripted: Option<u64>,
 }
 
 struct FakeTip(Option<Vec<u8>>);
@@ -76,6 +87,12 @@ impl MinerNode for FakeNode {
             answer.target_difficulty = target;
         }
         self.target = answer.target_difficulty;
+        self.scripted = self.script.heights.pop_front();
+        if let Some(height) = self.scripted {
+            let block = answer.block.as_mut().expect("block");
+            block.header.as_mut().expect("header").height = height;
+            answer.merge_mining_hash = crate::merge_mining_hash_of(block, Network::TestNet).unwrap().to_vec();
+        }
         if self.script.wrong_network {
             answer.merge_mining_hash = vec![7; 32];
         }
@@ -88,6 +105,10 @@ impl MinerNode for FakeNode {
 
     async fn submit(&mut self, block: ProtoBlock) -> Result<tari_rpc::AgcSubmitResponse, Status> {
         self.submitted_at.push(Instant::now());
+        if let Some(height) = self.scripted {
+            self.kept.push(block);
+            return Ok(tari_rpc::AgcSubmitResponse { height, ..Default::default() });
+        }
         match self.script.submit.pop_front() {
             Some(status) => Err(status),
             None => submit(Some(self.driver.clone()), block).await,
@@ -108,6 +129,7 @@ struct Run {
     events: Vec<String>,
     submitted_at: Vec<Instant>,
     templates: usize,
+    kept: Vec<ProtoBlock>,
 }
 
 impl Run {
@@ -146,7 +168,7 @@ async fn run(config: LoopConfig, script: Script, monerod: Monerod, solver: Optio
     )
     .unwrap();
     ChainModelDriver::apply_genesis(&host).unwrap();
-    let mut node = FakeNode { driver: Arc::new(host), script, templates: 0, target: 0, submitted_at: Vec::new() };
+    let mut node = FakeNode { driver: Arc::new(host), script, templates: 0, target: 0, submitted_at: Vec::new(), kept: Vec::new(), scripted: None };
     let (mut lines, said, events) = (Vec::new(), Mutex::new(Vec::new()), Mutex::new(Vec::new()));
     let result = tokio::time::timeout(
         Duration::from_secs(120),
@@ -174,6 +196,7 @@ async fn run(config: LoopConfig, script: Script, monerod: Monerod, solver: Optio
         said: said.into_inner().unwrap(),
         events: events.into_inner().unwrap(),
         submitted_at: node.submitted_at,
+        kept: node.kept,
         templates: node.templates,
     }
 }
@@ -275,6 +298,31 @@ async fn story_25_10_a_block_built_on_an_old_tip_is_replaced_at_once() {
     let r = run(config(1), script, canned_daemon(), None).await;
     assert_eq!((r.result.clone(), r.lines.len(), r.templates), (Ok(()), 1, 2), "{:?}", r.said);
     assert_eq!(r.count("does not answer") + r.count("refused the block"), 0, "an ordinary race is no fault: {:?}", r.said);
+}
+
+/// One run of the miner over an edge where the built-in template's seed changes: each block is solved under the seed of its
+/// own height, so the solver's memory is built again in between.
+#[tokio::test(flavor = "multi_thread")]
+async fn one_run_mines_over_a_change_of_the_built_in_seed() {
+    let edge = crate::miner_pow::BUILT_IN_SEED_BLOCKS;
+    let script = Script { heights: VecDeque::from([edge - 1, edge]), targets: VecDeque::from([20, 20]), ..Script::default() };
+    let mut solver = Solver::new(SolveMode::Light, 1).unwrap();
+    let r = run(LoopConfig { network: Network::TestNet, ..config(2) }, script, canned_daemon(), Some(&mut solver)).await;
+    assert_eq!((r.result.clone(), r.kept.len()), (Ok(()), 2), "{:?}", r.said);
+    let mut seeds = Vec::new();
+    for (height, block) in [edge - 1, edge].into_iter().zip(&r.kept) {
+        let bytes = &block.header.as_ref().unwrap().pow.as_ref().unwrap().pow_data;
+        let rules = BaseNodeConsensusManager::builder(Network::TestNet).build().unwrap();
+        let data = MoneroPowData::deserialize_with_mode(&mut bytes.as_slice(), CoinbasePrefixMode::for_height(&rules, height)).unwrap();
+        let mut want = MoneroTemplate::canned().unwrap();
+        want.use_built_in_seed(Network::TestNet, height);
+        assert_eq!(hex::encode(data.randomx_key()), want.seed_hex, "height {height}");
+        // A solver that had not built its memory again would have solved under the other seed.
+        let hash = Solver::new(SolveMode::Light, 1).unwrap().hash_of(&data).unwrap();
+        assert!(Difficulty::little_endian_difficulty(&hash).unwrap().as_u64() >= 20, "height {height}");
+        seeds.push(want.seed_hex);
+    }
+    assert_ne!(seeds[0], seeds[1], "the seed changes at the edge");
 }
 
 #[tokio::test(flavor = "multi_thread")]

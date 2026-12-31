@@ -35,6 +35,7 @@ python3 -m unittest testnet/scripts/test_agc_live.py # the live test's verdict l
 its AGC template (`GetAgcBlockTemplate`, with a coinbase output), inserts the template's merge-mining hash into the Monero coinbase as the merge-mining tag (one aux chain: the aux
 root is the hash itself), builds the `MoneroPowData`, submits the block to the node (`SubmitAgcBlock`), and, once the node has accepted it, submits the tagged Monero block to `monerod`.
 Difficulty is 1 on both chains, so it does no hashing. **What the merge-mining proxy does for AGC: nothing, and it cannot.**
+Without `--monerod` the miner uses a built-in Monero template and submits nothing to Monero. On TestNet it takes that template's RandomX seed from the block's height, the same for every miner, and changes it every 4,096 blocks. So the chain's seed-age limit does not stop it, and it needs no Monero daemon. The seed proves nothing about Monero.
 
 **How blocks travel.** There is no gossip transport for a freshly mined block yet (DW-256): every node asks each peer it is connected to for its tip every 2 s over `t/agcsync/1`
 and syncs from a stronger one (`agc_node/src/agc_peer_sync.rs`). `[MEASURED]` on ten nodes on loopback, in one run: a block mined at one node was on all ten 1.31 to 2.61 s after the miner exited. The clock starts when `agc_miner` returns, which is after the node accepted the block and after the miner submitted the Monero block, so this UNDERSTATES the time from acceptance; run-to-run variation is large (DW-260).
