@@ -834,7 +834,12 @@ pub fn refused_on_submit(node: &str, reason: &str, file: &Path, place: Place) ->
         Place::Abandoned => "The file is in outbox/abandoned/: it was let go (by you, or by this wallet itself), and no coin of this wallet is held for this file.".to_string(),
         Place::Elsewhere => NOTHING_OF_ELSEWHERE.to_string(),
     };
-    let again = if place == Place::Abandoned { OFFER_LET_GO.to_string() } else { offer_elsewhere(file) };
+    let again = match place {
+        Place::Abandoned => OFFER_LET_GO.to_string(),
+        // It may be a copy of a payment that was let go.
+        Place::Elsewhere => format!("{} That does not hold if this payment was let go and you have paid again since from another coin: both can be mined.", offer_elsewhere(file)),
+        _ => offer_elsewhere(file),
+    };
     format!(
         "{} refused this payment: {reason}. That is one node's word: that node, or anyone who received these bytes, may still put them in a block. The payment is kept at {}. {what_holds} {again}",
         capital(&your_node(node)),
@@ -1631,6 +1636,7 @@ mod tests {
         let t = by_submit(Place::Abandoned);
         assert!(t.contains("no coin of this wallet is held for this file") && !t.contains("This wallet holds") && !t.contains("agc-wallet abandon"), "{t}");
         assert!(by_submit(Place::Elsewhere).contains("nothing is said here of whether this wallet holds"));
+        assert!(by_submit(Place::Elsewhere).contains("if this payment was let go and you have paid again since"));
         let t = by_submit(Place::Outbox { unanswered: false });
         assert!(t.contains("while the file is in outbox/") && !t.contains("lets it go by itself") && !t.contains("agc-wallet scan"), "{t}");
 
