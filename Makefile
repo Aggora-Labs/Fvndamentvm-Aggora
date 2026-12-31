@@ -44,5 +44,6 @@ test-fuzz: ## Replay the fuzz corpus and past crashes
 
 test-toolchain: ## Test the repository's own scripts
 	python3 -m unittest toolchain/test_commit_ruling.py
+	python3 toolchain/test_verify_a_build.py
 	python3 toolchain/check_ci_pins.py --self-test
 	bash toolchain/check_assurance_inputs_test.sh

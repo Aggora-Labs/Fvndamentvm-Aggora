@@ -865,6 +865,10 @@ a file in `outbox/` and only once the wallet's own record is at least 1,440 bloc
 **What the user is told to do.** Offering the same bytes to another node (`submit FILE`) is safe: the nullifier is the same, so at most one block takes them. A refusal on `submit` keeps the unanswered guard. `submit`
 says what is held only from where the file is among this wallet's directories: nothing is said to be held for a file in `outbox/abandoned/`, and nothing either way for a file elsewhere. A file in `refused/` that another
 node then accepts stays in `refused/`: its coin stays held and `send` stays stopped until the scan records it as mined or it is let go; `status` (which reads `outbox/` only) does not report it.
+A file in `abandoned/` that a node does not refuse stays in `abandoned/` with no coin held for it: `submit` warns that if these bytes are mined and the user
+also pays again from another coin, the recipient is paid twice.
+A `submit` that gets no answer (a lost, late or unreadable one, or a node that cannot be reached) does not say the payment was not offered, since the question of where it is
+carries the whole payment. It says the wallet does not know whether the node has it, and what holds follows from the file's place, as for a refusal.
 
 **`abandon`** takes a file in `outbox/` or `outbox/refused/` and goes on only if the user types `abandon`. With no record of the payment it warns that the old bytes may still be mined, that a new payment made from
 another coin may then pay twice, and that the balance may count a coin already spent. Where the wallet's checked record says the payment was mined, it says that instead, and not to pay again; where it says another

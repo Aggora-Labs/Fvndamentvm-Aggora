@@ -448,6 +448,10 @@ pub(crate) fn per_source_key(peer_addr: &Multiaddr, exempt_cidrs: &[cidr::AnyIpC
 /// loopback address itself, which no other source can have (loopback is otherwise exempt, never a key).
 pub(crate) const TOR_GROUP_SOURCE: IpAddr = IpAddr::V4(std::net::Ipv4Addr::LOCALHOST);
 
+/// The one bucket the RPC server counts a peer in when it could not read the peer's connection, so that every peer is held to the limits by
+/// address. The unspecified address: no remote end can have it, and it is a network of its own.
+pub(crate) const UNKNOWN_SOURCE: IpAddr = IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED);
+
 /// Story 20.28: the most inbound connections (established and in flight) the Tor group holds. `[ESTIMATE]` A quarter of an ordinary
 /// address's 32 (`max_inbound_connections_per_ip`): the group stands for many real peers behind one daemon, but a free onion identity must
 /// not be a way to fill the node's 500, and a node behind Tor wants few inbound peers.
