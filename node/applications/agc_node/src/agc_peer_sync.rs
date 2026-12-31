@@ -701,6 +701,9 @@ fn releases_box(end: &End, verified: u64) -> bool {
 /// - **Story 20.4: a piece's credit is provisional** until its block passes its header; the sync is dropped before the work is counted, so what
 ///   was never kept is not counted. A piece stream under the byte floor (`SlowPieces`) is a dripping sync.
 /// - **Story 20.4: every exit judges the claim** ([`judge_exit`]).
+/// - **A branch that cannot be taken** (`cannot_follow`, or a cut branch that is not heavier, with nothing applied) sets the peer
+///   aside for the short period, whoever chose the peer: nothing of it can be used, and the operator is told by the alert and the
+///   stuck report. The box is keyed by the peer's node id, so a new claimed tip does not open it. Never a ban.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn sync_and_report(
     peer: &NodeId,
@@ -835,6 +838,18 @@ pub(crate) async fn sync_and_report(
     if releases_box(&end, verified) {
         lease.shared.boxed.release(peer.as_bytes());
     }
+    // A branch this node will not take, or cannot judge further than it did: asking the same peer again at the next poll gives the
+    // same answer and costs the same download, so it is set aside for a short while, as a peer that is not heavier. Never a ban: an
+    // honest peer on the other side of a split looks exactly like this. After `releases_box`, which its verified work must not undo.
+    if matches!(&end, End::Done(Ok(o)) if (o.cannot_follow || o.branch_truncated) && o.blocks_applied == 0) {
+        let period = bans.map_or(DEFAULT_SHORT_BAN_PERIOD, |b| b.period(BanTerm::Short));
+        let now = time::Instant::now();
+        lease.shared.boxed.insert(peer.as_bytes(), now + period, now);
+        crate::drop_counters::note(
+            crate::drop_counters::DropReason::SyncSetAside,
+            format!("peer {peer}: its branch cannot be taken from here; its claims read NotHeavier for {period:?} (not a ban)"),
+        );
+    }
     // Story 20.5: standing is for an applied block, never for headers alone, so a peer that served headers and then no block (a pruning
     // peer, Story 6.4; one that cannot serve a block in one message, Story 16.25) earns none. Story 18.8: a peer cut for dripping is not
     // credited either (that would buy it the gate's first class).
@@ -862,10 +877,10 @@ fn report(peer: &impl std::fmt::Display, o: &tari_core::base_node::sync::agc_syn
         // whether the first `MAX_BRANCH_LEN` blocks of it carry more work than ours (D-82: only an authenticated, heavier branch is reported). At a fixed
         // difficulty they never did for a split past the cap, so the health read stayed `healthy` (Story 18.13 now compares the prefix with the SAME NUMBER of this node's own blocks, so it reports stuck there too; what follows is true when that prefix is lighter), no error-level line is written and `--repair-agc-state`
         // refuses ("NOT STUCK"). The text names both cases; it used to say the engine reports itself stuck whatever it did.
-        warn!(target: LOG_TARGET, "peer {peer}: its chain parts from ours deeper than this node will follow (MAX_REWIND_DEPTH). IF the engine judged it heavier it reports itself stuck (the health read says `stuck:` and an error-level line names the HEIGHT): stop the node, run `agc_node --repair-agc-state <HEIGHT>` for a dry run, then again with `--confirm-repair <HEIGHT>`; the node needs a human to resync it (D-92 §3). IF the health read still says `healthy`, the first MAX_BRANCH_LEN blocks of that chain did not outweigh the same number of OUR blocks above the fork (Story 18.13's like-for-like rule), so the node is not told it is behind, and `--repair-agc-state` will refuse (\"NOT STUCK\"): the way back is the resync-from-scratch procedure (stop the node, delete its `agc_state` and `agc_blocks` directories, start it, preferably with `force_sync_peers` naming peers on the chain you want, or it may rejoin the lighter one first)");
+        warn!(target: LOG_TARGET, "peer {peer}: its chain parts from ours deeper than this node will follow (MAX_REWIND_DEPTH); no block of it was asked for and the peer is set aside for a short time. IF the engine judged it heavier it reports itself stuck (the health read says `stuck:` and an error-level line names the HEIGHT): stop the node, run `agc_node --repair-agc-state <HEIGHT>` for a dry run, then again with `--confirm-repair <HEIGHT>`; the node needs a human to resync it (D-92 §3). IF the health read still says `healthy`, the first MAX_BRANCH_LEN blocks of that chain did not outweigh the same number of OUR blocks, both those above the fork and our newest (Story 18.13's like-for-like rule), so the node is not told it is behind, and `--repair-agc-state` will refuse (\"NOT STUCK\"): the way back is the resync-from-scratch procedure (stop the node, delete its `agc_state` and `agc_blocks` directories, start it, preferably with `force_sync_peers` naming peers on the chain you want, or it may rejoin the lighter one first)");
     }
     if o.branch_truncated {
-        debug!(target: LOG_TARGET, "peer {peer}: its branch is longer than one round judges; continuing next poll");
+        debug!(target: LOG_TARGET, "peer {peer}: its branch is longer than one round judges, and that much of it is not heavier than ours");
     }
 }
 
