@@ -71,7 +71,7 @@ use tari_shutdown::ShutdownSignal;
 use tari_utilities::ByteArray;
 use tokio::time;
 
-use crate::agc_sync_gate::{lane_behind, piece_pace, sync_ceiling, Admit, GateTicket, Lease, SyncGate, PACE_CHECK, ZERO_WORK_LIMIT};
+use crate::agc_sync_gate::{lane_behind, piece_pace, sync_ceiling, Admit, GateTicket, Lease, NothingNew, SyncGate, NOTHING_NEW_LIMIT, PACE_CHECK, ZERO_WORK_LIMIT};
 
 const LOG_TARGET: &str = "agc::peer_sync";
 
@@ -596,6 +596,8 @@ enum End {
     NoWork,
     /// Story 18.8 (DW-606): verified something, then fell below the pace floor (`agc_sync_gate::pace_floor`).
     Dripping,
+    /// Verified something, and then showed this node nothing new for too long (`agc_sync_gate::NothingNew`).
+    NothingNew,
     /// The whole-sync ceiling.
     Ceiling,
 }
@@ -688,7 +690,7 @@ const MAX_DECLARED_LEN: u64 = tari_core::base_node::sync::agc_sync::MAX_AGC_SYNC
 fn releases_box(end: &End, verified: u64) -> bool {
     verified > 0
         && match end {
-            End::NoWork | End::Dripping | End::Preempted => false,
+            End::NoWork | End::Dripping | End::NothingNew | End::Preempted => false,
             End::Ceiling | End::Done(Ok(_)) => true,
             // only an exit that is nobody's fault: the peer prunes, a block does not fit, a seed is not admitted yet, our own limit, the link
             End::Done(Err(e)) => matches!(
@@ -713,6 +715,8 @@ fn releases_box(end: &End, verified: u64) -> bool {
 ///   found (`SyncLanes::declared`, summed over the rounds, at most `MAX_DECLARED_LEN`), never the peer's claimed height. Until a fork is found it is the
 ///   ceiling of one block (35 s: the slack); the deadline moves when a round declares. Not a ban.
 /// - **The pace lanes (Story 20.11):** headers and bodies each have their own line (`lane_behind`), so copied headers pre-pay nothing of the bodies' pace.
+/// - **New work only:** a header counts once in a sync, and a header lane with nothing new for `NOTHING_NEW_LIMIT` ends with the peer set aside for the
+///   short period (`NothingNew`). Not a ban, and not kept on disk.
 /// - **Pre-emption:** a proven peer may cancel this sync through `lease.cancel` while it has verified nothing; dropping the sync future then
 ///   leaves our chain untouched (headers are staged only after the proof-of-work gate, and that is what the counter counts).
 /// - **Story 20.5 (D-834, E4): a peer enters the proven ledger only when at least one block it delivered was APPLIED**, however the sync then
@@ -752,6 +756,7 @@ pub(crate) async fn sync_and_report(
     // Story 18.8 (DW-606): after the first verified step the pace floor is checked at every poll, so a drip is not left to the whole-sync ceiling.
     let mut pace = time::interval_at(sync_started + PACE_CHECK, PACE_CHECK);
     pace.set_missed_tick_behavior(time::MissedTickBehavior::Delay);
+    let mut nothing_new = NothingNew::default();
     let end = loop {
         // Story 20.11: `biased`, the re-size of the ceiling first, so a sync that just earned a larger declaration is not cut at the stale ceiling.
         tokio::select! {
@@ -780,8 +785,12 @@ pub(crate) async fn sync_and_report(
             // Story 20.11: a sync that reaches its ceiling while it is behind its lane is dripping (its ceiling and its line are one rate, so they meet at the end).
             _ = &mut ceil => break if lane_behind(&lease.lanes, lease.verified(), time::Instant::now(), sync_started) { End::Dripping } else { End::Ceiling },
             _ = pace.tick() => {
-                if lane_behind(&lease.lanes, lease.verified(), time::Instant::now(), sync_started) {
+                let now = time::Instant::now();
+                if lane_behind(&lease.lanes, lease.verified(), now, sync_started) {
                     break End::Dripping;
+                }
+                if nothing_new.too_long(&lease.lanes, lease.verified(), now) {
+                    break End::NothingNew;
                 }
             },
         }
@@ -803,7 +812,8 @@ pub(crate) async fn sync_and_report(
         warn!(target: LOG_TARGET, "peer {peer}: a poll took {:?}", started.elapsed());
     }
     let verified = lease.verified();
-    let dripped = matches!(&end, End::Dripping);
+    // Cut for holding the gate and giving too little for it.
+    let dripped = matches!(&end, End::Dripping | End::NothingNew);
     let mut banned_for_it = false;
     // Story 16.20: a read-only note for the `pruned_history` and `stale` alerts (an observation; nothing reads it back into this sync).
     let pruned_only = matches!(&end, End::Done(Err(e)) if e.is_pruned_refusal());
@@ -845,6 +855,16 @@ pub(crate) async fn sync_and_report(
             crate::drop_counters::note(
                 crate::drop_counters::DropReason::SyncNoWorkBox,
                 format!("peer {peer}: {verified} verified step(s) in {:?}, {floor} per {:?} after {:?}; it loses the sync gate and its claims read NotHeavier for {period:?} (not a ban)", sync_started.elapsed(), crate::agc_sync_gate::PER_BLOCK_BUDGET, crate::agc_sync_gate::SYNC_SLACK),
+            );
+        },
+        End::NothingNew => {
+            // Not what a drip earns: a peer whose chain is replaced again and again looks the same, so the short period, and a restart forgets it.
+            let period = bans.map_or(DEFAULT_SHORT_BAN_PERIOD, |b| b.period(BanTerm::Short));
+            let now = time::Instant::now();
+            lease.shared.boxed.set_aside(peer.as_bytes(), now + period, now);
+            crate::drop_counters::note(
+                crate::drop_counters::DropReason::SyncSetAside,
+                format!("peer {peer}: {verified} verified step(s) in {:?}, and nothing new for {NOTHING_NEW_LIMIT:?} of headers; it loses the sync gate and its claims read NotHeavier for {period:?} (not a ban)", sync_started.elapsed()),
             );
         },
         End::Ceiling => {

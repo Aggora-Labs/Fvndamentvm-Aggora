@@ -499,7 +499,7 @@ impl ChainModelDriver for GateDriver {
         Ok(Some(u128::from(self.work.load(Ordering::SeqCst))))
     }
     fn hash_at(&self, h: u64) -> Result<Option<FixedHash>, DriverError> {
-        Ok((h <= FORK).then(|| hash(h as u8)))
+        Ok((h <= self.tip.lock().unwrap().height).then(|| hash(h as u8)))
     }
     fn check_headers_bytes_from(&self, fork: u64, headers: Vec<Vec<u8>>, _from: Option<Vec<u8>>) -> Result<(), DriverError> {
         if self.refuse_headers {
@@ -563,6 +563,21 @@ fn a_block() -> (proto::core::AgcBlockHeader, Vec<u8>) {
     (proto::core::AgcBlockHeader::from(&block.header), block.to_bytes().expect("the genesis block encodes"))
 }
 
+/// The header served for `height`: [`a_block`]'s, with a time of its own, as two heights are two headers on a real chain. It still says height 0,
+/// because only a genesis may have the body of `a_block`.
+fn a_header(height: u64) -> proto::core::AgcBlockHeader {
+    static BASE: std::sync::OnceLock<proto::core::AgcBlockHeader> = std::sync::OnceLock::new();
+    let base = BASE.get_or_init(|| a_block().0);
+    proto::core::AgcBlockHeader { timestamp: base.timestamp + height * 10_000, ..base.clone() }
+}
+
+/// The body of [`a_block`] under `header`.
+fn a_block_under(header: proto::core::AgcBlockHeader) -> proto::core::AgcBlock {
+    static BASE: std::sync::OnceLock<proto::core::AgcBlock> = std::sync::OnceLock::new();
+    let base = BASE.get_or_init(|| proto::core::AgcBlock::try_from(&get_agc_genesis_block(tari_common::configuration::Network::LocalNet)).expect("it converts"));
+    proto::core::AgcBlock { header: Some(header), ..base.clone() }
+}
+
 /// The node's own piece rules, on the network of `a_block`.
 fn rules() -> PieceRules {
     PieceRules { pace: piece_pace(), network: tari_common::configuration::Network::LocalNet }
@@ -577,7 +592,7 @@ struct PieceScript {
     limits: ReassemblyLimits,
 }
 
-/// A peer `headers` blocks above our tip: it serves that many copies of one header, says its blocks come in pieces, and sends `script`
+/// A peer `headers` blocks above our tip: it serves the header of `script`'s block and others above it, says its blocks come in pieces, and sends `script`
 /// through the node's own reassembly and credit (`take_blocks_in_pieces`) under the node's own pace line.
 struct PiecePeer {
     headers: u64,
@@ -596,8 +611,8 @@ impl AgcSyncPeer for PiecePeer {
     async fn find_split(&self, _: Vec<(u64, FixedHash)>) -> Result<Option<u64>, AgcSyncError> {
         Ok(Some(FORK))
     }
-    async fn headers(&self, _: u64, asked: u64) -> Result<Vec<proto::core::AgcBlockHeader>, AgcSyncError> {
-        Ok((0..asked).map(|_| self.header.clone()).collect())
+    async fn headers(&self, start: u64, asked: u64) -> Result<Vec<proto::core::AgcBlockHeader>, AgcSyncError> {
+        Ok((start..start + asked).map(|h| if h == FORK + 1 { self.header.clone() } else { a_header(h) }).collect())
     }
     async fn blocks(&self, _: u64, _: u64) -> Result<Vec<proto::core::AgcBlock>, AgcSyncError> {
         unreachable!("the synchronizer asks with authenticated headers")
@@ -901,11 +916,11 @@ impl AgcSyncPeer for CountingHeaders {
     async fn find_split(&self, _: Vec<(u64, FixedHash)>) -> Result<Option<u64>, AgcSyncError> {
         Ok(Some(FORK))
     }
-    async fn headers(&self, _: u64, asked: u64) -> Result<Vec<proto::core::AgcBlockHeader>, AgcSyncError> {
+    async fn headers(&self, start: u64, asked: u64) -> Result<Vec<proto::core::AgcBlockHeader>, AgcSyncError> {
         let unverified = self.served.load(Ordering::SeqCst) - self.gated.load(Ordering::SeqCst);
         self.asks.lock().unwrap().push((asked, unverified));
         self.served.fetch_add(asked, Ordering::SeqCst);
-        Ok((0..asked).map(|_| a_block().0).collect())
+        Ok((start..start + asked).map(a_header).collect())
     }
     async fn blocks(&self, _: u64, _: u64) -> Result<Vec<proto::core::AgcBlock>, AgcSyncError> {
         Err(AgcSyncError::Transport("headers are all this test reads".into()))
@@ -986,8 +1001,8 @@ enum AfterBlocks {
     TooLarge,
 }
 
-/// A peer `headers` blocks above `fork`: every header is the one real header this node's gate passes (copied, as an attacker copies the
-/// honest chain's next one), and it serves the matching block for the first `serves` asks, one every `gap`.
+/// A peer `headers` blocks above `fork`: every header is one this node's gate passes (copied, as an attacker copies the
+/// honest chain's next ones), and it serves the matching block for the first `serves` asks, one every `gap`.
 struct Archive {
     fork: u64,
     headers: u64,
@@ -1040,15 +1055,15 @@ impl AgcSyncPeer for Archive {
     async fn find_split(&self, points: Vec<(u64, FixedHash)>) -> Result<Option<u64>, AgcSyncError> {
         Ok(points.iter().map(|(h, _)| *h).find(|h| *h <= self.fork))
     }
-    async fn headers_credited(&self, _: u64, asked: u64, lanes: &tari_core::base_node::sync::agc_sync::SyncLanes) -> Result<Vec<proto::core::AgcBlockHeader>, AgcSyncError> {
+    async fn headers_credited(&self, start: u64, asked: u64, lanes: &tari_core::base_node::sync::agc_sync::SyncLanes) -> Result<Vec<proto::core::AgcBlockHeader>, AgcSyncError> {
         if self.uncredited {
-            return self.headers(0, asked).await;
+            return self.headers(start, asked).await;
         }
         time::sleep(self.header_gap).await;
         let mut out = Vec::new();
-        for _ in 0..asked {
+        for height in start..start + asked {
             time::sleep(self.per_header).await;
-            out.push(a_block().0);
+            out.push(a_header(height));
             if !self.per_header.is_zero() {
                 lanes.note_header_arrived();
             }
@@ -1056,18 +1071,18 @@ impl AgcSyncPeer for Archive {
         Ok(out)
     }
     /// The plain form (what the peer was before Story 20.13): the same arrival times, credited to nobody.
-    async fn headers(&self, _: u64, asked: u64) -> Result<Vec<proto::core::AgcBlockHeader>, AgcSyncError> {
+    async fn headers(&self, start: u64, asked: u64) -> Result<Vec<proto::core::AgcBlockHeader>, AgcSyncError> {
         time::sleep(self.header_gap).await;
         time::sleep(self.per_header * u32::try_from(asked).unwrap()).await;
-        Ok((0..asked).map(|_| a_block().0).collect())
+        Ok((start..start + asked).map(a_header).collect())
     }
-    async fn blocks(&self, _: u64, asked: u64) -> Result<Vec<proto::core::AgcBlock>, AgcSyncError> {
-        let mut block = get_agc_genesis_block(tari_common::configuration::Network::LocalNet);
+    async fn blocks(&self, start: u64, asked: u64) -> Result<Vec<proto::core::AgcBlock>, AgcSyncError> {
+        let mut wrong = 0;
         if self.served.load(Ordering::SeqCst) >= self.serves {
             match self.after {
                 AfterBlocks::Reset => return Err(AgcSyncError::Transport("the connection was reset".into())),
                 AfterBlocks::Silence => std::future::pending::<()>().await,
-                AfterBlocks::WrongBlock => block.header.nonce = block.header.nonce.wrapping_add(1),
+                AfterBlocks::WrongBlock => wrong = 1,
                 AfterBlocks::Pruned => return Err(AgcSyncError::PrunedBelow(180)),
                 AfterBlocks::TooLarge => return Err(AgcSyncError::TooLargeForOneMessage { height: 7 }),
             }
@@ -1076,7 +1091,7 @@ impl AgcSyncPeer for Archive {
         // one block an answer, except where a branch of several is asked of a peer that serves them all at once
         let n = if self.gap.is_zero() { asked.min(self.serves.saturating_sub(self.served.load(Ordering::SeqCst)).max(1)) } else { 1 };
         self.served.fetch_add(n, Ordering::SeqCst);
-        (0..n).map(|_| proto::core::AgcBlock::try_from(&block).map_err(|e| AgcSyncError::Task(e.to_string()))).collect()
+        Ok((start..start + n).map(|h| a_block_under(proto::core::AgcBlockHeader { nonce: a_header(h).nonce.wrapping_add(wrong), ..a_header(h) })).collect())
     }
 }
 
@@ -2481,7 +2496,7 @@ struct DeepPeer {
     tips: AtomicU64,
     /// Send this many headers of the deep branch, then nothing more.
     stalls_after: Option<u64>,
-    /// After the first answer, claim another tip only this many blocks above the fork, and stay there.
+    /// After the poll and the first round, claim another tip only this many blocks above the fork, and stay there.
     then_only: Option<u64>,
 }
 
@@ -2520,7 +2535,7 @@ impl AgcSyncPeer for DeepPeer {
             (FORK + 1, hash(98), 1_000)
         } else {
             let asked = if self.moves_after.is_some() { self.tips.fetch_add(1, Ordering::SeqCst) } else { 0 };
-            let moved = if self.then_only.is_some() { asked.min(1) } else { asked };
+            let moved = if self.then_only.is_some() { asked.saturating_sub(1).min(1) } else { asked };
             let headers = if moved > 0 { self.then_only.unwrap_or(self.headers) } else { self.headers };
             (FORK - 2 + headers, hash(100 + u8::try_from(moved % 100).unwrap()), 2_000)
         };
@@ -2542,16 +2557,15 @@ impl AgcSyncPeer for DeepPeer {
             self.came.fetch_max(i, Ordering::SeqCst);
             lanes.note_header_arrived();
         }
-        Ok((0..serve).map(|_| a_block().0).collect())
+        Ok((start..start + serve).map(a_header).collect())
     }
     async fn headers(&self, _: u64, _: u64) -> Result<Vec<proto::core::AgcBlockHeader>, AgcSyncError> {
         unreachable!("the synchronizer asks with its lanes")
     }
-    async fn blocks(&self, _: u64, _: u64) -> Result<Vec<proto::core::AgcBlock>, AgcSyncError> {
+    async fn blocks(&self, start: u64, _: u64) -> Result<Vec<proto::core::AgcBlock>, AgcSyncError> {
         assert!(self.on_our_chain(), "no body of a branch that is too deep is asked for");
         self.extended.store(true, Ordering::SeqCst);
-        let block = get_agc_genesis_block(tari_common::configuration::Network::LocalNet);
-        Ok(vec![proto::core::AgcBlock::try_from(&block).map_err(|e| AgcSyncError::Task(e.to_string()))?])
+        Ok(vec![a_block_under(a_header(start))])
     }
 }
 
@@ -2644,4 +2658,282 @@ async fn a_peer_that_applied_a_block_before_its_branch_too_deep_is_not_set_aside
     assert_eq!(r.applied, 1);
     assert!(!r.lease.shared.boxed.is_boxed(r.peer.as_bytes(), time::Instant::now()));
     assert!(proven(&r));
+}
+
+// ---- the sync's time is for new work -------------------------------------------------------------------------------------------------
+
+/// A peer that shows the same `shows` headers in every round and claims another tip at each ask. With `more` it claims a longer chain than
+/// it shows, so a round ends for want of headers; without, a round ends for want of the first body. It waits `wait` before the headers
+/// of each round but the first.
+struct Repeater {
+    shows: u64,
+    more: u64,
+    wait: Duration,
+    /// Serve this many bodies of a round before it says its tip moved.
+    bodies: u64,
+    fork: u64,
+    tips: AtomicU64,
+    rounds: AtomicU64,
+}
+
+impl Repeater {
+    fn new(shows: u64, more: u64, wait: Duration) -> Self {
+        Self { shows, more, wait, bodies: 0, fork: FORK, tips: AtomicU64::new(0), rounds: AtomicU64::new(0) }
+    }
+}
+
+#[async_trait::async_trait]
+impl AgcSyncPeer for Repeater {
+    async fn tip(&self) -> Result<Option<(u64, FixedHash)>, AgcSyncError> {
+        Ok(self.tip_claim().await?.map(|c| (c.height, c.hash)))
+    }
+    async fn tip_claim(&self) -> Result<Option<AgcTipClaim>, AgcSyncError> {
+        let tip = hash(100 + u8::try_from(self.tips.fetch_add(1, Ordering::SeqCst) % 100).unwrap());
+        Ok(Some(AgcTipClaim { height: self.fork + self.shows + self.more, hash: tip, work: Some(1_000), pruned_below: None, floor_advertised: true }))
+    }
+    async fn find_split(&self, points: Vec<(u64, FixedHash)>) -> Result<Option<u64>, AgcSyncError> {
+        Ok(points.iter().map(|(h, _)| *h).find(|h| *h <= self.fork))
+    }
+    async fn headers(&self, start: u64, asked: u64) -> Result<Vec<proto::core::AgcBlockHeader>, AgcSyncError> {
+        if start == self.fork + 1 && self.rounds.fetch_add(1, Ordering::SeqCst) > 0 {
+            time::sleep(self.wait).await;
+        }
+        Ok((start..start + asked).filter(|h| *h <= self.fork + self.shows).map(a_header).collect())
+    }
+    async fn blocks(&self, start: u64, _: u64) -> Result<Vec<proto::core::AgcBlock>, AgcSyncError> {
+        if start > self.fork + self.bodies {
+            return Ok(Vec::new());
+        }
+        time::sleep(PER_BLOCK_BUDGET).await;
+        Ok(vec![a_block_under(a_header(start))])
+    }
+}
+
+async fn hold_of(peer: Repeater) -> ArchiveRun {
+    let r = sync_of(GateDriver::new(10), &peer, node(90), Lease::detached()).await;
+    println!("held for {:?}: {} header(s), {} more claimed, {} body(ies), {} verified", r.elapsed, peer.shows, peer.more, peer.bodies, r.lease.verified());
+    r
+}
+
+/// Headers shown again are not new work: a peer that shows many headers once, and then the same ones each time it says its tip moved,
+/// is set aside like one whose branch cannot be taken. The wait between rounds is well inside every other line.
+#[tokio::test(start_paused = true)]
+async fn dw_2423_headers_shown_again_do_not_keep_the_gate() {
+    let _turn = crate::drop_counters::counter_turn();
+    let whole = tari_core::base_node::sync::agc_sync::MAX_AGC_SYNC_HEADERS;
+    let many = whole / HEADER_ASK_BATCH * HEADER_ASK_BATCH;
+    let r = hold_of(Repeater::new(many, whole - many, Duration::from_secs(60))).await;
+    // The lanes are read at every `PACE_CHECK`: one reading late to start, one late to end.
+    assert!(r.elapsed <= crate::agc_sync_gate::NOTHING_NEW_LIMIT + 2 * PACE_CHECK, "{:?}", r.elapsed);
+    assert_eq!(r.lease.verified(), many, "each header is counted once");
+    assert_aside_and_not_kept(&r);
+}
+
+/// Nor does a header shown again make the ceiling longer than what was shown allows.
+#[tokio::test(start_paused = true)]
+async fn dw_2423_a_few_headers_shown_again_do_not_lengthen_the_ceiling() {
+    let _turn = crate::drop_counters::counter_turn();
+    let r = hold_of(Repeater::new(1, 0, Duration::from_secs(4))).await;
+    assert!(r.elapsed <= sync_ceiling(2), "{:?}", r.elapsed);
+    assert_eq!(r.lease.verified(), 1);
+}
+
+/// Nor do the bodies of a branch served again.
+#[tokio::test(start_paused = true)]
+async fn dw_2423_a_body_served_again_does_not_lengthen_the_ceiling() {
+    let _turn = crate::drop_counters::counter_turn();
+    let branch = Repeater { bodies: 1, fork: FORK - 1, ..Repeater::new(2, 0, Duration::ZERO) };
+    let r = hold_of(branch).await;
+    assert!(r.elapsed <= sync_ceiling(4), "{:?}", r.elapsed);
+}
+
+/// What an honest peer's chain does in mid-sync: when it is asked for a header (or a body) at `at` blocks above the fork, it answers nothing,
+/// because it just replaced all but its first `keep` blocks, and it now holds `len`.
+#[derive(Clone, Copy)]
+struct Moves {
+    body: bool,
+    at: u64,
+    keep: u64,
+    len: u64,
+}
+
+/// An honest peer that serves whatever its chain holds, and whose chain moves as `script` says. Once this node holds all of it, it finds
+/// `finds` blocks, `grows` times.
+struct LivePeer {
+    fork: u64,
+    chain: Mutex<Vec<proto::core::AgcBlockHeader>>,
+    script: Mutex<std::collections::VecDeque<Moves>>,
+    /// The last height both chains hold.
+    shared: AtomicU64,
+    versions: AtomicU64,
+    grows: AtomicU64,
+    finds: u64,
+    /// Every answer takes this long, a header this much more, and one the node never proved before this much more again.
+    round_trip: Duration,
+    per_header: Duration,
+    per_new_header: Duration,
+    per_body: Duration,
+    proved: Mutex<std::collections::HashSet<u64>>,
+}
+
+impl LivePeer {
+    fn new(fork: u64, len: u64, script: Vec<Moves>) -> Self {
+        let peer = Self {
+            fork,
+            chain: Mutex::default(),
+            script: Mutex::new(script.into()),
+            shared: AtomicU64::new(fork),
+            versions: AtomicU64::new(0),
+            grows: AtomicU64::new(0),
+            finds: 0,
+            round_trip: Duration::from_millis(200),
+            per_header: Duration::ZERO,
+            per_new_header: Duration::ZERO,
+            per_body: Duration::ZERO,
+            proved: Mutex::default(),
+        };
+        peer.replace(0, len);
+        peer
+    }
+
+    /// Keep `keep` blocks above the fork and mine on to `len`.
+    fn replace(&self, keep: u64, len: u64) {
+        let version = self.versions.fetch_add(1, Ordering::SeqCst) + 1;
+        let mut chain = self.chain.lock().unwrap();
+        chain.truncate(usize::try_from(keep).unwrap());
+        for height in self.fork + keep + 1..=self.fork + len {
+            let header = a_header(height);
+            chain.push(proto::core::AgcBlockHeader { timestamp: header.timestamp + version, ..header });
+        }
+        self.shared.fetch_min(self.fork + keep, Ordering::SeqCst);
+    }
+
+    fn len(&self) -> u64 {
+        self.chain.lock().unwrap().len() as u64
+    }
+
+    /// Does the chain move at this ask, for `asked` headers or bodies from `start`?
+    fn moved(&self, body: bool, start: u64, asked: u64) -> bool {
+        let mut script = self.script.lock().unwrap();
+        let next = script.front().copied().filter(|m| m.body == body && start <= self.fork + m.at && self.fork + m.at < start + asked);
+        if let Some(m) = next {
+            script.pop_front();
+            self.replace(m.keep, m.len);
+        }
+        next.is_some()
+    }
+}
+
+#[async_trait::async_trait]
+impl AgcSyncPeer for LivePeer {
+    async fn tip(&self) -> Result<Option<(u64, FixedHash)>, AgcSyncError> {
+        Ok(self.tip_claim().await?.map(|c| (c.height, c.hash)))
+    }
+    async fn tip_claim(&self) -> Result<Option<AgcTipClaim>, AgcSyncError> {
+        time::sleep(self.round_trip).await;
+        if self.shared.load(Ordering::SeqCst) == self.fork + self.len() && self.grows.load(Ordering::SeqCst) > 0 {
+            self.grows.fetch_sub(1, Ordering::SeqCst);
+            self.replace(self.len(), self.len() + self.finds);
+        }
+        // the fake chain model calls the tip of a chain it took `hash(9)`
+        let all_taken = self.shared.load(Ordering::SeqCst) == self.fork + self.len();
+        let tip = if all_taken { hash(9) } else { hash(100 + u8::try_from(self.versions.load(Ordering::SeqCst) % 100).unwrap()) };
+        Ok(Some(AgcTipClaim { height: self.fork + self.len(), hash: tip, work: Some(1_000), pruned_below: None, floor_advertised: true }))
+    }
+    async fn find_split(&self, points: Vec<(u64, FixedHash)>) -> Result<Option<u64>, AgcSyncError> {
+        time::sleep(self.round_trip).await;
+        Ok(points.iter().map(|(h, _)| *h).find(|h| *h <= self.shared.load(Ordering::SeqCst)))
+    }
+    async fn headers_credited(&self, start: u64, asked: u64, lanes: &tari_core::base_node::sync::agc_sync::SyncLanes) -> Result<Vec<proto::core::AgcBlockHeader>, AgcSyncError> {
+        time::sleep(self.round_trip).await;
+        if self.moved(false, start, asked) {
+            return Ok(Vec::new());
+        }
+        let from = usize::try_from(start - self.fork - 1).unwrap();
+        let out: Vec<_> = self.chain.lock().unwrap().iter().skip(from).take(usize::try_from(asked).unwrap()).cloned().collect();
+        for h in &out {
+            let new = self.proved.lock().unwrap().insert(h.timestamp);
+            time::sleep(self.per_header + if new { self.per_new_header } else { Duration::ZERO }).await;
+            lanes.note_header_arrived();
+        }
+        Ok(out)
+    }
+    async fn headers(&self, _: u64, _: u64) -> Result<Vec<proto::core::AgcBlockHeader>, AgcSyncError> {
+        unreachable!("the synchronizer asks with its lanes")
+    }
+    async fn blocks(&self, start: u64, asked: u64) -> Result<Vec<proto::core::AgcBlock>, AgcSyncError> {
+        time::sleep(self.round_trip).await;
+        if self.moved(true, start, 1) {
+            return Ok(Vec::new());
+        }
+        time::sleep(self.per_body).await;
+        assert!(asked > 0);
+        let header = self.chain.lock().unwrap()[usize::try_from(start - self.fork - 1).unwrap()].clone();
+        // an extension's block is this node's as soon as it is served; a side branch is taken whole, at its last block
+        if self.fork == FORK || start == self.fork + self.len() {
+            self.shared.store(start, Ordering::SeqCst);
+        }
+        Ok(vec![a_block_under(header)])
+    }
+}
+
+/// The sync took the whole of the peer's chain, and the peer lost nothing by it.
+async fn taken_whole(name: &str, peer: &LivePeer) -> ArchiveRun {
+    let mut driver = GateDriver::new(1_000);
+    Arc::get_mut(&mut driver).unwrap().reorg_switches = true;
+    let r = sync_of(driver.clone(), peer, node(90), Lease::detached()).await;
+    println!("{name}: {:?}", r.elapsed);
+    assert_eq!(driver.tip().unwrap().unwrap().height, peer.fork + peer.len(), "{name}");
+    assert!(peer.script.lock().unwrap().is_empty(), "{name}: every move of the script was played");
+    assert!(!r.lease.shared.boxed.is_boxed(r.peer.as_bytes(), time::Instant::now()), "{name}: not set aside");
+    assert!(!r.bans.is_banned(r.peer.as_bytes()), "{name}");
+    assert!(proven(&r), "{name}");
+    r
+}
+
+/// A thin link brings 1,440 headers in 41 s, and the peer's tip is replaced near the end of them, twice.
+#[tokio::test(start_paused = true)]
+async fn dw_2423_a_tip_that_moves_while_a_slow_link_brings_a_whole_branch_is_heard_to_the_end() {
+    let _turn = crate::drop_counters::counter_turn();
+    let whole = tari_core::base_node::sync::agc_sync::MAX_AGC_SYNC_HEADERS;
+    let again = Moves { body: false, at: whole - 1, keep: whole - 2, len: whole };
+    let peer = LivePeer { per_header: Duration::from_millis(28), per_body: Duration::from_secs(1), ..LivePeer::new(FORK, whole, vec![again, again]) };
+    let r = taken_whole("a thin link", &peer).await;
+    assert!(r.elapsed > Duration::from_secs(3 * 38 + 1_440), "the case needs the headers to come three times: {:?}", r.elapsed);
+}
+
+/// The peer itself reorganises while this node takes its chain: while it extends ours, and while it is a branch off ours, whose bodies
+/// are then asked for again.
+#[tokio::test(start_paused = true)]
+async fn dw_2423_a_peer_that_reorganises_in_mid_sync_is_followed() {
+    let _turn = crate::drop_counters::counter_turn();
+    for fork in [FORK, FORK - 3] {
+        let reorg = Moves { body: true, at: 80, keep: 70, len: 101 };
+        let peer = LivePeer { per_body: Duration::from_secs(4), ..LivePeer::new(fork, 100, vec![reorg]) };
+        taken_whole(if fork == FORK { "a reorganised extension" } else { "a reorganised branch" }, &peer).await;
+    }
+}
+
+/// A node that hashes a header in 1.5 s (no JIT) and does not hash one twice, on a chain whose tip moves as it goes.
+#[tokio::test(start_paused = true)]
+async fn dw_2423_a_node_slow_to_hash_is_not_cut() {
+    let _turn = crate::drop_counters::counter_turn();
+    let again = Moves { body: false, at: 599, keep: 590, len: 601 };
+    let peer = LivePeer {
+        per_header: Duration::from_millis(28),
+        per_new_header: Duration::from_millis(1_500),
+        per_body: Duration::from_secs(2),
+        ..LivePeer::new(FORK, 600, vec![again])
+    };
+    taken_whole("a slow node", &peer).await;
+}
+
+/// Near the tip a sync is many short rounds, each with one or two new blocks, over a slow round trip.
+#[tokio::test(start_paused = true)]
+async fn dw_2423_many_quick_rounds_near_the_tip_are_not_cut() {
+    let _turn = crate::drop_counters::counter_turn();
+    for finds in [1, 2] {
+        let peer = LivePeer { finds, grows: AtomicU64::new(300), round_trip: Duration::from_millis(700), ..LivePeer::new(FORK, 1, Vec::new()) };
+        taken_whole("near the tip", &peer).await;
+    }
 }

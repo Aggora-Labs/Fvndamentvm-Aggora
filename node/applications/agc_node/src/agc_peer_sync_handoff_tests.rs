@@ -439,6 +439,76 @@ mod set_aside {
         assert_eq!(driver.tip_claim().unwrap(), a.host.tip_claim().unwrap());
         assert!(!gate.is_boxed(&id, time::Instant::now()));
     }
+    /// A peer that says the chains part at the genesis, whatever it holds, and serves the real headers from there. With `altered` it
+    /// claims one block only, and serves the header of this node's own block with another proof of work (difficulty is 1 here, so any will do).
+    struct LowSplit {
+        inner: WirePeer,
+        altered: bool,
+        tips: AtomicUsize,
+    }
+
+    #[async_trait::async_trait]
+    impl AgcSyncPeer for LowSplit {
+        async fn tip(&self) -> Result<Option<(u64, FixedHash)>, AgcSyncError> {
+            Ok(self.tip_claim().await?.map(|c| (c.height, c.hash)))
+        }
+        async fn tip_claim(&self) -> Result<Option<AgcTipClaim>, AgcSyncError> {
+            let n = self.tips.fetch_add(1, Ordering::SeqCst) % 100;
+            Ok(self.inner.tip_claim().await?.map(|c| AgcTipClaim {
+                height: if self.altered { 1 } else { c.height },
+                hash: hash(100 + u8::try_from(n).unwrap()),
+                ..c
+            }))
+        }
+        async fn find_split(&self, points: Vec<(u64, FixedHash)>) -> Result<Option<u64>, AgcSyncError> {
+            Ok(points.iter().any(|(h, _)| *h == 0).then_some(0))
+        }
+        async fn headers(&self, start: u64, count: u64) -> Result<Vec<proto::core::AgcBlockHeader>, AgcSyncError> {
+            time::sleep(Duration::from_millis(200)).await;
+            let mut out = self.inner.headers(start, count).await?;
+            if self.altered {
+                let pow = &mut out[0].pow.as_mut().unwrap().pow_data;
+                let mut monero = <monero::BlockHeader as monero::consensus::Decodable>::consensus_decode(&mut &pow[..]).unwrap();
+                let len = monero::consensus::serialize(&monero).len();
+                monero.nonce = monero.nonce.wrapping_add(1);
+                *pow = [monero::consensus::serialize(&monero), pow[len..].to_vec()].concat();
+            }
+            Ok(out)
+        }
+        async fn blocks(&self, _: u64, _: u64) -> Result<Vec<proto::core::AgcBlock>, AgcSyncError> {
+            self.inner.bodies_asked.fetch_add(1, Ordering::SeqCst);
+            Ok(Vec::new())
+        }
+    }
+
+    /// This node's own headers earn nothing, whatever height a peer says the chains part at: the engine refuses a branch that begins with a
+    /// block of ours, and our own block with another proof of work, which passes the gate, is no new one.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn dw_2423_a_split_answered_too_low_earns_nothing_for_this_nodes_own_headers() {
+        let (a, b) = (mined(6, 1).await, mined(0, 1).await);
+        for h in 1..=3 {
+            b.host.apply_block_bytes(a.host.block_bytes_at(h).unwrap().unwrap()).unwrap();
+        }
+        let driver: Arc<dyn ChainModelDriver> = b.host.clone();
+        let ours = driver.tip_claim().unwrap();
+        for altered in [false, true] {
+            let peer = LowSplit { inner: WirePeer::over(&a), altered, tips: AtomicUsize::new(0) };
+            let theirs = peer.tip_claim().await.unwrap();
+            let lanes = tari_core::base_node::sync::agc_sync::SyncLanes::new();
+            let progress = Arc::new(std::sync::atomic::AtomicU64::new(0));
+            let owed = tari_core::base_node::sync::agc_sync::OwedClaim::pinned(theirs);
+            let end = AgcSynchronizer::new(driver.clone())
+                .with_max_rounds(5)
+                .sync_owing(&peer, theirs, progress.clone(), &owed, &Default::default(), &lanes)
+                .await;
+            println!("altered {altered}: {} credited, ended {end:?}", progress.load(Ordering::SeqCst));
+            assert_eq!(progress.load(Ordering::SeqCst), 0, "altered {altered}");
+            let passed_the_gate = peer.inner.bodies_asked.load(Ordering::SeqCst) > 0;
+            assert_eq!(passed_the_gate, altered, "a body is asked for only when the headers passed the gate");
+        }
+        assert_eq!(driver.tip_claim().unwrap(), ours);
+    }
+
     /// A repair and a resync both end in a restart, on another chain, and the peer that was set aside is then the one to ask. It is asked
     /// at the first poll, named by the operator or not, on an empty chain and on one with blocks. A box a peer earned by its conduct is
     /// still there after the same restart.

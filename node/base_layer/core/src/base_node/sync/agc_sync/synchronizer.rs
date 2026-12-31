@@ -30,6 +30,7 @@
 // `MAX_REWIND_DEPTH`). So the split is narrowed by bisection between that point and the one above it the peer did not hold, one
 // point an ask: about log2 of the gap, small messages. A peer that answers with a height it was not asked about is a fault.
 use std::{
+    collections::{HashMap, VecDeque},
     sync::{atomic::AtomicU64, Arc, Mutex},
 };
 
@@ -668,7 +669,7 @@ fn not_preempted(progress: &AtomicU64) -> Result<(), AgcSyncError> {
 /// burst of copied headers earns the header lane's units and pre-pays NOTHING of the bodies' line.
 #[derive(Default)]
 pub struct SyncLanes {
-    /// The blocks declared by the rounds that ended and verified something (each round's most).
+    /// The blocks declared by the rounds that ended, as far as they were shown for the first time in this sync.
     declared_before: AtomicU64,
     /// The blocks the current round has declared (a round's declaration only rises; the pieces of a block in pieces add to it).
     declared_round: AtomicU64,
@@ -680,6 +681,28 @@ pub struct SyncLanes {
     last_arrival: Mutex<Option<tokio::time::Instant>>,
     /// The peer's headers showed a switch deeper than this node will take.
     too_deep: std::sync::atomic::AtomicBool,
+    /// What this sync has already earned credit for.
+    seen: Mutex<SeenWork>,
+}
+
+/// The most headers a sync remembers that it credited and has not taken into this node's chain: two whole branches and more. An honest
+/// sync holds one branch of them at a time.
+const MAX_SEEN_HEADERS: usize = 4_096;
+
+/// **The work of a sync that was new when it came.** A header, and the body under it, count once in a sync, however many rounds show them.
+///
+/// A header is remembered by its MINING hash (what its proof of work commits to), not by its block hash: the block hash also covers
+/// `pow_data` and the nonce, so it could change without new work.
+#[derive(Default)]
+struct SeenWork {
+    /// Each credited header, and whether its body was credited too.
+    headers: HashMap<FixedHash, bool>,
+    /// The headers whose blocks this node took, oldest first: the ones to forget when room is needed.
+    taken: VecDeque<FixedHash>,
+    /// Every unit of new work: a header, a body, a piece of a body.
+    units: u64,
+    /// The new blocks the open round showed: its new headers, and one more for each piece of a new block that came in pieces.
+    round_blocks: u64,
 }
 
 #[derive(Default, Clone, Copy)]
@@ -693,8 +716,6 @@ struct LaneMarks {
     bodies_earned: u64,
     /// The counter when the open body phase began.
     bodies_snap: u64,
-    /// The counter when the open round began.
-    round_snap: u64,
 }
 
 /// Where a sync is for the pace lanes: which lane it is in, the time it has spent in that lane over the whole sync, and the units it has earned there.
@@ -783,18 +804,71 @@ impl SyncLanes {
         }
     }
 
+    /// Headers that passed the gate: how many of them are new to this sync. Only those are verified work.
+    /// When as many as this sync remembers are waiting for their blocks, a further one is not new.
+    fn credit_headers(&self, keys: &[FixedHash]) -> u64 {
+        let mut s = self.seen.lock().unwrap_or_else(|e| e.into_inner());
+        let mut new = 0;
+        for key in keys {
+            if s.headers.contains_key(key) {
+                continue;
+            }
+            if s.headers.len() >= MAX_SEEN_HEADERS {
+                let Some(old) = s.taken.pop_front() else { break };
+                s.headers.remove(&old);
+            }
+            s.headers.insert(*key, false);
+            new += 1;
+        }
+        s.units += new;
+        s.round_blocks += new;
+        new
+    }
+
+    /// The body under a credited header came, with `pieces` units beside its own. It is new work the first time only.
+    fn credit_body(&self, key: &FixedHash, pieces: u64) {
+        let mut s = self.seen.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(came) = s.headers.get_mut(key).filter(|came| !**came) {
+            *came = true;
+            s.units += 1 + pieces;
+            s.round_blocks += pieces;
+        }
+    }
+
+    /// This node took the blocks of these headers into its chain.
+    fn note_taken(&self, keys: &[FixedHash]) {
+        let mut s = self.seen.lock().unwrap_or_else(|e| e.into_inner());
+        for key in keys {
+            // A block taken, dropped and taken again is listed once: the list is as bounded as what is remembered.
+            if s.headers.contains_key(key) && !s.taken.contains(key) {
+                s.taken.push_back(*key);
+            }
+        }
+    }
+
+    /// The units of new work so far: what a peer showed for the first time in this sync.
+    pub fn new_units(&self) -> u64 {
+        self.seen.lock().unwrap_or_else(|e| e.into_inner()).units
+    }
+
+    /// The time this sync has spent outside its body phases, over all its rounds.
+    pub fn header_time(&self, now: tokio::time::Instant) -> std::time::Duration {
+        let m = *self.marks.lock().unwrap_or_else(|e| e.into_inner());
+        let open = m.phase_started.filter(|_| !m.in_bodies).map_or(std::time::Duration::ZERO, |s| now.saturating_duration_since(s));
+        m.header_time + open
+    }
+
     pub fn begin_round(&self, progress: &AtomicU64) {
         let counter = progress.load(std::sync::atomic::Ordering::SeqCst) & !PREEMPTED_FLAG;
         let now = tokio::time::Instant::now();
         let mut m = self.marks.lock().unwrap_or_else(|e| e.into_inner());
         Self::close_phase(&mut m, now, counter);
         let round = self.declared_round.swap(0, std::sync::atomic::Ordering::SeqCst);
-        // A round that verified nothing leaves no time behind it: else a peer that says its tip moved each time a batch is
-        // nearly in would lengthen its own ceiling by a batch a round, with no work shown.
-        if counter > m.round_snap {
-            self.declared_before.fetch_add(round, std::sync::atomic::Ordering::SeqCst);
-        }
-        *m = LaneMarks { begun: true, in_bodies: false, phase_started: Some(now), round_snap: counter, ..*m };
+        // A round leaves behind it only the time of the blocks it showed for the first time: else a peer that says its tip moved
+        // each time a batch is in, or nearly in, would lengthen its own ceiling by a batch a round, with no new work shown.
+        let shown = std::mem::take(&mut self.seen.lock().unwrap_or_else(|e| e.into_inner()).round_blocks);
+        self.declared_before.fetch_add(round.min(shown), std::sync::atomic::Ordering::SeqCst);
+        *m = LaneMarks { begun: true, in_bodies: false, phase_started: Some(now), ..*m };
     }
 
     pub fn begin_bodies(&self, progress: &AtomicU64) {
@@ -1124,6 +1198,14 @@ impl AgcSynchronizer {
             // Story 20.4: the headers are asked for in batches of `HEADER_ASK_BATCH`, and a batch is gated before the next is asked for, so
             // what a peer makes this node hold before any proof of work is one batch (`MAX_UNVERIFIED_HEADER_BYTES`).
             let mut headers: Vec<Vec<u8>> = Vec::with_capacity(want as usize);
+            let mut keys: Vec<FixedHash> = Vec::with_capacity(want as usize);
+            // The gate refuses a branch that begins with this node's own block, and every later header is chained to the first. What is left
+            // is that block with another proof of work around it: it is no new header either. (A driver that cannot read the block says nothing.)
+            let own_next = if fork < local.height {
+                self.drive(move |d| d.header_bytes_at(fork + 1)).await.ok().flatten().and_then(|(bytes, _)| mining_hash_of(&bytes))
+            } else {
+                None
+            };
             let mut header_rounds: u32 = 0;
             // One request a batch is the node's own plan; `max_header_rounds` bounds the requests beyond that (and the first).
             let round_cap = self
@@ -1171,7 +1253,9 @@ impl AgcSynchronizer {
                     return Err(self.fault_or_unmet(claimed, fault).await);
                 }
                 for m in messages {
-                    headers.push(header_bytes(m)?);
+                    let header = header_of(m)?;
+                    keys.push(header.mining_hash());
+                    headers.push(canonical_bytes(&header)?);
                 }
                 // DW-969: the gate is run over CUMULATIVE PREFIXES of `HEADER_GATE_CHUNK` headers, and each chunk that passes is credited
                 // as verified work at once, so a 1,440-header first round earns its first credit inside D-216's 15 s instead of after the
@@ -1187,11 +1271,14 @@ impl AgcSynchronizer {
                     })
                     .await
                     {
-                        // Story 12.15: a prefix that passed the proof-of-work gate is verified work; only the newly verified headers are credited.
+                        // Story 12.15: a prefix that passed the proof-of-work gate is verified work; only the newly verified headers are
+                        // credited, and a header this sync credited in an earlier round is not new.
                         Ok(()) => {
                             // Story 20.13: the headers that arrived and now passed the gate are verified work (counted here, once); they stop being "arrived".
                             // Credit first, then settle: a reader of both counters may see a header twice for an instant (lenient), never zero times.
-                            progress.fetch_add(end - credited, std::sync::atomic::Ordering::SeqCst);
+                            let own = credited == 0 && own_next.is_some() && own_next.as_ref() == keys.first();
+                            let new = lanes.credit_headers(&keys[credited as usize + usize::from(own)..end as usize]);
+                            progress.fetch_add(new, std::sync::atomic::Ordering::SeqCst);
                             lanes.settle_arrived(end - credited);
                             credited = end;
                             lanes.declare_upto((end + HEADER_ASK_BATCH).min(want));
@@ -1257,7 +1344,9 @@ impl AgcSynchronizer {
                     // Story 17.18: a bound on the block's WHOLE declared length, so the header's allowance is on top of the fee-weight cap.
                     let start_block_cap = self.drive(|d| d.max_whole_block_bytes()).await.ok();
                     let ask = BlockAsk { start: next, count: n, fork, headers: &headers, progress, start_block_cap, lanes: Some(lanes) };
+                    let before = progress.load(std::sync::atomic::Ordering::SeqCst);
                     let batch = peer.blocks_authenticated(&ask).await?;
+                    let mut pieces = progress.load(std::sync::atomic::Ordering::SeqCst).saturating_sub(before);
                     if batch.is_empty() {
                         if peer_moved(peer, peer_hash, claimed).await? {
                             continue 'round;
@@ -1277,12 +1366,15 @@ impl AgcSynchronizer {
                             Err(e) => return Err(e),
                         };
                         progress.fetch_add(1, std::sync::atomic::Ordering::SeqCst); // Story 12.15: a body matched to its header
+                        let key = keys[(next - fork - 1) as usize];
+                        lanes.credit_body(&key, std::mem::take(&mut pieces));
                         not_preempted(progress)?;
                         match self.drive(move |d| d.apply_block_bytes(bytes)).await {
                             Ok(b) => {
                                 expected = DrivenTip { height: b.height, hash: b.hash };
                                 applied += 1;
                                 applied_blocks.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                                lanes.note_taken(&[key]);
                                 next += 1;
                             },
                             // Refused because OUR tip moved under us (another path applied a block): not the peer's fault.
@@ -1308,7 +1400,9 @@ impl AgcSynchronizer {
                     self.set(AgcSyncState::SyncingBlocks { next, last });
                     let n = (last - next + 1).min(MAX_AGC_SYNC_BLOCKS);
                     let ask = BlockAsk { start: next, count: n, fork, headers: &headers, progress, start_block_cap: None, lanes: Some(lanes) };
+                    let before = progress.load(std::sync::atomic::Ordering::SeqCst);
                     let batch = peer.blocks_authenticated(&ask).await?;
+                    let mut pieces = progress.load(std::sync::atomic::Ordering::SeqCst).saturating_sub(before);
                     if batch.is_empty() {
                         if peer_moved(peer, peer_hash, claimed).await? {
                             continue 'round;
@@ -1328,6 +1422,7 @@ impl AgcSynchronizer {
                             Err(e) => return Err(e),
                         };
                         progress.fetch_add(1, std::sync::atomic::Ordering::SeqCst); // Story 12.15: a body matched to its header
+                        lanes.credit_body(&keys[(next - fork - 1) as usize], std::mem::take(&mut pieces));
                         round_bytes = round_bytes.saturating_add(bytes.len() as u128);
                         if round_bytes > self.max_bytes {
                             return Err(AgcSyncError::OverOurCap(format!("a branch larger than the {} bytes this node will hold", self.max_bytes)));
@@ -1388,6 +1483,7 @@ impl AgcSynchronizer {
                     Ok(DrivenReorg::Switched(_)) => {
                         applied += new_len;
                         applied_blocks.fetch_add(new_len, std::sync::atomic::Ordering::SeqCst);
+                        lanes.note_taken(&keys);
                         reorg_fork = Some(fork);
                     },
                     // This node's own failure during the reorg (a verifier outage, a store fault) is ours, never the peer's.
@@ -1518,8 +1614,20 @@ async fn peer_moved(peer: &dyn AgcSyncPeer, reported: FixedHash, owed: Option<u1
 
 /// A header message as the canonical bytes the engine's gate takes.
 fn header_bytes(m: proto::core::AgcBlockHeader) -> Result<Vec<u8>, AgcSyncError> {
-    let header = AgcBlockHeader::try_from(m).map_err(|e| AgcSyncError::PeerFault(format!("a header that does not decode: {e}")))?;
-    borsh::to_vec(&header).map_err(|e| AgcSyncError::Task(e.to_string()))
+    canonical_bytes(&header_of(m)?)
+}
+
+fn header_of(m: proto::core::AgcBlockHeader) -> Result<AgcBlockHeader, AgcSyncError> {
+    AgcBlockHeader::try_from(m).map_err(|e| AgcSyncError::PeerFault(format!("a header that does not decode: {e}")))
+}
+
+fn canonical_bytes(header: &AgcBlockHeader) -> Result<Vec<u8>, AgcSyncError> {
+    borsh::to_vec(header).map_err(|e| AgcSyncError::Task(e.to_string()))
+}
+
+/// What the proof of work of the header with these canonical bytes commits to.
+fn mining_hash_of(header: &[u8]) -> Option<FixedHash> {
+    AgcBlock::decode_header(header).ok().map(|(h, _)| h.mining_hash())
 }
 
 /// **A block's bytes, once its header is the one already authenticated.** The header message is compared with the authenticated
@@ -1670,5 +1778,64 @@ mod dw_248_tests {
         };
         assert!(prost::Message::encoded_len(&biggest) as u128 <= MAX_HONEST_HEADER_BYTES);
         assert!(u128::from(MAX_BRANCH_LEN) * MAX_HONEST_HEADER_BYTES < MAX_BRANCH_BYTES / 8);
+    }
+}
+
+#[cfg(test)]
+mod seen_work_tests {
+    use super::*;
+
+    fn keys(from: usize, n: usize) -> Vec<FixedHash> {
+        (from..from + n)
+            .map(|i| {
+                let mut h = [0u8; 32];
+                h[..8].copy_from_slice(&(i as u64).to_le_bytes());
+                FixedHash::from(h)
+            })
+            .collect()
+    }
+
+    /// Work is known by what its proof of work commits to: other bytes around it are not new work, and another block is.
+    #[test]
+    fn dw_2423_a_header_is_known_by_its_mining_hash() {
+        let header = crate::blocks::genesis_block::get_agc_genesis_block(Network::LocalNet).header;
+        let key = |h: &AgcBlockHeader| mining_hash_of(&canonical_bytes(h).unwrap()).unwrap();
+        let mut altered = header.clone();
+        altered.nonce += 1;
+        assert_ne!(altered.hash(), header.hash(), "another block hash");
+        assert_eq!(key(&altered), key(&header));
+        altered.height += 1;
+        assert_ne!(key(&altered), key(&header));
+    }
+
+    /// What a sync remembers is bounded. Full of headers whose blocks never came, it credits no more; the blocks it took make room, the
+    /// oldest first.
+    #[test]
+    fn dw_2423_what_a_sync_remembers_is_bounded() {
+        let lanes = SyncLanes::new();
+        let all = keys(0, MAX_SEEN_HEADERS + 10);
+        assert_eq!(lanes.credit_headers(&all), MAX_SEEN_HEADERS as u64);
+        assert_eq!(lanes.credit_headers(&all), 0, "each counts once, and there is no room for more");
+        lanes.note_taken(&all[..3]);
+        lanes.note_taken(&all[..3]);
+        assert_eq!(lanes.credit_headers(&all[3..]), 3, "three blocks taken make room for three");
+        let seen = lanes.seen.lock().unwrap();
+        assert_eq!(seen.headers.len(), MAX_SEEN_HEADERS);
+        assert!(seen.taken.is_empty());
+    }
+
+    /// A body counts once, with its pieces, and only under a header that was credited.
+    #[test]
+    fn dw_2423_a_body_is_new_once() {
+        let lanes = SyncLanes::new();
+        let k = keys(0, 2);
+        lanes.credit_headers(&k[..1]);
+        lanes.credit_body(&k[0], 4);
+        lanes.credit_body(&k[0], 4);
+        lanes.credit_body(&k[1], 4);
+        assert_eq!(lanes.new_units(), 1 + 1 + 4);
+        lanes.declare_upto(100);
+        lanes.begin_round(&AtomicU64::new(0));
+        assert_eq!(lanes.declared(), 1 + 4, "a round leaves the time of its new blocks and their pieces");
     }
 }

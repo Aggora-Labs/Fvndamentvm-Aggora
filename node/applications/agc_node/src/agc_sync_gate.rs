@@ -44,7 +44,7 @@ use std::{
 use tari_comms::{connection_manager::PoolAddressGroup, peer_manager::NodeId};
 use tari_core::{
     agc_service::ProvenLedger,
-    base_node::sync::agc_sync::{PiecePace, SyncLanes, MAX_AGC_SYNC_HEADERS, PREEMPTED_FLAG},
+    base_node::sync::agc_sync::{PiecePace, SyncLanes, HEADER_ASK_BATCH, MAX_AGC_SYNC_HEADERS, PREEMPTED_FLAG},
 };
 use tari_utilities::ByteArray;
 use tokio::{sync::Notify, time::Instant};
@@ -76,7 +76,8 @@ pub fn sync_ceiling(declared_len: u64) -> Duration {
 /// `(t - SYNC_SLACK) / PER_BLOCK_BUDGET` verified units (a header past the proof-of-work gate, a block body matched to its header: real work it has done), or it loses the
 /// gate as a zero-work holder does (boxed `NotHeavier`, never a ban, not credited `proven`). **No new constant:** both numbers are the ceiling's.
 /// **The margin for an honest peer on THIN hardware:** the headers of a round are credited as they pass the gate, in chunks of `HEADER_GATE_CHUNK`, and each is a unit,
-/// so an honest peer is far ahead of this line through the header phase (a 1,440-header round is 1,440 units: 7,200 s of line), and in the body phase it is held
+/// so an honest peer is far ahead of this line through the header phase (a 1,440-header round is 1,440 units: 7,200 s of line, which [`NothingNew`] keeps
+/// from being spent on nothing), and in the body phase it is held
 /// to the rate its own ceiling already grants it, so a sync that would finish inside its ceiling is never cut by this line. The line is zero until `SYNC_SLACK`, so
 /// the first step still has the whole `ZERO_WORK_LIMIT` and then some.
 pub fn pace_floor(elapsed: Duration) -> u64 {
@@ -98,6 +99,33 @@ pub fn lane_behind(lanes: &SyncLanes, verified: u64, now: tokio::time::Instant, 
     }
     let r = lanes.read(verified, now, sync_started);
     r.units < pace_floor(r.time)
+}
+
+/// **The longest a sync may go on in its header lane with nothing new**: the ceiling of one batch, so the slowest batch the pace line allows
+/// still arrives inside it, and far above what an honest peer needs to send a whole branch of headers again after its tip moved (about 41 s for
+/// 1,440 on a thin link). It is also the longest hold of a peer whose branch is too deep. **No new constant:** both numbers are the ceiling's.
+pub const NOTHING_NEW_LIMIT: Duration = Duration::from_secs(PER_BLOCK_BUDGET.as_secs() * HEADER_ASK_BATCH + SYNC_SLACK.as_secs());
+
+/// **Is a sync still showing this node something new?** The pace line lets a burst of headers pay for hours of the header lane, which is right
+/// only while more is coming. This is the header lane's time with nothing to show for it: it grows with the time spent outside the body phases, and
+/// each unit of work that is new to the sync ([`SyncLanes::new_units`]) takes [`PER_BLOCK_BUDGET`] off it, never below zero, so nothing is saved up.
+#[derive(Default)]
+pub struct NothingNew {
+    idle: Duration,
+    header_time: Duration,
+    units: u64,
+}
+
+impl NothingNew {
+    /// Read the lanes at `now`: has the header lane gone [`NOTHING_NEW_LIMIT`] without new work? `false` while nothing was verified, which is the
+    /// zero-work rule's case.
+    pub fn too_long(&mut self, lanes: &SyncLanes, verified: u64, now: tokio::time::Instant) -> bool {
+        let (header_time, units) = (lanes.header_time(now), lanes.new_units());
+        let paid = PER_BLOCK_BUDGET.saturating_mul(u32::try_from(units.saturating_sub(self.units)).unwrap_or(u32::MAX));
+        self.idle = (self.idle + header_time.saturating_sub(self.header_time)).saturating_sub(paid);
+        (self.header_time, self.units) = (header_time, units);
+        verified > 0 && self.idle > NOTHING_NEW_LIMIT
+    }
 }
 
 /// **Story 20.4 (D-834, E5): the same line, for the bytes of a block taken in pieces** ([`PiecePace`]): one full piece for each
