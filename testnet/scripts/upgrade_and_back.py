@@ -255,6 +255,28 @@ def total(listing: str) -> int:
     return int(m.group(1)) * 10**9 + int(m.group(2))
 
 
+def kept_after(amount: int, epochs: int) -> int:
+    """What a coin of `amount` base units is worth after `epochs` whole epochs (docs/mechanisms.md section 4): what it owes to a city is rounded up.
+    The factor is read from the frozen table."""
+    table = (REPO / "reference" / "phase1-math" / "k_table.bin").read_bytes()
+    k = int.from_bytes(table[16 * epochs:16 * epochs + 16], "little")
+    return amount - -(-amount * (2**64 - k) // 2**64)
+
+
+def judge_received(sent: str, listing: str, amount: int, per_epoch: int) -> list[str]:
+    """Nothing when the payee holds each of the three payments at exactly what the rule leaves of it, else why not. The age of each is taken from the
+    blocks the payer's wallet names, not from what the payee's wallet says. The payee's last scan ended at the last payment's block."""
+    heights = [int(h) for h in re.findall(r"This wallet's scan: included, in block (\d+) of the chain", sent)]
+    if sent.count("\npayment ") != 3 or len(heights) != 3:
+        return [f"the payer's wallet does not show three payments in three blocks, but {heights}"]
+    now = max(heights) // per_epoch
+    want = sorted(kept_after(amount, now - h // per_epoch) for h in heights)
+    held = sorted(int(a) * 10**9 + int(b) for a, b in re.findall(r"^(\d+)\.(\d{9}) AGC - held ", listing, re.M))
+    if held != want or total(listing) != sum(want):
+        return [f"the payee holds {held}, in all {total(listing)} base units, wanted {want} for payments in blocks {heights}"]
+    return []
+
+
 def address_pk(address: str) -> str:
     """The 32-byte note key inside a pair address (version byte, then pk): the one the miner's coinbase pays."""
     alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
@@ -642,10 +664,10 @@ def run(args: argparse.Namespace) -> int:
         last = same_tip(owner, neighbour, "after going back")
         scan_and_list(old_wallet, owner)
         if pay:
-            wallet_sent, got = wallet.run(old_wallet, "sent")[1], total(payee.run(old_wallet, "list")[1])
-            if wallet_sent.count("\npayment ") != 3 or got != 3 * AMOUNT:
-                raise Fail(f"after three payments the payee holds {got} base units, wanted {3 * AMOUNT}:\n{wallet_sent}")
-            record["payee_received_base_units"] = got
+            wallet_sent, payee_list = wallet.run(old_wallet, "sent")[1], payee.run(old_wallet, "list")[1]
+            constants = json.loads(sh([old_node, "--network", "localnet", "--print-constants"]).stdout.strip().splitlines()[-1])
+            require(judge_received(wallet_sent, payee_list, AMOUNT, constants["BLOCKS_PER_EPOCH"]), "after three payments", wallet_sent + payee_list)
+            record["payee_received_base_units"] = total(payee_list)
         neighbour.stop()
 
         # ---- other rules ----

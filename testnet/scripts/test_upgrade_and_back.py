@@ -111,6 +111,24 @@ class TheVerdicts(unittest.TestCase):
         with self.assertRaises(u.Fail):
             u.total("no coins here")
 
+    def test_the_payee_must_hold_each_payment_at_exactly_what_its_age_leaves(self):
+        self.assertEqual([u.kept_after(10**9, n) for n in (0, 1)], [10**9, 994_999_999])
+
+        def sent(*blocks):
+            return "The payments\n" + "".join(f"payment aa\n  This wallet's scan: included, in block {b} of the chain this wallet scanned.\n" for b in blocks)
+
+        def listing(*coins):
+            whole = sum(coins)
+            return "".join(f"{c // 10**9}.{c % 10**9:09d} AGC - held 1 month.\n" for c in coins) + f"Total: {whole // 10**9}.{whole % 10**9:09d} AGC\n"
+
+        old, new = 994_999_999, 10**9
+        judge = lambda s, l: u.judge_received(s, l, 10**9, 10)      # noqa: E731
+        self.assertFalse(judge(sent(13, 17, 23), listing(old, old, new)))
+        self.assertFalse(judge(sent(11, 13, 17), listing(new, new, new)))
+        for s, l in ((sent(13, 17, 23), listing(new, new, new)), (sent(13, 17, 23), listing(old, old + 1, new)), (sent(13, 17, 23), listing(old, new)),
+                     (sent(13, 17), listing(old, old, new)), (sent(13, 17, 23), listing(old, old, new).replace("Total: 2.98", "Total: 2.99"))):
+            self.assertTrue(judge(s, l))
+
     def test_a_changed_a_new_and_a_removed_file_are_all_seen_and_lock_files_and_logs_are_not(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
