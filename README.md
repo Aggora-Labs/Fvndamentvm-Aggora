@@ -32,6 +32,14 @@ In plain words: the first nodes to receive your payment may learn which internet
 
 **Your wallet believes the node it reads.** That node can leave a payment to you out of what your wallet shows. No money moves, and a scan against an honest node finds it again. **Use your own node, or compare two nodes run by different people** ([how to choose a second node](docs/operations/second-node.md)).
 
+**A new node trusts the peers it meets first.** If all of them lie, it can follow a false chain, and it will not leave that chain by itself. Compare your block hash at one height with a node you trust.
+
+**Do not pay twice.** If a payment was refused after it was accepted, or was undone by a change of the chain, scan again before you send it again.
+
+**Keep your node's wallet port closed to strangers.** Anyone who can reach it can make your node do heavy work. By default it answers on your own machine only; leave it so.
+
+**City awards need extra tools.** The wallet cannot yet claim a city award by itself.
+
 **A test network can stop, and it can be reset.** Someone who holds most of the mining power for long enough can stop new blocks ([launch security](docs/security/launch-security.md)). Test coins are worthless and never carry over.
 
 ## Start here
