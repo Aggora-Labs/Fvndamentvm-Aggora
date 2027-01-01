@@ -116,6 +116,25 @@ enum Item<'a> {
     Cancel(&'a SignedCancel),
 }
 
+/// Would `item` take the block's items over their byte budget (`mechanisms.md` section 2, `M3_BLOCK_FLOOR_BYTES`)? The model carries the number and
+/// 17.7's `World` never applies it, so the driver states it, with its own count of the bytes. The flat floor governs every block here: a script's
+/// blocks are far below the median width from which the share is more.
+fn over_the_byte_budget(body: &AgcBlockBody, item: &Item) -> bool {
+    fn len<T: crate::blocks::agc_block::WireItem>(x: &T) -> u128 {
+        let mut wire = Vec::new();
+        x.write_wire(&mut wire);
+        wire.len() as u128
+    }
+    let held: u128 = body.awards.iter().map(len).sum::<u128>() + body.stage_actions.iter().map(len).sum::<u128>() + body.cancels.iter().map(len).sum::<u128>();
+    let more = match item {
+        Item::Award(a) => len(*a),
+        Item::Stage(x) => len(*x),
+        Item::Cancel(x) => len(*x),
+    };
+    held + more > phase1_math::M3_BLOCK_FLOOR_BYTES
+}
+const OVER_BUDGET: &str = "the block's items would take more than M3_BLOCK_FLOOR_BYTES (the driver states the limit; the model's World has no byte budget)";
+
 #[derive(Default, Clone, Debug)]
 struct Tally {
     blocks: usize,
@@ -375,6 +394,8 @@ impl Run {
                 let verdict = if per_city >= phase1_math::MAX_AWARDS_PER_CITY_PER_BLOCK || body.awards.len() >= phase1_math::MAX_AWARDS_PER_BLOCK {
                     // `mechanisms.md` section 2's per-block award limits (D-816): constants the model carries and 17.7's `World` never applies; the driver states them.
                     Err("award: MAX_AWARDS_PER_CITY_PER_BLOCK / MAX_AWARDS_PER_BLOCK (the driver states the limit; the model's World has no per-block count)".to_string())
+                } else if over_the_byte_budget(&body, &Item::Award(&rec.award)) {
+                    Err(OVER_BUDGET.to_string())
                 } else if d.ever.get(&(node_city(rec.model_city), rec.c)).is_some_and(|x| epoch <= *x) {
                     Err("award: duplicate C (its tombstone has not been dropped: epoch <= the expiry it declared)".to_string())
                 } else {
@@ -425,7 +446,8 @@ impl Run {
                         let action = signed_sync(&genesis, c, &k1, payee);
                         let mev = MEv::Sync { c, city: rcity, fee: item_fee(&action) };
                         let mut m2 = d.model.clone();
-                        match m2.apply(&mev) {
+                        let verdict = if over_the_byte_budget(&body, &Item::Stage(&action)) { Err(OVER_BUDGET.to_string()) } else { m2.apply(&mev) };
+                        match verdict {
                             Ok(()) => {
                                 d.model = m2;
                                 d.recs[i].sync_height = Some(h);
@@ -460,6 +482,8 @@ impl Run {
                     let too_early = first && h.saturating_sub(1).saturating_sub(sync_height.unwrap_or(0)) < DEPTH;
                     let verdict = if too_early {
                         Err("release: the first release waits until its sync is DEPTH blocks deep".to_string())
+                    } else if over_the_byte_budget(&body, &Item::Stage(&action)) {
+                        Err(OVER_BUDGET.to_string())
                     } else {
                         let mut m2 = d.model.clone();
                         m2.apply(&MEv::Release { c, city: rcity, bps, fee: item_fee(&action) }).map(|_| m2)
@@ -494,7 +518,12 @@ impl Run {
                 let cancel = sign_cancel(&d.recs[i].award);
                 let c = d.recs[i].c;
                 let mut m2 = d.model.clone();
-                match m2.apply(&MEv::Cancel { c, city: node_city(d.recs[i].model_city), fee: item_fee(&cancel) }) {
+                let verdict = if over_the_byte_budget(&body, &Item::Cancel(&cancel)) {
+                    Err(OVER_BUDGET.to_string())
+                } else {
+                    m2.apply(&MEv::Cancel { c, city: node_city(d.recs[i].model_city), fee: item_fee(&cancel) })
+                };
+                match verdict {
                     Ok(()) => {
                         d.model = m2;
                         body.cancels.push(cancel);
@@ -827,6 +856,12 @@ fn story_17_8_treasury_script_replay_7_of_8() {
 #[test]
 fn story_17_8_treasury_script_replay_8_of_8() {
     replay_part(8);
+}
+
+/// Seed 5949 puts five awards in one block. Four fit the items' byte budget (8,041 bytes each, 32,768 in all), so the fifth is refused by both sides.
+#[test]
+fn a_script_with_more_awards_than_the_byte_budget_holds_is_refused_by_node_and_model() {
+    run_seeds(5949..5950);
 }
 
 /// The night tier's run (Story 16.34): `AGC_PROP_CASES` seeds from `AGC_PROP_SEED`.
