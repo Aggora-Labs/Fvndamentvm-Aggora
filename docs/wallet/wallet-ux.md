@@ -475,10 +475,14 @@ Requirements:
    When the note spent owes nothing, the preview does not say that it routes anything to the chosen city: it says that the payment owes nothing, routes nothing to any city, and that a city drawn at random is published with it (or, with `--publish-my-city`, the chosen one); after the build the wallet lists the `(city, owed)` it published.
 5. **Nothing is proved or sent until the user confirms.** The wallet does not begin proving as a side effect of
    showing a preview.
-   On the command line, `send` and `sweep` show the recipient (the two ends of the address), the amount, the fee, the
+   On the command line, `send` and `sweep` show the recipient (the two ends of the address and its fingerprint), the amount, the fee, the
    owed, the city and the change, and then wait for a typed `yes`. There are two exceptions, where the preview is shown
    and the wallet goes on without a question: standard input is not a terminal (a script or a pipe), or the user passed
    `--yes`.
+   **The fingerprint** is 20 characters, in groups of four, made from the whole address (`words::address_fingerprint`). It uses no `0`, `O`, `1` or `I`.
+   `address`, `create` and `restore` show it for your own address, and `send` for the one you pay. Two addresses can be made to show the same
+   ends, so the payer and the receiver compare the fingerprint, by phone or in person. Reading it from the same message that carried the address
+   proves nothing.
 6. **The fee shown is the fee submitted.** If the node's schedule moves between preview and submission so that the
    shown fee would no longer be accepted, the wallet says so, shows a new preview, and asks again. It never submits a
    different fee than the one the user confirmed.

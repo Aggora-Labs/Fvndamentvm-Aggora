@@ -1502,6 +1502,42 @@ pub fn short_address(text: &str) -> String {
     format!("{}...{} ({} characters)", &text[..END], &text[text.len() - END..], text.len())
 }
 
+/// What a fingerprint is for, said wherever one is shown beside an address.
+pub const FINGERPRINT_USE: &str = "The fingerprint is made from the whole address: before a payment, compare it with the other person, by phone or in person, to see that nobody changed the address on the way.";
+
+/// Twenty characters from a hash of the WHOLE address text, in groups of four: what two people can compare by voice. The two ends do not stand
+/// for the middle, which can be made to differ behind equal ends. The 32 characters leave out 0, O, 1 and I, which are taken for each other.
+/// 100 bits, so nobody can make a second address with the same one.
+pub fn address_fingerprint(text: &str) -> String {
+    const CHARS: &[u8; 32] = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+    let hash = blake2b_simd::Params::new().hash_length(32).personal(b"AGC_addr_print").hash(text.as_bytes());
+    let mut bits = u128::from_be_bytes(hash.as_bytes()[..16].try_into().expect("16 bytes"));
+    let mut out = String::with_capacity(24);
+    for i in 0..20 {
+        if i > 0 && i % 4 == 0 {
+            out.push(' ');
+        }
+        out.push(char::from(CHARS[(bits >> 123) as usize]));
+        bits <<= 5;
+    }
+    out
+}
+
+/// The fingerprint and what it is for, as `address`, `create` and `restore` print them under the address.
+pub fn fingerprint_lines(text: &str) -> String {
+    format!("Fingerprint: {}\n{FINGERPRINT_USE}", address_fingerprint(text))
+}
+
+/// The recipient as `send` shows it before anything is proved.
+pub fn recipient_shown(text: &str) -> String {
+    format!("{}\n  Fingerprint: {}\n  {FINGERPRINT_USE}", short_address(text), address_fingerprint(text))
+}
+
+/// A sweep's recipient: the wallet's own address, which nobody typed, with the fingerprint `address` shows.
+pub fn own_address_shown(text: &str) -> String {
+    format!("your own address (a sweep)\n  Fingerprint: {} (the one `agc-wallet address` shows)", address_fingerprint(text))
+}
+
 /// What is about to be proved, said before any proving: `to`, then the figures. `cities` names the city of each tuple, in `f.published`'s order.
 pub fn before_proving(to: &str, f: &Figures, cities: &[String]) -> String {
     let agc = |units: u64| crate::view::agc(u128::from(units));

@@ -559,7 +559,9 @@ fn address_cmd(io: &mut Io, path: &PathBuf, network: Network) -> Result<(), Stri
     if *keys.address() != store.address().map_err(|e| e.to_string())? {
         return Err("The address in this wallet file is not the one its seed gives. Nothing was changed; restore from your seed into a new file.".into());
     }
-    println!("{}\nNetwork: {} (this wallet file is for that network only)", keys.pair_address().to_text(network), wallet::keys::network_name(network));
+    let address = keys.pair_address().to_text(network);
+    println!("{address}\nNetwork: {} (this wallet file is for that network only)", wallet::keys::network_name(network));
+    println!("{}", wallet::words::fingerprint_lines(&address));
     Ok(())
 }
 
@@ -754,6 +756,7 @@ fn create(io: &mut Io, path: &PathBuf, network: Network) -> Result<(), String> {
     mkdir(path)?;
     let store = Store::create(path, pass.as_str(), Kdf::DEFAULT, &entropy, network, keys.address(), confirmed).map_err(|e| e.to_string())?;
     println!("\nWallet created at {}.\nYour address: {} ({}; this wallet file is for that network only: pass --network {} with later commands)", store.path().display(), keys.pair_address().to_text(network), wallet::keys::network_name(network), wallet::keys::network_flag(network));
+    println!("{}", wallet::words::fingerprint_lines(&keys.pair_address().to_text(network)));
     println!("No city chosen yet. Coins you hold still lose value each month; until you choose, the wallet will ask you which city to send it to when you spend.");
     Ok(())
 }
@@ -774,6 +777,7 @@ fn restore(io: &mut Io, path: &PathBuf, network: Network) -> Result<(), String> 
     // A phrase the user just typed from their backup is, by definition, backed up.
     let store = Store::create(path, pass.as_str(), Kdf::DEFAULT, &entropy, network, keys.address(), true).map_err(|e| e.to_string())?;
     println!("Wallet restored at {}.\nYour address: {} ({}; this wallet file is for that network only: pass --network {} with later commands)", store.path().display(), keys.pair_address().to_text(network), wallet::keys::network_name(network), wallet::keys::network_flag(network));
+    println!("{}", wallet::words::fingerprint_lines(&keys.pair_address().to_text(network)));
     println!("To look for your coins on the chain, run: agc-wallet scan --node HOST:PORT. Until then this wallet lists nothing.");
     // Story 21.19: what comes back from the seed, what does not, and whose word the spent coins are.
     println!("{}", wallet::words::WHAT_A_RESTORE_BRINGS_BACK);
@@ -1403,7 +1407,7 @@ fn send(
         println!("{}", wallet::grpc::scan_bucket_line(bucket));
     }
     let outbox = wallet::route::outbox_dir(path);
-    let shown = wallet::words::short_address(&recipient.to_text(network));
+    let shown = wallet::words::recipient_shown(&recipient.to_text(network));
     let confirm = Confirm { io: std::cell::RefCell::new(io), roster: &roster, to: shown, assume_yes };
     let one = Confirmed { confirm: &confirm, prover: wallet::route::DefaultProver(wallet::plonk::prover::Circuit::One) };
     let two = Confirmed { confirm: &confirm, prover: wallet::route::DefaultProver(wallet::plonk::prover::Circuit::Two) };
@@ -1688,7 +1692,8 @@ fn sweep(io: &mut Io, path: &PathBuf, epoch: Option<u32>, network: Network, node
         println!("{}", wallet::grpc::scan_bucket_line(bucket));
     }
     let outbox = wallet::route::outbox_dir(path);
-    let confirm = Confirm { io: std::cell::RefCell::new(io), roster: &roster, to: "your own address (a sweep)".into(), assume_yes };
+    let shown = wallet::words::own_address_shown(&keys.pair_address().to_text(network));
+    let confirm = Confirm { io: std::cell::RefCell::new(io), roster: &roster, to: shown, assume_yes };
     let prover = Confirmed { confirm: &confirm, prover: wallet::route::DefaultProver(wallet::plonk::prover::Circuit::One) };
     // ⭐ Story 22.8: the node is asked ONCE, before the scan; its answer gives the cities the draw never takes, and judges the city drawn.
     let term = fetch_term(node, allow_plaintext);

@@ -7,6 +7,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 ## [Unreleased]
 
 ### Changed
+- Wallet: `send`, `address`, `create` and `restore` show a fingerprint of the whole address, 20 characters for payer and receiver to compare by phone. No address and no rule of the chain changes. `[CANDIDATE]`.
 - Wallet: a receiver with more than 10,000 one-time payers can keep more: `agc-wallet rescan --max-payers N` (up to 200,000) reads the chain again, finds the later payments of forgotten payers, and the wallet file keeps the number. No rule of the chain changes. `[CANDIDATE]`.
 - Before the testnet: `agc-wallet send` and `sweep` show the payment, and at a terminal ask for `yes`, before proving it; a new wallet needs a passphrase of at least 12 bytes; `agc_sign` shows what it is about to sign, asks at a terminal (`--yes` does not ask) and refuses input files that read two ways; the install pages stop when the Rust installer's hash check fails. No rule of the chain changes. `[CANDIDATE]`.
 - Tests: the first whole check is recorded in `testnet/results/story-30-1/`, and the leg with a new node among pruned nodes passes. `[CANDIDATE]`.
