@@ -97,8 +97,8 @@ fn an_empty_wallet_lists_nothing_and_does_not_error() {
     let p = d.join("w.agcw");
     let mut h = Hasher::new().unwrap();
     let (entropy, k) = Keys::generate(agc_constants::Network::MainNet, &mut h).unwrap();
-    Store::create(&p, "pw", Kdf::TESTING, &entropy, agc_constants::Network::MainNet, k.address(), true).unwrap();
-    let s = Store::open(&p, "pw").unwrap();
+    Store::create(&p, "a passphrase", Kdf::TESTING, &entropy, agc_constants::Network::MainNet, k.address(), true).unwrap();
+    let s = Store::open(&p, "a passphrase").unwrap();
     let l = view::listing(&s.notes().unwrap(), 7).unwrap();
     assert!(l.rows.is_empty());
     assert_eq!(l.render(false), "No coins yet.\n");
@@ -112,7 +112,7 @@ fn notes_reload_after_a_restart_with_amounts_and_ages_from_phase1_math() {
     let (entropy, k) = Keys::generate(agc_constants::Network::MainNet, &mut h).unwrap();
     let pk = k.address().pk;
     {
-        let mut s = Store::create(&p, "pw", Kdf::TESTING, &entropy, agc_constants::Network::MainNet, k.address(), true).unwrap();
+        let mut s = Store::create(&p, "a passphrase", Kdf::TESTING, &entropy, agc_constants::Network::MainNet, k.address(), true).unwrap();
         let n1 = Note::new(&mut h, pk, 1_000 * phase1_math::COIN as u64, from_u64(11), 2).unwrap();
         let n2 = Note::new(&mut h, pk, 5, from_u64(12), 9).unwrap();
         s.add_note(&n1, 0).unwrap();
@@ -121,7 +121,7 @@ fn notes_reload_after_a_restart_with_amounts_and_ages_from_phase1_math() {
         s.mark_spent(&n2.nullifier(&mut h, k.spend_key()).unwrap()).unwrap();
         s.set_last_scanned_height(9 * phase1_math::BLOCKS_PER_EPOCH + 5).unwrap();
     }
-    let s = Store::open(&p, "pw").unwrap();
+    let s = Store::open(&p, "a passphrase").unwrap();
     assert_eq!(s.address().unwrap(), *k.address());
     assert_eq!(*s.entropy().unwrap(), *entropy);
     assert_eq!(s.spent_nullifiers().len(), 1);
@@ -178,7 +178,7 @@ fn the_wallet_file_is_readable_by_its_owner_only() {
     let p = d.join("w.agcw");
     let mut h = Hasher::new().unwrap();
     let (entropy, k) = Keys::generate(agc_constants::Network::MainNet, &mut h).unwrap();
-    let mut s = Store::create(&p, "pw", Kdf::TESTING, &entropy, agc_constants::Network::MainNet, k.address(), true).unwrap();
+    let mut s = Store::create(&p, "a passphrase", Kdf::TESTING, &entropy, agc_constants::Network::MainNet, k.address(), true).unwrap();
     assert_eq!(std::fs::metadata(&p).unwrap().permissions().mode() & 0o777, 0o600, "after create");
     s.set_last_scanned_height(1).unwrap();
     assert_eq!(std::fs::metadata(&p).unwrap().permissions().mode() & 0o777, 0o600, "after a save");
@@ -208,7 +208,7 @@ fn the_file_holds_no_plaintext_and_a_tampered_file_is_refused() {
     let p = d.join("w.agcw");
     let mut h = Hasher::new().unwrap();
     let (entropy, k) = Keys::generate(agc_constants::Network::MainNet, &mut h).unwrap();
-    Store::create(&p, "pw", Kdf::TESTING, &entropy, agc_constants::Network::MainNet, k.address(), true).unwrap();
+    Store::create(&p, "a passphrase", Kdf::TESTING, &entropy, agc_constants::Network::MainNet, k.address(), true).unwrap();
     let bytes = std::fs::read(&p).unwrap();
     let ent_hex: String = entropy.iter().map(|b| format!("{b:02x}")).collect();
     let hay = String::from_utf8_lossy(&bytes);
@@ -218,14 +218,14 @@ fn the_file_holds_no_plaintext_and_a_tampered_file_is_refused() {
         let mut b = bytes.clone();
         b[at] ^= 1;
         std::fs::write(&p, &b).unwrap();
-        assert!(Store::open(&p, "pw").is_err());
+        assert!(Store::open(&p, "a passphrase").is_err());
     }
     // garbage and a missing file read as "unreadable", not as a wrong passphrase
     std::fs::write(&p, b"nope").unwrap();
-    assert!(matches!(Store::open(&p, "pw"), Err(StoreError::Unreadable(_))));
-    assert!(matches!(Store::open(&d.join("missing"), "pw"), Err(StoreError::Unreadable(_))));
+    assert!(matches!(Store::open(&p, "a passphrase"), Err(StoreError::Unreadable(_))));
+    assert!(matches!(Store::open(&d.join("missing"), "a passphrase"), Err(StoreError::Unreadable(_))));
     // create never overwrites
-    assert!(matches!(Store::create(&p, "pw", Kdf::TESTING, &entropy, agc_constants::Network::MainNet, k.address(), true), Err(StoreError::Exists(_))));
+    assert!(matches!(Store::create(&p, "a passphrase", Kdf::TESTING, &entropy, agc_constants::Network::MainNet, k.address(), true), Err(StoreError::Exists(_))));
 }
 
 #[test]
@@ -237,7 +237,7 @@ fn a_header_out_of_bounds_is_refused_before_any_key_derivation() {
     let p = d.join("w.agcw");
     let mut h = Hasher::new().unwrap();
     let (entropy, k) = Keys::generate(agc_constants::Network::MainNet, &mut h).unwrap();
-    Store::create(&p, "pw", Kdf::TESTING, &entropy, agc_constants::Network::MainNet, k.address(), true).unwrap();
+    Store::create(&p, "a passphrase", Kdf::TESTING, &entropy, agc_constants::Network::MainNet, k.address(), true).unwrap();
     let bytes = std::fs::read(&p).unwrap();
     let edits: [(usize, Vec<u8>); 4] = [
         (4, vec![6]),                                   // an unknown file version (Story 22.12 made 5 current: 1 to 5 are read; was 5, owed run 2026-12-10)
@@ -249,12 +249,12 @@ fn a_header_out_of_bounds_is_refused_before_any_key_derivation() {
         let mut b = bytes.clone();
         b[at..at + v.len()].copy_from_slice(&v);
         std::fs::write(&p, &b).unwrap();
-        assert!(matches!(Store::open(&p, "pw"), Err(StoreError::Unreadable(_))), "header byte {at}");
+        assert!(matches!(Store::open(&p, "a passphrase"), Err(StoreError::Unreadable(_))), "header byte {at}");
     }
     // and create never writes a wallet its own open would refuse
     let q = d.join("q.agcw");
     for kdf in [Kdf { m_kib: 256 * 1024 + 1, t: 1, p: 1 }, Kdf { m_kib: 64, t: 65, p: 1 }, Kdf { m_kib: 64, t: 0, p: 1 }] {
-        assert!(matches!(Store::create(&q, "pw", kdf, &entropy, agc_constants::Network::MainNet, k.address(), true), Err(StoreError::Unreadable(_))));
+        assert!(matches!(Store::create(&q, "a passphrase", kdf, &entropy, agc_constants::Network::MainNet, k.address(), true), Err(StoreError::Unreadable(_))));
         assert!(!q.exists());
     }
 }
@@ -298,11 +298,11 @@ fn with_networking_blocked_keys_are_created_and_notes_listed() {
     let ws = w.to_str().unwrap();
     // create, skipping the backup confirmation by typing the acknowledgement at the first prompt
     let ack = "I understand that losing my seed means losing my coins permanently";
-    let (ok, out, err) = cli(&["--wallet", ws, "--passphrase-stdin", "create"], &format!("pw\npw\n{ack}\n"), true);
+    let (ok, out, err) = cli(&["--wallet", ws, "--passphrase-stdin", "create"], &format!("a passphrase\na passphrase\n{ack}\n"), true);
     assert!(ok, "create failed: {err}\n{out}");
     assert!(out.contains("Your seed. It is shown once") && out.contains("Your address: "), "{out}");
     assert!(w.exists());
-    let (ok, out, err) = cli(&["--wallet", ws, "--passphrase-stdin", "list"], "pw\n", true);
+    let (ok, out, err) = cli(&["--wallet", ws, "--passphrase-stdin", "list"], "a passphrase\n", true);
     assert!(ok, "list failed: {err}");
     assert!(out.contains("No coins yet.") && out.contains("not confirmed"), "{out}");
     // the seed was shown once, at creation, and no later command repeats it
@@ -326,7 +326,7 @@ fn create_and_restore_under_a_network_flag_print_that_networks_address() {
         let d = tmp(&format!("cli-net-{flag}"));
         let w = d.join("w.agcw");
         let ws = w.to_str().unwrap();
-        let (ok, out, err) = cli(&["--wallet", ws, "--passphrase-stdin", "--network", flag, "create"], &format!("pw\npw\n{ack}\n"), true);
+        let (ok, out, err) = cli(&["--wallet", ws, "--passphrase-stdin", "--network", flag, "create"], &format!("a passphrase\na passphrase\n{ack}\n"), true);
         assert!(ok, "{err}");
         let line = out.lines().find(|l| l.contains("Your address: ")).expect("address line");
         assert!(line.contains(name) || out.contains(name), "{out}");
@@ -334,7 +334,7 @@ fn create_and_restore_under_a_network_flag_print_that_networks_address() {
         assert_eq!(PairAddress::from_text(text).unwrap().1, net, "{out}");
         let w2 = d.join("r.agcw");
         let ws2 = w2.to_str().unwrap();
-        let (ok, out, err) = cli(&["--wallet", ws2, "--passphrase-stdin", "--network", flag, "restore"], &format!("{}\npw\npw\n", &*phrase), true);
+        let (ok, out, err) = cli(&["--wallet", ws2, "--passphrase-stdin", "--network", flag, "restore"], &format!("{}\na passphrase\na passphrase\n", &*phrase), true);
         assert!(ok, "{err}");
         // D-902: the keys of THAT network, not MainNet's under another version byte.
         let of_net = Keys::from_entropy(&entropy, net, &mut h).unwrap();
@@ -353,21 +353,21 @@ fn restore_through_the_cli_gives_the_same_address_as_creation() {
     let phrase = Keys::phrase(&entropy).unwrap();
     let w = d.join("w.agcw");
     let ws = w.to_str().unwrap();
-    let (ok, out, err) = cli(&["--wallet", ws, "--passphrase-stdin", "restore"], &format!("{}\npw\npw\n", &*phrase), true);
+    let (ok, out, err) = cli(&["--wallet", ws, "--passphrase-stdin", "restore"], &format!("{}\na passphrase\na passphrase\n", &*phrase), true);
     assert!(ok, "{err}");
     assert!(out.contains(&k.pair_address().to_text(Network::MainNet)), "{out}");
-    let (ok, out, _) = cli(&["--wallet", ws, "--passphrase-stdin", "address"], "pw\n", true);
+    let (ok, out, _) = cli(&["--wallet", ws, "--passphrase-stdin", "address"], "a passphrase\n", true);
     assert!(ok && out.lines().next() == Some(k.pair_address().to_text(Network::MainNet).as_str()) && out.contains("Network: MainNet"), "{out}");
     // Story 17.22 (review), as D-902 changes it: this MainNet file refuses every other network, and a restore of the same phrase under one gives a file whose
     // `address` is that network's own keys, in the text, in the label and in the first byte.
     for (flag, net, name, byte) in [("test", Network::TestNet, "TestNet", 2u8), ("local", Network::LocalNet, "LocalNet", 3u8)] {
-        let (ok, out, err) = cli(&["--wallet", ws, "--passphrase-stdin", "address", "--network", flag], "pw\n", true);
+        let (ok, out, err) = cli(&["--wallet", ws, "--passphrase-stdin", "address", "--network", flag], "a passphrase\n", true);
         assert!(!ok && err.contains("this wallet file is for MainNet"), "{err}\n{out}");
         let other = d.join(format!("{flag}.agcw"));
         let os = other.to_str().unwrap();
-        let (ok, out, err) = cli(&["--wallet", os, "--passphrase-stdin", "--network", flag, "restore"], &format!("{}\npw\npw\n", &*phrase), true);
+        let (ok, out, err) = cli(&["--wallet", os, "--passphrase-stdin", "--network", flag, "restore"], &format!("{}\na passphrase\na passphrase\n", &*phrase), true);
         assert!(ok, "{err}\n{out}");
-        let (ok, out, err) = cli(&["--wallet", os, "--passphrase-stdin", "address", "--network", flag], "pw\n", true);
+        let (ok, out, err) = cli(&["--wallet", os, "--passphrase-stdin", "address", "--network", flag], "a passphrase\n", true);
         let first = out.lines().next().unwrap_or("");
         let of_net = Keys::from_entropy(&entropy, net, &mut h).unwrap();
         assert!(ok && first == of_net.pair_address().to_text(net) && out.contains(&format!("Network: {name}")), "{err}\n{out}");
@@ -377,11 +377,11 @@ fn restore_through_the_cli_gives_the_same_address_as_creation() {
     // a backup written down in capitals is the same backup
     let w3 = d.join("w3.agcw");
     let (ok, out, err) =
-        cli(&["--wallet", w3.to_str().unwrap(), "--passphrase-stdin", "restore"], &format!("{}\npw\npw\n", phrase.to_uppercase()), true);
+        cli(&["--wallet", w3.to_str().unwrap(), "--passphrase-stdin", "restore"], &format!("{}\na passphrase\na passphrase\n", phrase.to_uppercase()), true);
     assert!(ok && out.contains(&k.pair_address().to_text(Network::MainNet)), "{err}\n{out}");
     // a bad seed creates nothing
     let w2 = d.join("w2.agcw");
-    let (ok, _, err) = cli(&["--wallet", w2.to_str().unwrap(), "--passphrase-stdin", "restore"], "abandon abandon\npw\npw\n", true);
+    let (ok, _, err) = cli(&["--wallet", w2.to_str().unwrap(), "--passphrase-stdin", "restore"], "abandon abandon\na passphrase\na passphrase\n", true);
     assert!(!ok && err.contains("Nothing was created") && !w2.exists(), "{err}");
 }
 
@@ -393,7 +393,7 @@ fn the_list_command_leaves_out_a_note_whose_spend_is_recorded_unless_asked_for_a
     let mut h = Hasher::new().unwrap();
     let (entropy, k) = Keys::generate(agc_constants::Network::MainNet, &mut h).unwrap();
     {
-        let mut s = Store::create(&w, "pw", Kdf::TESTING, &entropy, agc_constants::Network::MainNet, k.address(), true).unwrap();
+        let mut s = Store::create(&w, "a passphrase", Kdf::TESTING, &entropy, agc_constants::Network::MainNet, k.address(), true).unwrap();
         let kept = Note::new(&mut h, k.address().pk, 7 * phase1_math::COIN as u64, from_u64(21), 2).unwrap();
         let spent = Note::new(&mut h, k.address().pk, 900 * phase1_math::COIN as u64, from_u64(22), 2).unwrap();
         s.add_note(&kept, 0).unwrap();
@@ -404,11 +404,11 @@ fn the_list_command_leaves_out_a_note_whose_spend_is_recorded_unless_asked_for_a
     let t = frozen_file_table();
     let kept_v = phase1_math::spendable(7 * phase1_math::COIN, t.k(0));
     let spent_v = phase1_math::spendable(900 * phase1_math::COIN, t.k(0));
-    let (ok, out, err) = cli(&["--wallet", w.to_str().unwrap(), "--passphrase-stdin", "list"], "pw\n", true);
+    let (ok, out, err) = cli(&["--wallet", w.to_str().unwrap(), "--passphrase-stdin", "list"], "a passphrase\n", true);
     assert!(ok, "{err}");
     assert!(out.contains(&format!("Total: {}", view::agc(kept_v))), "the total is the unspent note alone: {out}");
     assert!(!out.contains(&view::agc(spent_v)), "{out}");
-    let (ok, out, err) = cli(&["--wallet", w.to_str().unwrap(), "--passphrase-stdin", "list", "--all"], "pw\n", true);
+    let (ok, out, err) = cli(&["--wallet", w.to_str().unwrap(), "--passphrase-stdin", "list", "--all"], "a passphrase\n", true);
     assert!(ok && out.contains(&format!("Total: {}", view::agc(kept_v + spent_v))), "{err}\n{out}");
 }
 
@@ -421,14 +421,14 @@ fn the_list_command_shows_each_held_note_with_its_amount_and_age_after_a_restart
     let mut h = Hasher::new().unwrap();
     let (entropy, k) = Keys::generate(agc_constants::Network::MainNet, &mut h).unwrap();
     {
-        let mut s = Store::create(&w, "pw", Kdf::TESTING, &entropy, agc_constants::Network::MainNet, k.address(), true).unwrap();
+        let mut s = Store::create(&w, "a passphrase", Kdf::TESTING, &entropy, agc_constants::Network::MainNet, k.address(), true).unwrap();
         s.add_note(&Note::new(&mut h, k.address().pk, 1_000 * phase1_math::COIN as u64, from_u64(11), 2).unwrap(), 0).unwrap();
         s.add_note(&Note::new(&mut h, k.address().pk, 5, from_u64(12), 9).unwrap(), 0).unwrap();
         s.set_last_scanned_height(9 * phase1_math::BLOCKS_PER_EPOCH).unwrap();
     }
     let t = frozen_file_table();
     let a = 1_000 * phase1_math::COIN;
-    let (ok, out, err) = cli(&["--wallet", w.to_str().unwrap(), "--passphrase-stdin", "list"], "pw\n", true);
+    let (ok, out, err) = cli(&["--wallet", w.to_str().unwrap(), "--passphrase-stdin", "list"], "a passphrase\n", true);
     assert!(ok, "{err}");
     let row1 = format!(
         "{} - held 7 months. Contributed {}.",
@@ -439,10 +439,10 @@ fn the_list_command_shows_each_held_note_with_its_amount_and_age_after_a_restart
     assert!(out.contains(&row1) && out.contains(&row2), "{out}");
     assert!(out.contains(&format!("Total: {}", view::agc(phase1_math::spendable(a, t.k(7)) + 5))), "{out}");
     assert!(!out.contains("epoch"), "{out}");
-    let (ok, out, err) = cli(&["--wallet", w.to_str().unwrap(), "--passphrase-stdin", "list", "--diagnostic"], "pw\n", true);
+    let (ok, out, err) = cli(&["--wallet", w.to_str().unwrap(), "--passphrase-stdin", "list", "--diagnostic"], "a passphrase\n", true);
     assert!(ok && out.contains("created epoch 2") && out.contains("today epoch 9"), "{err}\n{out}");
     // `--epoch N` states the figures at epoch N instead of the scanned height's
-    let (ok, out, err) = cli(&["--wallet", w.to_str().unwrap(), "--passphrase-stdin", "list", "--epoch", "12"], "pw\n", true);
+    let (ok, out, err) = cli(&["--wallet", w.to_str().unwrap(), "--passphrase-stdin", "list", "--epoch", "12"], "a passphrase\n", true);
     let row1 = format!(
         "{} - held 10 months. Contributed {}.",
         view::agc(phase1_math::spendable(a, t.k(10))),
@@ -450,7 +450,7 @@ fn the_list_command_shows_each_held_note_with_its_amount_and_age_after_a_restart
     );
     let row2 = format!("{} - held 3 months. Contributed {}.", view::agc(phase1_math::spendable(5, t.k(3))), view::agc(phase1_math::owed(5, t.k(3))));
     assert!(ok && out.contains(&row1) && out.contains(&row2), "{err}\n{out}");
-    let (ok, _, err) = cli(&["--wallet", w.to_str().unwrap(), "--passphrase-stdin", "list", "--epoch", "soon"], "pw\n", true);
+    let (ok, _, err) = cli(&["--wallet", w.to_str().unwrap(), "--passphrase-stdin", "list", "--epoch", "soon"], "a passphrase\n", true);
     assert!(!ok && err.contains("--epoch needs a number"), "{err}");
     // `--network` picks the epoch length: the same scanned height (9 x 43,200 = 388,800) is epoch 9 on mainnet, 270 on the
     // 1,440-block testnet and 38,880 on the 10-block localnet. Each flag value is pinned to its own epoch, so a swapped mapping fails.
@@ -461,22 +461,22 @@ fn the_list_command_shows_each_held_note_with_its_amount_and_age_after_a_restart
         let of_net = d.join(format!("{flag}.agcw"));
         {
             let k = Keys::from_entropy(&entropy, net, &mut h).unwrap();
-            let mut s = Store::create(&of_net, "pw", Kdf::TESTING, &entropy, net, k.address(), true).unwrap();
+            let mut s = Store::create(&of_net, "a passphrase", Kdf::TESTING, &entropy, net, k.address(), true).unwrap();
             s.add_note(&Note::new(&mut h, k.address().pk, 5, from_u64(13), 9).unwrap(), 0).unwrap();
             s.set_last_scanned_height(height).unwrap();
         }
         let today = height / agc_constants::agc_blocks_per_epoch(net);
-        let (ok, out, err) = cli(&["--wallet", of_net.to_str().unwrap(), "--passphrase-stdin", "list", "--diagnostic", "--network", flag], "pw\n", true);
+        let (ok, out, err) = cli(&["--wallet", of_net.to_str().unwrap(), "--passphrase-stdin", "list", "--diagnostic", "--network", flag], "a passphrase\n", true);
         assert!(ok && out.contains(&format!("today epoch {today}")), "--network {flag}: {err}\n{out}");
     }
     // D-902: and the MainNet file refuses the other two.
     for flag in ["test", "local"] {
-        let (ok, out, err) = cli(&["--wallet", wp, "--passphrase-stdin", "list", "--network", flag], "pw\n", true);
+        let (ok, out, err) = cli(&["--wallet", wp, "--passphrase-stdin", "list", "--network", flag], "a passphrase\n", true);
         assert!(!ok && err.contains("this wallet file is for MainNet"), "--network {flag}: {err}\n{out}");
     }
-    let (ok, _, err) = cli(&["--wallet", wp, "--passphrase-stdin", "list", "--network", "foo"], "pw\n", true);
+    let (ok, _, err) = cli(&["--wallet", wp, "--passphrase-stdin", "list", "--network", "foo"], "a passphrase\n", true);
     assert!(!ok && err.contains("main, test or local"), "{err}");
-    let (ok, _, err) = cli(&["--wallet", wp, "--passphrase-stdin", "list", "--network"], "pw\n", true);
+    let (ok, _, err) = cli(&["--wallet", wp, "--passphrase-stdin", "list", "--network"], "a passphrase\n", true);
     assert!(!ok && err.contains("main, test or local"), "{err}");
 }
 
@@ -737,7 +737,7 @@ fn drive_create(wallet: &str, answer: impl Fn(usize, &[String]) -> String, promp
         .unwrap();
     let mut stdin = c.stdin.take().unwrap();
     let mut out = c.stdout.take().unwrap();
-    stdin.write_all(b"pw\npw\n").unwrap();
+    stdin.write_all(b"a passphrase\na passphrase\n").unwrap();
     let mut text = String::new();
     let mut seen = 0usize;
     let mut buf = [0u8; 1];
@@ -779,7 +779,7 @@ fn confirming_the_right_words_makes_a_confirmed_wallet_even_with_case_and_spaces
     let (ok, out) = drive_create(w.to_str().unwrap(), |n, seed| format!("  {}  ", seed[n - 1].to_uppercase()), 3);
     assert!(ok, "{out}");
     assert!(w.exists());
-    let (ok, out, err) = cli(&["--wallet", w.to_str().unwrap(), "--passphrase-stdin", "list"], "pw\n", false);
+    let (ok, out, err) = cli(&["--wallet", w.to_str().unwrap(), "--passphrase-stdin", "list"], "a passphrase\n", false);
     assert!(ok, "{err}");
     assert!(out.contains("No coins yet.") && !out.contains("not confirmed"), "{out}");
 }

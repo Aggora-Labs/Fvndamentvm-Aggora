@@ -1251,7 +1251,7 @@ mod suite {
         let word = |o: usize| u32::from_le_bytes(bytes[o..o + 4].try_into().unwrap());
         let params = argon2::Params::new(word(5), word(9), word(13), Some(32)).unwrap();
         let mut key = [0u8; 32];
-        argon2::Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params).hash_password_into(b"pw", &bytes[17..33], &mut key).unwrap();
+        argon2::Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params).hash_password_into(b"a passphrase", &bytes[17..33], &mut key).unwrap();
         let cipher = XChaCha20Poly1305::new((&key).into());
         let nonce = XNonce::from_slice(&bytes[33..57]);
         let aad = &bytes[..HEADER];
