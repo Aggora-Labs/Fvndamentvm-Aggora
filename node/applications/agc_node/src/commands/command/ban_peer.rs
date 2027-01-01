@@ -73,12 +73,17 @@ impl HandleCommand<ArgsUnban> for CommandContext {
 enum ArgsError {
     #[error("Cannot ban our own node")]
     BanSelf,
+    #[error("The peer is pinned (`pinned_peers` or `force_sync_peers`) and a pinned peer is never banned: nothing was done. Take it out of the configuration and restart first")]
+    Pinned,
 }
 
 impl CommandContext {
     pub async fn ban_peer(&mut self, node_id: NodeId, duration: Duration, must_ban: bool) -> Result<(), Error> {
         if self.base_node_identity.node_id() == &node_id {
             Err(ArgsError::BanSelf.into())
+        } else if must_ban && self.comms.peer_manager().is_pinned(&node_id) {
+            // The connection layer drops this ban with no answer, so without this line the operator would read that it was done.
+            Err(ArgsError::Pinned.into())
         } else if must_ban {
             self.comms
                 .connectivity()

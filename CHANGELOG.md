@@ -7,6 +7,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 ## [Unreleased]
 
 ### Changed
+- Node: the command `ban-peer` says that a pinned peer was not banned, where it said that it was. `[CANDIDATE]`.
 - Tests: the planted split of the long rehearsal now really parts the network, and the run ends if it does not. `[CANDIDATE]`.
 - Before the testnet: `agc-wallet send` and `sweep` show the payment, and at a terminal ask for `yes`, before proving it; a new wallet needs a passphrase of at least 12 bytes; `agc_sign` shows what it is about to sign, asks at a terminal (`--yes` does not ask) and refuses input files that read two ways; the install pages stop when the Rust installer's hash check fails. No rule of the chain changes. `[CANDIDATE]`.
 - Tests: the first whole check is recorded in `testnet/results/story-30-1/`, and the leg with a new node among pruned nodes passes. `[CANDIDATE]`.
