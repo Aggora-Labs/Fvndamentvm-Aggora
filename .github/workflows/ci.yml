@@ -70,6 +70,8 @@ jobs:
         run: python3 testnet/scripts/test_mine_block.py && python3 testnet/scripts/test_pay.py
       - name: The ten-node rehearsal judges what its drivers leave, and each of its checks can fail
         run: python3 testnet/scripts/test_testnet_rehearsal.py
+      - name: The long rehearsal's limits can each fail, and its judge catches each planted fault
+        run: python3 testnet/scripts/test_long_rehearsal.py
       - name: Joining the parts of the honest corpus refuses anything but the whole
         run: python3 toolchain/test_join_honest_parts.py
       - name: Pick the jobs

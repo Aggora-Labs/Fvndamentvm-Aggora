@@ -541,6 +541,8 @@ ALLOWLIST = {
     "wallet_requests_leg.py:K": "harness-owned: which scan bucket the leg's heights fall in",
     "wallet_requests_leg.py:CHAIN_TOP": "harness-owned: the length of the leg's chain",
     "wallet_requests_leg.py:_copies": "a counter of wallet copies",
+    "long_rehearsal.py:HOUR": "unit of the clock, used to write the plan of a run",
+    "long_rehearsal.py:MINUTE": "unit of the clock, used to write the plan of a run",
 }
 
 
