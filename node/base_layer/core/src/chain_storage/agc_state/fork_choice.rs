@@ -124,13 +124,11 @@ pub(super) fn decide(
     let replacing_work: u128 = facts.iter().fold(0u128, |a, f| a.saturating_add(u128::from(f.target)));
     let replacing_height = fork_height.saturating_add(branch.len() as u64);
     let replacing_tip = branch_hashes.last().copied().unwrap_or_default();
-    let (Some(replacing), Some(replaced)) = (
-        presented(replacing_height, replacing_tip, replacing_work),
-        presented(replaced_tip.height, replaced_tip.hash, replaced_work),
-    ) else {
-        return Err(AgcStateError::NotHeavier { replaced: replaced_work, replacing: replacing_work });
-    };
-    let heavier = comparer.compare(&replacing, &replaced) == std::cmp::Ordering::Greater;
+    let heavier = is_stronger(
+        comparer,
+        (replacing_height, replacing_tip, replacing_work),
+        (replaced_tip.height, replaced_tip.hash, replaced_work),
+    );
     #[cfg(test)]
     let heavier = heavier || force;
     #[cfg(not(test))]
@@ -139,6 +137,19 @@ pub(super) fn decide(
         return Err(AgcStateError::NotHeavier { replaced: replaced_work, replacing: replacing_work });
     }
     Ok(ForkChoice { fork_height, replaced_tip, replaced_work, replacing_work, branch_hashes, facts })
+}
+
+/// **The comparison itself**, both sides as `(height, tip hash, work above the fork point)`: `true` if the comparer says the
+/// replacing side is strictly stronger. [`decide`] asks it, and so does the stuck report when it holds headers and no blocks.
+pub(super) fn is_stronger(
+    comparer: &dyn ChainStrengthComparer,
+    replacing: (u64, FixedHash, u128),
+    replaced: (u64, FixedHash, u128),
+) -> bool {
+    match (presented(replacing.0, replacing.1, replacing.2), presented(replaced.0, replaced.1, replaced.2)) {
+        (Some(replacing), Some(replaced)) => comparer.compare(&replacing, &replaced) == std::cmp::Ordering::Greater,
+        _ => false,
+    }
 }
 
 /// **The clearing half of the stuck report** (D-62 §2, D-82): `true` if the node's own chain, presented as `(height, tip hash,
