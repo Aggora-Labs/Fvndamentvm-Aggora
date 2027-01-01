@@ -414,7 +414,7 @@ impl AgcSyncPeer for RpcAgcSyncPeer {
 
 impl RpcAgcSyncPeer {
     /// Version 1: the blocks of the range, up to the first one the peer refuses as too large for one message (`Some(height)`; what came before it is
-    /// returned). Any other error is the error.
+    /// returned), or up to where the stream broke. Any other error, and a break before the first block, is the error.
     async fn blocks_v1(&self, start_height: u64, count: u64) -> Result<(Vec<proto::core::AgcBlock>, Option<u64>), AgcSyncError> {
         let mut client = self.client.lock().await;
         let mut stream = client.sync_agc_blocks(AgcSyncBlocksRequest { start_height, count }).await?;
@@ -432,6 +432,9 @@ impl RpcAgcSyncPeer {
                         }
                         return Ok((out, Some(height)));
                     },
+                    // The blocks that came whole are good, and over a slow link throwing them away would ask for the same ones for ever.
+                    // If the peer is gone, the next ask says so.
+                    AgcSyncError::Transport(_) if !out.is_empty() => return Ok((out, None)),
                     e => return Err(e),
                 },
             };
