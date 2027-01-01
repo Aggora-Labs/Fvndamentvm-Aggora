@@ -13,7 +13,8 @@
 // STOPS THE MINER (waiting cannot repair it):
 //   * a wrong network: the node's merge-mining hash of its own template is not this miner's, or this build cannot read the template;
 //   * a node that does not serve the AGC methods (`unimplemented`) or does not allow them (`permission_denied`), or serves a template
-//     older than this miner reads;
+//     older than this miner reads. The same holds for the block the built-in template's seed is made from (`--monerod` left out, on
+//     TestNet); a node that is only busy or does not have that block yet is waited for. Another seed is never used in its place;
 //   * a bad key: the node refuses the coinbase before it has ever served this run a template, or the key file has run out;
 //   * a bad Monero address (`get_block_template` error -4 or -12);
 //   * a refused argument: a stamp mode the chain would refuse, a solver that cannot start (`--fast` with too little memory).
@@ -42,7 +43,7 @@ use tonic::{Code, Status};
 
 pub use crate::grpc::agc_blocks::{ProtoBlock, ProtoTemplate};
 use crate::{
-    miner_pow::MoneroTemplate,
+    miner_pow::{MoneroTemplate, built_in_seed_block},
     miner_solve::{Solver, Work, mine_pow_until},
     miner_stamp::{StampMode, TIP_MOVED, check_template_hash, now_secs, stamp_for, with_stamp_fields},
 };
@@ -223,6 +224,11 @@ impl Monerod {
         self.http.post(url).json(body).send().await?.error_for_status()?.json().await
     }
 
+    /// No daemon was named: the template is the miner's own.
+    pub fn is_built_in(&self) -> bool {
+        self.url.is_none()
+    }
+
     pub async fn template(&self) -> Result<MoneroTemplate, Fault> {
         let Some(url) = &self.url else {
             return MoneroTemplate::canned().map_err(Fault::Fatal);
@@ -276,7 +282,16 @@ pub trait MinerNode {
     /// The parents' stamps of the block at `height` (only asked by a miner that restamps).
     fn parent_stamps(&mut self, height: u64, prev_hash: &[u8], count: usize) -> impl Future<Output = Result<Vec<u64>, String>>;
     fn submit(&mut self, block: ProtoBlock) -> impl Future<Output = Result<tari_rpc::AgcSubmitResponse, Status>>;
+    /// The hash of the block at `height` on the node's chain (only asked for the built-in template's seed).
+    fn block_hash(&mut self, height: u64) -> impl Future<Output = Result<[u8; 32], Status>>;
     fn tip_source(&self) -> Self::Tip;
+}
+
+/// The hash of the block at `height` in a node's answer to a public-note read.
+pub fn hash_in(answer: &tari_rpc::AgcPublicNotesResponse, height: u64) -> Result<[u8; 32], Status> {
+    let found = answer.blocks.iter().find(|b| b.height == height);
+    let found = found.ok_or_else(|| Status::not_found(format!("the node has no block at height {height} (its tip is {})", answer.tip_height)))?;
+    <[u8; 32]>::try_from(found.hash.as_slice()).map_err(|_| Status::internal(format!("the node's hash is {} bytes, not 32", found.hash.len())))
 }
 
 /// What the loop is told.
@@ -300,6 +315,8 @@ struct Seen {
     template: bool,
     solved: bool,
     target_note: bool,
+    /// The height and hash of the block the built-in template's seed was last made from.
+    seed_block: Option<(u64, [u8; 32])>,
 }
 
 /// Mines `config.blocks` blocks. `out` takes each block's JSON line, `say` the words for the person.
@@ -318,6 +335,7 @@ pub async fn mine_blocks<N: MinerNode>(
         template: false,
         solved: false,
         target_note: false,
+        seed_block: None,
     };
     // The parent of the last work dropped for a new tip, while nothing else has happened since.
     let mut dropped_on: Option<Vec<u8>> = None;
@@ -381,7 +399,7 @@ async fn mine_one<N: MinerNode>(
 ) -> Result<Value, Fault> {
     let network = config.network;
     // The Monero side first: a slow daemon must not age the node's template.
-    let monero = monerod.template().await?;
+    let mut monero = monerod.template().await?;
     let answer = node.template(seen.template).await?;
     let retry = |e: String| Fault::Retry(Trouble::Node, e);
     let mut block = answer.block.ok_or_else(|| retry("the node sent a template with no block".into()))?;
@@ -408,6 +426,31 @@ async fn mine_one<N: MinerNode>(
     let own = crate::merge_mining_hash_of(&block, network).map_err(Fault::Fatal)?;
     check_template_hash(own, &answer.merge_mining_hash).map_err(Fault::Fatal)?;
     seen.template = true;
+    // With no daemon to name a seed, the miner makes one from the height and, after the first 4,096 heights, a block.
+    if monerod.is_built_in() {
+        // The next block is no longer above the remembered one: the chain has rewound and may hold another there.
+        if seen.seed_block.is_some_and(|(at, _)| height <= at) {
+            seen.seed_block = None;
+        }
+        let block_hash = match built_in_seed_block(network, height) {
+            None => None,
+            Some(at) => Some(match seen.seed_block {
+                Some((remembered, hash)) if remembered == at => hash,
+                _ => {
+                    let hash = node.block_hash(at).await.map_err(|e| {
+                        let what = format!(
+                            "the seed of the block at height {height} is made from the block at height {at}, the node did not \
+                             give it, and no other seed is used"
+                        );
+                        node_fault(&what, &e)
+                    })?;
+                    seen.seed_block = Some((at, hash));
+                    hash
+                },
+            }),
+        };
+        monero.use_built_in_seed(network, height, block_hash);
+    }
     // Story 19.17a: a mode other than `template` writes its stamp into the header, and the edited header has its own merge-mining hash.
     let mut stamp = template_stamp;
     if config.stamp.edits_the_block() {

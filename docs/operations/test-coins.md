@@ -57,7 +57,7 @@ target/release/agc-tap --wallet tap.agcw --network test miner-key
 ../node/target/release/agc_miner --grpc http://127.0.0.1:PORT --network testnet --difficulty 2 --coinbase-pk KEY --coinbase-tag 0000000000000000000000000000000000000000000000000000000000000000 --blocks COUNT
 ```
 
-Any `--difficulty` above 1 makes the miner search for a proof of work until it meets the target the node names. Without the flag it does no work, and a TestNet node refuses the block. With no `--monerod`, the miner builds every block on one built-in Monero template. A TestNet chain stops accepting that template some thousands of blocks after it first saw it, so a tap that keeps mining needs `--monerod URL --xmr-addr ADDRESS` (see [`private-testnet.md`](private-testnet.md)).
+Any `--difficulty` above 1 makes the miner search for a proof of work until it meets the target the node names. Without the flag it does no work, and a TestNet node refuses the block. With no `--monerod`, the miner uses a built-in Monero template and changes its RandomX seed every 4,096 blocks, so a tap can keep mining without a Monero daemon (see [`private-testnet.md`](private-testnet.md)).
 
 The coins can be spent once the blocks have matured. A tap mined to one key shows everyone what it mined, which is why this wallet is used for nothing else.
 
