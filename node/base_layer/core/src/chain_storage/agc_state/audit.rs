@@ -9,7 +9,7 @@
 // but the blocks themselves. It never writes. An observer with the chain's blocks and no trust in this node's database
 // runs it and gets either `Ok(())` or every city whose recorded counter is not the sum.
 use std::{
-    collections::{BTreeMap, BTreeSet, VecDeque},
+    collections::{BTreeMap, BTreeSet, HashMap, VecDeque},
     path::Path,
 };
 
@@ -192,40 +192,9 @@ pub fn audit_city_counters<'a, V: PaymentCheck>(
     let mut sums = re_add(blocks.iter().copied())?;
     // Story 8.4: the Foundation's spill is a second source of counter credit, and so is part of the sum. The balance it leaves is
     // checked too.
-    // Story 8.5: and so are the Foundation's payments, replayed from their public records (height, amount, fee), one per sequence
-    // number up to `paid`: a missing record is a named failure, never a silent skip.
-    let foundation = state.foundation()?;
-    let mut payments = Vec::new();
-    for seq in 0..foundation.paid() {
-        let rec = foundation
-            .payment_record(seq)
-            .map_err(AgcStateError::from)?
-            .ok_or_else(|| AuditError::NotTheChain(format!("the Foundation has no record of its payment number {seq}")))?;
-        payments.push((rec.height, u128::from(rec.amount) + u128::from(rec.fee)));
-    }
-    // A record past the counter is a payment the counter does not know of (a rewind deletes them all): never silently ignored.
-    if foundation.payment_record(foundation.paid()).map_err(AgcStateError::from)?.is_some() {
-        return Err(AuditError::NotTheChain(format!(
-            "the Foundation holds a record of payment number {} but has made only {} payments",
-            foundation.paid(),
-            foundation.paid()
-        )));
-    }
-    if payments.windows(2).any(|w| w[0].0 > w[1].0) {
-        return Err(AuditError::NotTheChain("the Foundation's payment records are not in height order".into()));
-    }
-    // Story 10.2: and the fees the Foundation paid for its term decision's items (a public record per block that carried any): a debit like a
-    // payment's, at the block's height. The replay's per-epoch sum does not depend on the order within an epoch.
-    payments.extend(foundation.term_fee_records().map_err(AgcStateError::from)?);
-    payments.sort_by_key(|(h, _)| *h);
-    let (spill, balance) = re_add_foundation_with_payments(tip.height, state.blocks_per_epoch(), &payments)?;
-    for (city, amount) in spill {
+    for (city, amount) in audit_foundation_balance(state)? {
         let slot = sums.entry(city).or_insert(0);
         *slot = phase1_math::add_demurrage(*slot, amount).ok_or(CityError::CounterOverflow { city })?;
-    }
-    let recorded_balance = state.foundation()?.balance();
-    if recorded_balance != Some(balance) {
-        return Err(AuditError::FoundationBalance { recorded: recorded_balance, re_added: balance, tip: tip.height });
     }
     let cities = state.cities()?;
     let len = cities.live_len()?;
@@ -254,6 +223,45 @@ pub fn audit_city_counters<'a, V: PaymentCheck>(
         return Err(AuditError::Mismatches(mismatches));
     }
     audit_entitlement(state)
+}
+
+/// **The Foundation's balance against what the store itself records**: every epoch boundary up to the tip, replayed from the arithmetic,
+/// less every payment and term fee on record. It reads no block, so a record that was damaged together with the balance is not seen.
+/// Returns what those boundaries credit to each city.
+pub fn audit_foundation_balance<V: PaymentCheck>(state: &AgcChainState<V>) -> Result<BTreeMap<u32, u128>, AuditError> {
+    let tip = state.tip()?.ok_or(AgcStateError::NotInitialised)?;
+    // Story 8.5: the Foundation's payments, replayed from their public records (height, amount, fee), one per sequence
+    // number up to `paid`: a missing record is a named failure, never a silent skip.
+    let foundation = state.foundation()?;
+    let mut payments = Vec::new();
+    for seq in 0..foundation.paid() {
+        let rec = foundation
+            .payment_record(seq)
+            .map_err(AgcStateError::from)?
+            .ok_or_else(|| AuditError::NotTheChain(format!("the Foundation has no record of its payment number {seq}")))?;
+        payments.push((rec.height, u128::from(rec.amount) + u128::from(rec.fee)));
+    }
+    // A record past the counter is a payment the counter does not know of (a rewind deletes them all): never silently ignored.
+    if foundation.payment_record(foundation.paid()).map_err(AgcStateError::from)?.is_some() {
+        return Err(AuditError::NotTheChain(format!(
+            "the Foundation holds a record of payment number {} but has made only {} payments",
+            foundation.paid(),
+            foundation.paid()
+        )));
+    }
+    if payments.windows(2).any(|w| w[0].0 > w[1].0) {
+        return Err(AuditError::NotTheChain("the Foundation's payment records are not in height order".into()));
+    }
+    // Story 10.2: and the fees the Foundation paid for its term decision's items (a public record per block that carried any): a debit like a
+    // payment's, at the block's height. The replay's per-epoch sum does not depend on the order within an epoch.
+    payments.extend(foundation.term_fee_records().map_err(AgcStateError::from)?);
+    payments.sort_by_key(|(h, _)| *h);
+    let (spill, balance) = re_add_foundation_with_payments(tip.height, state.blocks_per_epoch(), &payments)?;
+    let recorded_balance = state.foundation()?.balance();
+    if recorded_balance != Some(balance) {
+        return Err(AuditError::FoundationBalance { recorded: recorded_balance, re_added: balance, tip: tip.height });
+    }
+    Ok(spill)
 }
 
 /// **Story 2.19 (DW-175): the node-level mint invariant, the full walk.** Every roster city's `minted <= deposit_in(rate, epoch,
@@ -1042,7 +1050,7 @@ impl AnchorSnapshot {
     }
 }
 
-/// What the anchored audit prints: the figures the blocks derive, with the anchor they started from.
+/// What the anchored audit prints: the figures the blocks derive, with the anchor they started from, and what it did and did not check.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SupplyReport {
     /// `genesis`, or `snapshot <sha256> (next height N)`.
@@ -1061,8 +1069,13 @@ impl SupplyReport {
     /// The printed form: `key value` lines, then one `city <id> <demurrage_in>` line per city.
     pub fn render(&self) -> String {
         use std::fmt::Write as _;
+        // The two limits are part of the report, so that a clean exit is not read as more than it is. They are before `cities`, so
+        // that the city rows still follow their count.
         let mut s = format!(
-            "anchor {}\nheight {}\ntip_hash {}\ngenerated {}\npool {}\nin_tree {}\nfoundation_balance {}\nfoundation_outflow {}\ncities {}\n",
+            "anchor {}\nheight {}\ntip_hash {}\ngenerated {}\npool {}\nin_tree {}\nfoundation_balance {}\nfoundation_outflow {}\n\
+             checked no nullifier is spent twice in the blocks above the anchor\n\
+             not_checked whether a city's new coins stay within its entitlement\n\
+             cities {}\n",
             self.anchor,
             self.totals.height,
             hex32s(&self.tip_hash),
@@ -1084,7 +1097,7 @@ impl SupplyReport {
 pub const MAX_ADDED_CITIES: usize = 100_000;
 
 /// The supply audit: [`PoolFold`] plus the two things the pool total does not carry (each city's `owed` credits and the Foundation's debits), advanced one
-/// block at a time with the chain checks (height, link, body root) a block directory needs.
+/// block at a time with the chain checks (height, link, body root) a block directory needs, and the refusal of a nullifier spent twice.
 pub struct SupplyAudit {
     network: Network,
     anchor: String,
@@ -1093,6 +1106,9 @@ pub struct SupplyAudit {
     weights: Vec<u128>,
     city_sums: BTreeMap<u32, u128>,
     debits: Vec<(u64, u128)>,
+    /// Every nullifier spent by the blocks folded in this run, with the height that spent it. Not part of a snapshot, so a second
+    /// spend of a note first spent below the anchor is not seen.
+    spent: HashMap<[u8; 32], u64>,
 }
 
 impl SupplyAudit {
@@ -1100,7 +1116,7 @@ impl SupplyAudit {
     pub fn from_genesis(network: Network) -> SupplyAudit {
         let mut last_hash = [0u8; 32];
         last_hash.copy_from_slice(get_agc_genesis_block(network).hash_for_network(network).as_slice());
-        SupplyAudit { network, anchor: "genesis".into(), fold: fold_for_network(network), last_hash, weights: Vec::new(), city_sums: BTreeMap::new(), debits: Vec::new() }
+        SupplyAudit { network, anchor: "genesis".into(), fold: fold_for_network(network), last_hash, weights: Vec::new(), city_sums: BTreeMap::new(), debits: Vec::new(), spent: HashMap::new() }
     }
 
     /// From an anchor already verified against the operator's hash (`AnchorSnapshot::parse_verified`).
@@ -1113,6 +1129,7 @@ impl SupplyAudit {
             weights: anchor.weights.clone(),
             city_sums: anchor.city_sums.clone(),
             debits: anchor.debits.clone(),
+            spent: HashMap::new(),
         })
     }
 
@@ -1121,7 +1138,8 @@ impl SupplyAudit {
         self.fold.next_height
     }
 
-    /// Folds in the next block: it must link to the one before and carry the body its header commits to.
+    /// Folds in the next block: it must link to the one before, carry the body its header commits to and spend no nullifier again.
+    /// After an `Err` the audit is spent.
     pub fn step(&mut self, block: &AgcBlock) -> Result<PoolTotals, AuditError> {
         let height = block.header.height;
         if height != self.fold.next_height {
@@ -1133,6 +1151,16 @@ impl SupplyAudit {
         block
             .check_body_root_for_network(self.network)
             .map_err(|e| not_the_chain(format!("block {height}'s body is not the one its header commits to: {e}")))?;
+        // Both payment lists, by the one enumeration the chain's own duplicate check uses. A second spend changes no public total,
+        // so the fold alone would end clean over it.
+        for nullifier in block.body.spent_nullifiers() {
+            if let Some(first) = self.spent.insert(nullifier, height) {
+                return Err(not_the_chain(format!(
+                    "a nullifier is spent twice, in block {first} and in block {height}: {}",
+                    hex32s(&nullifier)
+                )));
+            }
+        }
         let (totals, _inflow, facts) = self.fold.step_facts(block)?;
         for (city, owed) in block.body.payment_credits() {
             let slot = self.city_sums.entry(city).or_insert(0);

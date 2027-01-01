@@ -143,6 +143,20 @@ impl NullifierSet {
         self.count
     }
 
+    /// How many rows the set holds, walked one by one. [`NullifierSet::count`] is a stored number, and a row lost from the disk leaves it
+    /// as it was. The operator's repair compares the two; no block path walks the set.
+    pub(crate) fn count_rows(&self) -> Result<u64, NullifierError> {
+        let mut rows = 0u64;
+        // Not the empty key: LMDB refuses to seek to it. A row's key is 32 bytes, so every row sorts at or after this one.
+        let mut from = vec![0u8];
+        while let Some((key, _)) = self.members.seek_prefix(&[], &from)? {
+            rows = rows.saturating_add(1);
+            from = key;
+            from.push(0);
+        }
+        Ok(rows)
+    }
+
     /// Story 3.3c: the height at which `nullifier` was first spent on the current chain, or `None`. The same lookup as
     /// [`NullifierSet::contains`], keeping the value it already stores (a wallet asking whether its payment is deep enough to be
     /// final needs the height, not only the fact).

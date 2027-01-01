@@ -11,8 +11,8 @@
 //
 // What it is **not**: it is not a second source of truth about the chain, it holds no consensus data, and it is read only as a
 // yes/no with a reason. Opening a store over a present sidecar is refused (`AgcStateError::DurablyPoisoned`) whether or not the
-// store itself still carries its marker; only `repair_rewind`, naming a height, removes it (after the store passes the alignment
-// check), exactly like the row. A resync from scratch deletes the whole directory and so the sidecar, which is correct: a fresh
+// store itself still carries its marker; only `repair_rewind`, naming a height, removes it (after the store passes the repair's
+// checks), exactly like the row. A resync from scratch deletes the whole directory and so the sidecar, which is correct: a fresh
 // store is not poisoned.
 use std::{
     fs,
