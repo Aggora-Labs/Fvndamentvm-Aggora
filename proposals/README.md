@@ -5,6 +5,8 @@ An AIP is a design document for a change that others must agree on: a consensus 
 | AIP | Title | Type | Status |
 |---|---|---|---|
 | [0](aip-0000.md) | The improvement proposal process | Process | Active |
+| [1](aip-0001.md) | A block's stamp may not go far back | Consensus | Proposed |
+| [2](aip-0002.md) | The age rule for RandomX keys is switched off | Consensus | Proposed |
 
 ## To propose something
 

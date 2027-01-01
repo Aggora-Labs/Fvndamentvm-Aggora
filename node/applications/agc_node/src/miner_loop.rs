@@ -15,7 +15,7 @@
 //   * a wrong network: the node's merge-mining hash of its own template is not this miner's, or this build cannot read the template;
 //   * a node that does not serve the AGC methods (`unimplemented`) or does not allow them (`permission_denied`), or serves a template
 //     older than this miner reads. The same holds for the block the built-in template's seed is made from (`--monerod` left out, on
-//     TestNet); a node that is only busy or does not have that block yet is waited for. Another seed is never used in its place;
+//     MainNet and TestNet); a node that is only busy or does not have that block yet is waited for. Another seed is never used in its place;
 //   * a bad key: the node refuses the coinbase before it has ever served this run a template, or the key file has run out;
 //   * a bad Monero address (`get_block_template` error -4 or -12);
 //   * a refused argument: a stamp mode the chain would refuse, a solver that cannot start (`--fast` with too little memory).

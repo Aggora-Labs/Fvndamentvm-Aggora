@@ -73,8 +73,9 @@ class ThePage(unittest.TestCase):
     def test_the_other_figures(self):
         self.assertIn("AGC_COINBASE_MATURITY_TESTNET: u64 = 6;", source("node/base_layer/transaction_components/src/consensus/consensus_constants.rs"))
         self.assertIn("**6 more blocks**", PAGE)
-        self.assertIn("8,256 blocks", PAGE)
-        self.assertIn("`main=8256,test=8256,", source("docs/consensus-register.md"))
+        self.assertIn("changes the seed every 4,096 blocks", PAGE)
+        self.assertIn("pub const BUILT_IN_SEED_BLOCKS: u64 = 4_096;", source("node/applications/agc_node/src/miner_pow.rs"))
+        self.assertIn("| `max_randomx_seed_height` | consensus | `18446744073709551615` |", source("docs/consensus-register.md"))
 
 
 class TheRunsOwnChanges(unittest.TestCase):

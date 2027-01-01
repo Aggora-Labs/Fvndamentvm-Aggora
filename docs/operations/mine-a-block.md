@@ -128,6 +128,6 @@ while kill -0 "$(cat ~/agc/node.pid)" 2>/dev/null; do sleep 1; done
 
 ## When it stops working
 
-**A miner from an older release stops after about 6 days.** Without a Monero node, the miner uses a built-in Monero template. Releases built before this page's change kept one seed in it for ever, and a chain refuses a seed more than 8,256 blocks after its first use ([consensus register](../consensus-register.md), `max_randomx_seed_height`). The miner now changes the seed every 4,096 blocks and asks your node for the block it is made from ([private testnet](private-testnet.md)). If your node does not allow that read (`get_agc_public_notes`), the miner stops and says so.
+**The built-in Monero template.** Without a Monero node, the miner uses a built-in Monero template. Older releases kept one seed in it for ever. The chain accepts that ([AIP-0002](../../proposals/aip-0002.md)), but RandomX's authors advise a seed that changes, so use a current miner. It changes the seed every 4,096 blocks and asks your node for the block it is made from ([private testnet](private-testnet.md)). If your node does not allow that read (`get_agc_public_notes`), the miner stops and says so.
 
 To report a problem, see [report a problem](report-a-problem.md).

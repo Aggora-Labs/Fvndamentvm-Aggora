@@ -116,6 +116,53 @@ pub fn check_header_timestamp_greater_than_median<H: HeaderFields + ?Sized>(
     Ok(())
 }
 
+/// The lowest stamp a block may carry against the HIGHEST of `timestamps` (its last `median_timestamp_count` parents): the highest less
+/// `max_drop`, which is the network's future time limit. `None` for no parents.
+///
+/// Why the highest of the window and not the parent alone: from a high stamp, blocks could step down from the parent's stamp again and
+/// again. Once 11 blocks stand on a stamp, the median rule keeps every later block above the same floor, and the median never falls. So no
+/// block of a chain can ever be more than `max_drop` below any block before it, and each time stamps go back they cover at
+/// most `max_drop` seconds again. They may do so again and again: what that is worth to a majority is measured in AIP-0001.
+///
+/// Why the future time limit: a node holds a block only if its stamp was at most its own clock plus that limit. So the floor is never above
+/// the clock of a node that holds the parents, and a true stamp is never too low because of this rule.
+pub fn lowest_timestamp_below_highest(timestamps: &[EpochTime], max_drop: u64) -> Option<EpochTime> {
+    let highest = timestamps.iter().max()?;
+    Some(EpochTime::from(highest.as_u64().saturating_sub(max_drop)))
+}
+
+/// Refuses a header stamped more than `max_drop` seconds below the highest of `timestamps`, the same window of parents that
+/// [`check_header_timestamp_greater_than_median`] reads.
+pub fn check_header_timestamp_not_far_below_highest<H: HeaderFields + ?Sized>(
+    block_header: &H,
+    timestamps: &[EpochTime],
+    max_drop: u64,
+) -> Result<(), ValidationError> {
+    let Some(lowest) = lowest_timestamp_below_highest(timestamps, max_drop) else {
+        return Err(ValidationError::BlockHeaderError(
+            BlockHeaderValidationError::InvalidTimestamp("The timestamp is empty".to_string()),
+        ));
+    };
+    if block_header.timestamp() < lowest {
+        warn!(
+            target: LOG_TARGET,
+            "Block header timestamp {} is more than {} s below the highest of its last {} parents (lowest allowed: {}) for block:{}",
+            block_header.timestamp(),
+            max_drop,
+            timestamps.len(),
+            lowest,
+            block_header.header_hash().to_hex()
+        );
+        return Err(ValidationError::BlockHeaderError(
+            BlockHeaderValidationError::InvalidTimestamp(format!(
+                "The timestamp `{}` was more than {} s below the highest of its last parents: the lowest allowed is `{}`",
+                block_header.timestamp(), max_drop, lowest
+            )),
+        ));
+    }
+    Ok(())
+}
+
 /// Story 12.2: the comparison of an `achieved` difficulty with the target (what `check_target_difficulty` used to do after measuring). The achieved
 /// difficulty is a pure function of the header (and the chain's aux id); the target is a property of the branch being judged. The
 /// engine caches the first and re-runs this comparison at every door, so one header costs one RandomX hash.
@@ -225,6 +272,29 @@ mod test {
             let median_timestamp = calc_median_timestamp(&[1.into(), 2.into(), 3.into(), 4.into(), 5.into()]).unwrap();
             assert_eq!(median_timestamp, 3.into());
         }
+    }
+
+    /// The table of AIP-0001, at MainNet's limit: one second under the lowest legal stamp is refused, by this rule or by the
+    /// median's as the table says, and the lowest is accepted by both.
+    #[test]
+    fn a_stamp_far_below_the_highest_follows_the_proposals_vectors() {
+        use crate::blocks::genesis_kats::FixedHeader;
+        let eleven: Vec<u64> = std::iter::once(3_000).chain(2_760..2_770).collect();
+        let cases: [(&[u64], u64, u64); 5] = [
+            (&[1_000], 1_001, 760),
+            (&[1_000, 1_060, 1_120], 1_061, 880),
+            (&[1_000, 1_010, 1_020, 3_000, 2_800], 1_021, 2_760),
+            (&eleven, 2_766, 2_760),
+            (&[100], 101, 0),
+        ];
+        for (window, by_median, by_highest) in cases {
+            let parents: Vec<EpochTime> = window.iter().map(|t| EpochTime::from(*t)).collect();
+            let above_median = |at| check_header_timestamp_greater_than_median(&FixedHeader::at(at), &parents).is_ok();
+            let near_highest = |at| check_header_timestamp_not_far_below_highest(&FixedHeader::at(at), &parents, 240).is_ok();
+            assert!(above_median(by_median) && !above_median(by_median - 1), "{window:?}");
+            assert!(near_highest(by_highest) && (by_highest == 0 || !near_highest(by_highest - 1)), "{window:?}");
+        }
+        assert!(check_header_timestamp_not_far_below_highest(&FixedHeader::at(1), &[], 240).is_err(), "no parents");
     }
 
     mod check_coinbase_maturity {

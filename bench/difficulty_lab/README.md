@@ -95,6 +95,10 @@ Run: `cargo +1.95.0 test --release --no-default-features story_19_2f_` (about 2 
 
 The node's `TargetDifficultyWindow` now caps its LWMA figure at 1.010 times the parent's recorded target (`capped_rise`, `AGC_DIFFICULTY_RISE_CAP_PERMILLE`); the lab's own rules are unchanged (they read the raw `LinearWeightedMovingAverage`, never the window), so no table moves. `tests/story_19_3_node_equals_lab.rs` holds the node's real window to `Rule::RiseCap(1_010)` at every height; the 19.2e node-window tests read the uncapped figure from the node's real LWMA where they need it. Run: `cargo +1.95.0 test --release --no-default-features story_19_3_`.
 
+## How far below its parents a stamp may be (DW-2434)
+
+`src/stamp_rule.rs` searches for the best stamp play of a majority under each candidate rule, on a fast copy of the node's integer rule. Tests: `cargo +1.95.0 test --release --no-default-features stamp_rule_` (one second once built). Tables: `cargo +1.95.0 run --release --no-default-features --bin stamp_rule -- majority 36` (about 16 minutes), `-- rise-cap 200`, `-- low 12`, `-- honest`. The results are at the end of [`RESULTS.md`](RESULTS.md).
+
 ## Link choice
 
 `bench/difficulty_lab/` depends on `tari_core` with `default-features = false`; it is its own `[workspace]`, so no other job builds it. First build

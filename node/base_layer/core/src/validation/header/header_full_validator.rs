@@ -109,7 +109,8 @@ pub fn check_pow_data<H: HeaderFields + ?Sized>(
 }
 
 /// The seed-age rule itself, on a seed already looked up: a seed first seen at `seed_height` (0: never seen) may not
-/// be used more than `max_randomx_seed_height` blocks later. Shared with `AgcChainState`, whose seed index is its own
+/// be used more than `max_randomx_seed_height` blocks later. Every network's limit is `u64::MAX` (AIP-0002), so it refuses
+/// nothing until a limit is set again. Shared with `AgcChainState`, whose seed index is its own
 /// but whose rule is this one.
 pub fn check_seed_age<H: HeaderFields + ?Sized>(
     header: &H,

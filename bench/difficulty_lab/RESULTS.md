@@ -1093,3 +1093,43 @@ D-857 (a) is built: the node's `TargetDifficultyWindow` (`calculate` and `calcul
 - `tests/story_19_2f_two_views.rs`: no change of substance (it never read the window's base as an uncapped figure); its header says so.
 
 The ten-node two-stamp reorg leg stays owed (Story 19.17b of epics.md, DW-1912, DW-1916).
+
+# How far below its parents a stamp may be (DW-2434, 2027-01-01) `[CANDIDATE]` `[SIMULATION]`
+
+The question and the answer are in [AIP-0001](../../proposals/aip-0001.md). The rules: `Parent(X)`, at most X s below the parent; `High11(X)`, at most X s below the highest of the last 11; `Measure`, no rule on stamps, the window is measured from the highest stamp so far. Code: `src/stamp_rule.rs`, `src/bin/stamp_rule.rs` (prints every table), `tests/stamp_rule.rs` (five tests, one of them holds the fast copy of the difficulty rule to the node's own at 24,000 heights).
+
+The fastest mean block time in seconds that a majority found, over 20,000 blocks; 1.23 million plays in 108 cells of 36 s each:
+
+| rule | 100 kH/s 51 % | 100 kH/s 60 % | 100 kH/s 75 % | 100 kH/s 90 % | 1 MH/s 51 % | 1 MH/s 60 % | 1 MH/s 75 % | 1 MH/s 90 % | 10 MH/s 51 % | 10 MH/s 60 % | 10 MH/s 75 % | 10 MH/s 90 % |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `Today` | 12.86 | 10.99 | 9.07 | 7.72 | 2.32 | 2.05 | 1.87 | 1.70 | 1.19 | 1.17 | 1.10 | 1.05 |
+| `Parent(0)` | 50.08 | 49.99 | 49.93 | 50.00 | 50.03 | 50.00 | 50.01 | 49.92 | 50.03 | 50.11 | 50.03 | 49.89 |
+| `Parent(60)` | 47.29 | 47.26 | 47.22 | 47.20 | 47.26 | 47.41 | 47.21 | 47.29 | 47.28 | 47.26 | 47.25 | 47.25 |
+| `Parent(120)` | 45.64 | 45.61 | 45.45 | 45.29 | 45.56 | 45.55 | 45.51 | 45.16 | 45.62 | 45.53 | 45.60 | 45.45 |
+| `Parent(240)` | 41.18 | 41.99 | 43.04 | 42.49 | 42.10 | 42.48 | 41.32 | 42.05 | 43.28 | 43.12 | 41.33 | 42.98 |
+| `High11(60)` | 49.48 | 49.50 | 49.40 | 49.41 | 49.52 | 49.44 | 49.41 | 49.39 | 49.56 | 49.54 | 49.41 | 49.38 |
+| `High11(120)` | 48.95 | 48.92 | 48.86 | 48.84 | 48.98 | 48.90 | 48.85 | 48.82 | 48.95 | 48.95 | 48.86 | 48.83 |
+| `High11(240)` | 47.81 | 47.78 | 47.73 | 47.74 | 47.80 | 47.79 | 47.83 | 47.65 | 47.88 | 47.82 | 47.69 | 47.74 |
+| `Measure` | 50.02 | 49.97 | 49.98 | 49.92 | 50.06 | 50.01 | 49.91 | 49.88 | 50.03 | 50.00 | 50.80 | 49.90 |
+
+Blocks at 51 % of 1 MH/s in 48 hours, schedule 2,880: 111,297 with the known warp today and 2,809 with the same play under `High11(240)`; 3,403 with hold-and-ramp under `High11(240)`. In a week, schedule 10,080: 473,497, 10,161 and 12,206.
+
+24 honest nodes and an attacker, 20,000 blocks (`-- honest`). Each cell, for 1,000 honest blocks: refused at birth by a node that holds the parent / refused by the rule itself if the miner stamped its bare clock / lost:
+
+| clocks wrong by up to | attacker | `Today` | `Parent(0)` | `Parent(60)` | `Parent(120)` | `Parent(240)` | `High11(240)` |
+|---|---|---|---|---|---|---|---|
+| 2 s | none | 0.00 / 0.00 / 0.0 | 0.00 / 7.80 / 0.0 | 0.00 / 0.00 / 0.0 | 0.00 / 0.00 / 0.0 | 0.00 / 0.00 / 0.0 | 0.00 / 0.00 / 0.0 |
+| 2 s | 30 %, limit of a middle clock | 0.00 / 0.00 / 2.3 | 0.00 / 613.12 / 2.3 | 0.00 / 411.10 / 2.3 | 0.00 / 260.71 / 2.3 | 0.00 / 0.00 / 2.3 | 0.00 / 0.00 / 2.3 |
+| 2 s | 30 %, limit of the fastest clock | 0.00 / 0.00 / 5.4 | 0.00 / 613.63 / 5.4 | 0.00 / 409.66 / 5.4 | 0.00 / 258.26 / 5.4 | 0.00 / 0.00 / 5.4 | 0.00 / 0.00 / 5.4 |
+| 60 s | none | 0.00 / 0.00 / 0.0 | 0.00 / 259.55 / 0.0 | 0.00 / 39.65 / 0.0 | 0.00 / 0.00 / 0.0 | 0.00 / 0.00 / 0.0 | 0.00 / 0.00 / 0.0 |
+| 60 s | 30 %, limit of a middle clock | 0.00 / 0.00 / 57.2 | 0.07 / 652.99 / 57.2 | 0.00 / 395.96 / 57.2 | 0.00 / 231.22 / 57.2 | 0.00 / 0.00 / 57.2 | 0.00 / 0.00 / 57.2 |
+| 60 s | 30 %, limit of the fastest clock | 0.00 / 0.00 / 112.8 | 0.00 / 586.81 / 112.8 | 0.00 / 330.64 / 112.8 | 0.00 / 185.51 / 112.8 | 0.00 / 0.00 / 112.8 | 0.00 / 0.00 / 112.8 |
+| 240 s | none | 363.45 / 0.00 / 126.3 | 363.60 / 471.25 / 126.3 | 363.45 / 283.25 / 126.3 | 363.45 / 143.25 / 126.3 | 363.45 / 0.00 / 126.3 | 363.45 / 0.00 / 126.3 |
+| 240 s | 30 %, limit of a middle clock | 228.98 / 0.00 / 225.2 | 229.06 / 615.93 / 225.2 | 228.98 / 404.54 / 225.2 | 228.98 / 222.57 / 225.2 | 228.98 / 0.00 / 225.2 | 228.98 / 0.00 / 225.2 |
+| 240 s | 30 %, limit of the fastest clock | 228.84 / 0.00 / 294.5 | 228.84 / 551.41 / 294.5 | 228.84 / 352.49 / 294.5 | 228.84 / 194.45 / 294.5 | 228.84 / 0.00 / 294.5 | 228.84 / 0.00 / 294.5 |
+
+- **The play left under every rule:** stamps as low as allowed until the clock is about 4,000 s ahead, then 360 s a block up to the clock. The rise cap pays for it: under `High11(240)` at 60 % of 1 MH/s the best play found is 47.7 s with the cap of 1.010, 52.7 s with 1.012, 59.6 s with 1.020 and 60.0 s with none.
+- **Some plays hurt their own miner.** With random solve times, a play that waits for the clock can drive its own target up (DW-1912). The search scores plays with expected solve times.
+- **The low-stamp play** leaves the same target under every rule; DW-1912 is neither better nor worse, and stays open.
+- **Honest miners with true clocks** get the same chain under every rule, block for block.
+- **Not measured:** a node or a network; a majority that also turns its machines off and on; plays with more than ten parts; honest competitors in the majority's search, whose blocks it ignores.

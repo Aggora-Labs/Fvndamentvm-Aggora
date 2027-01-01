@@ -606,8 +606,8 @@ async fn synced_cycle(k: u64) -> (u64, Vec<String>) {
     (node.factory.builds().unwrap() - before, seen)
 }
 
-/// ⭐ DW-1315, T2: a measurement. Nothing is changed for it. LocalNet turns the seed-age limit off; on TestNet and MainNet each key of a
-/// real cycle also expires 8,256 blocks after the chain first saw it.
+/// ⭐ DW-1315, T2: a measurement. Nothing is changed for it. No network limits a key's age (AIP-0002), so a cycle can go
+/// on for ever, and the seed budget alone bounds what it costs.
 #[tokio::test]
 async fn story_19_4c_a_key_cycle_is_measured() {
     for k in [5u64, 6, 8, 16] {

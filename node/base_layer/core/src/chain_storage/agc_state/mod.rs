@@ -12,7 +12,8 @@
 //
 //  0. *The byte cap* (bytes path), O(1) arithmetic over state already held, **before** anything is decoded or hashed.
 //  1. *Authenticate the header*: the shape it must have above the tip (`version`, `height`, `prev_hash`), the timestamp
-//     (greater than the median of the last `median_timestamp_count`, at most the future time limit), the algorithm and
+//     (greater than the median of the last `median_timestamp_count`, at most the future time limit below the highest of them, and at
+//     most the same limit past the clock), the algorithm and
 //     the nonce, the Monero seed (its age), and last **the proof of work** against the difficulty the chain's
 //     own LWMA window asks of this height. Every one of these is the *same function* the legacy header validator calls,
 //     reached through the `HeaderFields` seam (`blocks/header_fields.rs`): there is no second copy of a consensus check.
@@ -110,7 +111,13 @@ use crate::{
             check_seed_age,
             check_timestamp_ftl,
         },
-        helpers::{calc_median_timestamp, check_achieved_difficulty, check_header_timestamp_greater_than_median},
+        helpers::{
+            calc_median_timestamp,
+            check_achieved_difficulty,
+            check_header_timestamp_greater_than_median,
+            check_header_timestamp_not_far_below_highest,
+            lowest_timestamp_below_highest,
+        },
         payment::{AnyPayment, GatedReject, PaymentTransaction, PaymentValidator, RejectReason, TwoInputPayment, WireError},
         ValidationError,
     },
@@ -2746,6 +2753,9 @@ impl<V: PaymentCheck> AgcChainState<V> {
             timestamps.push(EpochTime::from(self.sample_at(h, fork, &branch.samples)?.timestamp));
         }
         check_header_timestamp_greater_than_median(&view, &timestamps)?;
+        // A stamp may not go back further than a stamp may run ahead: without this a majority stamps the same hours again in every
+        // difficulty window and holds the target at its floor.
+        check_header_timestamp_not_far_below_highest(&view, &timestamps, constants.future_time_limit_seconds())?;
         check_timestamp_ftl(&view, &self.rules, self.header_clock())?;
         check_pow_data(&view, constants)?;
 
@@ -4180,7 +4190,7 @@ impl<V: PaymentCheck> AgcChainState<V> {
     /// The earlier statement of the same intent, kept because it is still the right way to read the order: *nothing is
     /// destroyed until the replacement has passed every check that could refuse it* (D-55 §2), not a checklist of which
     /// checks. So every header of the branch goes through [`authenticate_header_on`], the one
-    /// implementation `apply_block` itself uses (version, height, `prev_hash`, the median rule, the future time limit,
+    /// implementation `apply_block` itself uses (version, height, `prev_hash`, the two rules on the parents' stamps, the future time limit,
     /// `pow_data`, the seed's age, the proof of work against the difficulty the branch's own window owes it), with the
     /// context a branch supplies: the chain index up to the fork, the branch's own earlier headers above it, and the seeds
     /// the branch was first to use. Checks that need the *state* a block lands on (the byte cap, the body, the payments)
@@ -5281,17 +5291,17 @@ impl<V: PaymentCheck> AgcChainState<V> {
     }
 
     /// **Story 2.6g (D-103): the header shell a miner mines.** Everything the node knows about the next header: the oldest valid
-    /// version, `tip + 1`, the tip's hash, the preview's two roots, a timestamp of `max(now, median of the parents + 1)`
-    /// (so it passes the median rule whatever the wall clock says), and an EMPTY proof of work (`RandomXM`, no data) and a zero
+    /// version, `tip + 1`, the tip's hash, the preview's two roots, a timestamp of `max(now, median of the parents + 1, highest of the
+    /// parents - future time limit)` (so it passes both rules on the parents' stamps whatever the wall clock says), and an EMPTY proof of work (`RandomXM`, no data) and a zero
     /// nonce. The miner supplies the proof of work; nothing else about the header is the miner's to choose.
     pub fn template_header(&self, preview: &BlockPreview, now_secs: u64) -> Result<AgcBlockHeader, AgcStateError> {
         let tip = self.require_tip()?;
-        let median = self.median_timestamp_of_parents()?.as_u64();
+        let lowest = self.lowest_timestamp_of_next_block()?.as_u64();
         Ok(AgcBlockHeader {
             version: self.scheduled_version(tip.height + 1),
             height: tip.height + 1,
             prev_hash: tip.hash,
-            timestamp: EpochTime::from(now_secs.max(median.saturating_add(1))),
+            timestamp: EpochTime::from(now_secs.max(lowest)),
             note_root: preview.note_root,
             body_root: preview.body_root,
             pow: ProofOfWork::new(ALGO),
@@ -5301,6 +5311,21 @@ impl<V: PaymentCheck> AgcChainState<V> {
 
     /// Median of the last `n` parent timestamps, as the next block must beat (for a miner choosing a timestamp).
     pub fn median_timestamp_of_parents(&self) -> Result<EpochTime, AgcStateError> {
+        Ok(calc_median_timestamp(&self.timestamps_of_parents()?)?)
+    }
+
+    /// The lowest stamp the next block may carry: above the median of its parents' stamps, and at most the future time limit below the
+    /// highest of them. The second is above this machine's clock only when that clock went back after it took the parents.
+    pub fn lowest_timestamp_of_next_block(&self) -> Result<EpochTime, AgcStateError> {
+        let parents = self.timestamps_of_parents()?;
+        let above_median = calc_median_timestamp(&parents)?.as_u64().saturating_add(1);
+        let constants = self.rules.consensus_constants(self.require_tip()?.height + 1);
+        let below_highest = lowest_timestamp_below_highest(&parents, constants.future_time_limit_seconds());
+        Ok(EpochTime::from(above_median.max(below_highest.map_or(0, |t| t.as_u64()))))
+    }
+
+    /// The stamps the next block's stamp is judged against.
+    fn timestamps_of_parents(&self) -> Result<Vec<EpochTime>, AgcStateError> {
         self.readable()?;
         let tip = self.require_tip()?;
         let constants = self.rules.consensus_constants(tip.height + 1);
@@ -5309,7 +5334,7 @@ impl<V: PaymentCheck> AgcChainState<V> {
         for h in (tip.height + 1 - count)..=tip.height {
             ts.push(EpochTime::from(self.require_record(h)?.timestamp));
         }
-        Ok(calc_median_timestamp(&ts)?)
+        Ok(ts)
     }
 }
 

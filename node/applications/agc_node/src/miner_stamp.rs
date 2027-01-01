@@ -3,12 +3,13 @@
 // Story 19.17a (D-834, D-914; AGC-07): **the stamp a miner writes into a block's header, and what the miner says it sees.** The LWMA reads the
 // stamps, not the clock, so the ten-node difficulty legs (Story 19.17b) steer the target by the stamps their blocks carry: `agc_miner --stamp MODE`.
 //
-//   template          the template's own stamp, `max(now, median + 1)` (the node's `template_header`): the block is the template's, untouched
-//   median-plus-one   the median of the parents' stamps plus 1, the lowest stamp the node accepts
+//   template          the template's own stamp, `max(now, the lowest stamp allowed)` (the node's `template_header`): the block is the template's, untouched
+//   median-plus-one   the median of the parents' stamps plus 1, the lowest stamp the node accepts unless one of those parents is stamped
+//                     more than the future-time limit and one second above the median (at exactly that, median + 1 is still legal)
 //   limit[:M]         `now + future_time_limit - M` (M defaults to 5 s), inside the highest stamp the node accepts on a clock a few ms apart
 //   spacing:S         the last parent's stamp plus S seconds: a chain stamped S seconds a block whatever the real time
 //
-// The MINER makes only legal blocks: a mode whose stamp would be at or under the median or over the limit is REFUSED by name, never clamped (an
+// The MINER makes only legal blocks: a mode whose stamp would be at or under the median, too far below the highest parent or over the limit is REFUSED by name, never clamped (an
 // illegal stamp is the forge's, `examples/agc_pow_forge.rs`). The rules are the node's, read never typed: the parents taken are the node's
 // (`min(median_count, height)` of them, the genesis included), their median is taken as `calc_median_timestamp` takes it (an even count: the floor
 // of the mean of the two middle stamps, in `u128`), and the future-time limit and the median count are the miner's own `rules` for the height.
@@ -113,8 +114,8 @@ pub fn median_stamp(stamps: &[u64]) -> Option<u64> {
 
 /// **The stamp `mode` gives a block** whose parents' stamps are `parent_stamps` (oldest first, newest last; the last `median_count` are the ones the
 /// median is over), at clock `now`, under the future-time limit `future_time_limit`, for a template stamped `template_stamp`.
-/// `Template` gives `template_stamp` and looks at nothing else. Every other mode gives its stamp only when the node would accept it: above the median
-/// and at most `now + future_time_limit`; otherwise an error naming the mode and the numbers, never a clamped stamp.
+/// `Template` gives `template_stamp` and looks at nothing else. Every other mode gives its stamp only when the node would accept it: above the median,
+/// at most `future_time_limit` below the highest stamp of the window (the rule uses that one limit both ways) and at most `now + future_time_limit`; otherwise an error naming the mode and the numbers, never a clamped stamp.
 pub fn stamp_for(
     mode: StampMode,
     parent_stamps: &[u64],
@@ -144,6 +145,13 @@ pub fn stamp_for(
     if stamp <= median {
         return Err(format!(
             "--stamp {name} gives {stamp}, at or under the median {median} of the last {} parent stamp(s): the node would refuse it, so the miner does not mine it",
+            window.len()
+        ));
+    }
+    let lowest = window.iter().max().expect("a median was taken, so there is a stamp").saturating_sub(future_time_limit);
+    if stamp < lowest {
+        return Err(format!(
+            "--stamp {name} gives {stamp}, more than {future_time_limit} s below the highest of the last {} parent stamp(s) (the lowest allowed is {lowest}): the node would refuse it, so the miner does not mine it",
             window.len()
         ));
     }
@@ -428,6 +436,19 @@ mod tests {
         assert!(e.contains("at or under the median"), "{e}");
         // no parent to take a median of
         assert!(stamp_for(StampMode::MedianPlusOne, &[], 1_000, FTL, 11, 0).unwrap_err().contains("no parent stamp"));
+    }
+
+    #[test]
+    fn a_stamp_too_far_below_the_highest_parent_is_refused_not_clamped() {
+        // the median is 1_060; the highest of the window decides, not the newest
+        let (now, high) = (100_000, 1_061 + FTL);
+        assert_eq!(stamp_for(StampMode::MedianPlusOne, &[1_000, high, 1_060], now, FTL, 11, 0).unwrap(), 1_061, "the limit itself is legal");
+        let e = stamp_for(StampMode::MedianPlusOne, &[1_000, high + 1, 1_060], now, FTL, 11, 0).unwrap_err();
+        assert!(e.contains("below the highest") && e.contains("1062"), "{e}");
+        // a stamp outside the window does not count
+        let mut parents = vec![50_000];
+        parents.extend([1_000; 11]);
+        assert_eq!(stamp_for(StampMode::MedianPlusOne, &parents, now, FTL, 11, 0).unwrap(), 1_001);
     }
 
     #[test]
