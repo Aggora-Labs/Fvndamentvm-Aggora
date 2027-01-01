@@ -2451,6 +2451,10 @@ pub(crate) const STATE_REACHABILITY_ALLOWED: &[&str] = &[
     // The entry exempts the whole file because the guard is per file, so the exemption rests on that one test-only line: a second needle in live code of this
     // file must be a new, reasoned entry or a refusal. NAMED BY EXACT FILE; an entry that covers no offending line fails below.
     "applications/agc_node/src/grpc/agc_founder_checkpoint.rs",
+    // `miner_pow.rs`: the ONE line that names a needle is a `use` of the constant `MAX_REWIND_DEPTH` inside the file's `#[cfg(test)] mod tests`, which checks that
+    // no rewind reaches the block the miner's seed is made of. The file's live code names none and constructs no state; a second needle in live code of this
+    // file must be a new, reasoned entry or a refusal. NAMED BY EXACT FILE; an entry that covers no offending line fails below.
+    "applications/agc_node/src/miner_pow.rs",
 ];
 
 /// Nothing outside an exact allowlist names the state (its declaration, `pub mod`, names no path into it): every file that does is listed
