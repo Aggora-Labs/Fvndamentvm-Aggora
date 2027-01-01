@@ -192,40 +192,9 @@ pub fn audit_city_counters<'a, V: PaymentCheck>(
     let mut sums = re_add(blocks.iter().copied())?;
     // Story 8.4: the Foundation's spill is a second source of counter credit, and so is part of the sum. The balance it leaves is
     // checked too.
-    // Story 8.5: and so are the Foundation's payments, replayed from their public records (height, amount, fee), one per sequence
-    // number up to `paid`: a missing record is a named failure, never a silent skip.
-    let foundation = state.foundation()?;
-    let mut payments = Vec::new();
-    for seq in 0..foundation.paid() {
-        let rec = foundation
-            .payment_record(seq)
-            .map_err(AgcStateError::from)?
-            .ok_or_else(|| AuditError::NotTheChain(format!("the Foundation has no record of its payment number {seq}")))?;
-        payments.push((rec.height, u128::from(rec.amount) + u128::from(rec.fee)));
-    }
-    // A record past the counter is a payment the counter does not know of (a rewind deletes them all): never silently ignored.
-    if foundation.payment_record(foundation.paid()).map_err(AgcStateError::from)?.is_some() {
-        return Err(AuditError::NotTheChain(format!(
-            "the Foundation holds a record of payment number {} but has made only {} payments",
-            foundation.paid(),
-            foundation.paid()
-        )));
-    }
-    if payments.windows(2).any(|w| w[0].0 > w[1].0) {
-        return Err(AuditError::NotTheChain("the Foundation's payment records are not in height order".into()));
-    }
-    // Story 10.2: and the fees the Foundation paid for its term decision's items (a public record per block that carried any): a debit like a
-    // payment's, at the block's height. The replay's per-epoch sum does not depend on the order within an epoch.
-    payments.extend(foundation.term_fee_records().map_err(AgcStateError::from)?);
-    payments.sort_by_key(|(h, _)| *h);
-    let (spill, balance) = re_add_foundation_with_payments(tip.height, state.blocks_per_epoch(), &payments)?;
-    for (city, amount) in spill {
+    for (city, amount) in audit_foundation_balance(state)? {
         let slot = sums.entry(city).or_insert(0);
         *slot = phase1_math::add_demurrage(*slot, amount).ok_or(CityError::CounterOverflow { city })?;
-    }
-    let recorded_balance = state.foundation()?.balance();
-    if recorded_balance != Some(balance) {
-        return Err(AuditError::FoundationBalance { recorded: recorded_balance, re_added: balance, tip: tip.height });
     }
     let cities = state.cities()?;
     let len = cities.live_len()?;
@@ -254,6 +223,45 @@ pub fn audit_city_counters<'a, V: PaymentCheck>(
         return Err(AuditError::Mismatches(mismatches));
     }
     audit_entitlement(state)
+}
+
+/// **The Foundation's balance against what the store itself records**: every epoch boundary up to the tip, replayed from the arithmetic,
+/// less every payment and term fee on record. It reads no block, so a record that was damaged together with the balance is not seen.
+/// Returns what those boundaries credit to each city.
+pub fn audit_foundation_balance<V: PaymentCheck>(state: &AgcChainState<V>) -> Result<BTreeMap<u32, u128>, AuditError> {
+    let tip = state.tip()?.ok_or(AgcStateError::NotInitialised)?;
+    // Story 8.5: the Foundation's payments, replayed from their public records (height, amount, fee), one per sequence
+    // number up to `paid`: a missing record is a named failure, never a silent skip.
+    let foundation = state.foundation()?;
+    let mut payments = Vec::new();
+    for seq in 0..foundation.paid() {
+        let rec = foundation
+            .payment_record(seq)
+            .map_err(AgcStateError::from)?
+            .ok_or_else(|| AuditError::NotTheChain(format!("the Foundation has no record of its payment number {seq}")))?;
+        payments.push((rec.height, u128::from(rec.amount) + u128::from(rec.fee)));
+    }
+    // A record past the counter is a payment the counter does not know of (a rewind deletes them all): never silently ignored.
+    if foundation.payment_record(foundation.paid()).map_err(AgcStateError::from)?.is_some() {
+        return Err(AuditError::NotTheChain(format!(
+            "the Foundation holds a record of payment number {} but has made only {} payments",
+            foundation.paid(),
+            foundation.paid()
+        )));
+    }
+    if payments.windows(2).any(|w| w[0].0 > w[1].0) {
+        return Err(AuditError::NotTheChain("the Foundation's payment records are not in height order".into()));
+    }
+    // Story 10.2: and the fees the Foundation paid for its term decision's items (a public record per block that carried any): a debit like a
+    // payment's, at the block's height. The replay's per-epoch sum does not depend on the order within an epoch.
+    payments.extend(foundation.term_fee_records().map_err(AgcStateError::from)?);
+    payments.sort_by_key(|(h, _)| *h);
+    let (spill, balance) = re_add_foundation_with_payments(tip.height, state.blocks_per_epoch(), &payments)?;
+    let recorded_balance = state.foundation()?.balance();
+    if recorded_balance != Some(balance) {
+        return Err(AuditError::FoundationBalance { recorded: recorded_balance, re_added: balance, tip: tip.height });
+    }
+    Ok(spill)
 }
 
 /// **Story 2.19 (DW-175): the node-level mint invariant, the full walk.** Every roster city's `minted <= deposit_in(rate, epoch,

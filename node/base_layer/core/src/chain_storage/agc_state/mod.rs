@@ -567,6 +567,9 @@ pub enum AgcStateError {
     /// DW-127: the repair command was refused before it wrote anything (`why` says what the named height must satisfy).
     #[error("the repair was refused: {0}")]
     RepairRefused(String),
+    /// The repair rewound the store and then found a table that no block header commits to in a state the chain cannot be in.
+    #[error("the repair found damaged data and left the store poisoned: {0}")]
+    RepairFoundDamage(String),
     /// Story 12.2 (`map-mergemining.md` O-1): the header carries a RandomX seed this chain has never seen, and the sender's new-seed
     /// budget (or the node's in-flight bound) does not admit a VM build for it **now**. ⛔ **Retry later: NOT a verdict on the block** (an
     /// honest seed rotation brings one, so a refusal here must neither ban the sender nor put the block on the bad-block list, and
@@ -615,7 +618,7 @@ impl AgcStateError {
             Foundation(e) if e.is_a_verdict_on_a_block() => Disposition::RefusesBlock,
             Store(_) | NoteTree(_) | Roots(_) | Nullifiers(_) | Widths(_) | Cities(_) | CityKeys(_) | Awards(_) | Foundation(_) |
             GenesisMismatch { .. } | FormatMismatch { .. } | NotAligned(_) | MissingRecord(_) | CorruptRecord(_) |
-            Poisoned(_) | RestoreFailed { .. } | DurablyPoisoned { .. } | SupplyDifference { .. } | SupplyCheckOffNetwork(_) => Disposition::MachineFault,
+            Poisoned(_) | RestoreFailed { .. } | DurablyPoisoned { .. } | RepairFoundDamage(_) | SupplyDifference { .. } | SupplyCheckOffNetwork(_) => Disposition::MachineFault,
             // Story 14.3: a refused non-canonical input is the BLOCK's (or item's) fault, the same answer `From<HasherFault>` gives: it is
             // the hasher's only error now, and no honest block carries one. (It was a machine fault while a dead `bb` shared the variant.)
             Hash(Poseidon2Error::NonCanonical { .. }) |
@@ -2097,7 +2100,8 @@ impl<V: PaymentCheck> AgcChainState<V> {
     ///   bound of `agc_state_per_block_store_operations_through_apply_block_do_not_grow_with_the_window` is `payments + 2`
     ///   and this is the read that uses its slack, so a second one here fails that test);
     /// - the **Foundation's** tip (Story 8.4, the 8th engine) is the last epoch boundary at or below the chain's tip;
-    /// - (the awards and the city counters are compared by tip, and re-added by `audit.rs`).
+    /// - (the awards and the city counters are compared by tip only: no start reads their rows. The repair checks part of the
+    ///   city counters, `check_uncommitted_tables`).
     ///
     /// Cheap, so it runs at open, after every commit and after every reload.
     ///
@@ -4984,10 +4988,12 @@ impl<V: PaymentCheck> AgcChainState<V> {
     ///
     /// It opens the store without refusing the marker and without asserting alignment (it exists to restore both), refuses (`RepairRefused`)
     /// a store with an engine ahead of the chain index (it does not guess which is right), rewinds to `target`, rebuilds every engine from the store, and
-    /// **asserts the alignment, content counters included, before it clears the marker**: a store that is still wrong stays
-    /// poisoned. Refused, before anything is written, if `target` is above the chain index's tip or above any engine's tip
-    /// (an engine behind the chain cannot be rolled forward: name a lower height), or below the retention floor. The sidecar
-    /// marker (DW-166) is cleared last of all, after the store's own.
+    /// **before it clears the marker checks two things**: the alignment (`check_aligned`: every engine's tip, the number of note
+    /// leaves against the stored counts, the note root at the tip) and the tables no header commits to, as far as the store alone can
+    /// judge them (`check_uncommitted_tables`, which says what stays unseen). A store that fails either stays poisoned; one
+    /// that was only stuck and fails the second is poisoned then (`RepairFoundDamage`). Refused, before anything is written, if
+    /// `target` is above the chain index's tip or above any engine's tip (an engine behind the chain cannot be rolled forward: name
+    /// a lower height), or below the retention floor. The sidecar marker (DW-166) is cleared last of all, after the store's own.
     pub fn repair_rewind(
         network: Network,
         rules: BaseNodeConsensusManager,
@@ -5019,9 +5025,20 @@ impl<V: PaymentCheck> AgcChainState<V> {
         for _ in target..from_height {
             state.rewind_one_block_checked(false)?;
         }
-        // Rebuild every engine from what is on disk and assert that the result is a chain state, contents included. Only then
-        // is the marker cleared; a store that is still wrong stays poisoned.
+        // Rebuild every engine from what is on disk and assert that they are aligned (`check_aligned`), then check the tables no
+        // header commits to. Only then is the marker cleared; a store that fails stays poisoned.
         state.try_reload()?;
+        if let Err(found) = state.check_uncommitted_tables() {
+            let why = format!(
+                "{found}. The blocks above height {target} are already discarded. A rewind cannot mend this, so sync from zero: \
+                 {RESYNC_FROM_SCRATCH}"
+            );
+            // A store that was only stuck has no marker yet, and without one it would start over what was just found.
+            if marker.is_none() {
+                state.poison(why.clone());
+            }
+            return Err(AgcStateError::RepairFoundDamage(why));
+        }
         state.staged.discard();
         let mut chain = state.staged.table(AgcTable::Chain);
         chain.delete(&META_POISON)?;
@@ -5053,6 +5070,28 @@ impl<V: PaymentCheck> AgcChainState<V> {
             marker.as_deref().unwrap_or("no marker")
         );
         Ok(RepairReport { from_height, to_height: target, cleared_marker: marker })
+    }
+
+    /// **What the repair checks besides the alignment.** A header commits to the note root and the body, not to these tables, so no
+    /// peer and no later block would show them wrong. Read from the store alone; it stages nothing. `Err` names the check.
+    ///
+    /// - **City counters**: every live city's row against the mint rule at the tip (`audit::audit_entitlement`). A wrong counter
+    ///   that still fits the rule is not seen.
+    /// - **Spent set**: its rows, counted one by one, against its stored count. A row that holds a wrong height is not seen.
+    /// - **Foundation balance**: the boundaries up to the tip less the recorded payments and term fees
+    ///   (`audit::audit_foundation_balance`). A record damaged together with the balance is not seen.
+    ///
+    /// Not checked: among others, the award rows, the city keys, the term decisions, and whether each `demurrage_in` is the sum of
+    /// its city's payments (only the blocks show that: `audit::audit_city_counters`).
+    fn check_uncommitted_tables(&self) -> Result<(), String> {
+        audit::audit_entitlement(self).map_err(|e| format!("the city counters check failed: {e}"))?;
+        let rows = self.nullifiers.count_rows().map_err(|e| format!("the spent set check failed: {e}"))?;
+        let stored = self.nullifiers.count();
+        if rows != stored {
+            return Err(format!("the spent set check failed: it holds {rows} rows and its stored count is {stored}"));
+        }
+        audit::audit_foundation_balance(self).map_err(|e| format!("the Foundation balance check failed: {e}"))?;
+        Ok(())
     }
 
     /// **The dry run of [`AgcChainState::repair_rewind`] (DW-167): exactly what it would discard, and nothing written.** It runs

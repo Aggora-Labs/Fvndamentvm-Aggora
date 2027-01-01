@@ -63,6 +63,24 @@ Source: `testnet/results/story-16-12/recovery-times.md`. Filesystem tier (a): `R
 | The SIGKILL restart | node killed mid-burst; no `KEPT_REFUSAL`; `healthy`, one tip | none: restart | `seconds_to_answer` 3.0, 2.0, 2.5 (in `all`), 4.0, 3.5, 4.5 (standalone) | ten-node network |
 | A poisoned store | `THIS STORE IS POISONED AND THE NODE WILL NOT START OVER IT`; `health` says `poisoned:` | `agc_node --repair-agc-state <H>` then `--confirm-repair <H>` (**a founder checkpoint cannot repair it**, D-42) | **0.000 s** to refuse; 0.077 s for the repair to height 18 of 20 and the reopen | unit test (the library call the CLI makes) |
 
+**What the repair checks.** After the rewind, and before it clears the poison mark, `--confirm-repair` checks:
+
+- that the parts of the store are at one height, that the number of note leaves fits the stored counts, and that the note root at the tip is the note tree's root;
+- each city's counters against the mint rule: a city has not minted more than it has accrued, and has not drawn more demurrage than it collected;
+- the rows of the spent set, counted one by one, against its stored count;
+- the Foundation's balance against its epoch boundaries, less the payments and term fees that the store records.
+
+If one fails, the repair names it and the node stays poisoned (a node that was only stuck is poisoned then). The blocks above the height are already discarded. Do not
+repair again: sync from zero (delete `<data_dir>/agc_state` and `<data_dir>/agc_blocks`, name peers in `force_sync_peers`, start).
+
+**What it does not check.** These are consistency checks, not proof that the store is right. A wrong city counter that still fits the mint rule passes. So does a spent
+row that holds a wrong height, or a payment record that was damaged together with the balance. The award rows, the city keys and the term decisions are not checked.
+Each city's collected demurrage is not added up again from the blocks. The dry run (`--repair-agc-state` alone) runs none of these checks. If you do not know what
+poisoned the node, syncing from zero is the safer way.
+
+Counting the spent set takes longer as the chain holds more payments. An estimate, not measured: a few microseconds a row, so seconds for a million payments and about
+a minute for twenty million.
+
 **The limit** (16.12): LMDB keeps no page checksum, so a flipped byte INSIDE a value's payload decodes to different data and the store layer does not notice. Only structural damage is detected there; higher layers (the alignment check, the audit, the root checks) are what could notice the rest.
 
 ### 2.2 A partition past the rewind cap (Story 16.17)

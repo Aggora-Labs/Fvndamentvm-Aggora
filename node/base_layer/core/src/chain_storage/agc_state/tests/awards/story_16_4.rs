@@ -809,3 +809,18 @@ fn the_anchor_snapshot_refuses_what_the_tool_never_writes_and_the_report_bounds_
     let err = SupplyAudit::from_anchor(&huge, "x").unwrap().report().expect_err("absurd id").to_string();
     assert!(err.contains("beyond the roster"), "{err}");
 }
+
+/// The repair re-adds the Foundation's balance from its payment and term-fee records: an honest chain that holds both, and awards and
+/// releases, still repairs, at its tip and below the term items.
+#[test]
+fn a_chain_with_foundation_payments_term_fees_and_releases_still_repairs() {
+    use crate::chain_storage::{agc_state::RepairConfirmation, atomic::LmdbAtomicStore};
+    let Rig { s, dir, _guard, .. } = canonical(false);
+    assert!(s.foundation().unwrap().paid() > 0 && !s.foundation().unwrap().term_fee_records().unwrap().is_empty());
+    drop(s);
+    for target in [28, 18] {
+        let store = LmdbAtomicStore::open(dir.path(), tari_storage::lmdb_store::LMDBConfig::default()).unwrap();
+        AgcChainState::<ModelCheck>::repair_rewind(NET, rules(), Box::new(store), ModelCheck::default(), randomx(), target, &RepairConfirmation::naming(target))
+            .unwrap_or_else(|e| panic!("repair to {target}: {e}"));
+    }
+}
