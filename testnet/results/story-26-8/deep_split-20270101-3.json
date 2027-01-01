@@ -1,0 +1,913 @@
+{
+ "leg": "deep_split",
+ "verdict": "failed",
+ "started": "2027-01-01 03:28:05 +0000",
+ "repo_head": "378b1ef3e8f51b401d31858878b2ba31fa41dff3",
+ "tree_dirty": false,
+ "machine": {
+  "cores": 12,
+  "mem_total_gb": 16.085970944,
+  "mem_available_mb": 14046,
+  "disk_free_gb": 32.662286336,
+  "load1": 0.3115234375
+ },
+ "scope": "One machine, one operator, loopback: agreement, never propagation. [CANDIDATE].",
+ "finished": "2027-01-01 04:02:27 +0000",
+ "checks": [
+  {
+   "name": "start",
+   "verdict": "passed",
+   "why": "10 nodes on localnet, all reached Listening",
+   "seconds": 402.7
+  },
+  {
+   "name": "split_past_the_limit",
+   "verdict": "passed",
+   "why": "the halves diverged at heights 1540 and 1560",
+   "seconds": 1649.5
+  },
+  {
+   "name": "losers_say_stuck",
+   "verdict": "passed",
+   "why": "all 5 losing nodes reported stuck, the last 119.2 s after the heal (1540 against 1560 blocks, limit 1440)",
+   "seconds": 0.0
+  },
+  {
+   "name": "losers_recovered",
+   "verdict": "failed",
+   "why": "the leg's own verdict: FAIL: liveness L6 (partition-heal, end): node 0: block_relay.no_permit = 11823, bound 0 (10 counter(s) over)",
+   "seconds": 0.0
+  },
+  {
+   "name": "stop",
+   "verdict": "passed",
+   "why": "down.sh ended",
+   "seconds": 9.6
+  },
+  {
+   "name": "nothing_left",
+   "verdict": "passed",
+   "why": "no network process, tmux session or listening port of the plan",
+   "seconds": 0.0
+  }
+ ],
+ "results": {
+  "build": {
+   "repo_head": "378b1ef3e8f51b401d31858878b2ba31fa41dff3",
+   "node_tree_last_commit": "fce2d51fb6967fd252ec81c5dcc8a3e493e3661d",
+   "node_tree_uncommitted_files": 0,
+   "agc_node_bin": "./node/target/release/agc_node",
+   "agc_node_sha256": "dbf1ca664c653638d44f9d042966295681283c6ecc3a345deecce17e2f36b001",
+   "monerod_sha256": "9b3b2676ea7868c1a7186feea9569c2cf7683ae79d2fcc769c846a91c810a1f5",
+   "localnet_foundation_signer": "on"
+  },
+  "base_port": 28100,
+  "agc_live_2_6h": {
+   "build": {
+    "repo_head": "378b1ef3e8f51b401d31858878b2ba31fa41dff3",
+    "node_tree_last_commit": "fce2d51fb6967fd252ec81c5dcc8a3e493e3661d",
+    "node_tree_uncommitted_files": 0,
+    "agc_node_bin": "./node/target/release/agc_node",
+    "agc_node_sha256": "dbf1ca664c653638d44f9d042966295681283c6ecc3a345deecce17e2f36b001",
+    "monerod_sha256": "9b3b2676ea7868c1a7186feea9569c2cf7683ae79d2fcc769c846a91c810a1f5",
+    "localnet_foundation_signer": "on"
+   },
+   "harness_sha256": {
+    "addr_net.py": "f52d362a9a53180be3e62f60bf23583b9b53fba6c57dcf0bae27126c413322d7",
+    "addr_second_ip.py": "136cd41600a0cebb2384b63f66c38c0fc2ce20ba4baee0dd61f4a0d459689563",
+    "agc_attack.py": "919c0baba584e8aedf2d6ce961fcc6ef3092595a9a6b9f5b1f952c1a697fc117",
+    "agc_live.py": "d83701f7a1fb8419d74926e16ef9c6a40d1e07e06f16d18b19d1e35724cda61c",
+    "agc_live.sh": "73c3c499dee20503a5eb13bbd397c46d2cb34c51b00ff66e2d5e8e3c20da7189",
+    "agc_traffic.py": "2c43b053bb0a76af4e8abe7c88dacfe7f6d9fa717e0cc2cb31f8aaec8aefd2c0",
+    "agcnet.py": "afc96c802218683f2e3221ade9051a272edaffed709966c3c08f1ca584b475c8",
+    "assert_single_tip.sh": "017b84d2b957dc0f58dd43f9a720e7153bd500f71998c22e6d6a062a74736836",
+    "attack_keeper.py": "0d5230e6c960742c86f89751fdbfad8b1cf2f446d43833afa9f6b76413456663",
+    "attack_matrix.py": "a86ffa182ad5c3f49dc9a2522ac805ac736b6148a29dbda5590e419b6a7c800e",
+    "audit_gate_osv.sh": "08b1137668511cebd3323d4e4b89eff8e3a547ce13f8e088920fcf4e6655148c",
+    "audit_gate_plant.sh": "1b37853f4bc6bb62fce25601dc1f18b59e39a59902bec33acead7ba52458783c",
+    "audit_gate_selftest.sh": "bf9bd8adac9472ddef750e137dfd716ec465de79cf86fd5fb1e982beed40ab66",
+    "audit_gate_trees.sh": "37c680c14f711cdfa9de213a11d5a50c51de7bb1e21c228106bd972b66dd145f",
+    "audit_gate_trees_test.sh": "4bb40e3ac98b14e7e95ee7182c7c8436624e41df06ce730a1c48268a12f801a3",
+    "authority_hybrid.py": "c16c02d8561daf9f1d58eab3f69ddeebcbf61bac39a39dd9287f7d11e3855c42",
+    "authority_hybrid_e2e.sh": "43152c944cd38a21f56213155d8fdaf702ac40a00207dc315b2ed0605016bffe",
+    "bisect_leg.sh": "0d6a819c9533d57804f439ea8b090cbb4715c3d6aaf8156d47307a0e867e810d",
+    "build_dual_aux_pool.sh": "8d152e01ab6f1d8395863b9e72bd5a68b2b86cc2707e4e792cd651442516dc96",
+    "check_no_localnet_seed.sh": "a7a43d6690fc3f4c36435ba9adae6580c0c64e5c17013afa2a3ed188e9e6ce45",
+    "check_privacy_figures.py": "9f6fddcd01e6bb11d2ce72377d526af0e64d07a7b49acd409b6719df429e260a",
+    "city_ceremony_rehearsal.sh": "3cde64133f733a17f01cde013a96bfcf3ed7b48c67c42a3f0546c93bc560a546",
+    "connection_legs.py": "acc05ca8c67019234806f7b5f3e357bc5f44d0383e57cd7a88755e07d2af4a63",
+    "down.sh": "66d085d1fef48ddb6741977b897cb3a9edf7b9b36ba78ed670986c92b666b9d5",
+    "drop_counts.py": "a62f37331a7608d26f8d0aaa332b319686ca3fdd8393eb62b6f2593514cc63bc",
+    "dual_aux.sh": "59f84798ad0f04515f32821166a7f52decb7c9a93ba53a89ee8024ac0f56762f",
+    "dw1037_repro.py": "8b1f89a19f4ba2f2168050b69126fc3bfc0569caf7f50f83f4c41b4f5678b23d",
+    "fetch_monerod.sh": "83d31654ffd2c7584e3b980508ef14afab2773c589ae0543c66bbf016d1aad89",
+    "fetch_p2pool.sh": "56b723ecb7daaec33dabdca862b803a657cbfba89dc5c2231b26499b1f79b3aa",
+    "fetch_p2pool_bin.sh": "87d0457a49e066f68efa3692df4a0cc860463550c069994b41a32bd13928a8e3",
+    "fetch_tari.sh": "b0d93c210e745b87159910742baa7ef670d1f21f00c644736ea18f1295f1f613",
+    "fetch_xmrig.sh": "6e3a24be0941fe714c58fe8072c95f19f3e4000633fa5af3536c37d532971fe4",
+    "from_download.py": "12fd33a542248ffd632f22dd8f9814318019dc39eadbfe944bee72fb7dfde42c",
+    "gate_chain_external.py": "3ee7d954936a40ab31c60dc41032961ddc42dbcabde345cdae258e5b9edb19dd",
+    "hold_network.py": "e6accb0ae4adcc012d93012f1a624256d7d8146ffee58b722dd88027177f5c09",
+    "hostile_remaining.py": "cdbfc4b59e65ae74cd0b4a937de004479a4cea6a9f64b15bdc6dae95e0d73d21",
+    "hostile_serve.py": "cd7bd5c1b4e19c23cd432a8f9bb267728f7a71f614359c9bd6fd6d5d3f568d4a",
+    "hostplan.py": "a213638d0b60a824ca0c119bc88ea9aaed7b5cf24b2158435cb14e39dff97fcb",
+    "identity_churn.py": "7a2aa864de637265af5fa8a52cc67c49b45e931d61aaf39b19aa3bfd5bd6c1be",
+    "install_join.py": "f844d0fbad499fc8f67615d668230cc33f6fd381c6e46a9bb9a0caed7635e055",
+    "l0_bulk.py": "66b04ead29872cceb60abd999c2cb35c0c26e3f9aed7b05a7f2d0a0611463011",
+    "l3_232.py": "7444a05e2a4c202aabd25027e0dff9e12dc773510e395a2376b491583f398a6a",
+    "l3_first_points.py": "54a66c0ac90ffea7972cdcb2be4ef7c8f9f0fe16fc3efc942f72f7a5314df668",
+    "l5_prep.py": "6dc0b13957b0db6f2dc70c3b853d445e7eaf015f7b992aa69006fce213785c2a",
+    "lib.sh": "30eed2c2d0bb7fbc930079843b2583bd8af95fa34a749b47374f1fa34a9ea9d5",
+    "link_shaper.py": "0d0be7914b4f9fab4ba85ae79d84dc580ce635c9992ef8dfa9ef9a5ca4f562c6",
+    "list_activation_e2e.py": "66e997249576e42f76393f114dd62f4bd2c4a726945a260b10d262342c1fa0c4",
+    "listener_saturation.py": "3215c49333923ee96b24d79ff85a6595db4e98c4f871ac4cb58c686d87912864",
+    "liveness.py": "48b2c88a382db201af53fa82393a06bfab9d2bf004907c4eaec3eba2f73df147",
+    "liveness_red.py": "401b37bcb824d7e327009780612d68698cbe597a598d8defc00cb4ca35609713",
+    "lmdb_stat.py": "12cbf975605fc958e1c1fa7af147ee69ce85634b06f70dc390dcc43f327a61f6",
+    "make_fault_fs.sh": "8c4b2f3f05559979aad3429b0c3b282c04e6b8b2c9ca82d22f22791d20dadfa0",
+    "make_floor_fixture.sh": "45a5b16ae80486322d507b99074df3228bce33fc5b606869659ec54031e8d227",
+    "mechanism4_e2e.sh": "837777c438212ca60ab4aec210146f0986fd14f8f44491d0205eea8108e49df0",
+    "mine.sh": "65785431f08af9e2e934b53d15a9b7dafaeaeaa1292bd9834c04e108ac4017d9",
+    "mine_block.py": "260ef3d0839a39baf2c0972ee243ee26a964277e1c486a9ff69b64ab59a4a51e",
+    "monero_release_check.py": "e1b3d50364910f15d17d84606196c3766a6e4c92ec8bbb92a1a6731e86a08bed",
+    "mvp_end_to_end.sh": "7d020dfa6ae31800383a1c548adc172303e35cf13015cd085b9f9ab6d1c8ed16",
+    "netcfg.py": "2a78e1335e968b6065d73383508870a8ed2109c960b5459cfa599971f276cb92",
+    "newcomer_join.py": "01ff3c7e096750124ad19825f6fa99d7c7ed94a1ad4c6f93db1a8e600eca408f",
+    "orphan_baseline.sh": "efac0de9314a05c23906c43e6199e5d3ed15fa9e8f9ee1f072b1835979040452",
+    "p2pool_real.sh": "97f5318c8302a31ac47db076eda068d7be28e0d065ad0a5348b121c6d66a886e",
+    "p2pool_real_relay.py": "e490f64d65f5e4900bf6d516cf3ccd5d3ae7bb82dc554b87c32fe676d79b3746",
+    "p2pool_real_report.py": "cc06a909836d85649dd45e1a9ef837a253311c20cce2e64e2671c01cbacf740e",
+    "partition_heal.sh": "aab91ca4a51be3903fba61953b3a1f8d3d9edf0594e39240722a45c2efee479c",
+    "pay.py": "8c78b7c6d3285a7f1d029a7b26fe1085994caca3fee77e64dc86b02655d6f4b8",
+    "pool_share_report.sh": "51618ba277469b287975959d4c090d4b68b0090e70b72a767a8bf1c467c4fd7b",
+    "pool_share_report_test.sh": "1ea45bfcc190ddea0a3b229c9e41fd95035c87f5cb5aae420eb7f2f108c7dff5",
+    "pow_legs.py": "463f3441ac3bd027419e8a240587e3cff2547c09b4bd3424ff68e29dcc71eaa7",
+    "push_squat.py": "3823df948b0969c0d3348ffccb17f527810a0b6a79368744d358bbdc086ecb12",
+    "rekey_drill.sh": "e4982c6a2192f6caa717bd5fc39b71e1599ab4d23d22ad24003d4dd876f52431",
+    "report.sh": "3af133f6807c91f4ced718ee279f5eeefe4f49a1b76fd3a0bfb85b96e3345c25",
+    "restart_node.sh": "8c4ce9aa60d404282aa85940059905536b2818b22bc44b90b9afbdc823c8a61f",
+    "restart_poison_legs.py": "b1c23adeb4409d437e291f387e95dc42a397dfe0491488c71beb05934d29c76c",
+    "rewriter_leg.py": "aebdebfca87ec7d242a6d05fa8dbc2c53b046686043fe8f786448f80b3bd7ad1",
+    "seed_leg.py": "319c313452e74751dac67404ef64163ed0600da077519dd3678aad3e249f30d6",
+    "silent_switch.py": "9dcf60d6fb60d8fb21efc3c627ce05b1a0fc363956ebe81cafa48e5b12df73c8",
+    "spy_run.py": "d242109c13b23f7fc217b26b3110e68b6b89a9fa6f98784d70e9d172c4fa1d2b",
+    "status.sh": "561c87a906fb924969a2b4e90d6500d7109316ac385ecfa8b9ec64a03d0790c3",
+    "stop_in_order.py": "6760a0f5d7c58e453fe89c5651223e8cd42142b99f3debc79aa36129ea1f2240",
+    "stream_drip.py": "2c0f91eb891b329102b81a9a78b018f6e15e1bcd95a2b868df890615d242bbef",
+    "sync_pieces_e2e.sh": "40f7b866478ad64f361d5dd9e81394d48a761cc4d2cc5af7f48a208bf45780eb",
+    "term_boundary_e2e.sh": "5b97a9d608aca1714ed583eae6c5c0bf4994606b0448433c5440ec1d9b3faebb",
+    "test_agc_live.py": "cf001025f2fe4b6170d6c85be65feea6ec904010e5229717573402eabeb43a87",
+    "test_agcnet.py": "f0eab0e013432a7711b0f55d051dbc98b16984242b4f5f9f6d352b5a403dc9b1",
+    "test_attack_matrix.py": "1cf380b860228ff3f40fd5748d6c8324f8eb3fa74bf28ee65f5a2c0d6a8b900e",
+    "test_check_privacy_figures.py": "3711947bcb417da8cd33d00c42e931852cefc1aeb737fe76a8d059d8ced88d38",
+    "test_coins.py": "475ca9190f030172ce046f6e485221fe8c85c625a06d98581fcaf44153ae0ba7",
+    "test_drop_counts.py": "9b3bc48c5ea9d34eb995880ae1c25b74c7ffc9342ab5c67301212c81c62fd625",
+    "test_hostile_h4_h5.py": "fad5afe4e1a4ba279bf16f186fbbdae5ebb6f4d039863624b7520c25f3cb9bbd",
+    "test_install_join.py": "d176209f53db7913d399d0d97ba69ce21a4ec202d3ee73784b31bdfa433ddd28",
+    "test_link_shaper.py": "726ecca002273917ee7239a096f5dc32073395c3000c61175cd911b5d3dec55e",
+    "test_list_activation_e2e.py": "fbef354f005f1d33704edc348af1957b109fe09a70073e992b67a1c606941bc9",
+    "test_liveness.py": "279ef331ecf3099040717978bfe46687ce241ae2615049d656e8f951f3c10530",
+    "test_mine_block.py": "0271a2a0bffaf9cfd2d5ba27f39ccb6f56540d44adbeb52590b547515659423a",
+    "test_pay.py": "69386c6d3f23f773d0ffcf63ac608fb07d1b84224eebbd3474997d8fdc9f2d16",
+    "test_pow_legs.py": "04e84cf80440b33e6d9327895ca58096cdd4d7b63f148e48e46e5a45f1014f6a",
+    "test_restart_poison_legs.py": "565cb9292b2a45fc2c629d7b4d6ef05a951180029fbc294fb4458ceda635d93e",
+    "test_seed_leg.py": "51360c44e24d277c294fa332c585e3fcdca3799a43e3974755f67b38d969ad3e",
+    "test_story_19_16.py": "b3e5cd74a297639f5ac26efff277ffe929855e8ed1976ed65b6f33a9abf14d61",
+    "test_story_19_21.py": "67a98efd8951ce4186187bd59ac218ab40db9e95bf61ce3af8002d020561999f",
+    "test_story_20_22a.py": "fa796c465d93cb144fd633d79e41da0a286a436af23a105057a72427d030f5d7",
+    "test_story_20_22b.py": "9bde5de1ce600b0391adceb3fcc5f6b4003d92bc240a6798919028d2cd414e05",
+    "test_story_20_7.py": "0bd72f664043edd6a1d145d910c9bc43af1f29373dd491b881c819019ad3b4ca",
+    "test_story_20_9.py": "f01d4a3f825824036e93fba461490c88c620573af77d658ca9e7eab6950c3ca1",
+    "test_story_22_21.py": "ec41a6c0eef07cbf29ca08142a458cce9bb979631d5e8dbaadc20ff0ff0e80d3",
+    "test_story_22_22.py": "22a83d28cb2b3a9ed5b0885b978bda514e1a2027d6c974abee2e212e4d0335ca",
+    "test_story_22_25.py": "7034242c496e29aa71e138461ba15b83a536bfd1dda9f96ede6f89f53df42a8c",
+    "test_story_25_8.py": "844e56603bd14ae54deb0ed8ccc56501a646496ee694e5b544c4ccbb582c6dcb",
+    "test_story_26_8.py": "ba282800f467369413cdc390e817bd409c91a810be1c47c0ff5311381a0d2ddd",
+    "test_story_27_4.py": "d1e4b26837524e634fcf3c43d58c7b58f262a77bdc4f1a333602ccc158b134d2",
+    "test_story_27_6.py": "ba6ac0fe0ff6b7df0cdabc2b2cb380be2a8b1c9b30c6aa71a873a781843b9d58",
+    "test_test_coins.py": "dd0b0216cb58167596761fe16ab4086aa6e6829ebbdf7e5223a3f9b87da76d05",
+    "test_testnet_rehearsal.py": "c9b5a3293a93ad754535c97533f8349927fb0674e38fc51676242835be8c7a16",
+    "test_up_hostplan.py": "9dec801cfcfc1efdfc53c1cc5c0511e1c10780c496df585b7cad9d46cc8a13b9",
+    "test_upgrade_and_back.py": "437229a1280ff5f58486788c30c2800d5eb584f39b8a4181632ffce51ffbee34",
+    "test_wallet_hostile_live.py": "829a32b7894020518d071ba59c2e01d7bdfa9af7b98005308d78a1bd49f18318",
+    "test_wallet_live.py": "1c97ec22cba1bad36151561480306a3182f664ec91a011d086fecc9485177294",
+    "testnet_rehearsal.py": "5a5c8cc1d121da091fea3bbe51ea8d89457f95d89b2a0d393780ac5fddba1770",
+    "two_host_session.py": "2fe071f67245666f587082a4a70567d29e5c77201fe42732d61d05b3b2051926",
+    "up.sh": "854192b45dde3f8fbd3ab6c77e613ff99fe793332368861a0683bc59e9fcb66a",
+    "up_hosts.sh": "287d4666c105bc68fa1d1496df22ed1c295a2e6022890b85ee850f3de0b167e4",
+    "upgrade_and_back.py": "62bf65f1ba996656960eec1335db3ac53f18dbfc1d8731ba88b3053ff0aacb72",
+    "wallet_hostile_live.py": "786d693131cd34dd065a1fb091be8397e94a982897968850fd491f01797eeaa3",
+    "wallet_live.py": "c97f9dbd66c3eb4f50891083f73a8ceda9686dfff71d0906f1df8ba161518928",
+    "wallet_requests_compare.py": "6eb2643266c555e4f813d364b8cbf1f67d071fb66cb7e9c8db3847e59fabc3e8",
+    "wallet_requests_leg.py": "bb1eac607e963f8b59a8cdf04fe0410472db3b05699fea5ae5510e3ca330866f"
+   },
+   "argv": [
+    "partition-heal",
+    "--past-cap",
+    "--stuck-timeout",
+    "600"
+   ],
+   "acceptance_floor_met": true,
+   "nodes": 10,
+   "command": "partition-heal",
+   "started": "2027-01-01T03:34:48",
+   "scale": "default",
+   "partition_heal": {
+    "fork_point": {
+     "height": 0,
+     "hash": "28e925b6e0b91ffeab3b71eb7eece9ed107fbe395d6adb9c92e97ddd02371fa2"
+    },
+    "partition_established_s": 0.3,
+    "diverged": {
+     "a": {
+      "height": 1540,
+      "hash": "57d1f310be277400d41f59b57820c877e261b6eec6a9163de9745ca76bc827df",
+      "health": "healthy",
+      "seconds": 1.04
+     },
+     "b": {
+      "height": 1560,
+      "hash": "055999942ff0bbd2f07583f982dd27d24e8f9c220be5868cc499648a97d6a834",
+      "health": "healthy",
+      "seconds": 1.05
+     }
+    },
+    "past_cap": {
+     "scope": "Loopback proves agreement under one operator, not propagation and not independence: this is agreement on one machine, not a real network.",
+     "losing_blocks": 1540,
+     "winning_blocks": 1560,
+     "max_rewind_depth": 1440,
+     "fork_point": 0,
+     "winning_side_settled_s": 1.0,
+     "observed_s": 120.2,
+     "stuck": {
+      "0": {
+       "seconds_after_heal": 111.2,
+       "health": "stuck: StuckReport { tip_height: 1540, fork_height: 0, branch_len: 1441, floor: 0, reason: \"a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refused before anything was staged\", refusals: 1, branch_work: 1440, branch_tip_height: 1440, branch_tip_hash: [239, 146, 41, 182, 141, 133, 83, 249, 112, 42, 212, 174, 220, 138, 187, 94, 165, 145, 243, 15, 100, 175, 29, 143, 188, 59, 248, 32, 49, 25, 70, 157], fork_hash: [40, 233, 37, 182, 224, 185, 31, 254, 171, 59, 113, 235, 126, 236, 233, 237, 16, 127, 190, 57, 93, 106, 219, 156, 146, 233, 125, 221, 2, 55, 31, 162] }",
+       "tip": "57d1f310be277400d41f59b57820c877e261b6eec6a9163de9745ca76bc827df",
+       "height": 1540
+      },
+      "1": {
+       "seconds_after_heal": 113.2,
+       "health": "stuck: StuckReport { tip_height: 1540, fork_height: 0, branch_len: 1441, floor: 0, reason: \"a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refused before anything was staged\", refusals: 1, branch_work: 1440, branch_tip_height: 1440, branch_tip_hash: [239, 146, 41, 182, 141, 133, 83, 249, 112, 42, 212, 174, 220, 138, 187, 94, 165, 145, 243, 15, 100, 175, 29, 143, 188, 59, 248, 32, 49, 25, 70, 157], fork_hash: [40, 233, 37, 182, 224, 185, 31, 254, 171, 59, 113, 235, 126, 236, 233, 237, 16, 127, 190, 57, 93, 106, 219, 156, 146, 233, 125, 221, 2, 55, 31, 162] }",
+       "tip": "57d1f310be277400d41f59b57820c877e261b6eec6a9163de9745ca76bc827df",
+       "height": 1540
+      },
+      "2": {
+       "seconds_after_heal": 115.2,
+       "health": "stuck: StuckReport { tip_height: 1540, fork_height: 0, branch_len: 1441, floor: 0, reason: \"a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refused before anything was staged\", refusals: 1, branch_work: 1440, branch_tip_height: 1440, branch_tip_hash: [239, 146, 41, 182, 141, 133, 83, 249, 112, 42, 212, 174, 220, 138, 187, 94, 165, 145, 243, 15, 100, 175, 29, 143, 188, 59, 248, 32, 49, 25, 70, 157], fork_hash: [40, 233, 37, 182, 224, 185, 31, 254, 171, 59, 113, 235, 126, 236, 233, 237, 16, 127, 190, 57, 93, 106, 219, 156, 146, 233, 125, 221, 2, 55, 31, 162] }",
+       "tip": "57d1f310be277400d41f59b57820c877e261b6eec6a9163de9745ca76bc827df",
+       "height": 1540
+      },
+      "3": {
+       "seconds_after_heal": 117.2,
+       "health": "stuck: StuckReport { tip_height: 1540, fork_height: 0, branch_len: 1441, floor: 0, reason: \"a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refused before anything was staged\", refusals: 1, branch_work: 1440, branch_tip_height: 1440, branch_tip_hash: [239, 146, 41, 182, 141, 133, 83, 249, 112, 42, 212, 174, 220, 138, 187, 94, 165, 145, 243, 15, 100, 175, 29, 143, 188, 59, 248, 32, 49, 25, 70, 157], fork_hash: [40, 233, 37, 182, 224, 185, 31, 254, 171, 59, 113, 235, 126, 236, 233, 237, 16, 127, 190, 57, 93, 106, 219, 156, 146, 233, 125, 221, 2, 55, 31, 162] }",
+       "tip": "57d1f310be277400d41f59b57820c877e261b6eec6a9163de9745ca76bc827df",
+       "height": 1540
+      },
+      "4": {
+       "seconds_after_heal": 119.2,
+       "health": "stuck: StuckReport { tip_height: 1540, fork_height: 0, branch_len: 1441, floor: 0, reason: \"a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refused before anything was staged\", refusals: 1, branch_work: 1440, branch_tip_height: 1440, branch_tip_hash: [239, 146, 41, 182, 141, 133, 83, 249, 112, 42, 212, 174, 220, 138, 187, 94, 165, 145, 243, 15, 100, 175, 29, 143, 188, 59, 248, 32, 49, 25, 70, 157], fork_hash: [40, 233, 37, 182, 224, 185, 31, 254, 171, 59, 113, 235, 126, 236, 233, 237, 16, 127, 190, 57, 93, 106, 219, 156, 146, 233, 125, 221, 2, 55, 31, 162] }",
+       "tip": "57d1f310be277400d41f59b57820c877e261b6eec6a9163de9745ca76bc827df",
+       "height": 1540
+      }
+     },
+     "health_at_end": {
+      "0": "stuck: StuckReport { tip_height: 1540, fork_height: 0, branch_len: 1441, floor: 0, reason: \"a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refused before anything was staged\", refusals: 3, branch_work: 1440, branch_tip_height: 1440, branch_tip_hash: [239, 146, 41, 182, 141, 133, 83, 249, 112, 42, 212, 174, 220, 138, 187, 94, 165, 145, 243, 15, 100, 175, 29, 143, 188, 59, 248, 32, 49, 25, 70, 157], fork_hash: [40, 233, 37, 182, 224, 185, 31, 254, 171, 59, 113, 235, 126, 236, 233, 237, 16, 127, 190, 57, 93, 106, 219, 156, 146, 233, 125, 221, 2, 55, 31, 162] }",
+      "1": "stuck: StuckReport { tip_height: 1540, fork_height: 0, branch_len: 1441, floor: 0, reason: \"a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refused before anything was staged\", refusals: 2, branch_work: 1440, branch_tip_height: 1440, branch_tip_hash: [239, 146, 41, 182, 141, 133, 83, 249, 112, 42, 212, 174, 220, 138, 187, 94, 165, 145, 243, 15, 100, 175, 29, 143, 188, 59, 248, 32, 49, 25, 70, 157], fork_hash: [40, 233, 37, 182, 224, 185, 31, 254, 171, 59, 113, 235, 126, 236, 233, 237, 16, 127, 190, 57, 93, 106, 219, 156, 146, 233, 125, 221, 2, 55, 31, 162] }",
+      "2": "stuck: StuckReport { tip_height: 1540, fork_height: 0, branch_len: 1441, floor: 0, reason: \"a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refused before anything was staged\", refusals: 2, branch_work: 1440, branch_tip_height: 1440, branch_tip_hash: [239, 146, 41, 182, 141, 133, 83, 249, 112, 42, 212, 174, 220, 138, 187, 94, 165, 145, 243, 15, 100, 175, 29, 143, 188, 59, 248, 32, 49, 25, 70, 157], fork_hash: [40, 233, 37, 182, 224, 185, 31, 254, 171, 59, 113, 235, 126, 236, 233, 237, 16, 127, 190, 57, 93, 106, 219, 156, 146, 233, 125, 221, 2, 55, 31, 162] }",
+      "3": "stuck: StuckReport { tip_height: 1540, fork_height: 0, branch_len: 1441, floor: 0, reason: \"a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refused before anything was staged\", refusals: 1, branch_work: 1440, branch_tip_height: 1440, branch_tip_hash: [239, 146, 41, 182, 141, 133, 83, 249, 112, 42, 212, 174, 220, 138, 187, 94, 165, 145, 243, 15, 100, 175, 29, 143, 188, 59, 248, 32, 49, 25, 70, 157], fork_hash: [40, 233, 37, 182, 224, 185, 31, 254, 171, 59, 113, 235, 126, 236, 233, 237, 16, 127, 190, 57, 93, 106, 219, 156, 146, 233, 125, 221, 2, 55, 31, 162] }",
+      "4": "stuck: StuckReport { tip_height: 1540, fork_height: 0, branch_len: 1441, floor: 0, reason: \"a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refused before anything was staged\", refusals: 1, branch_work: 1440, branch_tip_height: 1440, branch_tip_hash: [239, 146, 41, 182, 141, 133, 83, 249, 112, 42, 212, 174, 220, 138, 187, 94, 165, 145, 243, 15, 100, 175, 29, 143, 188, 59, 248, 32, 49, 25, 70, 157], fork_hash: [40, 233, 37, 182, 224, 185, 31, 254, 171, 59, 113, 235, 126, 236, 233, 237, 16, 127, 190, 57, 93, 106, 219, 156, 146, 233, 125, 221, 2, 55, 31, 162] }"
+     },
+     "dialled_across_the_cut": true,
+     "log_evidence": {
+      "0": {
+       "peer_sync_warning": 3,
+       "engine_cannot_follow_line": 1,
+       "to_resync_line": 1,
+       "first_warning": [
+        "03:47 \u001b[0;33mWARN\u001b[0m  peer 7e009efe7ed580522f2e42cf26: its chain parts from ours deeper than this node will follow (MAX_REWIND_DEPTH); no block of it was asked for and the peer is set aside for a short time. IF the engine judged it heavier it reports itself stuck (the health read says `stuck:` and "
+       ]
+      },
+      "1": {
+       "peer_sync_warning": 2,
+       "engine_cannot_follow_line": 1,
+       "to_resync_line": 1,
+       "first_warning": [
+        "03:47 \u001b[0;33mWARN\u001b[0m  peer 2acfdf4a631b75e95658539a8d: its chain parts from ours deeper than this node will follow (MAX_REWIND_DEPTH); no block of it was asked for and the peer is set aside for a short time. IF the engine judged it heavier it reports itself stuck (the health read says `stuck:` and "
+       ]
+      },
+      "2": {
+       "peer_sync_warning": 2,
+       "engine_cannot_follow_line": 1,
+       "to_resync_line": 1,
+       "first_warning": [
+        "03:47 \u001b[0;33mWARN\u001b[0m  peer 0e5d7538236c3d58e73bfac9a3: its chain parts from ours deeper than this node will follow (MAX_REWIND_DEPTH); no block of it was asked for and the peer is set aside for a short time. IF the engine judged it heavier it reports itself stuck (the health read says `stuck:` and "
+       ]
+      },
+      "3": {
+       "peer_sync_warning": 1,
+       "engine_cannot_follow_line": 1,
+       "to_resync_line": 1,
+       "first_warning": [
+        "03:47 \u001b[0;33mWARN\u001b[0m  peer ef258cdebbcafd4947b48f69de: its chain parts from ours deeper than this node will follow (MAX_REWIND_DEPTH); no block of it was asked for and the peer is set aside for a short time. IF the engine judged it heavier it reports itself stuck (the health read says `stuck:` and "
+       ]
+      },
+      "4": {
+       "peer_sync_warning": 1,
+       "engine_cannot_follow_line": 1,
+       "to_resync_line": 1,
+       "first_warning": [
+        "03:47 \u001b[0;33mWARN\u001b[0m  peer f458cdafe49626cdab9a7e42ce: its chain parts from ours deeper than this node will follow (MAX_REWIND_DEPTH); no block of it was asked for and the peer is set aside for a short time. IF the engine judged it heavier it reports itself stuck (the health read says `stuck:` and "
+       ]
+      }
+     },
+     "every_losing_node_stuck": true,
+     "recovery": {
+      "0": {
+       "repair_height": 0,
+       "log_line": [
+        "\u001b[3C03:47 \u001b[0;31;1mERROR\u001b[0m THIS NODE CANNOT FOLLOW THE HEAVIEST CHAIN: it was shown a heavier, authenticated branch of 1441 blocks forking at height 0 while its own tip is 1540 (it can rewind to 0 at the lowest), and refused it: a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refus"
+       ],
+       "stop": {
+        "how": "SIGINT, then SIGKILL after the grace",
+        "seconds": 10.5
+       },
+       "dry_run": {
+        "seconds": 1.8,
+        "exit": 0,
+        "text": "or equal than median timestamp: 7 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:47 WARN  Block header timestamp 1 is less or equal than median timestamp: 1 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:47 WARN  Block header timestamp 2 is less or equal than median timestamp: 2 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:47 WARN  Block header timestamp 18446744073709551615 is less or equal than median timestamp: 18446744073709551615 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:47 WARN  Block header timestamp 18446744073709551615 is less or equal than median timestamp: 18446744073709551615 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:47 WARN  Block header timestamp 5 is less or equal than median timestamp: 5 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:47 WARN  Block header timestamp 5 is less or equal than median timestamp: 5 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:47 WARN  Aux chain merkle proof rejected: the path bitmap encodes leaf position 0, but this chain is assigned position 1; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 2, aux nonce 1, expected position 1, branch length 1 (expected 1), path bitmap 0x00000000\n03:47 WARN  Aux chain merkle proof rejected: the proof reconstructs root 0x2904\u20265f0a but the merge mining tag commits to 0x5455\u202660ae; tari hash 5858585858585858585858585858585858585858585858585858585858585858, height 1, chains 2, aux nonce 1, expected position 0, branch length 1 (expected 1), path bitmap 0x00000000\n03:47 WARN  Merge mining parameters in the Monero coinbase of the block at height 1 could not be decoded: Merge mining parameters 4611686018427387928 are not a canonical encoding; the parameters they decode to encode to 24\n03:47 WARN  Aux chain merkle proof rejected: branch length does not match the chain count; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 1, aux nonce 0, expected position 0, branch length 1 (expected 0), path bitmap 0x00000000\n03:47 WARN  Merge mining parameters in the Monero coinbase of the block at height 1 could not be decoded: Merge mining parameters 1 are not a canonical encoding; the parameters they decode to encode to 0\n03:47 WARN  Aux chain merkle proof rejected: the proof reconstructs root 0x5455\u202660ae but the merge mining tag commits to 0x5555\u20265555; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 2, aux nonce 1, expected position 0, branch length 1 (expected 1), path bitmap 0x00000000\n03:47 WARN  Aux chain merkle proof rejected: the proof reconstructs root 0xd746\u2026535a but the merge mining tag commits to 0x5455\u202660ae; tari hash 5454545454545454545454545454545454545454545454545454545454545454, height 1, chains 2, aux nonce 1, expected position 0, branch length 1 (expected 1), path bitmap 0x00000000\n03:47 WARN  Aux chain merkle proof rejected: the path bitmap encodes leaf position 0, but this chain is assigned position 1; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 2, aux nonce 1, expected position 1, branch length 1 (expected 1), path bitmap 0x00000000\n03:47 WARN  Aux chain merkle proof rejected: branch length does not match the chain count; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 1, aux nonce 0, expected position 0, branch length 1 (expected 0), path bitmap 0x00000000\nThe chain state is at height 1540. Rewinding to height 0 would DISCARD 1540 block(s): heights 1..=1540.\n  height          1  d4305d09b7c78b055838ccdf16ecdc69dc023861edb5b9363882e836970b6b7a\n  height          2  268eb6cc33d66236117579abb38a4908eb4e63d9727bdbba226fabb945120142\n  height          3  63c78a32286e78fe7f33c83957a7983914a3db21c033d699fd946b8f667214cb\n  height          4  1686e9632b20822ae62bb65ae1c899a160ca1b8ab8bfc514ed7cc17f02287fc0\n  height          5  b3dc5269ce00069f76535562087bf042bd1d7513bcc1d1de963bb0cccce68e8c\n  height          6  8fd56a8cc45e8873effa7823bb4561482d212d97d23c20169996ec4b0430dd5c\n  height          7  d83dd93b2a22a88fee0ca749ec70969431ba5c926cbb14e74df9a97101cae803\n  height          8  f43460e8d67766e6d09fa8c945593d98f7a39d5bb2a33320eb8a605eb62159e2\n  height          9  c24092b4ec3eb56c9335022fd1bce8fc02db832daf9dadc428229cd762eadb1e\n  height         10  fa69275fcfff75cb6131fd23d713b6838699a34b06b8dcc087f7a360b2d7ba73\n  ... 1520 more, every height in between ...\n  height       1531  ecd170a6ae90ab3c39b43d11f01affe67d395ac50ca969976bdd0a8444cd6da2\n  height       1532  29c457a2f49f003b324eeff5bd7e4cdd9e817a15438056bd03e4d70a2a33193c\n  height       1533  9b45b6b37f51424872ee5a6605ddbed98d2fb85329e363ad53270191ea16ab9c\n  height       1534  51929294cdfe09755a9b51b9cf365bea56ae3336e2971f2c4d00c413080a852b\n  height       1535  d0f30c85deac88b916f8f64093ebf8b66cc83da482782f57ead0aa0a005fb86d\n  height       1536  c2bc314acebf28801c04d7af2bf2714dfe388dc4d0ed3b98bf746170ad55f489\n  height       1537  893a2d7844c19d23306d51de22a3348b2b42338b0d8c6619a31bef786693f331\n  height       1538  618fdc7987ac470be640e5479ec9053ae7c5908a2ddc8fe51515d409eebcb09e\n  height       1539  e3fcdef9fe3eb5f00fb4f7ef132a62c52eccd6ca8797c59659f67c487a562b1d\n  height       1540  57d1f310be277400d41f59b57820c877e261b6eec6a9163de9745ca76bc827df\nThere is no poison marker: the store is not marked poisoned.\nThis node is STUCK: it was shown a heavier chain forking at height 0 (its own tip was 1540) that it will not switch to because that is deeper than it follows. Rewinding to 0, at or below that fork point, lets it follow that chain again. Nothing automatic does this: you are choosing to discard the blocks above.\n\nThis was a DRY RUN: nothing was written. To do it, run the same command again with `--confirm-repair 0`.\n\n",
+        "losing_blocks": {
+         "listed": 20,
+         "expected": 1540,
+         "missing": 1520,
+         "extra": 4,
+         "exact": false
+        }
+       },
+       "confirm": {
+        "seconds": 37.0,
+        "exit": 0,
+        "text": "e4d70a2a33193c\n  height       1533  9b45b6b37f51424872ee5a6605ddbed98d2fb85329e363ad53270191ea16ab9c\n  height       1534  51929294cdfe09755a9b51b9cf365bea56ae3336e2971f2c4d00c413080a852b\n  height       1535  d0f30c85deac88b916f8f64093ebf8b66cc83da482782f57ead0aa0a005fb86d\n  height       1536  c2bc314acebf28801c04d7af2bf2714dfe388dc4d0ed3b98bf746170ad55f489\n  height       1537  893a2d7844c19d23306d51de22a3348b2b42338b0d8c6619a31bef786693f331\n  height       1538  618fdc7987ac470be640e5479ec9053ae7c5908a2ddc8fe51515d409eebcb09e\n  height       1539  e3fcdef9fe3eb5f00fb4f7ef132a62c52eccd6ca8797c59659f67c487a562b1d\n  height       1540  57d1f310be277400d41f59b57820c877e261b6eec6a9163de9745ca76bc827df\nThere is no poison marker: the store is not marked poisoned.\nThis node is STUCK: it was shown a heavier chain forking at height 0 (its own tip was 1540) that it will not switch to because that is deeper than it follows. Rewinding to 0, at or below that fork point, lets it follow that chain again. Nothing automatic does this: you are choosing to discard the blocks above.\n\nREPAIRED: the chain state was rewound from height 1540 to 0, and its stuck note was removed. Name peers on the chain you want in `force_sync_peers` and restart the node: it syncs from them from there. Without that setting it may take the same blocks back from a peer that still has them.\nThe kept blocks in ./testnet/run/node0/localnet/data/base_node/agc_blocks above height 0 were forgotten.\n\n"
+       },
+       "force_sync_peers": [
+        5,
+        6
+       ],
+       "first_answer_s": 2.0,
+       "restart_to_tip_s": 111.2,
+       "operator_total_s": 160.4,
+       "heal_to_tip_s": 280.6,
+       "reached_tip": true,
+       "normal_restart": {
+        "stop": {
+         "how": "SIGINT, then SIGKILL after the grace",
+         "seconds": 10.5
+        },
+        "first_answer_s": 2.0,
+        "to_tip_s": 0.0
+       }
+      },
+      "1": {
+       "repair_height": 0,
+       "log_line": [
+        "\u001b[3C03:47 \u001b[0;31;1mERROR\u001b[0m THIS NODE CANNOT FOLLOW THE HEAVIEST CHAIN: it was shown a heavier, authenticated branch of 1441 blocks forking at height 0 while its own tip is 1540 (it can rewind to 0 at the lowest), and refused it: a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refus"
+       ],
+       "stop": {
+        "how": "SIGINT, then SIGKILL after the grace",
+        "seconds": 10.5
+       },
+       "dry_run": {
+        "seconds": 1.3,
+        "exit": 0,
+        "text": "or equal than median timestamp: 7 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:50 WARN  Block header timestamp 1 is less or equal than median timestamp: 1 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:50 WARN  Block header timestamp 2 is less or equal than median timestamp: 2 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:50 WARN  Block header timestamp 18446744073709551615 is less or equal than median timestamp: 18446744073709551615 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:50 WARN  Block header timestamp 18446744073709551615 is less or equal than median timestamp: 18446744073709551615 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:50 WARN  Block header timestamp 5 is less or equal than median timestamp: 5 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:50 WARN  Block header timestamp 5 is less or equal than median timestamp: 5 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:50 WARN  Aux chain merkle proof rejected: the path bitmap encodes leaf position 0, but this chain is assigned position 1; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 2, aux nonce 1, expected position 1, branch length 1 (expected 1), path bitmap 0x00000000\n03:50 WARN  Aux chain merkle proof rejected: the proof reconstructs root 0x2904\u20265f0a but the merge mining tag commits to 0x5455\u202660ae; tari hash 5858585858585858585858585858585858585858585858585858585858585858, height 1, chains 2, aux nonce 1, expected position 0, branch length 1 (expected 1), path bitmap 0x00000000\n03:50 WARN  Merge mining parameters in the Monero coinbase of the block at height 1 could not be decoded: Merge mining parameters 4611686018427387928 are not a canonical encoding; the parameters they decode to encode to 24\n03:50 WARN  Aux chain merkle proof rejected: branch length does not match the chain count; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 1, aux nonce 0, expected position 0, branch length 1 (expected 0), path bitmap 0x00000000\n03:50 WARN  Merge mining parameters in the Monero coinbase of the block at height 1 could not be decoded: Merge mining parameters 1 are not a canonical encoding; the parameters they decode to encode to 0\n03:50 WARN  Aux chain merkle proof rejected: the proof reconstructs root 0x5455\u202660ae but the merge mining tag commits to 0x5555\u20265555; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 2, aux nonce 1, expected position 0, branch length 1 (expected 1), path bitmap 0x00000000\n03:50 WARN  Aux chain merkle proof rejected: the proof reconstructs root 0xd746\u2026535a but the merge mining tag commits to 0x5455\u202660ae; tari hash 5454545454545454545454545454545454545454545454545454545454545454, height 1, chains 2, aux nonce 1, expected position 0, branch length 1 (expected 1), path bitmap 0x00000000\n03:50 WARN  Aux chain merkle proof rejected: the path bitmap encodes leaf position 0, but this chain is assigned position 1; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 2, aux nonce 1, expected position 1, branch length 1 (expected 1), path bitmap 0x00000000\n03:50 WARN  Aux chain merkle proof rejected: branch length does not match the chain count; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 1, aux nonce 0, expected position 0, branch length 1 (expected 0), path bitmap 0x00000000\nThe chain state is at height 1540. Rewinding to height 0 would DISCARD 1540 block(s): heights 1..=1540.\n  height          1  d4305d09b7c78b055838ccdf16ecdc69dc023861edb5b9363882e836970b6b7a\n  height          2  268eb6cc33d66236117579abb38a4908eb4e63d9727bdbba226fabb945120142\n  height          3  63c78a32286e78fe7f33c83957a7983914a3db21c033d699fd946b8f667214cb\n  height          4  1686e9632b20822ae62bb65ae1c899a160ca1b8ab8bfc514ed7cc17f02287fc0\n  height          5  b3dc5269ce00069f76535562087bf042bd1d7513bcc1d1de963bb0cccce68e8c\n  height          6  8fd56a8cc45e8873effa7823bb4561482d212d97d23c20169996ec4b0430dd5c\n  height          7  d83dd93b2a22a88fee0ca749ec70969431ba5c926cbb14e74df9a97101cae803\n  height          8  f43460e8d67766e6d09fa8c945593d98f7a39d5bb2a33320eb8a605eb62159e2\n  height          9  c24092b4ec3eb56c9335022fd1bce8fc02db832daf9dadc428229cd762eadb1e\n  height         10  fa69275fcfff75cb6131fd23d713b6838699a34b06b8dcc087f7a360b2d7ba73\n  ... 1520 more, every height in between ...\n  height       1531  ecd170a6ae90ab3c39b43d11f01affe67d395ac50ca969976bdd0a8444cd6da2\n  height       1532  29c457a2f49f003b324eeff5bd7e4cdd9e817a15438056bd03e4d70a2a33193c\n  height       1533  9b45b6b37f51424872ee5a6605ddbed98d2fb85329e363ad53270191ea16ab9c\n  height       1534  51929294cdfe09755a9b51b9cf365bea56ae3336e2971f2c4d00c413080a852b\n  height       1535  d0f30c85deac88b916f8f64093ebf8b66cc83da482782f57ead0aa0a005fb86d\n  height       1536  c2bc314acebf28801c04d7af2bf2714dfe388dc4d0ed3b98bf746170ad55f489\n  height       1537  893a2d7844c19d23306d51de22a3348b2b42338b0d8c6619a31bef786693f331\n  height       1538  618fdc7987ac470be640e5479ec9053ae7c5908a2ddc8fe51515d409eebcb09e\n  height       1539  e3fcdef9fe3eb5f00fb4f7ef132a62c52eccd6ca8797c59659f67c487a562b1d\n  height       1540  57d1f310be277400d41f59b57820c877e261b6eec6a9163de9745ca76bc827df\nThere is no poison marker: the store is not marked poisoned.\nThis node is STUCK: it was shown a heavier chain forking at height 0 (its own tip was 1540) that it will not switch to because that is deeper than it follows. Rewinding to 0, at or below that fork point, lets it follow that chain again. Nothing automatic does this: you are choosing to discard the blocks above.\n\nThis was a DRY RUN: nothing was written. To do it, run the same command again with `--confirm-repair 0`.\n\n",
+        "losing_blocks": {
+         "listed": 20,
+         "expected": 1540,
+         "missing": 1520,
+         "extra": 4,
+         "exact": false
+        }
+       },
+       "confirm": {
+        "seconds": 35.8,
+        "exit": 0,
+        "text": "e4d70a2a33193c\n  height       1533  9b45b6b37f51424872ee5a6605ddbed98d2fb85329e363ad53270191ea16ab9c\n  height       1534  51929294cdfe09755a9b51b9cf365bea56ae3336e2971f2c4d00c413080a852b\n  height       1535  d0f30c85deac88b916f8f64093ebf8b66cc83da482782f57ead0aa0a005fb86d\n  height       1536  c2bc314acebf28801c04d7af2bf2714dfe388dc4d0ed3b98bf746170ad55f489\n  height       1537  893a2d7844c19d23306d51de22a3348b2b42338b0d8c6619a31bef786693f331\n  height       1538  618fdc7987ac470be640e5479ec9053ae7c5908a2ddc8fe51515d409eebcb09e\n  height       1539  e3fcdef9fe3eb5f00fb4f7ef132a62c52eccd6ca8797c59659f67c487a562b1d\n  height       1540  57d1f310be277400d41f59b57820c877e261b6eec6a9163de9745ca76bc827df\nThere is no poison marker: the store is not marked poisoned.\nThis node is STUCK: it was shown a heavier chain forking at height 0 (its own tip was 1540) that it will not switch to because that is deeper than it follows. Rewinding to 0, at or below that fork point, lets it follow that chain again. Nothing automatic does this: you are choosing to discard the blocks above.\n\nREPAIRED: the chain state was rewound from height 1540 to 0, and its stuck note was removed. Name peers on the chain you want in `force_sync_peers` and restart the node: it syncs from them from there. Without that setting it may take the same blocks back from a peer that still has them.\nThe kept blocks in ./testnet/run/node1/localnet/data/base_node/agc_blocks above height 0 were forgotten.\n\n"
+       },
+       "force_sync_peers": [
+        5,
+        6
+       ],
+       "first_answer_s": 2.0,
+       "restart_to_tip_s": 110.8,
+       "operator_total_s": 158.5,
+       "heal_to_tip_s": 451.7,
+       "reached_tip": true,
+       "normal_restart": {
+        "stop": {
+         "how": "SIGINT, then SIGKILL after the grace",
+         "seconds": 10.5
+        },
+        "first_answer_s": 2.0,
+        "to_tip_s": 0.0
+       }
+      },
+      "2": {
+       "repair_height": 0,
+       "log_line": [
+        "\u001b[3C03:47 \u001b[0;31;1mERROR\u001b[0m THIS NODE CANNOT FOLLOW THE HEAVIEST CHAIN: it was shown a heavier, authenticated branch of 1441 blocks forking at height 0 while its own tip is 1540 (it can rewind to 0 at the lowest), and refused it: a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refus"
+       ],
+       "stop": {
+        "how": "SIGINT, then SIGKILL after the grace",
+        "seconds": 10.5
+       },
+       "dry_run": {
+        "seconds": 1.3,
+        "exit": 0,
+        "text": "or equal than median timestamp: 7 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:53 WARN  Block header timestamp 1 is less or equal than median timestamp: 1 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:53 WARN  Block header timestamp 2 is less or equal than median timestamp: 2 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:53 WARN  Block header timestamp 18446744073709551615 is less or equal than median timestamp: 18446744073709551615 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:53 WARN  Block header timestamp 18446744073709551615 is less or equal than median timestamp: 18446744073709551615 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:53 WARN  Block header timestamp 5 is less or equal than median timestamp: 5 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:53 WARN  Block header timestamp 5 is less or equal than median timestamp: 5 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:53 WARN  Aux chain merkle proof rejected: the path bitmap encodes leaf position 0, but this chain is assigned position 1; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 2, aux nonce 1, expected position 1, branch length 1 (expected 1), path bitmap 0x00000000\n03:53 WARN  Aux chain merkle proof rejected: the proof reconstructs root 0x2904\u20265f0a but the merge mining tag commits to 0x5455\u202660ae; tari hash 5858585858585858585858585858585858585858585858585858585858585858, height 1, chains 2, aux nonce 1, expected position 0, branch length 1 (expected 1), path bitmap 0x00000000\n03:53 WARN  Merge mining parameters in the Monero coinbase of the block at height 1 could not be decoded: Merge mining parameters 4611686018427387928 are not a canonical encoding; the parameters they decode to encode to 24\n03:53 WARN  Aux chain merkle proof rejected: branch length does not match the chain count; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 1, aux nonce 0, expected position 0, branch length 1 (expected 0), path bitmap 0x00000000\n03:53 WARN  Merge mining parameters in the Monero coinbase of the block at height 1 could not be decoded: Merge mining parameters 1 are not a canonical encoding; the parameters they decode to encode to 0\n03:53 WARN  Aux chain merkle proof rejected: the proof reconstructs root 0x5455\u202660ae but the merge mining tag commits to 0x5555\u20265555; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 2, aux nonce 1, expected position 0, branch length 1 (expected 1), path bitmap 0x00000000\n03:53 WARN  Aux chain merkle proof rejected: the proof reconstructs root 0xd746\u2026535a but the merge mining tag commits to 0x5455\u202660ae; tari hash 5454545454545454545454545454545454545454545454545454545454545454, height 1, chains 2, aux nonce 1, expected position 0, branch length 1 (expected 1), path bitmap 0x00000000\n03:53 WARN  Aux chain merkle proof rejected: the path bitmap encodes leaf position 0, but this chain is assigned position 1; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 2, aux nonce 1, expected position 1, branch length 1 (expected 1), path bitmap 0x00000000\n03:53 WARN  Aux chain merkle proof rejected: branch length does not match the chain count; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 1, aux nonce 0, expected position 0, branch length 1 (expected 0), path bitmap 0x00000000\nThe chain state is at height 1540. Rewinding to height 0 would DISCARD 1540 block(s): heights 1..=1540.\n  height          1  d4305d09b7c78b055838ccdf16ecdc69dc023861edb5b9363882e836970b6b7a\n  height          2  268eb6cc33d66236117579abb38a4908eb4e63d9727bdbba226fabb945120142\n  height          3  63c78a32286e78fe7f33c83957a7983914a3db21c033d699fd946b8f667214cb\n  height          4  1686e9632b20822ae62bb65ae1c899a160ca1b8ab8bfc514ed7cc17f02287fc0\n  height          5  b3dc5269ce00069f76535562087bf042bd1d7513bcc1d1de963bb0cccce68e8c\n  height          6  8fd56a8cc45e8873effa7823bb4561482d212d97d23c20169996ec4b0430dd5c\n  height          7  d83dd93b2a22a88fee0ca749ec70969431ba5c926cbb14e74df9a97101cae803\n  height          8  f43460e8d67766e6d09fa8c945593d98f7a39d5bb2a33320eb8a605eb62159e2\n  height          9  c24092b4ec3eb56c9335022fd1bce8fc02db832daf9dadc428229cd762eadb1e\n  height         10  fa69275fcfff75cb6131fd23d713b6838699a34b06b8dcc087f7a360b2d7ba73\n  ... 1520 more, every height in between ...\n  height       1531  ecd170a6ae90ab3c39b43d11f01affe67d395ac50ca969976bdd0a8444cd6da2\n  height       1532  29c457a2f49f003b324eeff5bd7e4cdd9e817a15438056bd03e4d70a2a33193c\n  height       1533  9b45b6b37f51424872ee5a6605ddbed98d2fb85329e363ad53270191ea16ab9c\n  height       1534  51929294cdfe09755a9b51b9cf365bea56ae3336e2971f2c4d00c413080a852b\n  height       1535  d0f30c85deac88b916f8f64093ebf8b66cc83da482782f57ead0aa0a005fb86d\n  height       1536  c2bc314acebf28801c04d7af2bf2714dfe388dc4d0ed3b98bf746170ad55f489\n  height       1537  893a2d7844c19d23306d51de22a3348b2b42338b0d8c6619a31bef786693f331\n  height       1538  618fdc7987ac470be640e5479ec9053ae7c5908a2ddc8fe51515d409eebcb09e\n  height       1539  e3fcdef9fe3eb5f00fb4f7ef132a62c52eccd6ca8797c59659f67c487a562b1d\n  height       1540  57d1f310be277400d41f59b57820c877e261b6eec6a9163de9745ca76bc827df\nThere is no poison marker: the store is not marked poisoned.\nThis node is STUCK: it was shown a heavier chain forking at height 0 (its own tip was 1540) that it will not switch to because that is deeper than it follows. Rewinding to 0, at or below that fork point, lets it follow that chain again. Nothing automatic does this: you are choosing to discard the blocks above.\n\nThis was a DRY RUN: nothing was written. To do it, run the same command again with `--confirm-repair 0`.\n\n",
+        "losing_blocks": {
+         "listed": 20,
+         "expected": 1540,
+         "missing": 1520,
+         "extra": 4,
+         "exact": false
+        }
+       },
+       "confirm": {
+        "seconds": 38.9,
+        "exit": 0,
+        "text": "e4d70a2a33193c\n  height       1533  9b45b6b37f51424872ee5a6605ddbed98d2fb85329e363ad53270191ea16ab9c\n  height       1534  51929294cdfe09755a9b51b9cf365bea56ae3336e2971f2c4d00c413080a852b\n  height       1535  d0f30c85deac88b916f8f64093ebf8b66cc83da482782f57ead0aa0a005fb86d\n  height       1536  c2bc314acebf28801c04d7af2bf2714dfe388dc4d0ed3b98bf746170ad55f489\n  height       1537  893a2d7844c19d23306d51de22a3348b2b42338b0d8c6619a31bef786693f331\n  height       1538  618fdc7987ac470be640e5479ec9053ae7c5908a2ddc8fe51515d409eebcb09e\n  height       1539  e3fcdef9fe3eb5f00fb4f7ef132a62c52eccd6ca8797c59659f67c487a562b1d\n  height       1540  57d1f310be277400d41f59b57820c877e261b6eec6a9163de9745ca76bc827df\nThere is no poison marker: the store is not marked poisoned.\nThis node is STUCK: it was shown a heavier chain forking at height 0 (its own tip was 1540) that it will not switch to because that is deeper than it follows. Rewinding to 0, at or below that fork point, lets it follow that chain again. Nothing automatic does this: you are choosing to discard the blocks above.\n\nREPAIRED: the chain state was rewound from height 1540 to 0, and its stuck note was removed. Name peers on the chain you want in `force_sync_peers` and restart the node: it syncs from them from there. Without that setting it may take the same blocks back from a peer that still has them.\nThe kept blocks in ./testnet/run/node2/localnet/data/base_node/agc_blocks above height 0 were forgotten.\n\n"
+       },
+       "force_sync_peers": [
+        5,
+        6
+       ],
+       "first_answer_s": 2.5,
+       "restart_to_tip_s": 110.6,
+       "operator_total_s": 161.3,
+       "heal_to_tip_s": 625.6,
+       "reached_tip": true,
+       "normal_restart": {
+        "stop": {
+         "how": "SIGINT, then SIGKILL after the grace",
+         "seconds": 10.5
+        },
+        "first_answer_s": 2.0,
+        "to_tip_s": 0.0
+       }
+      },
+      "3": {
+       "repair_height": 0,
+       "log_line": [
+        "\u001b[3C03:47 \u001b[0;31;1mERROR\u001b[0m THIS NODE CANNOT FOLLOW THE HEAVIEST CHAIN: it was shown a heavier, authenticated branch of 1441 blocks forking at height 0 while its own tip is 1540 (it can rewind to 0 at the lowest), and refused it: a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refus"
+       ],
+       "stop": {
+        "how": "SIGINT, then SIGKILL after the grace",
+        "seconds": 10.5
+       },
+       "dry_run": {
+        "seconds": 1.3,
+        "exit": 0,
+        "text": "or equal than median timestamp: 7 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:56 WARN  Block header timestamp 1 is less or equal than median timestamp: 1 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:56 WARN  Block header timestamp 2 is less or equal than median timestamp: 2 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:56 WARN  Block header timestamp 18446744073709551615 is less or equal than median timestamp: 18446744073709551615 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:56 WARN  Block header timestamp 18446744073709551615 is less or equal than median timestamp: 18446744073709551615 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:56 WARN  Block header timestamp 5 is less or equal than median timestamp: 5 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:56 WARN  Block header timestamp 5 is less or equal than median timestamp: 5 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:56 WARN  Aux chain merkle proof rejected: the path bitmap encodes leaf position 0, but this chain is assigned position 1; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 2, aux nonce 1, expected position 1, branch length 1 (expected 1), path bitmap 0x00000000\n03:56 WARN  Aux chain merkle proof rejected: the proof reconstructs root 0x2904\u20265f0a but the merge mining tag commits to 0x5455\u202660ae; tari hash 5858585858585858585858585858585858585858585858585858585858585858, height 1, chains 2, aux nonce 1, expected position 0, branch length 1 (expected 1), path bitmap 0x00000000\n03:56 WARN  Merge mining parameters in the Monero coinbase of the block at height 1 could not be decoded: Merge mining parameters 4611686018427387928 are not a canonical encoding; the parameters they decode to encode to 24\n03:56 WARN  Aux chain merkle proof rejected: branch length does not match the chain count; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 1, aux nonce 0, expected position 0, branch length 1 (expected 0), path bitmap 0x00000000\n03:56 WARN  Merge mining parameters in the Monero coinbase of the block at height 1 could not be decoded: Merge mining parameters 1 are not a canonical encoding; the parameters they decode to encode to 0\n03:56 WARN  Aux chain merkle proof rejected: the proof reconstructs root 0x5455\u202660ae but the merge mining tag commits to 0x5555\u20265555; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 2, aux nonce 1, expected position 0, branch length 1 (expected 1), path bitmap 0x00000000\n03:56 WARN  Aux chain merkle proof rejected: the proof reconstructs root 0xd746\u2026535a but the merge mining tag commits to 0x5455\u202660ae; tari hash 5454545454545454545454545454545454545454545454545454545454545454, height 1, chains 2, aux nonce 1, expected position 0, branch length 1 (expected 1), path bitmap 0x00000000\n03:56 WARN  Aux chain merkle proof rejected: the path bitmap encodes leaf position 0, but this chain is assigned position 1; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 2, aux nonce 1, expected position 1, branch length 1 (expected 1), path bitmap 0x00000000\n03:56 WARN  Aux chain merkle proof rejected: branch length does not match the chain count; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 1, aux nonce 0, expected position 0, branch length 1 (expected 0), path bitmap 0x00000000\nThe chain state is at height 1540. Rewinding to height 0 would DISCARD 1540 block(s): heights 1..=1540.\n  height          1  d4305d09b7c78b055838ccdf16ecdc69dc023861edb5b9363882e836970b6b7a\n  height          2  268eb6cc33d66236117579abb38a4908eb4e63d9727bdbba226fabb945120142\n  height          3  63c78a32286e78fe7f33c83957a7983914a3db21c033d699fd946b8f667214cb\n  height          4  1686e9632b20822ae62bb65ae1c899a160ca1b8ab8bfc514ed7cc17f02287fc0\n  height          5  b3dc5269ce00069f76535562087bf042bd1d7513bcc1d1de963bb0cccce68e8c\n  height          6  8fd56a8cc45e8873effa7823bb4561482d212d97d23c20169996ec4b0430dd5c\n  height          7  d83dd93b2a22a88fee0ca749ec70969431ba5c926cbb14e74df9a97101cae803\n  height          8  f43460e8d67766e6d09fa8c945593d98f7a39d5bb2a33320eb8a605eb62159e2\n  height          9  c24092b4ec3eb56c9335022fd1bce8fc02db832daf9dadc428229cd762eadb1e\n  height         10  fa69275fcfff75cb6131fd23d713b6838699a34b06b8dcc087f7a360b2d7ba73\n  ... 1520 more, every height in between ...\n  height       1531  ecd170a6ae90ab3c39b43d11f01affe67d395ac50ca969976bdd0a8444cd6da2\n  height       1532  29c457a2f49f003b324eeff5bd7e4cdd9e817a15438056bd03e4d70a2a33193c\n  height       1533  9b45b6b37f51424872ee5a6605ddbed98d2fb85329e363ad53270191ea16ab9c\n  height       1534  51929294cdfe09755a9b51b9cf365bea56ae3336e2971f2c4d00c413080a852b\n  height       1535  d0f30c85deac88b916f8f64093ebf8b66cc83da482782f57ead0aa0a005fb86d\n  height       1536  c2bc314acebf28801c04d7af2bf2714dfe388dc4d0ed3b98bf746170ad55f489\n  height       1537  893a2d7844c19d23306d51de22a3348b2b42338b0d8c6619a31bef786693f331\n  height       1538  618fdc7987ac470be640e5479ec9053ae7c5908a2ddc8fe51515d409eebcb09e\n  height       1539  e3fcdef9fe3eb5f00fb4f7ef132a62c52eccd6ca8797c59659f67c487a562b1d\n  height       1540  57d1f310be277400d41f59b57820c877e261b6eec6a9163de9745ca76bc827df\nThere is no poison marker: the store is not marked poisoned.\nThis node is STUCK: it was shown a heavier chain forking at height 0 (its own tip was 1540) that it will not switch to because that is deeper than it follows. Rewinding to 0, at or below that fork point, lets it follow that chain again. Nothing automatic does this: you are choosing to discard the blocks above.\n\nThis was a DRY RUN: nothing was written. To do it, run the same command again with `--confirm-repair 0`.\n\n",
+        "losing_blocks": {
+         "listed": 20,
+         "expected": 1540,
+         "missing": 1520,
+         "extra": 4,
+         "exact": false
+        }
+       },
+       "confirm": {
+        "seconds": 35.6,
+        "exit": 0,
+        "text": "e4d70a2a33193c\n  height       1533  9b45b6b37f51424872ee5a6605ddbed98d2fb85329e363ad53270191ea16ab9c\n  height       1534  51929294cdfe09755a9b51b9cf365bea56ae3336e2971f2c4d00c413080a852b\n  height       1535  d0f30c85deac88b916f8f64093ebf8b66cc83da482782f57ead0aa0a005fb86d\n  height       1536  c2bc314acebf28801c04d7af2bf2714dfe388dc4d0ed3b98bf746170ad55f489\n  height       1537  893a2d7844c19d23306d51de22a3348b2b42338b0d8c6619a31bef786693f331\n  height       1538  618fdc7987ac470be640e5479ec9053ae7c5908a2ddc8fe51515d409eebcb09e\n  height       1539  e3fcdef9fe3eb5f00fb4f7ef132a62c52eccd6ca8797c59659f67c487a562b1d\n  height       1540  57d1f310be277400d41f59b57820c877e261b6eec6a9163de9745ca76bc827df\nThere is no poison marker: the store is not marked poisoned.\nThis node is STUCK: it was shown a heavier chain forking at height 0 (its own tip was 1540) that it will not switch to because that is deeper than it follows. Rewinding to 0, at or below that fork point, lets it follow that chain again. Nothing automatic does this: you are choosing to discard the blocks above.\n\nREPAIRED: the chain state was rewound from height 1540 to 0, and its stuck note was removed. Name peers on the chain you want in `force_sync_peers` and restart the node: it syncs from them from there. Without that setting it may take the same blocks back from a peer that still has them.\nThe kept blocks in ./testnet/run/node3/localnet/data/base_node/agc_blocks above height 0 were forgotten.\n\n"
+       },
+       "force_sync_peers": [
+        5,
+        6
+       ],
+       "first_answer_s": 2.0,
+       "restart_to_tip_s": 111.6,
+       "operator_total_s": 159.0,
+       "heal_to_tip_s": 797.1,
+       "reached_tip": true,
+       "normal_restart": {
+        "stop": {
+         "how": "SIGINT, then SIGKILL after the grace",
+         "seconds": 10.5
+        },
+        "first_answer_s": 2.0,
+        "to_tip_s": 0.0
+       }
+      },
+      "4": {
+       "repair_height": 0,
+       "log_line": [
+        "\u001b[3C03:47 \u001b[0;31;1mERROR\u001b[0m THIS NODE CANNOT FOLLOW THE HEAVIEST CHAIN: it was shown a heavier, authenticated branch of 1441 blocks forking at height 0 while its own tip is 1540 (it can rewind to 0 at the lowest), and refused it: a rewind of 1540 blocks is deeper than MAX_REWIND_DEPTH (1440): refus"
+       ],
+       "stop": {
+        "how": "SIGINT, then SIGKILL after the grace",
+        "seconds": 10.5
+       },
+       "dry_run": {
+        "seconds": 1.5,
+        "exit": 0,
+        "text": "or equal than median timestamp: 7 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:59 WARN  Block header timestamp 1 is less or equal than median timestamp: 1 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:59 WARN  Block header timestamp 2 is less or equal than median timestamp: 2 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:59 WARN  Block header timestamp 18446744073709551615 is less or equal than median timestamp: 18446744073709551615 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:59 WARN  Block header timestamp 18446744073709551615 is less or equal than median timestamp: 18446744073709551615 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:59 WARN  Block header timestamp 5 is less or equal than median timestamp: 5 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:59 WARN  Block header timestamp 5 is less or equal than median timestamp: 5 for block:5252525252525252525252525252525252525252525252525252525252525252\n03:59 WARN  Aux chain merkle proof rejected: the path bitmap encodes leaf position 0, but this chain is assigned position 1; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 2, aux nonce 1, expected position 1, branch length 1 (expected 1), path bitmap 0x00000000\n03:59 WARN  Aux chain merkle proof rejected: the proof reconstructs root 0x2904\u20265f0a but the merge mining tag commits to 0x5455\u202660ae; tari hash 5858585858585858585858585858585858585858585858585858585858585858, height 1, chains 2, aux nonce 1, expected position 0, branch length 1 (expected 1), path bitmap 0x00000000\n03:59 WARN  Merge mining parameters in the Monero coinbase of the block at height 1 could not be decoded: Merge mining parameters 4611686018427387928 are not a canonical encoding; the parameters they decode to encode to 24\n03:59 WARN  Aux chain merkle proof rejected: branch length does not match the chain count; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 1, aux nonce 0, expected position 0, branch length 1 (expected 0), path bitmap 0x00000000\n03:59 WARN  Merge mining parameters in the Monero coinbase of the block at height 1 could not be decoded: Merge mining parameters 1 are not a canonical encoding; the parameters they decode to encode to 0\n03:59 WARN  Aux chain merkle proof rejected: the proof reconstructs root 0x5455\u202660ae but the merge mining tag commits to 0x5555\u20265555; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 2, aux nonce 1, expected position 0, branch length 1 (expected 1), path bitmap 0x00000000\n03:59 WARN  Aux chain merkle proof rejected: the proof reconstructs root 0xd746\u2026535a but the merge mining tag commits to 0x5455\u202660ae; tari hash 5454545454545454545454545454545454545454545454545454545454545454, height 1, chains 2, aux nonce 1, expected position 0, branch length 1 (expected 1), path bitmap 0x00000000\n03:59 WARN  Aux chain merkle proof rejected: the path bitmap encodes leaf position 0, but this chain is assigned position 1; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 2, aux nonce 1, expected position 1, branch length 1 (expected 1), path bitmap 0x00000000\n03:59 WARN  Aux chain merkle proof rejected: branch length does not match the chain count; tari hash a89e8ef0654c26899fe1bfe869e26a69f885f6b8d2af6ff09ef870f8eec8c6fa, height 1, chains 1, aux nonce 0, expected position 0, branch length 1 (expected 0), path bitmap 0x00000000\nThe chain state is at height 1540. Rewinding to height 0 would DISCARD 1540 block(s): heights 1..=1540.\n  height          1  d4305d09b7c78b055838ccdf16ecdc69dc023861edb5b9363882e836970b6b7a\n  height          2  268eb6cc33d66236117579abb38a4908eb4e63d9727bdbba226fabb945120142\n  height          3  63c78a32286e78fe7f33c83957a7983914a3db21c033d699fd946b8f667214cb\n  height          4  1686e9632b20822ae62bb65ae1c899a160ca1b8ab8bfc514ed7cc17f02287fc0\n  height          5  b3dc5269ce00069f76535562087bf042bd1d7513bcc1d1de963bb0cccce68e8c\n  height          6  8fd56a8cc45e8873effa7823bb4561482d212d97d23c20169996ec4b0430dd5c\n  height          7  d83dd93b2a22a88fee0ca749ec70969431ba5c926cbb14e74df9a97101cae803\n  height          8  f43460e8d67766e6d09fa8c945593d98f7a39d5bb2a33320eb8a605eb62159e2\n  height          9  c24092b4ec3eb56c9335022fd1bce8fc02db832daf9dadc428229cd762eadb1e\n  height         10  fa69275fcfff75cb6131fd23d713b6838699a34b06b8dcc087f7a360b2d7ba73\n  ... 1520 more, every height in between ...\n  height       1531  ecd170a6ae90ab3c39b43d11f01affe67d395ac50ca969976bdd0a8444cd6da2\n  height       1532  29c457a2f49f003b324eeff5bd7e4cdd9e817a15438056bd03e4d70a2a33193c\n  height       1533  9b45b6b37f51424872ee5a6605ddbed98d2fb85329e363ad53270191ea16ab9c\n  height       1534  51929294cdfe09755a9b51b9cf365bea56ae3336e2971f2c4d00c413080a852b\n  height       1535  d0f30c85deac88b916f8f64093ebf8b66cc83da482782f57ead0aa0a005fb86d\n  height       1536  c2bc314acebf28801c04d7af2bf2714dfe388dc4d0ed3b98bf746170ad55f489\n  height       1537  893a2d7844c19d23306d51de22a3348b2b42338b0d8c6619a31bef786693f331\n  height       1538  618fdc7987ac470be640e5479ec9053ae7c5908a2ddc8fe51515d409eebcb09e\n  height       1539  e3fcdef9fe3eb5f00fb4f7ef132a62c52eccd6ca8797c59659f67c487a562b1d\n  height       1540  57d1f310be277400d41f59b57820c877e261b6eec6a9163de9745ca76bc827df\nThere is no poison marker: the store is not marked poisoned.\nThis node is STUCK: it was shown a heavier chain forking at height 0 (its own tip was 1540) that it will not switch to because that is deeper than it follows. Rewinding to 0, at or below that fork point, lets it follow that chain again. Nothing automatic does this: you are choosing to discard the blocks above.\n\nThis was a DRY RUN: nothing was written. To do it, run the same command again with `--confirm-repair 0`.\n\n",
+        "losing_blocks": {
+         "listed": 20,
+         "expected": 1540,
+         "missing": 1520,
+         "extra": 4,
+         "exact": false
+        }
+       },
+       "confirm": {
+        "seconds": 35.2,
+        "exit": 0,
+        "text": "e4d70a2a33193c\n  height       1533  9b45b6b37f51424872ee5a6605ddbed98d2fb85329e363ad53270191ea16ab9c\n  height       1534  51929294cdfe09755a9b51b9cf365bea56ae3336e2971f2c4d00c413080a852b\n  height       1535  d0f30c85deac88b916f8f64093ebf8b66cc83da482782f57ead0aa0a005fb86d\n  height       1536  c2bc314acebf28801c04d7af2bf2714dfe388dc4d0ed3b98bf746170ad55f489\n  height       1537  893a2d7844c19d23306d51de22a3348b2b42338b0d8c6619a31bef786693f331\n  height       1538  618fdc7987ac470be640e5479ec9053ae7c5908a2ddc8fe51515d409eebcb09e\n  height       1539  e3fcdef9fe3eb5f00fb4f7ef132a62c52eccd6ca8797c59659f67c487a562b1d\n  height       1540  57d1f310be277400d41f59b57820c877e261b6eec6a9163de9745ca76bc827df\nThere is no poison marker: the store is not marked poisoned.\nThis node is STUCK: it was shown a heavier chain forking at height 0 (its own tip was 1540) that it will not switch to because that is deeper than it follows. Rewinding to 0, at or below that fork point, lets it follow that chain again. Nothing automatic does this: you are choosing to discard the blocks above.\n\nREPAIRED: the chain state was rewound from height 1540 to 0, and its stuck note was removed. Name peers on the chain you want in `force_sync_peers` and restart the node: it syncs from them from there. Without that setting it may take the same blocks back from a peer that still has them.\nThe kept blocks in ./testnet/run/node4/localnet/data/base_node/agc_blocks above height 0 were forgotten.\n\n"
+       },
+       "force_sync_peers": [
+        5,
+        6
+       ],
+       "first_answer_s": 2.0,
+       "restart_to_tip_s": 112.9,
+       "operator_total_s": 160.1,
+       "heal_to_tip_s": 969.8,
+       "reached_tip": true,
+       "normal_restart": {
+        "stop": {
+         "how": "SIGINT, then SIGKILL after the grace",
+         "seconds": 10.5
+        },
+        "first_answer_s": 2.5,
+        "to_tip_s": 0.0
+       }
+      }
+     },
+     "agreement_after_recovery": {
+      "tip_height": 1560,
+      "tip_hash": "055999942ff0bbd2f07583f982dd27d24e8f9c220be5868cc499648a97d6a834",
+      "headers_compared": 15610,
+      "nodes": 10
+     }
+    }
+   },
+   "verdict": "FAIL: liveness L6 (partition-heal, end): node 0: block_relay.no_permit = 11823, bound 0 (10 counter(s) over)",
+   "liveness": {
+    "partition-heal": {
+     "leg": "partition-heal",
+     "checkpoint": "end",
+     "scope": "loopback: one operator on one host. E3 for agreement, not the representative network AGC-12 level 3 asks for",
+     "checks": {
+      "L2": {
+       "check": "L2",
+       "status": "skipped",
+       "reason": "no payment was offered in a quiet window by this leg: L2 runs at the checkpoint of a leg that offers one (relay, relay-compact, payment)"
+      },
+      "L3": {
+       "check": "L3",
+       "status": "skipped",
+       "reason": "this leg wipes no node"
+      },
+      "L1": {
+       "check": "L1",
+       "status": "pass",
+       "T_s": 19.04,
+       "T_source": "SEND_DEADLINE 10 s + 2 x POLL_INTERVAL 2 s + apply 5.04 s (3 x slowest of 3 recorded passing runs (1.68 s), record: testnet/results/story-16-31/payment-good-main-run1.json, testnet/results/story-16-31/payment-good-main-run2.json, testnet/results/story-16-31/payment-good-main-run3.json)",
+       "measured": 0.0,
+       "nodes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+       ],
+       "excluded": {},
+       "want": "055999942ff0bbd2f07583f982dd27d24e8f9c220be5868cc499648a97d6a834",
+       "stable_s": 1.0
+      },
+      "L4": {
+       "check": "L4",
+       "status": "pass",
+       "T_s": 0,
+       "T_source": "0: an honest peer is never boxed or banned (the story's table)",
+       "measured": {
+        "boxes": 0,
+        "bans": 0,
+        "pruned_refusals_logged": 0
+       },
+       "nodes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+       ],
+       "source_of_count": "log lines, with a positive control",
+       "excused": {}
+      },
+      "L5": {
+       "check": "L5",
+       "status": "pass",
+       "T_s": null,
+       "T_source": "exact equality",
+       "measured": {
+        "height": 1560,
+        "tip": "055999942ff0",
+        "cities_nonzero": 28414,
+        "foundation_digest": "52139a121ff1"
+       },
+       "nodes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+       ]
+      },
+      "L6": {
+       "check": "L6",
+       "status": "fail",
+       "T_s": 0,
+       "T_source": "0 in honest legs; a stated bound in attack legs",
+       "measured": {
+        "0": {
+         "relay.attempts_spent": 0,
+         "block_relay.tip_unreadable": 0,
+         "block_relay.queue_full": 0,
+         "sync.ceiling": 0,
+         "relay.deferred": 0,
+         "block_relay.no_connection_list": 0,
+         "relay.retry_window": 0,
+         "junk.node_budget": 0,
+         "block_relay.send_failed": 0,
+         "relay.retry_queue_full": 0,
+         "block_relay.no_permit": 11823,
+         "relay.no_connection_list": 0,
+         "block_relay.superseded": 0,
+         "block_relay.over_frame": 0,
+         "sync.no_connection_list": 0,
+         "junk.peer_over_quota": 0,
+         "sync.gate_busy": 0,
+         "sync.set_aside": 0,
+         "relay.queue_full": 0,
+         "sync.no_work_box": 0,
+         "junk.contended_share": 0
+        },
+        "1": {
+         "block_relay.no_connection_list": 0,
+         "sync.set_aside": 0,
+         "relay.retry_queue_full": 0,
+         "relay.retry_window": 0,
+         "block_relay.tip_unreadable": 0,
+         "relay.no_connection_list": 0,
+         "sync.gate_busy": 0,
+         "block_relay.over_frame": 0,
+         "sync.no_connection_list": 0,
+         "junk.peer_over_quota": 0,
+         "block_relay.no_permit": 9426,
+         "sync.ceiling": 0,
+         "block_relay.superseded": 0,
+         "block_relay.send_failed": 0,
+         "junk.contended_share": 0,
+         "relay.queue_full": 0,
+         "block_relay.queue_full": 0,
+         "junk.node_budget": 0,
+         "relay.attempts_spent": 0,
+         "relay.deferred": 0,
+         "sync.no_work_box": 0
+        },
+        "2": {
+         "block_relay.send_failed": 0,
+         "relay.queue_full": 0,
+         "sync.no_work_box": 0,
+         "relay.deferred": 0,
+         "relay.no_connection_list": 0,
+         "relay.retry_window": 0,
+         "junk.peer_over_quota": 0,
+         "junk.node_budget": 0,
+         "sync.gate_busy": 0,
+         "junk.contended_share": 0,
+         "sync.ceiling": 0,
+         "sync.set_aside": 0,
+         "block_relay.over_frame": 0,
+         "block_relay.no_connection_list": 0,
+         "block_relay.no_permit": 9603,
+         "block_relay.tip_unreadable": 0,
+         "relay.retry_queue_full": 0,
+         "block_relay.queue_full": 0,
+         "block_relay.superseded": 0,
+         "sync.no_connection_list": 0,
+         "relay.attempts_spent": 0
+        },
+        "3": {
+         "relay.attempts_spent": 0,
+         "relay.deferred": 0,
+         "block_relay.superseded": 0,
+         "block_relay.tip_unreadable": 0,
+         "relay.queue_full": 0,
+         "block_relay.over_frame": 0,
+         "sync.no_work_box": 0,
+         "sync.ceiling": 0,
+         "relay.retry_queue_full": 0,
+         "junk.peer_over_quota": 0,
+         "relay.no_connection_list": 0,
+         "block_relay.no_connection_list": 0,
+         "relay.retry_window": 0,
+         "sync.no_connection_list": 0,
+         "block_relay.no_permit": 10200,
+         "block_relay.queue_full": 0,
+         "junk.node_budget": 0,
+         "block_relay.send_failed": 0,
+         "sync.gate_busy": 0,
+         "junk.contended_share": 0,
+         "sync.set_aside": 0
+        },
+        "4": {
+         "block_relay.queue_full": 0,
+         "block_relay.send_failed": 0,
+         "sync.no_connection_list": 0,
+         "block_relay.superseded": 0,
+         "sync.ceiling": 0,
+         "sync.set_aside": 0,
+         "relay.no_connection_list": 0,
+         "relay.queue_full": 0,
+         "junk.peer_over_quota": 0,
+         "block_relay.no_permit": 8799,
+         "relay.retry_window": 0,
+         "relay.retry_queue_full": 0,
+         "junk.node_budget": 0,
+         "block_relay.no_connection_list": 0,
+         "sync.gate_busy": 0,
+         "junk.contended_share": 0,
+         "relay.attempts_spent": 0,
+         "block_relay.tip_unreadable": 0,
+         "sync.no_work_box": 0,
+         "block_relay.over_frame": 0,
+         "relay.deferred": 0
+        },
+        "5": {
+         "block_relay.over_frame": 0,
+         "relay.no_connection_list": 0,
+         "block_relay.superseded": 0,
+         "block_relay.no_connection_list": 0,
+         "relay.attempts_spent": 0,
+         "relay.retry_window": 0,
+         "block_relay.send_failed": 0,
+         "sync.no_connection_list": 0,
+         "sync.ceiling": 0,
+         "relay.retry_queue_full": 0,
+         "junk.peer_over_quota": 0,
+         "junk.node_budget": 0,
+         "junk.contended_share": 0,
+         "relay.deferred": 0,
+         "sync.gate_busy": 0,
+         "sync.no_work_box": 0,
+         "relay.queue_full": 0,
+         "sync.set_aside": 0,
+         "block_relay.tip_unreadable": 0,
+         "block_relay.queue_full": 0,
+         "block_relay.no_permit": 43
+        },
+        "6": {
+         "relay.retry_window": 0,
+         "block_relay.over_frame": 0,
+         "junk.contended_share": 0,
+         "sync.set_aside": 0,
+         "sync.no_connection_list": 0,
+         "block_relay.no_permit": 3,
+         "block_relay.send_failed": 0,
+         "block_relay.no_connection_list": 0,
+         "relay.retry_queue_full": 0,
+         "block_relay.superseded": 0,
+         "block_relay.queue_full": 0,
+         "block_relay.tip_unreadable": 0,
+         "sync.no_work_box": 0,
+         "relay.attempts_spent": 0,
+         "relay.deferred": 0,
+         "sync.ceiling": 0,
+         "sync.gate_busy": 101,
+         "junk.peer_over_quota": 0,
+         "relay.queue_full": 0,
+         "junk.node_budget": 0,
+         "relay.no_connection_list": 0
+        },
+        "7": {
+         "sync.ceiling": 0,
+         "junk.node_budget": 0,
+         "junk.contended_share": 0,
+         "block_relay.superseded": 0,
+         "relay.retry_window": 0,
+         "junk.peer_over_quota": 0,
+         "sync.gate_busy": 73,
+         "block_relay.no_connection_list": 0,
+         "sync.no_work_box": 0,
+         "sync.no_connection_list": 0,
+         "relay.attempts_spent": 0,
+         "relay.deferred": 0,
+         "sync.set_aside": 0,
+         "block_relay.send_failed": 0,
+         "relay.retry_queue_full": 0,
+         "block_relay.queue_full": 0,
+         "block_relay.tip_unreadable": 0,
+         "block_relay.no_permit": 18,
+         "relay.queue_full": 0,
+         "block_relay.over_frame": 0,
+         "relay.no_connection_list": 0
+        },
+        "8": {
+         "relay.queue_full": 0,
+         "sync.gate_busy": 88,
+         "sync.no_connection_list": 0,
+         "junk.peer_over_quota": 0,
+         "block_relay.superseded": 0,
+         "relay.deferred": 0,
+         "block_relay.queue_full": 0,
+         "junk.node_budget": 0,
+         "block_relay.over_frame": 0,
+         "relay.attempts_spent": 0,
+         "block_relay.tip_unreadable": 0,
+         "block_relay.no_connection_list": 0,
+         "sync.set_aside": 0,
+         "junk.contended_share": 0,
+         "block_relay.no_permit": 14,
+         "relay.no_connection_list": 0,
+         "relay.retry_window": 0,
+         "block_relay.send_failed": 0,
+         "sync.ceiling": 0,
+         "relay.retry_queue_full": 0,
+         "sync.no_work_box": 0
+        },
+        "9": {
+         "block_relay.tip_unreadable": 0,
+         "relay.queue_full": 0,
+         "block_relay.queue_full": 0,
+         "block_relay.superseded": 0,
+         "sync.no_connection_list": 0,
+         "sync.gate_busy": 92,
+         "junk.node_budget": 0,
+         "block_relay.over_frame": 0,
+         "block_relay.no_connection_list": 0,
+         "relay.attempts_spent": 0,
+         "block_relay.no_permit": 15,
+         "sync.no_work_box": 0,
+         "relay.retry_window": 0,
+         "relay.retry_queue_full": 0,
+         "block_relay.send_failed": 0,
+         "junk.peer_over_quota": 0,
+         "junk.contended_share": 0,
+         "sync.ceiling": 0,
+         "relay.deferred": 0,
+         "relay.no_connection_list": 0,
+         "sync.set_aside": 0
+        }
+       },
+       "nodes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+       ],
+       "detail": "node 0: block_relay.no_permit = 11823, bound 0 (10 counter(s) over)",
+       "excused_lines": {}
+      }
+     },
+     "stops": [],
+     "skipped": {
+      "L2": "no payment was offered in a quiet window by this leg: L2 runs at the checkpoint of a leg that offers one (relay, relay-compact, payment)",
+      "L3": "this leg wipes no node"
+     },
+     "not_available": [],
+     "failed": [
+      "L6"
+     ],
+     "verdict": "fail"
+    }
+   },
+   "mine_retries": 0,
+   "mine_retry_log": []
+  }
+ }
+}

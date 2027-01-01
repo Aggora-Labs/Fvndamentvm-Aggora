@@ -40,6 +40,7 @@ These documents grew with the project and contain dated notes. The text marked a
 | [`operations/testnet-key-sittings.md`](operations/testnet-key-sittings.md) | The founder's four sittings that make the testnet keys, step by step |
 | [`operations/agc-sign-build.md`](operations/agc-sign-build.md) | Building the signing tool so that two machines can compare it |
 | [`operations/private-testnet.md`](operations/private-testnet.md) | The ten-node private network, with measured results |
+| [`operations/long-rehearsal.md`](operations/long-rehearsal.md) | The 48-hour run before a public test network, and its limits |
 | [`operations/mvp-acceptance.md`](operations/mvp-acceptance.md) | The end-to-end acceptance test, and what it does not prove |
 | [`operations/seed-operator.md`](operations/seed-operator.md) | Running a first-contact (seed) node, on one page |
 | [`operations/test-coins.md`](operations/test-coins.md) | Test coins on a public test network: asking, and running the tap |

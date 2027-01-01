@@ -44,6 +44,9 @@
 //   oversized-extra  H5 (DR-14): one header whose Monero coinbase extra field claims more than it holds, written byte by byte. `pass` when the
 //                    target's peak memory did not grow by the claim, it logged the refusal, and the honest peer was unaffected.
 //
+// `addr-gate`, `addr-push`, `addr-standing` and `addr-drain` (`hostile_peer/addresses.rs`) are the serving attacks from a list of source addresses. They
+// state no verdict: `testnet/scripts/serving_attacks.py` judges what they report.
+//
 // The tool REFUSES, before it opens any socket, an address that is not loopback, RFC 1918, link-local or IPv6 unique-local.
 //
 // One JSON line on stdout per result (a script that waits for the honest peer prints a `{"phase":"armed"}` line first; stream-pin prints a
@@ -85,6 +88,8 @@ use tari_shutdown::Shutdown;
 use tari_utilities::hex::Hex;
 use tokio::{io::AsyncWriteExt, time::Instant};
 
+#[path = "hostile_peer/addresses.rs"]
+mod addresses;
 #[path = "hostile_peer/pow_attack.rs"]
 mod pow_attack;
 #[path = "hostile_peer/serve.rs"]
@@ -302,6 +307,42 @@ enum Cmd {
         /// process can manage without a server-side hold to lean on).
         #[clap(long, default_value_t = 5)]
         interval_ms: u64,
+    },
+    /// Tip flood, gate chain, junk pieces or header replay from a list of addresses.
+    AddrGate {
+        #[clap(flatten)]
+        donor: DonorArgs,
+        #[clap(flatten)]
+        at: addresses::AddressArgs,
+        #[clap(long, value_enum)]
+        press: addresses::Press,
+    },
+    /// The push squat from a list of addresses.
+    AddrPush {
+        #[clap(flatten)]
+        donor: DonorArgs,
+        #[clap(flatten)]
+        at: addresses::AddressArgs,
+        #[clap(long, default_value_t = 5)]
+        interval_ms: u64,
+    },
+    /// Replayed headers from a list of addresses, then who gets a session once the strangers' sessions are all taken.
+    AddrStanding {
+        #[clap(flatten)]
+        donor: DonorArgs,
+        #[clap(flatten)]
+        at: addresses::AddressArgs,
+        /// An address that fills sessions (repeat it).
+        #[clap(long = "fill", required = true)]
+        fill: Vec<IpAddr>,
+        /// The address of the fresh stranger, in a network that fills nothing.
+        #[clap(long)]
+        probe: IpAddr,
+    },
+    /// Header streams that are never read, from a list of addresses.
+    AddrDrain {
+        #[clap(flatten)]
+        at: addresses::AddressArgs,
     },
 }
 
@@ -783,9 +824,19 @@ async fn main() -> anyhow::Result<()> {
     Cmd::HeaderReplay { donor, .. } |
     Cmd::FreshKey { donor, .. } |
     Cmd::OversizedExtra { donor, .. } |
-    Cmd::PushSquat { donor, .. } = &cli.cmd
+    Cmd::PushSquat { donor, .. } |
+    Cmd::AddrGate { donor, .. } |
+    Cmd::AddrPush { donor, .. } |
+    Cmd::AddrStanding { donor, .. } = &cli.cmd
     {
         verdict::check_target(&donor.donor_addr).map_err(|e| anyhow::anyhow!("--donor-addr {e}"))?;
+    }
+    if let Cmd::AddrGate { at, .. } | Cmd::AddrPush { at, .. } | Cmd::AddrStanding { at, .. } | Cmd::AddrDrain { at } = &cli.cmd {
+        addresses::check_sources(&at.sources)?;
+    }
+    if let Cmd::AddrStanding { fill, probe, .. } = &cli.cmd {
+        addresses::check_sources(fill)?;
+        addresses::check_sources(&[*probe])?;
     }
     if let Cmd::Seed { donor_addr, .. } = &cli.cmd {
         anyhow::ensure!(cli.target_addr.is_none() && cli.target_pubkey.is_none(), "seed dials no target: drop --target-*");
@@ -1067,6 +1118,10 @@ async fn main() -> anyhow::Result<()> {
         Cmd::PushSquat { donor, honest, ids, interval_ms } => {
             push_squat(&shutdown, &target, &donor, &honest, &numbers, ids, interval_ms).await?
         },
+        Cmd::AddrGate { donor, at, press } => addresses::gate(&shutdown, &target, &donor, &numbers, &at, press).await?,
+        Cmd::AddrPush { donor, at, interval_ms } => addresses::push(&shutdown, &target, &donor, &at, interval_ms).await?,
+        Cmd::AddrStanding { donor, at, fill, probe } => addresses::standing(&shutdown, &target, &donor, &numbers, &at, &fill, probe).await?,
+        Cmd::AddrDrain { at } => addresses::drain(&shutdown, &target, &at).await?,
     };
     println!("{out}");
     Ok(())
@@ -1142,10 +1197,15 @@ struct HostileId {
 }
 
 async fn spawn_hostile(target: &Peer, service: HostileService) -> anyhow::Result<HostileId> {
+    spawn_hostile_at(target, service, listen_ip()).await
+}
+
+/// [`spawn_hostile`] at an address of its own: it listens there and dials from there.
+async fn spawn_hostile_at(target: &Peer, service: HostileService, ip: IpAddr) -> anyhow::Result<HostileId> {
     let stats = service.stats.clone();
     let quiet = service.quiet.clone();
     let shutdown = Shutdown::new();
-    let comms = spawn_comms(&shutdown, Some(service), listen_ip()).await?;
+    let comms = spawn_comms(&shutdown, Some(service), ip).await?;
     let (conn, session) = dial_and_open(&comms, target).await?;
     // the session proves the connection is up. It is HELD with the id, so each live hostile id occupies one of the target's sessions
     Ok(HostileId { stats, comms, conn, _session: session, shutdown, quiet })

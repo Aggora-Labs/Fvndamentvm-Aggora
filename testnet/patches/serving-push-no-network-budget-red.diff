@@ -1,0 +1,15 @@
+--- a/node/base_layer/core/src/base_node/sync/agc_sync/push_slots.rs
++++ b/node/base_layer/core/src/base_node/sync/agc_sync/push_slots.rs
+@@ -203,10 +203,8 @@ impl FreePushes {
+         if now.saturating_duration_since(e.0) >= self.length {
+             *e = (now, 0);
+         }
+-        if e.1 >= self.budget {
+-            return None;
+-        }
+-        e.1 += 1;
++        // RED CONTROL: a network's window is counted and never spent.
++        e.1 = e.1.saturating_add(1);
+         Some(FreePush { range, window: e.0 })
+     }
+ 

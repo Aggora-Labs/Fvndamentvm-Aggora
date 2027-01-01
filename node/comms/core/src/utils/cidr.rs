@@ -22,6 +22,9 @@
 
 use std::{net::IpAddr, str::FromStr};
 
+/// The type [`parse_cidrs`] returns, so a caller can name the list it holds without a dependency of its own.
+pub use ::cidr::AnyIpCidr;
+
 pub fn parse_cidrs<I: IntoIterator<Item = T>, T: AsRef<str>>(cidr_strs: I) -> Result<Vec<cidr::AnyIpCidr>, String> {
     let (success, failed) = cidr_strs
         .into_iter()

@@ -59,7 +59,7 @@ CFG = {"start_load_share": 0.5, "stop_load_share": 0.75, "stop_samples": 3, "mem
        "red_front": 28114, "forward": 30210,      # the gate leg's red control: the shaper's second front, and where `ssh -L` leads to the victim
        "leg_timeout_s": 3600, "stop_wait_s": 300}
 BUSY_PROGRAMS = ("agc_node", "agc_miner", "agc_hostile_peer", "xmrig", "monerod", "cargo", "cargo-nextest", "rustc")
-BUSY_SCRIPTS = ("attack_matrix.py", "hostile_serve.py", "push_squat.py", "pow_legs.py", "list_activation_e2e.py", "two_host_session.py", "testnet_rehearsal.py", "unittest", "pytest")
+BUSY_SCRIPTS = ("attack_matrix.py", "hostile_serve.py", "push_squat.py", "pow_legs.py", "list_activation_e2e.py", "two_host_session.py", "testnet_rehearsal.py", "long_rehearsal.py", "unittest", "pytest")
 BUSY_SESSION_PREFIXES = ("agc",)      # the harness's own tmux sessions
 PROFILES = ("LAN", "HOME", "THIN", "FAR")      # LAN is the baseline: the shaper relays and counts and shapes nothing
 HONEST_SESSION = "agc-2h-honest"      # the tmux session of the honest node's command shell

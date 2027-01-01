@@ -5,9 +5,9 @@
 // changes no state and no stored format, and sits in the reachable-surface table (`surface.rs`). It is kept out of the server's trait impl so it is tested
 // without building a node. The request is a range of heights and names nothing of the caller's.
 //
-// ⛔ **I-10 (D-26).** The range has a named maximum (`MAX_AGC_HEADER_RANGE`), checked FIRST by arithmetic alone and refused, never truncated. The node reads a
-// whole kept block to cut its header off, so one request also stops once it has read `MAX_AGC_HEADER_READ_BYTES` (after at least one header: the answer then
-// holds fewer headers than asked, and the caller asks again from the next height). Reads draw on the same concurrent-read bound as status reads.
+// ⛔ **I-10 (D-26).** The range has a named maximum (`MAX_AGC_HEADER_RANGE`), checked FIRST by arithmetic alone and refused, never truncated. The node reads the
+// front of a kept block, enough for its header, and one request also stops once it has read `MAX_AGC_HEADER_READ_BYTES` (after at least one header: the answer
+// then holds fewer headers than asked, and the caller asks again from the next height). Reads draw on the same concurrent-read bound as status reads.
 //
 // **A pruning node** serves the heights from its pruning floor up and refuses a range that starts below it, `not_found` "pruned below F". (It does hold a
 // stripped header for lower blocks, inside its pruned records; this route does not serve those.) The genesis is never served: every build derives its own.
@@ -27,8 +27,8 @@ use super::{
 /// most 128 x 155 B, under 20 KB.
 pub const MAX_AGC_HEADER_RANGE: u64 = 128;
 
-/// The block bytes one request reads from disk before it stops (64 MiB): two blocks at the block ceiling of 2^25 B, or all 128 blocks of a range while they
-/// average under 512 KiB.
+/// The kept bytes one request reads from disk before it stops (64 MiB). A header read takes the front of a block, so a driver of this node stays far
+/// under it over a whole range; it holds whatever a driver says a header cost.
 pub const MAX_AGC_HEADER_READ_BYTES: u64 = 64 * 1024 * 1024;
 
 fn pruned_below(floor: u64) -> Status {

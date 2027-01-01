@@ -459,6 +459,9 @@ pub async fn run_base_node_with_cli(
         // Story 12.3 (DW-322): `force_sync_peers` is honoured: when it names peers, the poll syncs from those only.
         let forced = agc_peer_sync::forced_sync_node_ids(config.base_node.force_sync_peers.as_slice())
             .map_err(|e| ExitError::new(ExitCode::ConfigError, e))?;
+        // The list the listener and the RPC server read (`bootstrap.rs`); the sync gate's turn for strangers honours it too.
+        let exempt = tari_comms::utils::cidr::parse_cidrs(&config.base_node.p2p.listener_per_ip_exempt_cidrs)
+            .map_err(|e| ExitError::new(ExitCode::ConfigError, format!("Invalid listener_per_ip_exempt_cidrs: `{e}`")))?;
         // Story 16.20: the five alerts' sampler (a read-only view: peers, tip, health, the verifier-fault counter).
         // Story 17.25: the sampler is told the genesis stamp, so a node waiting at the genesis for the launch does not say `stale`.
         let genesis_stamp = tari_core::blocks::genesis_block::agc_genesis_timestamp(config.base_node.network);
@@ -485,7 +488,7 @@ pub async fn run_base_node_with_cli(
             shutdown.to_signal(),
         );
         anchors_task = Some(anchors);
-        let sync = agc_peer_sync::spawn(driver, ctx.base_node_comms().clone(), shutdown.to_signal(), forced, config.base_node.network);
+        let sync = agc_peer_sync::spawn(driver, ctx.base_node_comms().clone(), shutdown.to_signal(), forced, exempt, config.base_node.network);
         // A loop that dies must not die silently: a node with no peer sync stays on a stale tip and says nothing (Story 18.13: and the health read says so).
         let stop = shutdown.to_signal();
         critical_tasks::supervise(critical_tasks::PEER_SYNC, sync, move || stop.is_triggered());
