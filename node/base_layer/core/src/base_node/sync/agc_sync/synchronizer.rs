@@ -42,6 +42,7 @@ use tari_comms::protocol::rpc::{RpcError, RpcStatus, RpcStatusCode};
 use tokio::task;
 
 use super::{
+    look_around::{Ahead, Neighbours},
     pieces::{
         AgcPiecesTransport,
         BlockReassembly,
@@ -54,6 +55,8 @@ use super::{
         Step,
     },
     AgcSyncClient,
+    ExtensionCredit,
+    EXTENSION_CREDIT,
     MAX_AGC_SYNC_BLOCKS,
 };
 use crate::{
@@ -203,6 +206,9 @@ pub struct AgcSyncOutcome {
     /// already showed it, and the engine was told, which raises its stuck report if the branch is heavier (read it through the
     /// driver's `health`; D-82, D-92 §2). The caller sets such a peer aside for a while: asking again gives the same answer.
     pub cannot_follow: bool,
+    /// Another peer proved a chain with more work that parts from this peer's (`look_around.rs`), so nothing was taken past the point where
+    /// they part. Not a fault: this peer may believe its chain.
+    pub outweighed: bool,
     /// This node's tip afterwards.
     pub tip: DrivenTip,
 }
@@ -726,6 +732,14 @@ struct LaneMarks {
     /// The time of the open phase that went into this node's own work, and when the work it is at now began.
     own: std::time::Duration,
     own_since: Option<tokio::time::Instant>,
+    /// When the look around that is running now began: the clocks of this sync stand still meanwhile.
+    look_since: Option<tokio::time::Instant>,
+}
+
+impl LaneMarks {
+    fn clock(&self, now: tokio::time::Instant) -> tokio::time::Instant {
+        self.look_since.map_or(now, |s| s.min(now))
+    }
 }
 
 /// Where a sync is for the pace lanes: which lane it is in, the time it has spent in that lane over the whole sync, and the units it has earned there.
@@ -802,13 +816,27 @@ impl SyncLanes {
         self.changed.notify_one();
     }
 
+    /// This node asks its other peers about this one's chain: that time is neither the peer's nor the lanes'.
+    pub(super) fn look_begins(&self) {
+        self.marks.lock().unwrap_or_else(|e| e.into_inner()).look_since.get_or_insert_with(tokio::time::Instant::now);
+    }
+
+    pub(super) fn look_ends(&self) {
+        let mut m = self.marks.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(since) = m.look_since.take() {
+            m.phase_started = m.phase_started.map(|started| started + since.elapsed());
+        }
+    }
+
     fn waited_in_phase(m: &LaneMarks, now: tokio::time::Instant) -> std::time::Duration {
+        let now = m.clock(now);
         let own = m.own + m.own_since.map_or(std::time::Duration::ZERO, |s| now.saturating_duration_since(s));
         m.phase_started.map_or(std::time::Duration::ZERO, |s| now.saturating_duration_since(s)).saturating_sub(own)
     }
 
     fn close_phase(m: &mut LaneMarks, now: tokio::time::Instant, counter: u64) {
         if let Some(since) = m.phase_started {
+            let now = m.clock(now);
             let spent = now.saturating_duration_since(since);
             m.waited += Self::waited_in_phase(m, now);
             (m.own, m.own_since) = (std::time::Duration::ZERO, None);
@@ -922,7 +950,7 @@ impl SyncLanes {
         if !m.begun {
             return LaneReading { in_bodies: false, time: now.saturating_duration_since(fallback_start), units: verified };
         }
-        let open = m.phase_started.map_or(std::time::Duration::ZERO, |s| now.saturating_duration_since(s));
+        let open = m.phase_started.map_or(std::time::Duration::ZERO, |s| m.clock(now).saturating_duration_since(s));
         if m.in_bodies {
             LaneReading { in_bodies: true, time: m.body_time + open, units: m.bodies_earned.saturating_add(verified.saturating_sub(m.bodies_snap)) }
         } else {
@@ -939,6 +967,9 @@ pub struct AgcSynchronizer {
     max_bytes: u128,
     max_branch_len: u64,
     max_header_rounds: u32,
+    /// The other peers a long catch-up is compared with. `None` (most tests): it is not.
+    neighbours: Option<Arc<dyn Neighbours>>,
+    credit: Arc<ExtensionCredit>,
 }
 
 /// **Story 12.3:** the most requests one round may make to collect its headers when the server stops short at its read budget. An honest
@@ -997,8 +1028,11 @@ pub const MAX_SYNC_ROUNDS: u32 = 4096;
 
 impl AgcSynchronizer {
     pub fn new(driver: Arc<dyn ChainModelDriver>) -> Self {
+        let credit = driver.extension_credit().unwrap_or_default();
         Self {
             driver,
+            neighbours: None,
+            credit,
             state: Mutex::new(AgcSyncState::Idle),
             max_rounds: MAX_SYNC_ROUNDS,
             max_bytes: MAX_BRANCH_BYTES,
@@ -1034,6 +1068,13 @@ impl AgcSynchronizer {
         self
     }
 
+    /// Compare a long catch-up with what these peers hold (`look_around.rs`).
+    pub fn with_neighbours(mut self, neighbours: Arc<dyn Neighbours>) -> Self {
+        self.credit.arm();
+        self.neighbours = Some(neighbours);
+        self
+    }
+
     pub fn state(&self) -> AgcSyncState {
         *self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -1043,7 +1084,7 @@ impl AgcSynchronizer {
     }
 
     /// Run one blocking driver call off the async executor (DW-235): an async worker is never parked behind a long apply.
-    async fn drive<T: Send + 'static>(
+    pub(super) async fn drive<T: Send + 'static>(
         &self,
         f: impl FnOnce(&dyn ChainModelDriver) -> Result<T, DriverError> + Send + 'static,
     ) -> Result<T, AgcSyncError> {
@@ -1139,6 +1180,7 @@ impl AgcSynchronizer {
         let mut not_heavier = false;
         let mut truncated = false;
         let mut cannot_follow = false;
+        let mut outweighed = false;
         let mut rounds: u32 = 0;
         'round: loop {
             // I-10: the number of rounds is this node's number, not the peer's. A peer that keeps extending, or keeps lying about its
@@ -1367,7 +1409,7 @@ impl AgcSynchronizer {
             // ---- bodies, only now ----
             lanes.declare_upto(want);
             lanes.begin_bodies(progress);
-            let last = fork + want;
+            let mut last = fork + want;
             if fork == local.height {
                 // An extension: each block is applied as it arrives, so nothing is held, and no total-bytes bound applies (each block
                 // is held to the engine's own byte cap; `MAX_BRANCH_BYTES` bounds a HELD branch, which an extension never is).
@@ -1375,7 +1417,22 @@ impl AgcSynchronizer {
                 let mut next = fork + 1;
                 while next <= last {
                     self.set(AgcSyncState::SyncingBlocks { next, last });
-                    let n = (last - next + 1).min(MAX_AGC_SYNC_BLOCKS);
+                    if let Some(neighbours) = self.neighbours.as_ref().filter(|_| self.credit.is_spent()) {
+                        // Too much was taken since the other peers were last asked: a false chain is cheap, and out of it there is no way back.
+                        let ahead = Ahead { fork, own_top: next - 1, headers: &headers };
+                        let to = last.min(next - 1 + EXTENSION_CREDIT);
+                        if let Some(parts_at) = self.look_around(neighbours.as_ref(), &ahead, to, origin.as_deref(), lanes).await {
+                            outweighed = true;
+                            if parts_at < next {
+                                break 'round;
+                            }
+                            // Both chains hold the blocks up to there.
+                            last = parts_at;
+                        }
+                        self.credit.restore();
+                    }
+                    let allowed = if self.neighbours.is_some() { self.credit.left().max(1) } else { u64::MAX };
+                    let n = (last - next + 1).min(MAX_AGC_SYNC_BLOCKS).min(allowed);
                     // Story 16.25: the block right after our tip has a cap of this chain's own; one deeper is judged in the apply.
                     // Story 17.18: a bound on the block's WHOLE declared length, so the header's allowance is on top of the fee-weight cap.
                     let start_block_cap = self.drive(|d| d.max_whole_block_bytes()).await.ok();
@@ -1413,6 +1470,7 @@ impl AgcSynchronizer {
                                 expected = DrivenTip { height: b.height, hash: b.hash };
                                 applied += 1;
                                 applied_blocks.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                                self.credit.spend(1);
                                 lanes.note_taken(&[key]);
                                 next += 1;
                             },
@@ -1421,6 +1479,9 @@ impl AgcSynchronizer {
                             Err(e) => return Err(peer_fault_if_refusal(e)),
                         }
                     }
+                }
+                if outweighed {
+                    break;
                 }
                 // Story 12.3: the whole peer chain is now ours; its work is the work it claimed, or the claim was a lie.
                 if !is_prefix {
@@ -1432,6 +1493,15 @@ impl AgcSynchronizer {
                 }
             } else {
                 // A branch off our chain: held (bounded) until fork choice says it is stronger.
+                if let Some(neighbours) = self.neighbours.as_ref().filter(|_| want > self.credit.left()) {
+                    // A switch takes the whole branch in one step, so it is compared as a long extension is.
+                    let ahead = Ahead { fork, own_top: fork, headers: &headers };
+                    if self.look_around(neighbours.as_ref(), &ahead, last, origin.as_deref(), lanes).await.is_some() {
+                        outweighed = true;
+                        break;
+                    }
+                    self.credit.restore();
+                }
                 let mut round_bytes: u128 = 0;
                 let mut branch: Vec<Vec<u8>> = Vec::with_capacity(want as usize);
                 let mut next = fork + 1;
@@ -1524,6 +1594,7 @@ impl AgcSynchronizer {
                     Ok(DrivenReorg::Switched(_)) => {
                         applied += new_len;
                         applied_blocks.fetch_add(new_len, std::sync::atomic::Ordering::SeqCst);
+                        self.credit.spend(new_len);
                         lanes.note_taken(&keys);
                         reorg_fork = Some(fork);
                     },
@@ -1545,12 +1616,13 @@ impl AgcSynchronizer {
             peer_not_heavier: not_heavier,
             branch_truncated: truncated,
             cannot_follow,
+            outweighed,
             tip,
         })
     }
 
     /// Story 12.3: our accumulated work at `height`, or `None` when the driver does not keep it (then no claim is checked).
-    async fn work_at_opt(&self, height: u64) -> Option<u128> {
+    pub(super) async fn work_at_opt(&self, height: u64) -> Option<u128> {
         match self.drive(move |d| d.work_at(height)).await {
             Ok(work) => work,
             // A driver that cannot say is this node's problem, never the peer's: the claim goes unchecked, and it is said.
@@ -1654,7 +1726,7 @@ async fn peer_moved(peer: &dyn AgcSyncPeer, reported: FixedHash, owed: Option<u1
 }
 
 /// A header message as the canonical bytes the engine's gate takes.
-fn header_bytes(m: proto::core::AgcBlockHeader) -> Result<Vec<u8>, AgcSyncError> {
+pub(super) fn header_bytes(m: proto::core::AgcBlockHeader) -> Result<Vec<u8>, AgcSyncError> {
     canonical_bytes(&header_of(m)?)
 }
 
@@ -1664,6 +1736,11 @@ fn header_of(m: proto::core::AgcBlockHeader) -> Result<AgcBlockHeader, AgcSyncEr
 
 fn canonical_bytes(header: &AgcBlockHeader) -> Result<Vec<u8>, AgcSyncError> {
     borsh::to_vec(header).map_err(|e| AgcSyncError::Task(e.to_string()))
+}
+
+/// The block the header with these canonical bytes builds on.
+pub(super) fn parent_hash_of(header: &[u8]) -> Option<FixedHash> {
+    AgcBlock::decode_header(header).ok().map(|(h, _)| h.prev_hash)
 }
 
 /// What the proof of work of the header with these canonical bytes commits to.
@@ -1686,7 +1763,7 @@ fn take_block(msg: proto::core::AgcBlock, headers: &[Vec<u8>], fork: u64, height
 
 /// The three refusals that mean THIS NODE cannot follow the branch (too deep, below the retention floor, too long), as opposed to
 /// the branch being bad: `AgcChainState`'s own split, read through the driver.
-fn is_cannot_follow(e: &DriverError) -> bool {
+pub(super) fn is_cannot_follow(e: &DriverError) -> bool {
     e.model_error().and_then(|m| m.downcast_ref::<AgcStateError>()).is_some_and(|s| {
         matches!(
             s,
@@ -1724,7 +1801,7 @@ fn is_not_heavier(e: &DriverError) -> bool {
 
 /// A refusal BY THE MODEL of what the peer sent is the peer's fault; a failure of the model itself is ours and stays a `Driver`
 /// error.
-fn peer_fault_if_refusal(e: impl Into<AgcSyncError>) -> AgcSyncError {
+pub(super) fn peer_fault_if_refusal(e: impl Into<AgcSyncError>) -> AgcSyncError {
     match e.into() {
         // Story 12.2: a seed budget is "retry later", never the peer's fault.
         AgcSyncError::Driver(e) if AgcStateError::is_seed_not_admitted_in(&e) => AgcSyncError::TryLater(e.to_string()),

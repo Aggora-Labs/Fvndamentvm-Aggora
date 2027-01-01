@@ -667,6 +667,45 @@ async fn agc_sync_an_announced_block_is_applied_recognised_or_sent_to_sync() {
     assert_eq!(h.tip().unwrap().unwrap().height, 1);
 }
 
+/// A push is applied with nobody else asked. So a node that took as many blocks as it may sends the next one to a sync, which asks first.
+#[tokio::test]
+async fn agc_sync_a_pushed_block_past_the_credit_is_left_to_a_sync() {
+    let dir = tempfile::tempdir().unwrap();
+    let h = host_in(dir.path());
+    let handler = AgcAnnounceHandler::new(driver_of(&h), NET);
+    let mut twin = state_true();
+    let blocks = extend(&mut twin, 3, 10);
+    let credit = h.extension_credit().expect("the host keeps one");
+    let before = credit.left();
+    assert!(matches!(handler.handle_new_block_bytes(blocks[0].to_bytes().unwrap()).await.unwrap(), AgcAnnounceOutcome::Added(_)));
+    assert_eq!(credit.left(), before - 1, "a pushed block counts");
+    credit.spend(before);
+    assert!(
+        matches!(handler.handle_new_block_bytes(blocks[1].to_bytes().unwrap()).await.unwrap(), AgcAnnounceOutcome::Added(_)),
+        "a node whose sync asks nobody is not held up"
+    );
+    credit.arm();
+    let pushed = blocks[2].to_bytes().unwrap();
+    assert!(matches!(handler.handle_new_block_bytes(pushed.clone()).await.unwrap(), AgcAnnounceOutcome::NeedsSync { announced_height: 3 }));
+    credit.restore();
+    assert!(matches!(handler.handle_new_block_bytes(pushed).await.unwrap(), AgcAnnounceOutcome::Added(_)));
+}
+
+/// The work a sync compares is the work fork choice counts.
+#[test]
+fn agc_gate_headers_weigh_what_their_blocks_add_to_the_chain() {
+    let dir = tempfile::tempdir().unwrap();
+    let h = host_in(dir.path());
+    let mut twin = state_true();
+    let blocks = extend(&mut twin, 4, 10);
+    let headers: Vec<Vec<u8>> = blocks.iter().map(|b| borsh::to_vec(&b.header).unwrap()).collect();
+    let weighed = h.weigh_headers_from(0, headers, None).unwrap().expect("the engine weighs");
+    assert_eq!(h.tip().unwrap().unwrap().height, 0, "nothing was written");
+    let below = h.work_at(0).unwrap().unwrap();
+    apply_all(&h, &blocks);
+    assert_eq!(h.work_at(4).unwrap().unwrap(), below + weighed);
+}
+
 // ---- review patches (items 1-8) ------------------------------------------------------------------------------------------
 
 /// (8a) A sibling deeper than the fork bound is dropped without work; (6) an absurd height is `TooFarAhead`, not a sync.

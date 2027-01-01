@@ -96,6 +96,7 @@ use crate::{
         checkpoints::{self, Checkpoint, CheckpointOutcome, CheckpointStore},
     },
     proof_of_work::randomx_factory::RandomXFactory,
+    base_node::sync::agc_sync::ExtensionCredit,
     agc_service::{
         ban_policy::BanPolicy,
         build_template_bytes,
@@ -163,6 +164,8 @@ pub struct ChainModelHost {
     /// **Story 12.4:** the ban policy: the junk defence's drop and the item lane's malformed items report to it on the host's thread; the RPC
     /// services consult it; the node installs the sink that carries a ban out at the connection.
     bans: Arc<BanPolicy>,
+    /// How many more blocks this node takes from peers before it asks the others which chain they are on.
+    extension_credit: Arc<ExtensionCredit>,
     /// **Story 12.17 (DW-576):** fired when the chain-model thread dies by panic; the node exits on it.
     fatal: Arc<ChainModelFatal>,
     /// **Story 12.27 (D-219):** the chain-model thread's progress, judged by the watchdog.
@@ -251,6 +254,8 @@ enum HostCommand {
     PruningFloor(Reply<Result<Option<u64>, AgcStateError>>),
     /// Story 2.6j: the header-first gate (chain + proof of work, no payment read).
     CheckHeaders(u64, Vec<Vec<u8>>, Option<Vec<u8>>, Reply<Result<(), AgcStateError>>),
+    /// The same gate, answered with the work the headers carry.
+    WeighHeaders(u64, Vec<Vec<u8>>, Option<Vec<u8>>, Reply<Result<u128, AgcStateError>>),
     /// Weigh the headers of a branch this node will not switch to, for its stuck report (`longer`: the peer's chain goes on).
     ReportUnfollowable(u64, Vec<Vec<u8>>, bool, Option<Vec<u8>>, Reply<Result<(), AgcStateError>>),
     /// Story 3.3c: offer a payment (wire bytes) from `sender` to the host's mempool, under the junk-proof defence (JR-9). Story 14.8a: the
@@ -750,6 +755,13 @@ impl ChainModelHost {
                                 drop(shown);
                                 let _ = reply.send(checked);
                             },
+                            HostCommand::WeighHeaders(fork_height, headers, from_peer, reply) => {
+                                let _origin = state.origin_scope(from_peer);
+                                let shown = ShowWhileBusy::new(&busy_tip_for_thread, state, &note_for_thread, false);
+                                let weighed = state.weigh_headers_bytes(fork_height, &headers);
+                                drop(shown);
+                                let _ = reply.send(weighed);
+                            },
                             HostCommand::ReportUnfollowable(fork_height, headers, longer, from_peer, reply) => {
                                 let _origin = state.origin_scope(from_peer);
                                 // The same proofs of work as the header check above, so the tip is shown meanwhile too.
@@ -937,6 +949,7 @@ impl ChainModelHost {
                 relay,
                 block_relay,
                 bans,
+                extension_credit: Default::default(),
                 fatal,
                 heartbeat,
             }),
@@ -2620,6 +2633,10 @@ impl ChainModelDriver for ChainModelHost {
         Some(self.bans.clone())
     }
 
+    fn extension_credit(&self) -> Option<Arc<ExtensionCredit>> {
+        Some(self.extension_credit.clone())
+    }
+
     fn fatal_signal(&self) -> Option<Arc<ChainModelFatal>> {
         Some(self.fatal.clone())
     }
@@ -2784,6 +2801,10 @@ impl ChainModelDriver for ChainModelHost {
 
     fn check_headers_bytes_from(&self, fork_height: u64, headers: Vec<Vec<u8>>, from_peer: Option<Vec<u8>>) -> Result<(), DriverError> {
         self.ask(|r| HostCommand::CheckHeaders(fork_height, headers, from_peer, r))?.map_err(classify_state)
+    }
+
+    fn weigh_headers_from(&self, fork_height: u64, headers: Vec<Vec<u8>>, from_peer: Option<Vec<u8>>) -> Result<Option<u128>, DriverError> {
+        self.ask(|r| HostCommand::WeighHeaders(fork_height, headers, from_peer, r))?.map(Some).map_err(classify_state)
     }
 
     fn report_tip_while_busy(&self) -> Option<BusyTip> {

@@ -72,6 +72,8 @@ use crate::proto::{
 
 mod catch_up;
 mod compact;
+mod extension_credit;
+mod look_around;
 mod pieces;
 mod push_slots;
 mod service;
@@ -80,6 +82,8 @@ mod synchronizer;
 #[cfg(test)]
 pub(crate) use compact::{accept_announcement, decode_fetched, fetch_request};
 pub use catch_up::{CatchUp, Watched};
+pub use extension_credit::{ExtensionCredit, EXTENSION_CREDIT, EXTENSION_CREDIT_AT_START, EXTENSION_CREDIT_PERIOD};
+pub use look_around::{Neighbours, LOOK_ANSWER_LIMIT, LOOK_DECLARES, LOOK_LIMIT, LOOK_PROOF_WAIT, MAX_NEIGHBOURS_ASKED};
 pub use compact::{AgcCompactTransport, CompactSyncPeer, COMPACT_POLL_MAX_BLOCKS};
 pub use pieces::{
     chunk_piece,

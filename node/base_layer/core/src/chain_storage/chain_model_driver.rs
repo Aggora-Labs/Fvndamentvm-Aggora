@@ -902,6 +902,12 @@ pub trait ChainModelDriver: Send + Sync {
         None
     }
 
+    /// **How many more blocks this node takes from peers before it asks the others which chain they are on** (`extension_credit.rs`). One per
+    /// node, because a sync and a push both spend it; `None` for a driver that keeps none. Node policy, never a rule about a block.
+    fn extension_credit(&self) -> Option<std::sync::Arc<crate::base_node::sync::agc_sync::ExtensionCredit>> {
+        None
+    }
+
     /// **Story 12.17 (DW-576): the signal that this driver's chain-model thread DIED by panic**, for the node to exit on. `None` for a
     /// driver with no thread of its own. A clean shutdown never fires it.
     fn fatal_signal(&self) -> Option<std::sync::Arc<ChainModelFatal>> {
@@ -1094,6 +1100,13 @@ pub trait ChainModelDriver: Send + Sync {
     /// retry later, not the peer's fault. The default ignores the sender.
     fn check_headers_bytes_from(&self, fork_height: u64, headers: Vec<Vec<u8>>, _from_peer: Option<Vec<u8>>) -> Result<(), DriverError> {
         self.check_headers_bytes(fork_height, headers)
+    }
+
+    /// **The work above `fork_height` that these headers prove:** [`check_headers_bytes_from`](Self::check_headers_bytes_from), and the sum of
+    /// the targets they passed. It writes nothing and decides no fork; a sync uses it to choose which peer to ask. The default weighs
+    /// nothing: `Ok(None)`.
+    fn weigh_headers_from(&self, _fork_height: u64, _headers: Vec<Vec<u8>>, _from_peer: Option<Vec<u8>>) -> Result<Option<u128>, DriverError> {
+        Ok(None)
     }
 
     /// **A branch this node will not switch to, told from its headers alone** (the sync asks for no body of one). `headers` are what

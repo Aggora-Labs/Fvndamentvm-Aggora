@@ -122,7 +122,12 @@ impl AgcAnnounceHandler {
             HeaderClass::AlreadyKnown => Ok(AgcAnnounceOutcome::AlreadyKnown),
             HeaderClass::BuildsOnTip(tip) => {
                 match self.drive(move |d| d.apply_block_bytes_from(bytes, from_peer)).await {
-                    Ok(applied) => Ok(AgcAnnounceOutcome::Added(applied)),
+                    Ok(applied) => {
+                        if let Some(credit) = self.driver.extension_credit() {
+                            credit.spend(1);
+                        }
+                        Ok(AgcAnnounceOutcome::Added(applied))
+                    },
                     // A refusal BY THE MODEL is the sender's fault only if our tip is still the one the block was built on: another
                     // path (a sync) may have moved it between the read above and the apply, and an honest block then fails to chain.
                     Err(AgcAnnounceError::Local(e @ DriverError::Model(_))) => {
@@ -159,6 +164,11 @@ impl AgcAnnounceHandler {
             }
         }
         if header.height == tip.height.saturating_add(1) && header.prev_hash == tip.hash {
+            // A push is applied with no look at other peers, so a long chain could come in block by block. After as many blocks as a sync may
+            // take unasked, the sync takes this one, and asks the others first.
+            if self.driver.extension_credit().is_some_and(|credit| credit.is_spent()) {
+                return Ok(HeaderClass::NeedsSync);
+            }
             return Ok(HeaderClass::BuildsOnTip(tip));
         }
         if tip.height.saturating_sub(header.height) > self.max_rewind_depth {
@@ -178,7 +188,7 @@ pub enum HeaderClass {
     AlreadyKnown,
     /// It builds on our tip (this one): the only class whose proof of work this node checks and whose body it takes.
     BuildsOnTip(DrivenTip),
-    /// A branch or a gap: ask the announcing peer to sync.
+    /// A branch or a gap, or the next of too many blocks taken without a look at other peers: ask the announcing peer to sync.
     NeedsSync,
     /// Deeper than the deepest fork this node will take.
     TooOld,

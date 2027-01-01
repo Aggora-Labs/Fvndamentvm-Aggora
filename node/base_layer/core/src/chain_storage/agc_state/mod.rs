@@ -4919,6 +4919,12 @@ impl<V: PaymentCheck> AgcChainState<V> {
     /// node will take (not the peer's fault; no body is asked for, and [`Self::report_unfollowable_headers`] raises the stuck report
     /// if the branch is heavier, D-82) from a peer whose headers do not authenticate.
     pub fn check_headers_bytes(&self, fork_height: u64, headers: &[Vec<u8>]) -> Result<(), AgcStateError> {
+        self.weigh_headers_bytes(fork_height, headers).map(|_| ())
+    }
+
+    /// [`check_headers_bytes`](Self::check_headers_bytes), and the work the headers carry: the sum of the targets their proofs of work were
+    /// measured against, as fork choice sums them. Writes nothing and decides nothing.
+    pub fn weigh_headers_bytes(&self, fork_height: u64, headers: &[Vec<u8>]) -> Result<u128, AgcStateError> {
         let tip = self.require_tip()?;
         self.check_branch_lengths(headers)?;
         if let Some(first) = headers.first() {
@@ -4927,12 +4933,12 @@ impl<V: PaymentCheck> AgcChainState<V> {
         let bounds = self.check_branch_bounds(tip, fork_height, headers.len() as u64);
         if let Err(e) = &bounds {
             if !Self::cannot_follow(e) {
-                return bounds;
+                return bounds.map(|()| 0);
             }
         }
         let headers = self.decode_headers_exact(headers)?;
-        self.authenticate_branch_headers(fork_height, &headers)?;
-        bounds
+        let facts = self.authenticate_branch_headers(fork_height, &headers)?;
+        bounds.map(|()| facts.iter().fold(0u128, |a, f| a.saturating_add(u128::from(f.target))))
     }
 
     /// [`choose_fork`](Self::choose_fork) over a branch given as bytes. The same function, the same comparer: this adds a
