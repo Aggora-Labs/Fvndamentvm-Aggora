@@ -1267,7 +1267,8 @@ fn story_21_26a_a_restore_says_what_it_does_not_bring_back() {
     std::fs::write(dir.join("outbox").join("0011223344556677.agcpay"), &wire).unwrap();
     std::fs::remove_file(&w.path).unwrap();
 
-    let (ok, out, err) = cli_input(&w, &["restore", "--network", "local"], &format!("{}\npw\npw\n", &*phrase));
+    let new = "a new passphrase";
+    let (ok, out, err) = cli_input(&w, &["restore", "--network", "local"], &format!("{}\n{new}\n{new}\n", &*phrase));
     assert!(ok, "{out} {err}");
     assert!(out.contains(wallet::words::WHAT_A_RESTORE_BRINGS_BACK), "{out}");
     for said in [
@@ -1280,15 +1281,16 @@ fn story_21_26a_a_restore_says_what_it_does_not_bring_back() {
     ] {
         assert!(out.contains(said), "restore does not say {said:?}: {out}");
     }
-    assert!(records_of(&w.path).is_empty(), "and it is so: no record came back");
-    let (ok, out, err) = cli(&w, &["sent"]);
+    assert!(Store::open(&w.path, new).unwrap().sent_records().unwrap().is_empty(), "and it is so: no record came back");
+    let sent = || cli_input(&w, &["sent"], &format!("{new}\n"));
+    let (ok, out, err) = sent();
     assert!(ok, "{out} {err}");
     assert!(out.contains(wallet::words::SENT_NONE) && out.contains("1 payment file(s) beside this wallet have no record here") && out.contains("No record is made up for it"), "{out}");
     assert!(!out.contains(&bob.pair_address().to_text(Network::LocalNet)) && !out.contains(&hex_of(&bob.address().pk)), "{out}");
 
     // With no entry and a payment directory that cannot be listed, `sent` says the count was not made, and speaks of no one payment.
     std::fs::write(wallet::route::archive_dir(&w.path), b"not a directory").unwrap();
-    let (ok, out, err) = cli(&w, &["sent"]);
+    let (ok, out, err) = sent();
     assert!(ok, "{out} {err}");
     assert!(out.contains(wallet::words::SENT_NONE) && out.contains("so whether any of them has no record here is not said"), "{out}");
     assert!(!out.contains("this payment's file") && !out.contains("payment file(s) beside this wallet have no record"), "{out}");
@@ -1934,4 +1936,28 @@ fn yes_may_be_given_as_a_flag_and_a_sweep_asks_too() {
     let (ok, out, err) = at_a_terminal(&w, &sweep, "pw\nyes\n", common::assets());
     assert!(ok, "{out} {err}");
     assert_eq!((count(&log, "SubmitAgcPayment"), outbox(&w).len()), (1, 1));
+}
+
+// ---- a new wallet's passphrase ----------------------------------------------------------------------------------------------------
+
+/// `create` and `restore` make no file under a passphrase of fewer than 12 bytes; a file already sealed under a shorter one still opens.
+#[test]
+fn a_new_wallet_needs_a_passphrase_of_twelve_bytes_and_an_older_file_still_opens() {
+    let old = wallet("short-passphrase", None);
+    let (ok, out, err) = cli(&old, &["address", "--network", "local"]);
+    assert!(ok, "{out} {err}");
+
+    let phrase = Keys::phrase(&[7; 32]).unwrap();
+    let dir = old.path.parent().unwrap();
+    for (command, before) in [("create", String::new()), ("restore", format!("{}\n", &*phrase))] {
+        let new = Wallet { path: dir.join(format!("{command}.agcw")), addr: old.addr, pair: old.pair.clone() };
+        let typed = |passphrase: &str| format!("{before}{passphrase}\n{passphrase}\nI understand that losing my seed means losing my coins permanently\n");
+        for short in ["", "a", "eleven byte"] {
+            let (ok, out, err) = cli_input(&new, &[command, "--network", "local"], &typed(short));
+            assert!(!ok && err.contains("at least 12 bytes"), "{command} {short:?}: {out} {err}");
+            assert!(!new.path.exists(), "{command} {short:?} made a file");
+        }
+        let (ok, out, err) = cli_input(&new, &[command, "--network", "local"], &typed("twelve bytes"));
+        assert!(ok && new.path.exists(), "{command}: {out} {err}");
+    }
 }

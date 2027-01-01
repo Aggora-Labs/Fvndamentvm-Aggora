@@ -106,7 +106,8 @@ must be reachable and distinguishable in a non-graphical interface. Presentation
 1. Keys are generated locally. The wallet says, before anything else: *"Your keys are created on this device and
    never leave it. No one, including AGC, can recover them for you."*
 2. The wallet asks for a passphrase (entered twice) that encrypts the local store. It states plainly: *"The
-   passphrase protects the files on this device. It is not your recovery. Your seed is."* A passphrase can be
+   passphrase protects the files on this device. It is not your recovery. Your seed is."* The passphrase of a new
+   wallet file has at least 12 bytes; a file made with a shorter one still opens. A passphrase can be
    changed later; it cannot be recovered.
 3. **The seed is shown once.** It is displayed in full, one time, with the instruction to write it down on paper
    and keep it off the device. It is **never** shown again by any command, never copied to a log, never sent.

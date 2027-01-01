@@ -90,6 +90,9 @@ use zeroize::Zeroizing;
 
 const ACK: &str = "I understand that losing my seed means losing my coins permanently";
 
+/// The shortest passphrase of a new wallet file, as the authority key stores ask: whoever copies the file can try passphrases against it.
+const MIN_PASSPHRASE_BYTES: usize = 12;
+
 struct Io {
     stdin: std::io::StdinLock<'static>,
     pass_from_stdin: bool,
@@ -146,8 +149,14 @@ impl Io {
     fn new_passphrase(&mut self) -> Result<Zeroizing<String>, String> {
         loop {
             let a = self.passphrase("Passphrase: ")?;
-            if a.is_empty() {
-                println!("The passphrase cannot be empty.");
+            // Asked of a NEW file alone: one sealed under a shorter passphrase still opens, its owner's coins being in it.
+            if a.len() < MIN_PASSPHRASE_BYTES {
+                let said = format!("A new wallet's passphrase has at least {MIN_PASSPHRASE_BYTES} bytes.");
+                // From a pipe there is no asking again: the next line is the repeat or the answer to a later question.
+                if self.pass_from_stdin {
+                    return Err(format!("{said} Nothing was created."));
+                }
+                println!("{said}");
                 continue;
             }
             let b = self.passphrase("Passphrase again: ")?;

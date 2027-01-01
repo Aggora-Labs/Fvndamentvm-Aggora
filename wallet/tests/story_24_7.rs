@@ -1272,7 +1272,7 @@ mod suite {
         let entropy: Vec<u8> = (0u8..32).collect();
         let phrase = Keys::phrase(&entropy).unwrap();
         // The binary itself makes the file, on LocalNet.
-        let (ok, out, err) = agc_wallet(&path, &["--network", "local", "restore"], &format!("{}\npw\npw\n", &*phrase));
+        let (ok, out, err) = agc_wallet(&path, &["--network", "local", "restore"], &format!("{}\na passphrase\na passphrase\n", &*phrase));
         assert!(ok, "{out}{err}");
         let local = Keys::from_entropy(&entropy, LocalNet, &mut h).unwrap();
         assert!(out.contains(&local.pair_address().to_text(LocalNet)), "{out}");
@@ -1282,7 +1282,7 @@ mod suite {
         for (flag, asked) in [(vec![], MainNet), (vec!["--network", "main"], MainNet), (vec!["--network", "test"], TestNet)] {
             for cmd in commands(&flag, &to_of(asked)) {
                 let args: Vec<&str> = cmd.iter().map(String::as_str).collect();
-                let (ok, out, err) = agc_wallet(&path, &args, "pw\n");
+                let (ok, out, err) = agc_wallet(&path, &args, "a passphrase\n");
                 assert!(!ok, "{args:?}: {out}");
                 assert!(err.contains("this wallet file is for LocalNet") && err.contains("--network local"), "{args:?}: {err}");
                 assert!(!out.contains(&to_of(asked)), "{args:?}: {out}");
@@ -1292,7 +1292,7 @@ mod suite {
         // Control: with its own network each command gets past the file (the five that need a node then fail for the node's sake).
         for cmd in commands(&["--network", "local"], &to_of(LocalNet)) {
             let args: Vec<&str> = cmd.iter().map(String::as_str).collect();
-            let (ok, out, err) = agc_wallet(&path, &args, "pw\n");
+            let (ok, out, err) = agc_wallet(&path, &args, "a passphrase\n");
             // The two refusals' own words (`address` names the file's network in its success line too).
             let said = format!("{out}{err}");
             assert!(!said.contains("and this command is acting on") && !said.contains("records no network"), "{args:?}: {said}");
@@ -1307,7 +1307,7 @@ mod suite {
         for (flag, asked) in [(vec![], MainNet), (vec!["--network", "local"], LocalNet)] {
             for cmd in commands(&flag, &to_of(asked)) {
                 let args: Vec<&str> = cmd.iter().map(String::as_str).collect();
-                let (ok, out, err) = agc_wallet(&path, &args, "pw\n");
+                let (ok, out, err) = agc_wallet(&path, &args, "a passphrase\n");
                 assert!(!ok && err.contains("records no network") && err.contains("Restore from your seed"), "{args:?}: {out}{err}");
                 assert_eq!(std::fs::read(&path).unwrap(), before, "{args:?} wrote to the file");
             }

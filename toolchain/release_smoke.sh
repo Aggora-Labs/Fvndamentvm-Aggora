@@ -61,9 +61,9 @@ say "agc-wallet"
 usage="$(bin/agc-wallet 2>&1 || true)"
 grep -q 'usage: agc-wallet' <<< "$usage" || die "agc-wallet printed no usage: $usage"
 # A throwaway wallet. What `create` prints (the seed) is not written to the log.
-printf 'throwaway\nthrowaway\nI understand that losing my seed means losing my coins permanently\n' \
+printf 'throwaway wallet\nthrowaway wallet\nI understand that losing my seed means losing my coins permanently\n' \
   | bin/agc-wallet --wallet /tmp/wallet/w.agcw --passphrase-stdin --network test create >/dev/null
-printf 'throwaway\n' | bin/agc-wallet --wallet /tmp/wallet/w.agcw --passphrase-stdin --network test address
+printf 'throwaway wallet\n' | bin/agc-wallet --wallet /tmp/wallet/w.agcw --passphrase-stdin --network test address
 
 say "agc_prover"
 rc=0; bin_out="$(plonk/agc_prover 2>&1)" || rc=$?

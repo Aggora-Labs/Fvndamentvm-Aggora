@@ -7,7 +7,7 @@ The wallet makes your keys on your own device, keeps your notes in a file encryp
 ## Two things to keep safe
 
 - **Your seed phrase (24 words).** It is your recovery, and it is the only copy that can restore your coins. Anyone who has it can spend them.
-- **Your passphrase.** It protects the wallet file on this device. It is not your recovery. A short or common passphrase can be guessed by someone who copies the file.
+- **Your passphrase.** It protects the wallet file on this device. It is not your recovery. A new wallet's passphrase has at least 12 bytes (12 plain letters), and a common one can still be guessed by someone who copies the file. A wallet made earlier with a shorter one still opens.
 
 ## What this wallet trusts, and what it checks itself (Story 21.33, D-803, D-835) `[CANDIDATE]`
 
