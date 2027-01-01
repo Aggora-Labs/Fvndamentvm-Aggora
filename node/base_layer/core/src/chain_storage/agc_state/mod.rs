@@ -5331,7 +5331,9 @@ pub fn resync_instruction(fork_height: u64, floor: u64) -> String {
         format!(
             "TO RESYNC: stop the node, run `agc_node --repair-agc-state {fork_height}` (a dry run that lists every block it would \
              discard; any height from {floor} to {fork_height} works, {fork_height} loses the least), then run it again with \
-             `--confirm-repair {fork_height}` (the same number) and restart the node; it will follow the heavier chain from there."
+             `--confirm-repair {fork_height}` (the same number), name peers on the heavier chain in `force_sync_peers`, and restart \
+             the node: it syncs from them from there (without that setting it may take back the blocks it just discarded, from a \
+             peer that is still on them). When it is on that chain, take the setting out and restart."
         )
     } else {
         format!(

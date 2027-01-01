@@ -257,3 +257,90 @@ fn story_23_3_revalidation_after_a_block_verifies_no_signature_twice() {
     s.check_items(&[hedged], &[], &[]).expect("a second valid signature on the same digest passes the state's check, as a fresh verification");
     assert_eq!(slh_dsa_verifications() - before, 1, "a different signature is a miss");
 }
+
+/// Many senders whose awards carry a wrong Ed25519 half cost no SLH-DSA, so they leave the budget for SLH-DSA to the honest. Fourteen senders at their full
+/// rate are twice what that budget refills; every honest award here is a new sender's, with no credit.
+#[test]
+fn a_flood_of_wrong_ed25519_halves_does_not_leave_honest_items_over_budget() {
+    use crate::agc_service::item_lane::ITEM_SENDER_REFILL_PER_SEC;
+    reset_signature_memory();
+    let key = &signer().0;
+    let dir = tempfile::tempdir().unwrap();
+    let mut s = awardable(dir.path());
+    arm(&mut s);
+    let mut lane = pool();
+    let honest: Vec<SignedAward> = (1..=6u8).map(|n| signed_c(n, 5 * COIN, key)).collect();
+    let mut junk = signed_c(20, 5 * COIN, key);
+    junk.signature[0] ^= 1;
+    let mut junk_answers = Vec::new();
+    let mut admitted = 0;
+    let before = slh_dsa_verifications();
+    for second in 0..12u64 {
+        for turn in 0..ITEM_SENDER_REFILL_PER_SEC {
+            for attacker in 0..14u32 {
+                let from = Origin::Peer(attacker.to_be_bytes().to_vec());
+                let now = second * 1_000 + turn * 200;
+                junk_answers.push(lane.submit_item_from(&from, LaneItem::Award(junk.clone()), &mut s, now).unwrap_err());
+            }
+        }
+        // At the very instant of the flood's last offers, so no refill has passed that the flood did not have first.
+        if second % 2 == 1 {
+            let from = Origin::Peer(format!("honest {second}").into_bytes());
+            let item = LaneItem::Award(honest[(second / 2) as usize].clone());
+            let now = second * 1_000 + (ITEM_SENDER_REFILL_PER_SEC - 1) * 200;
+            if lane.submit_item_from(&from, item, &mut s, now).is_ok() {
+                admitted += 1;
+            }
+        }
+    }
+    assert_eq!(admitted, honest.len(), "honest awards admitted during the flood");
+    assert!(junk_answers.iter().all(|e| is_refused_with(e, "signature")), "the junk is still judged, and refused for its signature");
+    assert_eq!(slh_dsa_verifications() - before, honest.len() as u64, "the junk cost no SLH-DSA verification");
+}
+
+/// A true Ed25519 half beside a junk SLH-DSA half is refused as before and costs what it did: a full check of the node's and of the sender's. A wrong
+/// Ed25519 half costs the sender the same and the node only a cheap check. For an award and for a cancellation.
+#[test]
+fn a_true_ed25519_half_over_junk_is_refused_and_charged_the_full_check() {
+    reset_signature_memory();
+    let key = &signer().0;
+    let dir = tempfile::tempdir().unwrap();
+    let mut s = awardable(dir.path());
+    arm(&mut s);
+    let mut lane = pool();
+    let from = Origin::Peer(b"a stranger".to_vec());
+    let award = signed_c(1, 10 * COIN, key);
+    let cancel = SignedCancel::sign(
+        phase1_math::CancelTerms { code: award.terms.code, city: award.terms.city, commitment: award.terms.commitment },
+        &genesis(),
+        &secret_of(key),
+    );
+    let mut wrong_award = award.clone();
+    wrong_award.signature[0] ^= 1;
+    let mut wrong_cancel = cancel.clone();
+    wrong_cancel.signature[0] ^= 1;
+    let junk_award = LaneItem::Award(SignedAward { terms: award.terms.clone(), signature: with_junk_slh(&award.signature) });
+    let junk_cancel = LaneItem::Cancel(SignedCancel { terms: cancel.terms.clone(), signature: with_junk_slh(&cancel.signature) });
+
+    let (mut full, mut cheap) = (crate::agc_service::item_lane::ITEM_GLOBAL_BURST, crate::agc_service::item_lane::ITEM_CHEAP_GLOBAL_BURST);
+    for (what, item, charged_full, verifications) in [
+        ("a junk SLH-DSA half on an award", junk_award.clone(), 1, 1),
+        ("a junk SLH-DSA half on a cancellation", junk_cancel, 1, 1),
+        ("a wrong Ed25519 half on an award", LaneItem::Award(wrong_award), 0, 0),
+        ("a wrong Ed25519 half on a cancellation", LaneItem::Cancel(wrong_cancel), 0, 0),
+    ] {
+        let before = slh_dsa_verifications();
+        let e = lane.submit_item_from(&from, item, &mut s, 0).unwrap_err();
+        assert!(is_refused_with(&e, "signature"), "{what}: {e:?}");
+        assert_eq!(slh_dsa_verifications() - before, verifications, "{what}");
+        (full, cheap) = (full - charged_full, cheap - 1);
+        assert_eq!(lane.lane().budget().checks_left(), (full, cheap), "{what}");
+    }
+    // The sender's own quota pays for all of them alike: four are spent, so the rest of the burst and no more.
+    let left = crate::agc_service::item_lane::ITEM_SENDER_BURST - 4;
+    let refused = (0..left + 1)
+        .map(|_| lane.submit_item_from(&from, junk_award.clone(), &mut s, 0).unwrap_err())
+        .take_while(|e| is_refused_with(e, "signature"))
+        .count();
+    assert_eq!(refused as u64, left);
+}

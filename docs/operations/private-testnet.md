@@ -102,7 +102,7 @@ python3 testnet/scripts/agc_live.py relay            # not part of `all`; a real
 
 **What the flip makes observable (D-92 §3, D-106 §5).** On LocalNet a node now OBEYS the reorg depth cap, `validate_branch` and the rewind floor on a live chain. A node on the wrong
 side of a split deeper than `MAX_REWIND_DEPTH` = 1,440 blocks refuses to follow the heavier chain, stays where it is, reports itself `stuck` (`/get_agc_tip`'s `health`, and a `warn` in its log
-every poll; ⚠️ **Story 16.17 found this holds only when the winner's first `MAX_BRANCH_LEN` blocks outweigh the node's own: at LocalNet's fixed difficulty a split past the cap leaves the node `healthy` and silent, §5.12**), and **needs a human to resync it** (DW-113's policy: refuse, stay, say so, resync manually). A founder checkpoint cannot rescue it (D-62 item 2: a checkpoint forbids reorging away from a chain the node
+every poll; ⚠️ **Story 16.17 found this holds only when the winner's first `MAX_BRANCH_LEN` blocks outweigh the node's own: at LocalNet's fixed difficulty a split past the cap left the node `healthy` and silent, §5.12. Story 18.13 changed that report; it has not been run again on ten nodes**), and **needs a human to resync it** (DW-113's policy: refuse, stay, say so, resync manually). A founder checkpoint cannot rescue it (D-62 item 2: a checkpoint forbids reorging away from a chain the node
 already follows and does not re-point it). The run above exercised a 20-block reorg; **the limit itself (720 blocks on the day of that run, 1,440 since Story 1.25) was not exercised.** This is not a re-ratification of D-55 §4: The founder's answer to
 D-106 §5 is still open and gates Story 2.6l (TestNet and MainNet), not LocalNet.
 
@@ -197,6 +197,8 @@ Timings on this machine: bring-up **2.1–2.4 min**; a block reaches all ten nod
   `emission_schedule` binary; `test_agcnet.py` checks that schedule against `economy.md`'s table. (Until the third review pass (§5.7) the harness kept its own Python copy of the rule; the §5.1–§5.6 runs used it, and it gives phase1-math's reward at every one of the first ten years' 2,628,000 heights, checked when it was removed.)
 
 ### 5.2 Partition and heal (`partition_heal.sh`) `[MEASURED]` — PASS
+
+⚠️ `partition_heal.sh` no longer runs: it mines through the merge-mining proxy that Story 2.6x removed. The split that runs today is `agc_live.py partition-heal` (LocalNet only).
 
 1. All ten nodes agree at height 49. **Every cross-half peer is banned on both sides** (`ban-peer`, 50 commands); within 0.4 s no cross-half connection is left.
 2. **A mines 8 blocks, B mines 14, at the same time.** A ends at height 57 (weight 58), B at 63 (weight 64), **with different tips**: five nodes agree on each. The partition partitioned.
@@ -384,6 +386,8 @@ After the boundary the 14 sampled cities (re-rated, mass re-rated, controls, the
 **The partition past the rewind cap (`partition_past_cap-20261116T161038.json`).** From a fresh genesis the five-node half A mined 1,540 blocks (`MAX_REWIND_DEPTH` + `ROOT_WINDOW_LEN` / 2: past the cap, inside the retention floor) and half B 1,560 (heavier), the bans were lifted, and for 182 s (a manual dial after 100 s) **no losing node reported itself stuck**: `/get_agc_tip` read `healthy` on all five, they stayed on their own branch, and **no error-level "THIS NODE CANNOT FOLLOW" line was written**. ⚠️ **This is the finding, and it is a property of the engine, not a harness gap.** D-82 reports a node stuck only when the first `MAX_BRANCH_LEN` (= the cap) blocks of the heavier branch carry more work than the node's own blocks over the same span; `LocalNet`'s difficulty is fixed at 1, so a branch that is more than the cap deep always carries more of the node's own work than a cap-long prefix of the winner, and (read from the code, not logged: the live run shows only the outcome) the verdict is "not heavier" on a truncated prefix, which is a debug line. A first, killed run with the fork at height 39 did log the peer-sync warning on every poll, whose old text said "the engine reports itself stuck" while `/get_agc_tip` read `healthy`: **that text was wrong and is corrected** (`agc_peer_sync.rs`: it now names both cases and the resync-from-scratch procedure). The documented command therefore **refuses** on every loser: `agc_node --repair-agc-state 0` printed `this node is NOT STUCK and its chain state is not poisoned ... nothing was discarded` (exit 106). The stuck report, and the repair command that needs it, are tested in process (`story_2_6p`) and not reachable here; on a network whose difficulty can rise it is reached when the winner's prefix outweighs the loser's, which loopback cannot show. **The way back is the resync-from-scratch procedure** (stop, delete `agc_state` and `agc_blocks`, start): per node, stop (the node of that run did not end on SIGINT, so SIGKILL after 10 s) 10.5 s, deletion 0.04 s, restart to the winning tip 57 to 64 s, total 68 to 76 s with `force_sync_peers` naming two winning-side nodes; heal to tip 257 s for the first node (the 182 s observation) up to 536 s for the fifth (the nodes were recovered one after the other); `RESYNC_FROM_SCRATCH` on a healthy node (node 9, not stuck) 67.9 s. `agreement_at_every_height` compared 15,610 hashes, all equal, and no losing block remained. ⚠️ **A resync started WITHOUT `force_sync_peers` rejoined the LOSING branch in the one unrecorded trial** (a first, killed run: node 0, wiped, synced the 1,579-block loser chain from its four peers still on it and then sat on it again): an operator resyncing one loser while the rest still serve the lighter chain must name the winning peers, or stop them all. A split deeper than the retention floor (`ROOT_WINDOW_LEN` + the cap = 1,640) was NOT run; the from-genesis resync above is the same procedure.
 
 ⭐ **Story 18.13 (D-828, DW-1095) changed this reporting, not the fork choice.** A branch longer than `MAX_BRANCH_LEN` is now also compared, over its authenticated prefix, with the SAME NUMBER of this node's own blocks above the fork; a prefix at least that heavy, and at least as heavy as that many of this node's newest blocks, makes the node report `stuck` (health `stuck:`, the error-level line naming the fork height) so `--repair-agc-state <H>` runs. A bad proof of work, a branch that does not chain, or a lighter prefix is still not reported (D-82). Tested in process (`story_18_13.rs`); the ten-node partition leg is NOT re-run (the orchestrator's integration run). The measured run above predates it and stays as recorded.
+
+**To run it again:** `testnet/scripts/testnet_rehearsal.py --deep-split` (§7o). It starts ten LocalNet nodes, splits them five and five, mines 1,540 blocks on one side and 1,560 on the other, heals, and fails the check `losers_say_stuck` unless all five losing nodes report `stuck:`. The limit is `MAX_REWIND_DEPTH` = 1,440 blocks on every network (one constant; one day of 60 s blocks), so a losing side needs at least 1,441. On LocalNet the run takes about 30 to 60 minutes with the build `[ESTIMATE]`; the run recorded above took 15 minutes without it. On TestNet's settings it is not practical on one machine: two miners sharing about 1,000 H/s at the floor of 60,000 need about two minutes a block, so about two days `[DERIVED]`.
 
 ⭐ **What a running node does with such a split (DW-1095).** Once the headers show that the switch would be deeper than the node will take, it asks for no block body. It weighs the headers it holds for the report above, being told whether the peer's chain goes on past them, and asks that peer again only after the short ban period (240 s, not a ban), whether or not the operator named the peer. The wait is not written to disk, so a restart ends it. The headers of such a branch never lengthen the time the peer may hold the sync, so a slow sender loses it after 350 s. Until then `health` and the alerts keep what they said. Tested in process (`story_2_6j.rs`, `agc_peer_sync_handoff_tests.rs`); the ten-node partition leg is NOT re-run.
 
@@ -744,8 +748,28 @@ The port P2Pool polls is off on every node `up.sh` starts. To turn it on for one
 
 ## 7o. Ten nodes on TestNet's own settings (Story 26.8) `[CANDIDATE]`
 
-**Partly run.** Three nodes, on one laptop: all reached `Listening` in 131 to 150 s, no connection left the machine, all took block 1, `down.sh` worked.
-Mining was in light mode then; **ten nodes and fast mode have not been run.** The tests (`testnet/scripts/test_story_26_8.py`) start no node.
+**Run on 1 January 2027, passed** (`testnet/results/story-26-8/ten_nodes-20270101.json`, one 12-thread server, fast mode): ten nodes up in 147 s, ten blocks in
+12 minutes, one hash at every height on all ten, 40 links, a killed node back after three missed blocks, nothing left at the end. **Awards were not run**: TestNet's
+city keys are still placeholders. Ten blocks say nothing about a long run. The tests (`testnet/scripts/test_story_26_8.py`, `test_testnet_rehearsal.py`) start no node.
+
+**The deep split, on LocalNet, run twice the same day; neither run is a pass.** 1,540 against 1,560 blocks; all five losing nodes said `stuck` both times, within 70 s.
+- First run (`deep_split-20270101-1.json`): a losing node, repaired as its own text said, took the losing blocks back from a companion still on them. The text now says
+  to name peers in `force_sync_peers`.
+- Second run (`deep_split-20270101-2.json`), with that text followed: all five reached the winning tip, 154 to 160 s from stop to tip, stayed on it after a normal
+  restart, and all ten nodes agreed. It then failed because the tool for the closing payment had not been built; the run now builds it.
+
+**The whole run in one command** (`testnet/scripts/testnet_rehearsal.py`), for a server nobody watches:
+
+```bash
+python3 testnet/scripts/testnet_rehearsal.py                 # the run of this section; about 45 to 60 minutes with a cold build [ESTIMATE]
+python3 testnet/scripts/testnet_rehearsal.py --deep-split    # the split past the rewind limit, on LocalNet (§5.12)
+```
+
+- **It starts nothing**, and records `not run`, if the machine is busy (load, a node, a miner, a build, another leg, a tmux session `agc*`), has less than 16 GB of memory, less than 8 GB of it free, or less than 15 GB of disk free.
+- **The checks:** `start`, `ten_blocks`, `one_tip`, `status`, `links` (only pinned neighbours are linked, and all ten hang together), `restart`, `localnet_drivers_refuse`, `awards` (always `not run`: see below), `stop`, `nothing_left`. A check that needs a failed one is `not run`.
+- **The record** is one JSON file under `testnet/results/story-26-8/`, with a verdict and a reason per check. The log of each step is under `testnet/run/rehearsal/`. Exit status 0: passed; 1: a check failed or the run was stopped; 2: nothing was started.
+- **However it ends** (a failed check, a step over its time limit, Ctrl-C, SIGTERM), it runs `down.sh` and then looks for processes, tmux sessions and ports that are left. SIGKILL cannot be handled.
+- It builds with four cargo jobs on a machine under 20 GB. `--no-build` uses the binaries there are.
 
 ```bash
 testnet/scripts/up.sh --network testnet --build      # ten agc_node on TestNet's genesis, epoch and difficulty floor, loopback only
@@ -776,13 +800,15 @@ build, so build again before going back to LocalNet. A binary that carries a pub
 peers: the four on each side of it in a ring (the node takes at most 8), so it dials and accepts nobody else.
 
 **What cannot work before Story 26.7.** The real TestNet keys are placeholders, so no award, cancellation, Foundation payment, term decision, re-key or
-founder checkpoint can be signed. The drivers that need one refuse a TestNet network by name; none falls back to LocalNet.
+founder checkpoint can be signed. The drivers that need one refuse a TestNet network by name; none falls back to LocalNet. So **no award driver works on TestNet yet.**
+`list_activation_e2e.py` does not look at the network that is up: it stops it and starts its own LocalNet one. `city_ceremony_rehearsal.sh` needs no network and makes only throwaway keys.
 
 **The scripts, by network.** The network is written once, in `testnet.json`, and read through `netcfg.py`.
 
 | Script | Networks |
 |---|---|
 | `up.sh`, `down.sh`, `lib.sh`, `status.sh`, `mine.sh`, `restart_node.sh`, `report.sh`, `assert_single_tip.sh --no-mine` (all on `agcnet.py`), `netcfg.py` | both |
+| `testnet_rehearsal.py` | TestNet; with `--deep-split`, LocalNet. It starts and stops its own network |
 | `agc_live.py` and everything on it: `agc_live.sh`, `mechanism4_e2e.sh`, `term_boundary_e2e.sh`, `sync_pieces_e2e.sh`, `pow_legs.py`, `list_activation_e2e.py`, `agc_attack.py`, `agc_traffic.py`, `spy_run.py`, `wallet_live.py`, `dw1037_repro.py`, `l3_232.py`, `l3_first_points.py`, `l5_prep.py`, `liveness.py`, `liveness_red.py` | LocalNet only: LocalNet's constants, and published keys where they sign |
 | `rekey_drill.sh`, `authority_hybrid.py`, `authority_hybrid_e2e.sh`, `mvp_end_to_end.sh` | LocalNet only: they sign with published keys (`rekey_drill.sh --offline` needs no network) |
 | `rewriter_leg.py`, `wallet_requests_leg.py`, `wallet_hostile_live.py`, `restart_poison_legs.py`, `bisect_leg.sh`, `up_hosts.sh` | LocalNet only: LocalNet test builds, or legs of the tools above |
@@ -825,7 +851,7 @@ python3 testnet/scripts/two_host_session.py run --victim-ssh NAME --victim-repo 
 
 ## 8. Reproduce
 
-Needs `node/target/release/{agc_node,minotari_merge_mining_proxy}` at the tree under test (`up.sh --build`, ~10 min cold; the machine needs `libsqlite3-dev`, or `AGC_SQLITE_LIBDIR` pointing at a lib dir that has `libsqlite3.so`),
+Needs `node/target/release/{agc_node,agc_miner}` at the tree under test (`up.sh --build`, ~10 min cold; the machine needs `libsqlite3-dev`, or `AGC_SQLITE_LIBDIR` pointing at a lib dir that has `libsqlite3.so`),
 `tmux`, `jq`, `curl`, `ss`, `git`, `cargo` (the coinbase audit runs `reference/phase1-math`'s `emission_schedule`), `sha256sum`, `bzip2` (the monerod tarball is `.tar.bz2`), GNU `stat`/`awk` and Python 3.9+ (stdlib only; 3.13.5 is the pin). tmux targets are exact-match (`=name`), so a second network under another `AGC_TESTNET_SESSION` is left alone. `up.sh --help` lists the options (`--nodes`, `--monero`, `--miners`, `--prune`, `--base-port`, `--build`, `--force`). State, logs (`logs/*.pane.log`, each
 node's own logs under `node<i>/localnet/log/`) and results live in `testnet/run/` and are replaced by the next `up.sh`, except `results/`.
 `testnet/tools/genaddr.rs` regenerates the twelve AGC localnet miner addresses (keys are public constants; localnet coins have no value).
