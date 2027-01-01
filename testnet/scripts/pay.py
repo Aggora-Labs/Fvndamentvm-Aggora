@@ -12,6 +12,7 @@ holds the checks; one that did not run is "not run", never "passed". Exit status
 """
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -24,7 +25,6 @@ REPO = Path(__file__).resolve().parents[2]
 PAGE = REPO / "docs" / "operations" / "pay.md"
 RESULT = REPO / "testnet" / "results" / "story-28-6" / "pay.json"
 STEPS = ("prover", "address", "sweep", "hold", "send", "payee", "payer")
-LOCALNET_MATURITY = 2     # blocks before a mined coin can be moved; 6 on TestNet, as the page says
 CHUNK = 200               # blocks a miner call: each call has its own time limit
 
 CHECKS = {
@@ -183,7 +183,8 @@ def play(box, record, texts: dict[str, str], measured: dict) -> None:
     reader.values["HEIGHT"] = str(d.one_line(reader.block("probe", mine))["height"])
     reader.block("keys", mine)
     reader.block("mine", mine)
-    others_mine(LOCALNET_MATURITY)
+    # how many blocks before a mined coin can be moved: the downloaded node's own number
+    others_mine(json.loads(box.inside("bin/agc_node --print-constants"))["AGC_COINBASE_MATURITY_LOCALNET"])
     reader.block("prover", steps)
     address = reader.block("address", steps)
     reader.values["ADDRESS"] = next((w for w in reversed(address.split()) if len(w) > 200), "")
