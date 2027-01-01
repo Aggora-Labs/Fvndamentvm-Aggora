@@ -8,7 +8,8 @@
 //
 // What it is not: an input to anything. It is ADVISORY (Story 16.27 Boundaries): no code path refuses, throttles, ranks or syncs differently on it,
 // it holds no address beyond the node ids of peers already connected, and it is dropped for a peer the moment that peer disconnects. A peer's claim
-// is believed without cost because nothing acts on it; a liar can only change a number a human reads. No consensus module reads it
+// is believed without cost because nothing acts on it; a liar can only change a number a human reads. (`archive_search.rs` reads the same answer by itself, with [`classify`],
+// and says there what a lie can cost.) No consensus module reads it
 // (`story_16_27_no_consensus_module_reads_the_census_or_the_preset`).
 
 use std::{

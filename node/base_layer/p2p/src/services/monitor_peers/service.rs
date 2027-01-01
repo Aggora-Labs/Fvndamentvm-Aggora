@@ -330,3 +330,57 @@ async fn update_stats_and_cull_unresponsive_connections(
         }
     }
 }
+
+#[cfg(test)]
+mod test {
+    use tari_comms::{
+        RefKind,
+        connection_manager::PeerConnectionRequest,
+        test_utils::mocks::create_dummy_peer_connection_with_direction,
+    };
+
+    use super::*;
+
+    /// One round in which the peer of `conn` does not answer its ping
+    async fn silent_round(
+        conn: &PeerConnection,
+        stats: &mut HashMap<NodeId, PeerLiveness<Stats, 7>>,
+        loop_count: u64,
+    ) {
+        let ping = PeerPingPong {
+            expected_nonce: loop_count,
+            received_nonce: None,
+            node_id: conn.peer_node_id().clone(),
+        };
+        update_stats_and_cull_unresponsive_connections(&[ping], &mut [conn.clone()], stats, loop_count).await;
+    }
+
+    /// A strong handle is a sync in progress. Its peer may be too busy to answer pings, and is closed only once the
+    /// handle is gone, if it is silent then too.
+    #[tokio::test]
+    async fn an_unresponsive_peer_is_disconnected_only_when_its_connection_is_not_strongly_held() {
+        let (conn, mut requests) =
+            create_dummy_peer_connection_with_direction(NodeId::default(), ConnectionDirection::Outbound);
+        // Answers the disconnect, as the connection's actor does
+        let disconnect = tokio::spawn(async move {
+            if let Some(PeerConnectionRequest::Disconnect(_, reply_tx, ..)) = requests.recv().await {
+                requests.close();
+                let _result = reply_tx.send(Ok(()));
+            }
+        });
+        let mut stats = HashMap::from([(conn.peer_node_id().clone(), PeerLiveness::new())]);
+
+        let strong = conn.clone_with(RefKind::Strong);
+        for round in 1..=5 {
+            silent_round(&conn, &mut stats, round).await;
+            assert!(conn.is_connected(), "closed in round {round} while it was strongly held");
+        }
+        // What the peer did is not forgotten: it is closed in the first silent round after the handle is gone
+        assert!(stats.contains_key(conn.peer_node_id()));
+        drop(strong);
+        silent_round(&conn, &mut stats, 6).await;
+        assert!(!conn.is_connected(), "an unresponsive peer that nothing holds was left connected");
+        assert!(!stats.contains_key(conn.peer_node_id()));
+        disconnect.await.unwrap();
+    }
+}

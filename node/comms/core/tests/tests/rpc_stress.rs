@@ -76,6 +76,11 @@ async fn run_stress_test(test_params: Params) {
         num_items,
     } = test_params;
 
+    // The deadline also bounds how long the server waits to send one item. With ten sessions on one connection that wait
+    // is a turn of all ten, about half a second each in an unoptimised build. That alone is the whole of a 5 s deadline.
+    // The deadlines are meant for a release build, which is what CI runs, and are unchanged there.
+    let deadline = if cfg!(debug_assertions) { deadline * 10 } else { deadline };
+
     let time = Instant::now();
     assert!(
         num_tasks >= num_concurrent_sessions,

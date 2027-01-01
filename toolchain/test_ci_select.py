@@ -80,7 +80,7 @@ class Select(unittest.TestCase):
 
     def test_the_tree_scans_run_on_every_change(self):
         quick = CI.split("\n  constants:\n", 1)[1].split("\n  roster:\n", 1)[0]
-        for t in ("--test old_stack_guard", "story_18_21_the_reference_is_not_part_of_any_build", "story_24_7a_real_keys"):
+        for t in ("--test old_stack_guard", "story_18_21_the_reference_is_not_part_of_any_build", "story_24_7a_real_keys", "toolchain/check_reachability.py"):
             self.assertIn(t, quick)
         self.assertNotIn("needs:", quick)
 

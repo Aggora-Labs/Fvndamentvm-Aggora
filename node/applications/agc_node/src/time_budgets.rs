@@ -123,6 +123,8 @@ const _: () = assert!(us(ITEM_SEND_DEADLINE) < us(crate::agc_peer_sync::SYNC_TIM
 
 #[cfg(test)]
 mod tests {
+    use tari_core::base_node::sync::agc_sync::HEADER_ASK_BATCH;
+
     use super::*;
 
     fn s(us: u64) -> String {
@@ -217,11 +219,14 @@ mod tests {
         println!("S1 with JIT, for the record: {}", s(jit));
     }
 
-    /// S1 for a peer whose blocks carry a mini pool's coinbase prefix (DW-974): the header fetch alone is over the limit on THIN, whatever the chunk.
+    /// S1 for a peer whose blocks carry a mini pool's coinbase prefix. Headers are asked in batches of `HEADER_ASK_BATCH` and the gate reads the first batch when it is
+    /// there, so the first credit waits for one batch. The whole round at once (about 41 s) would be far over the limit: the second assertion keeps that in view.
     #[test]
-    #[ignore = "DW-974: the 1,440-header fetch comes BEFORE the first credit and is not chunked: at P2Pool mini's 31 KB a header the first credit is about 41 s on THIN against 7.5 s (half of 15 s)"]
     fn time_budget_s1_header_fetch_p2pool_mini() {
-        assert!(row("S1 header fetch (P2Pool mini)", first_credit_us(HEADER_GATE_CHUNK, HEADER_WIRE_BYTES_P2POOL_MINI), us(ZERO_WORK_LIMIT) / 2));
+        let batch = down_us(HEADER_ASK_BATCH * HEADER_WIRE_BYTES_P2POOL_MINI) + rtt_us();
+        let first = SYNC_SETUP_RTTS * rtt_us() + batch + gate_call_us(HEADER_GATE_CHUNK);
+        assert!(row("S1 first credit, one batch (P2Pool mini)", first, us(ZERO_WORK_LIMIT) / 2), "one batch of the largest headers must leave room for the first credit");
+        assert!(!row("S1 first credit, the whole round (P2Pool mini)", first_credit_us(HEADER_GATE_CHUNK, HEADER_WIRE_BYTES_P2POOL_MINI), us(ZERO_WORK_LIMIT) / 2));
     }
 
     /// S1': the 15 s rule is a time to the FIRST credit only (DW-1031): `zero_armed` goes false once something verified.

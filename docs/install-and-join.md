@@ -103,7 +103,7 @@ df -h "$NODE_DIR"
 | `blocks_slow` | blocks have reached you far too slowly for about half an hour | compare your tip with a node you trust; if yours is behind, restart with another first contact |
 | `other_history` | a peer holds another chain that parts too deep to switch to | compare with nodes you trust; if yours is the odd one, [start over](#stop-start-and-start-over) |
 | `clock_wrong` | your clock, or many miners' clocks, are wrong | turn on time synchronisation |
-| `pruned_history` | no peer still has the old blocks you need | put a node that keeps every block in `pinned_peers` and restart ([how](operations/eclipse-runbook.md)). A home node keeps only about the last day of blocks in full, so a new node, or one that was off for longer, needs such a peer |
+| `pruned_history` | the peers you asked no longer have the old blocks you need. Most nodes keep about one day of full blocks, so this can happen from the second day on, to a new node or one that was off for more than a day | wait a few minutes: your node calls its first contacts, one a minute, to find one that keeps every block. If the alert stays, put a node that keeps every block in `pinned_peers` and restart ([how](operations/eclipse-runbook.md)) |
 | `cannot_follow`, or health `stuck:` | your node is on a branch it will not leave by itself | [start over](#stop-start-and-start-over) |
 | health `poisoned:`, or the node has ended | its stored chain is damaged, or the disk is full | read the end of `$NODE_DIR/node.out`, free disk space, [start over](#stop-start-and-start-over) |
 | `verifier_fault` | your program cannot check proofs | build again; do not rely on this node until it is gone |

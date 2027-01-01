@@ -4229,7 +4229,15 @@ def require_listing(net: A.Net, i: int, tip: int, archive: bool, what: str) -> d
     return {"floor": floor, "whole": len(full), "records": len(pruned), "whole_bytes": sum(full.values()), "record_bytes": sum(pruned.values())}
 
 
-PRUNED_REFUSAL = re.compile(r"[^\n]*pruned below \d+[^\n]*")
+# The node's own log line for a peer that refused (`report_error` in agc_peer_sync.rs): "peer X: it prunes below N (a pruning peer: ...)"
+PRUNED_REFUSAL = re.compile(r"[^\n]*it prunes below \d+[^\n]*")
+
+
+def refusals_said(refusals: list[str]) -> str:
+    """What the fresh node's sync shows about pruned peers. It may meet the archive first, which is no fault, but then nothing was shown of a refusal."""
+    if not refusals:
+        return "a pruned peer's refusal: NOT SHOWN (no pruned peer was asked before the archive)"
+    return f"{len(refusals)} refusals of pruned peers logged"
 
 
 @ends_on_liveness("prune")
@@ -4392,13 +4400,14 @@ def _prune_fresh_node(a: argparse.Namespace, net: A.Net, res: dict, archive: int
         raise Fail(f"{log} is missing: the refusal check would pass vacuously")
     refusals = PRUNED_REFUSAL.findall(text)
     res["fresh_node"]["pruned_refusals_logged"] = len(refusals)
+    res["fresh_node"]["pruned_refusal_shown"] = bool(refusals)
     res["fresh_node"]["first_refusal"] = refusals[0][:300] if refusals else None
     banned = [m[:200] for m in re.findall(r"[^\n]*(?:banned for|BanPolicy|ban started)[^\n]*", text)]
     res["fresh_node"]["ban_lines"] = banned[:5]
     if banned:
         raise Fail(f"a pruned peer's honest refusal must never ban anyone, but the fresh node logged: {banned[0]}")
     say(f"  node {victim} reached the tip {fin['height']} in {res['fresh_node']['synced_s']} s, every block verified by its own engine; "
-        f"{len(refusals)} 'pruned below' answers logged; {len(banned)} ban lines; {res['agreement']['headers_compared']} hashes compared, all equal")
+        f"{refusals_said(refusals)}; {len(banned)} ban lines; {res['agreement']['headers_compared']} hashes compared, all equal")
     more = mine(net, victim, 2)
     if len(more) < 2:
         raise Fail(f"the fresh node {victim} mined only {len(more)} of 2 blocks")
