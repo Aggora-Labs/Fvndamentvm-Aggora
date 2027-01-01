@@ -17,7 +17,7 @@ use crate::hash::Field;
 use crate::inclusion::{Fact, Match, PaymentKey, PaymentRecord};
 use crate::keys::{address_version, network_of_version, Address};
 use crate::note::Note;
-use crate::pair_state::{Payee, PayeeSnapshot, Payer, PayerSnapshot};
+use crate::pair_state::{Payee, PayeeSnapshot, Payer, PayerSnapshot, MAX_IDLE_PAIRS};
 use crate::send::Paid;
 use crate::tree::{FirstLeaf, NoteTree, TreeError};
 use argon2::{Algorithm, Argon2, Params, Version};
@@ -326,6 +326,10 @@ struct State {
     /// as none.
     #[serde(default)]
     default_city: Option<u32>,
+    /// How many people who paid once and not again a scan of this file keeps, where the user raised it (`rescan --max-payers`). Absent, as in files from before
+    /// it: [`MAX_IDLE_PAIRS`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    max_payers: Option<usize>,
     /// Story 9.2: the first block a scan read from a source that serves NO encrypted outputs (the gRPC source until Story 9.5), so
     /// that block and every one after it were looked at for public notes only. The next scan by a source that does serve them rolls
     /// back to the block before it and scans those blocks again, so a payment sent to this wallet in them is not skipped forever.
@@ -853,6 +857,7 @@ impl Store {
             spent_nullifiers: BTreeSet::new(),
             block_hashes: BTreeMap::new(),
             default_city: None,
+            max_payers: None,
             public_only_from: None,
             awards: Vec::new(),
             foundation_next: 0,
@@ -2032,9 +2037,25 @@ impl Store {
         Ok(payer)
     }
 
-    /// **Story 24.7b: the payee this wallet file kept**, over `keys`.
+    /// **Story 24.7b: the payee this wallet file kept**, over `keys`, with this file's bound on idle pairs.
     pub fn payee(&self, keys: crate::pair::PairKeys) -> Result<Payee, StoreError> {
-        Payee::from_snapshot(keys, &self.state.pairs.payee).map_err(|e| StoreError::Unreadable(e.to_string()))
+        let payee = Payee::from_snapshot(keys, &self.state.pairs.payee).map_err(|e| StoreError::Unreadable(e.to_string()))?;
+        Ok(payee.with_max_idle(self.max_payers()))
+    }
+
+    /// How many people who paid once and not again a scan of this file keeps.
+    pub fn max_payers(&self) -> usize {
+        self.state.max_payers.unwrap_or(MAX_IDLE_PAIRS)
+    }
+
+    /// Sets that bound, for this and every later scan of the file. The command holds it to its range. A failed save changes nothing.
+    pub fn set_max_payers(&mut self, max: usize) -> Result<(), StoreError> {
+        let old = std::mem::replace(&mut self.state.max_payers, (max != MAX_IDLE_PAIRS).then_some(max));
+        if let Err(e) = self.save() {
+            self.state.max_payers = old;
+            return Err(e);
+        }
+        Ok(())
     }
 
     /// ⭐ **Story 22.15: records an opening the sender handed over**, in one atomic save; the scan stores the note when it reads the block whose output has that
@@ -2244,6 +2265,10 @@ impl Store {
                 .filter(|i| !tracked.contains(i))
                 .collect();
             self.state.without_path.extend(back);
+        }
+        // Read from the start again, what was forgotten is counted afresh: the old count would name payers this scan may keep.
+        if self.state.last_scanned_height == 0 {
+            self.state.pairs.payee.clear_forgotten();
         }
         if let Err(e) = self.save() {
             self.state = snapshot;

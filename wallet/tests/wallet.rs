@@ -332,6 +332,8 @@ fn create_and_restore_under_a_network_flag_print_that_networks_address() {
         assert!(line.contains(name) || out.contains(name), "{out}");
         let text = line.split("Your address: ").nth(1).unwrap().split_whitespace().next().unwrap();
         assert_eq!(PairAddress::from_text(text).unwrap().1, net, "{out}");
+        let print = format!("Fingerprint: {}", wallet::words::address_fingerprint(text));
+        assert!(out.contains(&print), "`create` shows it: {out}");
         let w2 = d.join("r.agcw");
         let ws2 = w2.to_str().unwrap();
         let (ok, out, err) = cli(&["--wallet", ws2, "--passphrase-stdin", "--network", flag, "restore"], &format!("{}\na passphrase\na passphrase\n", &*phrase), true);
@@ -340,6 +342,8 @@ fn create_and_restore_under_a_network_flag_print_that_networks_address() {
         let of_net = Keys::from_entropy(&entropy, net, &mut h).unwrap();
         assert_ne!(*of_net.address(), *k.address());
         assert!(out.contains(&of_net.pair_address().to_text(net)) && out.contains(name), "{out}");
+        let print = format!("Fingerprint: {}", wallet::words::address_fingerprint(&of_net.pair_address().to_text(net)));
+        assert!(out.contains(&print), "`restore` shows it: {out}");
         assert_eq!(PairAddress::from_text(&of_net.pair_address().to_text(net)).unwrap().1, net);
         let _ = byte;
     }

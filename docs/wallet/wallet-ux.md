@@ -168,7 +168,7 @@ Unlocking works **offline** (section 8, E3).
    payer. Use one copy. (b) A file copied back is recognised only by a payment of its own that it did not build; a copy taken before any payment, a copy whose later payments
    were all unmined or without change, and a copy whose scan has not yet run, are not recognised, and a payment made from such a file BEFORE its first scan may repeat a tag.
    Run `scan` after restoring a file. (c) Over 10,000 payers who have paid you once and not since, the wallet forgets the pair worth least and says so in the scan that did it (`words::pairs_forgotten`); a LATER
-   payment from that person is not found, and `rescan` does not find it either while the chain is the same (it reads the same blocks in the same order under the same limit; only a scan with a larger limit would). If blocks are later undone, what pushed that person out may be gone: the scan that undid them says so (`words::pairs_forgotten_before_undone_blocks`), and then `rescan` finds them again (DW-2262). (d) A payee that scans a node whose chain a different node later replaces keeps nothing of the reorganised blocks, but a handshake read in a block this scan did not
+   payment from that person is not found, and a plain `rescan` does not find it either while the chain is the same (it reads the same blocks in the same order under the same limit). **To keep more of them, run `agc-wallet rescan --node HOST:PORT --max-payers N`** (N from 10,000 to 200,000): it reads the chain again from the start, so it finds the later payments of everyone it now keeps, and the wallet file keeps N for later scans. It does not go with `--from`. A large N costs memory (about 4 KB for each payer) and time for each block that brings a payment, so raise it only as far as needed. A wallet restored from the 24 words starts at 10,000 again. If blocks are later undone, what pushed that person out may be gone: the scan that undid them says so (`words::pairs_forgotten_before_undone_blocks`), and then `rescan` finds them again (DW-2262). (d) A payee that scans a node whose chain a different node later replaces keeps nothing of the reorganised blocks, but a handshake read in a block this scan did not
    itself read is found again only by `rescan`. (e) When a payment to you was mined before the first payment that opened its pair, the scan goes back and asks its node for those blocks again (eight such restarts at most per scan, then it stops and is run again), so the requests a node sees depend on where you were paid. K-2 is unchanged by all of this: `owed` and the city of every spend are public, and the age stays private since Story 24.7a.
    **D-804 is reversed for payments after genesis** (basis: D-848 and D-901: the note key has an ML-KEM-512 half; the combiner has no proof in this repository, I-9). **AGC is not called quantum-safe** (D-844): the keys of its
    authorities and the proofs are not part of that claim.
@@ -475,10 +475,14 @@ Requirements:
    When the note spent owes nothing, the preview does not say that it routes anything to the chosen city: it says that the payment owes nothing, routes nothing to any city, and that a city drawn at random is published with it (or, with `--publish-my-city`, the chosen one); after the build the wallet lists the `(city, owed)` it published.
 5. **Nothing is proved or sent until the user confirms.** The wallet does not begin proving as a side effect of
    showing a preview.
-   On the command line, `send` and `sweep` show the recipient (the two ends of the address), the amount, the fee, the
+   On the command line, `send` and `sweep` show the recipient (the two ends of the address and its fingerprint), the amount, the fee, the
    owed, the city and the change, and then wait for a typed `yes`. There are two exceptions, where the preview is shown
    and the wallet goes on without a question: standard input is not a terminal (a script or a pipe), or the user passed
    `--yes`.
+   **The fingerprint** is 20 characters, in groups of four, made from the whole address (`words::address_fingerprint`). It uses no `0`, `O`, `1` or `I`.
+   `address`, `create` and `restore` show it for your own address, and `send` for the one you pay. Two addresses can be made to show the same
+   ends, so the payer and the receiver compare the fingerprint, by phone or in person. Reading it from the same message that carried the address
+   proves nothing.
 6. **The fee shown is the fee submitted.** If the node's schedule moves between preview and submission so that the
    shown fee would no longer be accepted, the wallet says so, shows a new preview, and asks again. It never submits a
    different fee than the one the user confirmed.
