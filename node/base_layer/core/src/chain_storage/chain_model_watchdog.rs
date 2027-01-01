@@ -120,6 +120,12 @@ impl Drop for InstalledHeartbeat {
     }
 }
 
+/// The heartbeat installed on this thread, if any. A thread that starts workers and waits for them hands them this, so
+/// that the work they finish counts as progress of the command that waits.
+pub(crate) fn current() -> Option<Arc<Heartbeat>> {
+    CURRENT.try_with(|c| c.borrow().clone()).ok().flatten()
+}
+
 /// **The heartbeat point.** Called where the chain-model thread makes headway: a block applied, a VM built, a `bb`
 /// call. Cheap (one atomic add) and a no-op on any thread that installed none.
 pub fn beat() {

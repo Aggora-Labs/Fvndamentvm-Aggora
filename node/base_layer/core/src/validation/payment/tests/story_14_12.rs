@@ -501,3 +501,78 @@ fn story_14_12_the_worker_count_rule() {
     assert!(w > 1 && w <= MAX_VERIFY_WORKERS, "{w}");
     assert_eq!(worker_count_for(10_000, 64), MAX_VERIFY_WORKERS, "the cap");
 }
+
+// ---- The chain-model watchdog sees the proofs being checked --------------------------------------------------------------------------------
+
+/// `n` different one-input payments that pass every check at one height under the stand-in.
+fn standin_block(n: u8) -> (u64, Vec<PaymentTransaction>, RootWindow, NullifierSet) {
+    let base = floor_one().1;
+    let height = u64::from(base.epoch);
+    let block: Vec<PaymentTransaction> = (0..n).map(|i| PaymentTransaction { nullifier: [i; 32], ..base.clone() }.sealed_standin()).collect();
+    let (roots, nulls) = window_for(height, &block, &[], &[]);
+    (height, block, roots, nulls)
+}
+
+#[test]
+fn every_proof_checked_for_a_block_is_one_heartbeat() {
+    use crate::chain_storage::chain_model_watchdog::{install, Heartbeat};
+    let (height, block, roots, nulls) = standin_block(24);
+    let paths = [
+        ("four workers", PaymentValidator::standin().with_forced_workers(4)),
+        ("no worker can start", PaymentValidator::standin().with_failing_spawns()),
+        ("inline", PaymentValidator::standin().with_forced_workers(1)),
+    ];
+    for (path, mut v) in paths {
+        v.set_blocks_per_epoch(1);
+        let heartbeat = std::sync::Arc::new(Heartbeat::new());
+        let _installed = install(heartbeat.clone());
+        assert_eq!(v.validate_block(&block, &[], height, &roots, &nulls), Ok(()), "{path}");
+        assert_eq!(heartbeat.beats(), 24, "{path}");
+        assert_eq!(v.validate_block(&block, &[], height, &roots, &nulls), Ok(()), "{path}");
+        assert_eq!(heartbeat.beats(), 24, "{path}: a remembered proof is not checked again, so it is no progress");
+    }
+}
+
+#[test]
+fn a_proof_check_that_hangs_still_trips_the_watchdog() {
+    use std::{
+        sync::{
+            atomic::{AtomicBool, Ordering},
+            Arc,
+        },
+        time::{Duration, Instant},
+    };
+
+    use crate::chain_storage::{
+        chain_model_driver::ChainModelFatal,
+        chain_model_watchdog::{install, spawn_watchdog, Heartbeat},
+    };
+
+    let (height, block, roots, nulls) = standin_block(24);
+    let released = Arc::new(AtomicBool::new(false));
+    let mut v = PaymentValidator::hanging(block[5].proof.clone(), released.clone()).with_forced_workers(4);
+    v.set_blocks_per_epoch(1);
+    let heartbeat = Arc::new(Heartbeat::new());
+    heartbeat.set_stall_for_test(Duration::from_secs(2));
+    let fatal = Arc::new(ChainModelFatal::new());
+    spawn_watchdog(&heartbeat, fatal.clone()).unwrap();
+    let _installed = install(heartbeat.clone());
+    let _in_flight = heartbeat.command();
+    let watched = heartbeat.clone();
+    let watcher = std::thread::spawn(move || {
+        let began = Instant::now();
+        while fatal.reason().is_none() && began.elapsed() < Duration::from_secs(30) {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        let at_firing = watched.beats();
+        std::thread::sleep(Duration::from_millis(500));
+        let seen = (fatal.reason(), at_firing, watched.beats());
+        released.store(true, Ordering::SeqCst);
+        seen
+    });
+    assert_eq!(v.validate_block(&block, &[], height, &roots, &nulls), Ok(()));
+    let (reason, at_firing, later) = watcher.join().unwrap();
+    assert!(reason.is_some_and(|r| r.contains("no progress")), "the watchdog fires while one worker hangs");
+    // One beat for the command and one for each proof that finished. The other workers finish theirs, then nothing moves.
+    assert_eq!((at_firing, later), (24, 24));
+}

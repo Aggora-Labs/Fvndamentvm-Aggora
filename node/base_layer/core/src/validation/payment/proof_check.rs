@@ -29,6 +29,9 @@ pub(super) enum ProofCheck {
     /// Tests only: the stand-in, except that it FAULTS (`Error::Internal`) on the one proof bytes held in `on`.
     #[cfg(test)]
     FaultingOn { on: std::sync::Arc<std::sync::Mutex<Option<Vec<u8>>>> },
+    /// Tests only: the stand-in, except that it does not return on the proof bytes `on` until `released` is set (a worker that hangs).
+    #[cfg(test)]
+    Hanging { on: Vec<u8>, released: std::sync::Arc<std::sync::atomic::AtomicBool> },
 }
 
 impl ProofCheck {
@@ -53,6 +56,13 @@ impl ProofCheck {
                 standin_verify(shape, proof, words)
             },
             #[cfg(test)]
+            ProofCheck::Hanging { on, released } => {
+                while on.as_slice() == proof && !released.load(std::sync::atomic::Ordering::SeqCst) {
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
+                standin_verify(shape, proof, words)
+            },
+            #[cfg(test)]
             ProofCheck::Panicking { on } => {
                 if on.lock().map(|g| g.as_deref() == Some(proof)).unwrap_or(false) {
                     panic!("a verification worker is made to die on this proof");
@@ -71,7 +81,7 @@ impl ProofCheck {
                 Shape::TwoInput => two.fingerprint(),
             },
             #[cfg(test)]
-            ProofCheck::StandIn | ProofCheck::Panicking { .. } | ProofCheck::FaultingOn { .. } => [0x51; 32],
+            ProofCheck::StandIn | ProofCheck::Panicking { .. } | ProofCheck::FaultingOn { .. } | ProofCheck::Hanging { .. } => [0x51; 32],
             #[cfg(test)]
             ProofCheck::Faulting => [0xFA; 32],
         }
@@ -160,6 +170,11 @@ impl super::PaymentValidator {
     /// Story 14.12: a stand-in validator whose verifier FAULTS on the proof bytes held in `on`.
     pub(crate) fn faulting_on(on: std::sync::Arc<std::sync::Mutex<Option<Vec<u8>>>>) -> Self {
         Self::with_check(ProofCheck::FaultingOn { on })
+    }
+
+    /// A stand-in validator that does not return from the verification of the proof bytes `on` until `released` is set.
+    pub(crate) fn hanging(on: Vec<u8>, released: std::sync::Arc<std::sync::atomic::AtomicBool>) -> Self {
+        Self::with_check(ProofCheck::Hanging { on, released })
     }
 
     fn with_check(proof_check: ProofCheck) -> Self {
