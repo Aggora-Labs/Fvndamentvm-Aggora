@@ -4,29 +4,68 @@
 
 `agc-tap` is a command that sends a few test coins to an address, from a wallet kept for this and nothing else. It is not a service: it listens on nothing. A person (later, perhaps a community bot) runs it on the machine that has the wallet and a node.
 
+In the commands, `PORT` is your node's gRPC port (18142 unless you changed it), `ADDRESS` is the asker's address, `KEY` is the tap's miner key and `COUNT` is a number of blocks. [`test_coins.py`](../../testnet/scripts/test_coins.py) runs these commands, taken from this page, on a private network on one machine.
+
 ## Asking for coins
 
-1. Make a wallet: `agc-wallet create --network test`, and write down the seed words.
-2. Print your address: `agc-wallet address --network test`. It is long, about 1,200 characters; send it whole.
-3. Give it to whoever runs the tap. The project has not yet named a place to ask.
-4. After the next block: `agc-wallet scan --network test --node 127.0.0.1:PORT`, then `agc-wallet list --network test`.
+Make a wallet and write down the seed words. Then print your address. It is long, about 1,200 characters; send it whole.
+
+<!-- coins:wallet -->
+```bash
+agc-wallet create --network test
+agc-wallet address --network test
+```
+
+Give the address to whoever runs the tap. The project has not yet named a place to ask. After the next block, look for the coins:
+
+<!-- coins:check -->
+```bash
+agc-wallet scan --network test --node 127.0.0.1:PORT
+agc-wallet list --network test
+```
 
 ## Running the tap
 
 You need a node of your own on the same machine (or reached through a tunnel to it), and the prover, as for any payment ([`../../circuits/plonk/README.md`](../../circuits/plonk/README.md)).
 
+The node must also serve the miner: add `-p base_node.mining_enabled=true` to its start command. A node set up with [the install page](../install-and-join.md) refuses the miner without it.
+
+Build the wallet, the tap and the miner, from the top of the clone:
+
+<!-- coins:build -->
 ```bash
 cd wallet
 cargo build --release --locked --bin agc-wallet --bin agc-tap
-target/release/agc-wallet --wallet tap.agcw create --network test
-target/release/agc-wallet --wallet tap.agcw city set 6          # any city: a payment names one
-target/release/agc-tap --wallet tap.agcw miner-key              # prints 64 hex digits
+cd ../node
+cargo build --release --locked -p agc_node --bin agc_miner
+cd ../wallet
 ```
 
-**Fund it by mining, and in no other way.** Give the miner that key: `agc_miner ... --coinbase-pk KEY --coinbase-tag TAG`, where `TAG` is 64 zeros (the miner is described in [`private-testnet.md`](private-testnet.md)). The coins can be spent once the blocks have matured. A tap mined to one key shows everyone what it mined, which is why this wallet is used for nothing else.
+Make the tap's wallet and print its miner key, 64 hex digits:
 
+<!-- coins:tap-wallet -->
 ```bash
-target/release/agc-tap --wallet tap.agcw --node 127.0.0.1:PORT pay ADDRESS
+target/release/agc-wallet --wallet tap.agcw create --network test
+target/release/agc-wallet --wallet tap.agcw city set 6          # any city: a payment names one
+target/release/agc-tap --wallet tap.agcw --network test miner-key
+```
+
+**Fund it by mining, and in no other way.** Give the miner that key:
+
+<!-- coins:mine -->
+```bash
+../node/target/release/agc_miner --grpc http://127.0.0.1:PORT --network testnet --difficulty 2 --coinbase-pk KEY --coinbase-tag 0000000000000000000000000000000000000000000000000000000000000000 --blocks COUNT
+```
+
+Any `--difficulty` above 1 makes the miner search for a proof of work until it meets the target the node names. Without the flag it does no work, and a TestNet node refuses the block. With no `--monerod`, the miner uses a built-in Monero template and changes its RandomX seed every 4,096 blocks, so a tap can keep mining without a Monero daemon (see [`private-testnet.md`](private-testnet.md)).
+
+The coins can be spent once the blocks have matured. A tap mined to one key shows everyone what it mined, which is why this wallet is used for nothing else.
+
+To pay a request:
+
+<!-- coins:pay -->
+```bash
+target/release/agc-tap --wallet tap.agcw --network test --node 127.0.0.1:PORT pay ADDRESS
 ```
 
 It asks for the passphrase; `--passphrase-stdin` reads it from the first line of standard input. It is never an argument.

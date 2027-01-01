@@ -130,8 +130,8 @@ while kill -0 "$(cat "$NODE_DIR/node.pid")" 2>/dev/null; do sleep 1; done
 rm -rf "$NODE_DIR/$NETWORK/data"
 ```
 
-**Update:** stop the node, run `git pull` in the clone, then in its `node` folder the `cargo build` and `cp` lines of step 2, and start it. After a testnet reset the node tells you what to move aside: see [after a testnet reset](getting-started.md#after-a-testnet-reset).
+**Update:** stop the node, run `git pull` in the clone, then in its `node` folder the `cargo build` and `cp` lines of step 2, and start it. After a testnet reset the node tells you what to move aside: see [after a testnet reset](getting-started.md#after-a-testnet-reset). To keep the old program and be able to return to it, use [upgrade a node, and go back](upgrade-and-go-back.md).
 
 ## What this page does not cover
 
-A wallet (see [getting started](getting-started.md#use-the-wallet)), mining, running a node that others can call ([first contacts](operations/seed-operator.md)), building the files of a release and comparing them ([verify a build](operations/verify-a-build.md)), and other systems than Ubuntu on x86-64.
+A wallet (see [getting started](getting-started.md#use-the-wallet)), [mining](operations/mine-a-block.md), [paying someone](operations/pay.md), running a node that others can call ([first contacts](operations/seed-operator.md)), building the files of a release and comparing them ([verify a build](operations/verify-a-build.md)), and other systems than Ubuntu on x86-64.
