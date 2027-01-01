@@ -352,7 +352,11 @@ pub async fn standing(
     let from = Instant::now();
     while replayers.iter().any(|(_, r)| r.stats.turns.load(Ordering::SeqCst) == 0) {
         if from.elapsed() > ARM_LIMIT {
-            return Ok(json!({"script": "addr-standing", "armed": false, "why": format!("the headers of not every replayer were taken within {ARM_LIMIT:?}")}));
+            // On a node that gives standing for replayed headers the first replayer goes before the others for good. The record says who had a turn.
+            if replayers.iter().any(|(_, r)| r.stats.turns.load(Ordering::SeqCst) > 0) {
+                break;
+            }
+            return Ok(json!({"script": "addr-standing", "armed": false, "why": format!("no replayer's headers were taken within {ARM_LIMIT:?}")}));
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }

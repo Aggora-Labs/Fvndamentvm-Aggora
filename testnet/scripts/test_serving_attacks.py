@@ -132,6 +132,14 @@ class Judges(unittest.TestCase):
             o = good("header-replay/standing")
             o["tool"][who] = {"session": True}
             self.assertEqual(read(o, "header-replay/standing", "standing"), S.UNREAD)
+        # a replayer without a turn: no evidence that all are refused, but one that is served is evidence enough
+        o = good("header-replay/standing")
+        o["tool"]["replayers"][1].update(turns=0, headers_served=0)
+        self.assertEqual(read(o, "header-replay/standing", "standing"), S.UNREAD)
+        o["tool"]["replayers"][0].update(session=True, limit=None)
+        self.assertEqual(read(o, "header-replay/standing", "standing"), S.BROKEN)
+        o["tool"]["replayers"][0].update(turns=0, headers_served=0)
+        self.assertEqual(read(o, "header-replay/standing", "standing"), S.UNREAD)
         o = good("junk-pieces/one-network")
         o["tool"]["junk_holds"] = [{"held_s": 5.0, "open": True}]
         self.assertEqual(read(o, "junk-pieces/one-network", "hold"), S.UNREAD)

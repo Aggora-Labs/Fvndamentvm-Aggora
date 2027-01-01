@@ -46,7 +46,7 @@ import two_host_session as TH  # noqa: E402
 PASS, FAIL, INVALID, NOT_RUN = "pass", "fail", "invalid", "not run"
 HELD, BROKEN, UNREAD = "held", "broken", "unread"
 
-CFG = {"prefix": 40, "honest_blocks": 5, "donor_blocks": 20, "long_chain": 1500,
+CFG = {"prefix": 40, "honest_blocks": 5, "donor_blocks": 20, "near_chain": 1480, "long_chain": 1500,
        "donor": 1, "honest": 2, "target": 9,      # indexes of the address plan: 10.241, 10.242 and 10.244
        "attack_networks": (240, 243, 245, 246),      # the second byte of the networks no node of these runs is in
        "press_s": 130, "short_press_s": 20, "long_press_s": 240, "setup_max_s": 15, "min_link_share": 0.9, "sample_s": 0.5,
@@ -79,7 +79,8 @@ VARIANTS = [
      "checks": ["pushes"], "reds": {"push-no-network-budget": ["pushes"]}, "minutes": 4},
     {"leg": "push-squat", "variant": "many-networks", "tool": ["addr-push"], "headers": 2, "donor": True, "sources": sources(*((n, 2, 2) for n in FOUR)),
      "honest": "Outbound", "checks": ["pushes"], "reds": {"push-no-network-budget": ["pushes"]}, "minutes": 4},
-    *_gate("tip-flood", "tip-flood", sources((245, 4, 12)), sources(*((n, 2, 3) for n in (*FOUR, 247)))),      # five: four holds of 15 s would only just fill the minute
+    *_gate("tip-flood", "tip-flood", sources((245, 4, 12)), sources(*((n, 2, 3) for n in (*FOUR, 247))),      # five: four holds of 15 s would only just fill the minute
+           press="long_press_s", minutes=7),      # the fifth network has its second turn after about two and a half minutes
     *_gate("junk-pieces", "junk-pieces", sources((245, 4, 8)), sources(*((n, 2, 2) for n in FOUR)), hold=True,
            press="long_press_s", minutes=7),      # a hold is about 40 s here, so the second turn of the fourth network comes late
     {"leg": "header-replay", "variant": "one-network", "tool": ["addr-gate", "--press", "header-replay"], "headers": 20, "donor": True, "sources": sources((245, 4, 8)),
@@ -87,7 +88,7 @@ VARIANTS = [
     {"leg": "header-replay", "variant": "standing", "tool": ["addr-standing"], "headers": 20, "donor": True, "sources": sources(*((n, 1, 1) for n in FOUR)),
      "fill": sources(*((n, 3, 3) for n in (240, 241, 243, 245, 246, 247))), "honest": None, "checks": ["standing"], "reds": {"standing-for-headers": ["standing"]},
      "minutes": 4},
-    *_gate("gate-chain", "gate-chain", sources((245, 4, 12)), sources(*((n, 2, 4) for n in FOUR))),
+    *_gate("gate-chain", "gate-chain", sources((245, 4, 12)), sources(*((n, 2, 4) for n in FOUR)), press="long_press_s", minutes=7),
     {"leg": "serve-drain", "variant": "one-network", "tool": ["addr-drain"], "donor": False, "sources": sources((245, 3, 12)), "honest": None, "checks": ["share"],
      "reds": {"serve-no-network-share": ["share"]}, "minutes": 2, "press": "short_press_s"},
     # one network takes the six places open to any network, six more networks take one each: then all twelve are taken
@@ -224,9 +225,10 @@ def standing(obs: dict, _v: dict, _n: dict, _alone: dict) -> tuple[str, str]:
     for who in ("stranger", "stranger_at_the_end", "silent"):
         if t[who]["session"] or not t[who].get("limit"):
             return UNREAD, f"{who}: not refused by the session limit, so the strangers' sessions were not all taken"
-    if not t["replayers"] or any(not r["turns"] or not r["headers_served"] for r in t["replayers"]):
+    # One that is served shows the defence gone, even if others never had a turn: where replayed headers buy standing, the first to have it goes before them.
+    served = [r["ip"] for r in t["replayers"] if r["session"] and r["turns"] and r["headers_served"]]
+    if not served and (not t["replayers"] or any(not r["turns"] or not r["headers_served"] for r in t["replayers"])):
         return UNREAD, "the headers of a replayer were never taken"
-    served = [r["ip"] for r in t["replayers"] if r["session"]]
     if served:
         return BROKEN, f"{len(served)} of {len(t['replayers'])} identities that only replayed headers were served where a stranger was refused"
     if any(not r.get("limit") for r in t["replayers"]):
@@ -510,11 +512,12 @@ def one_run(name: str, v: dict | None, way: str | None, newcomer: bool, chains: 
         long = newcomer or bool(v and not v["donor"])
         target, target_console = start_node(CFG["target"], chains / ("long.tar" if long else "prefix.tar"), CONSOLES[0], node)
         if way:
-            honest, honest_console = start_node(CFG["honest"], chains / ("prefix.tar" if newcomer else "honest.tar"), CONSOLES[1])
+            honest, honest_console = start_node(CFG["honest"], chains / ("near.tar" if newcomer else "honest.tar"), CONSOLES[1])
             who, console = (honest, target_console) if way == "Outbound" else (target, honest_console)
             link = GX.DialLink(lambda first: console.cmds(GX.dial_commands(who["pk"], f"/ip4/{who['v4']}/tcp/{AN.PORTS['p2p']}", first)))
         if newcomer:
-            delivered = lambda: height(honest["v4"]) > CFG["prefix"]      # noqa: E731
+            # It starts 20 blocks behind: a node checks all the headers it lacks before the first block, which is no part of the question
+            delivered = lambda: height(honest["v4"]) > CFG["near_chain"]      # noqa: E731
         else:
             tip = AN.http_tip(honest["v4"])["hash"] if honest else None
             delivered = lambda: GX.at_hash(target, tip)()      # noqa: E731
@@ -575,7 +578,7 @@ def make_chains(out: Path) -> None:
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     for name, base, blocks in (("prefix", None, CFG["prefix"]), ("honest", "prefix", CFG["honest_blocks"]), ("donor", "prefix", CFG["donor_blocks"]),
-                               ("long", "prefix", CFG["long_chain"] - CFG["prefix"])):
+                               ("near", "prefix", CFG["near_chain"] - CFG["prefix"]), ("long", "near", CFG["long_chain"] - CFG["near_chain"])):
         AN.say(f"chain {name}: {blocks} blocks")
         try:
             AN.ensure_network()
@@ -590,7 +593,7 @@ def make_chains(out: Path) -> None:
             AN.run_node_container(node, AN.node_args(node, None))
             GX.wait_for(f"the node of the chain {name}", lambda: AN.http_tip(node["v4"]), CFG["tip_wait_s"])
             AN.mine(node, blocks)
-            at, want = height(node["v4"]), blocks + (CFG["prefix"] if base else 0)
+            at, want = height(node["v4"]), blocks + (int((out / f"{base}.height").read_text()) if base else 0)
             if at != want:
                 raise AN.Fail(f"the chain {name} is at height {at}, {want} wanted")
             AN.docker("stop", "-t", "60", node["name"], timeout=120)
