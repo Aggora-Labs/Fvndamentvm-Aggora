@@ -9,7 +9,7 @@
 // but the blocks themselves. It never writes. An observer with the chain's blocks and no trust in this node's database
 // runs it and gets either `Ok(())` or every city whose recorded counter is not the sum.
 use std::{
-    collections::{BTreeMap, BTreeSet, VecDeque},
+    collections::{BTreeMap, BTreeSet, HashMap, VecDeque},
     path::Path,
 };
 
@@ -1050,7 +1050,7 @@ impl AnchorSnapshot {
     }
 }
 
-/// What the anchored audit prints: the figures the blocks derive, with the anchor they started from.
+/// What the anchored audit prints: the figures the blocks derive, with the anchor they started from, and what it did and did not check.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SupplyReport {
     /// `genesis`, or `snapshot <sha256> (next height N)`.
@@ -1069,8 +1069,13 @@ impl SupplyReport {
     /// The printed form: `key value` lines, then one `city <id> <demurrage_in>` line per city.
     pub fn render(&self) -> String {
         use std::fmt::Write as _;
+        // The two limits are part of the report, so that a clean exit is not read as more than it is. They are before `cities`, so
+        // that the city rows still follow their count.
         let mut s = format!(
-            "anchor {}\nheight {}\ntip_hash {}\ngenerated {}\npool {}\nin_tree {}\nfoundation_balance {}\nfoundation_outflow {}\ncities {}\n",
+            "anchor {}\nheight {}\ntip_hash {}\ngenerated {}\npool {}\nin_tree {}\nfoundation_balance {}\nfoundation_outflow {}\n\
+             checked no nullifier is spent twice in the blocks above the anchor\n\
+             not_checked whether a city's new coins stay within its entitlement\n\
+             cities {}\n",
             self.anchor,
             self.totals.height,
             hex32s(&self.tip_hash),
@@ -1092,7 +1097,7 @@ impl SupplyReport {
 pub const MAX_ADDED_CITIES: usize = 100_000;
 
 /// The supply audit: [`PoolFold`] plus the two things the pool total does not carry (each city's `owed` credits and the Foundation's debits), advanced one
-/// block at a time with the chain checks (height, link, body root) a block directory needs.
+/// block at a time with the chain checks (height, link, body root) a block directory needs, and the refusal of a nullifier spent twice.
 pub struct SupplyAudit {
     network: Network,
     anchor: String,
@@ -1101,6 +1106,9 @@ pub struct SupplyAudit {
     weights: Vec<u128>,
     city_sums: BTreeMap<u32, u128>,
     debits: Vec<(u64, u128)>,
+    /// Every nullifier spent by the blocks folded in this run, with the height that spent it. Not part of a snapshot, so a second
+    /// spend of a note first spent below the anchor is not seen.
+    spent: HashMap<[u8; 32], u64>,
 }
 
 impl SupplyAudit {
@@ -1108,7 +1116,7 @@ impl SupplyAudit {
     pub fn from_genesis(network: Network) -> SupplyAudit {
         let mut last_hash = [0u8; 32];
         last_hash.copy_from_slice(get_agc_genesis_block(network).hash_for_network(network).as_slice());
-        SupplyAudit { network, anchor: "genesis".into(), fold: fold_for_network(network), last_hash, weights: Vec::new(), city_sums: BTreeMap::new(), debits: Vec::new() }
+        SupplyAudit { network, anchor: "genesis".into(), fold: fold_for_network(network), last_hash, weights: Vec::new(), city_sums: BTreeMap::new(), debits: Vec::new(), spent: HashMap::new() }
     }
 
     /// From an anchor already verified against the operator's hash (`AnchorSnapshot::parse_verified`).
@@ -1121,6 +1129,7 @@ impl SupplyAudit {
             weights: anchor.weights.clone(),
             city_sums: anchor.city_sums.clone(),
             debits: anchor.debits.clone(),
+            spent: HashMap::new(),
         })
     }
 
@@ -1129,7 +1138,8 @@ impl SupplyAudit {
         self.fold.next_height
     }
 
-    /// Folds in the next block: it must link to the one before and carry the body its header commits to.
+    /// Folds in the next block: it must link to the one before, carry the body its header commits to and spend no nullifier again.
+    /// After an `Err` the audit is spent.
     pub fn step(&mut self, block: &AgcBlock) -> Result<PoolTotals, AuditError> {
         let height = block.header.height;
         if height != self.fold.next_height {
@@ -1141,6 +1151,16 @@ impl SupplyAudit {
         block
             .check_body_root_for_network(self.network)
             .map_err(|e| not_the_chain(format!("block {height}'s body is not the one its header commits to: {e}")))?;
+        // Both payment lists, by the one enumeration the chain's own duplicate check uses. A second spend changes no public total,
+        // so the fold alone would end clean over it.
+        for nullifier in block.body.spent_nullifiers() {
+            if let Some(first) = self.spent.insert(nullifier, height) {
+                return Err(not_the_chain(format!(
+                    "a nullifier is spent twice, in block {first} and in block {height}: {}",
+                    hex32s(&nullifier)
+                )));
+            }
+        }
         let (totals, _inflow, facts) = self.fold.step_facts(block)?;
         for (city, owed) in block.body.payment_credits() {
             let slot = self.city_sums.entry(city).or_insert(0);

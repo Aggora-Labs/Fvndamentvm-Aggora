@@ -810,6 +810,73 @@ fn the_anchor_snapshot_refuses_what_the_tool_never_writes_and_the_report_bounds_
     assert!(err.contains("beyond the roster"), "{err}");
 }
 
+/// Hash-linked blocks from the genesis that carry these payments, for the tool that reads blocks alone: it checks the links and the
+/// body roots, and no proof, proof of work or note root.
+fn blocks_spending(payments: Vec<(Vec<PaymentTransaction>, Vec<TwoInputPayment>)>) -> Vec<AgcBlock> {
+    use crate::blocks::{
+        agc_block::{AgcBlockBody, AgcBlockHeader, CoinbaseOutput},
+        genesis_block::get_agc_genesis_block,
+    };
+    let mut prev = get_agc_genesis_block(NET).hash_for_network(NET);
+    let mut out = Vec::new();
+    for (height, (payments, two_input_payments)) in (1u64..).zip(payments) {
+        let coinbase = Some(CoinbaseOutput::new(small(height), tag(height)).unwrap());
+        let body = AgcBlockBody { coinbase, payments, two_input_payments, ..Default::default() };
+        let header = AgcBlockHeader {
+            version: 0,
+            height,
+            prev_hash: prev,
+            timestamp: EpochTime::from(1_800_000_000 + height),
+            note_root: [0; 32],
+            body_root: body.body_root_for_network(NET, 0).unwrap(),
+            pow: ProofOfWork::new(PowAlgorithm::RandomXM),
+            nonce: 0,
+        };
+        let block = AgcBlock { header, body };
+        prev = block.header.hash_for_network(NET);
+        out.push(block);
+    }
+    out
+}
+
+/// One note spent twice changes no public total, so the tool has to look: in one block, in two, and in the two-input list.
+#[test]
+fn the_anchored_tool_refuses_a_nullifier_spent_twice() {
+    use crate::chain_storage::agc_state::audit::{fold_block_dir, SupplyAudit};
+    let one = |n: u64| payment(n, [0; 32]);
+    let two = |n: u64| two_input(n, [0; 32]);
+    let run = |payments: Vec<(Vec<PaymentTransaction>, Vec<TwoInputPayment>)>| {
+        let files = tempfile::tempdir().unwrap();
+        write_blocks(files.path(), &blocks_spending(payments));
+        fold_block_dir(&mut SupplyAudit::from_genesis(NET), files.path())
+    };
+    let clean = vec![(vec![one(1), one(2)], vec![two(1)]), (vec![one(3)], vec![two(2)])];
+    assert_eq!(run(clean).expect("no note is spent twice"), 2);
+
+    let again = |n: u64, spent: Field| PaymentTransaction { nullifier: spent, ..one(n) };
+    let cases = [
+        ("in one block", vec![(vec![one(1), again(2, one(1).nullifier)], vec![])], 1, 1),
+        ("in two blocks", vec![(vec![one(1)], vec![]), (vec![], vec![]), (vec![again(2, one(1).nullifier)], vec![])], 1, 3),
+        (
+            "twice in the two-input list",
+            vec![(vec![], vec![two(1)]), (vec![], vec![TwoInputPayment { nf_a: two(1).nf_b, ..two(2) }])],
+            1,
+            2,
+        ),
+        (
+            "once in each list",
+            vec![(vec![one(1)], vec![]), (vec![], vec![TwoInputPayment { nf_a: one(1).nullifier, ..two(1) }])],
+            1,
+            2,
+        ),
+    ];
+    for (what, payments, first, second) in cases {
+        let named = format!("a nullifier is spent twice, in block {first} and in block {second}");
+        let got = run(payments);
+        assert!(matches!(&got, Err(AuditError::NotTheChain(m)) if m.contains(&named)), "{what}: {got:?}");
+    }
+}
+
 /// The repair re-adds the Foundation's balance from its payment and term-fee records: an honest chain that holds both, and awards and
 /// releases, still repairs, at its tip and below the term items.
 #[test]
