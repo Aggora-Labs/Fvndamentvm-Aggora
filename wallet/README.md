@@ -7,7 +7,7 @@ The wallet makes your keys on your own device, keeps your notes in a file encryp
 ## Two things to keep safe
 
 - **Your seed phrase (24 words).** It is your recovery, and it is the only copy that can restore your coins. Anyone who has it can spend them.
-- **Your passphrase.** It protects the wallet file on this device. It is not your recovery. A short or common passphrase can be guessed by someone who copies the file.
+- **Your passphrase.** It protects the wallet file on this device. It is not your recovery. A new wallet's passphrase has at least 12 bytes (12 plain letters), and a common one can still be guessed by someone who copies the file. A wallet made earlier with a shorter one still opens.
 
 ## What this wallet trusts, and what it checks itself (Story 21.33, D-803, D-835) `[CANDIDATE]`
 
@@ -62,6 +62,8 @@ Since Story 24.7b the wallet file also keeps, for each person you have paid and 
 ## What `list` shows, and whose word it rests on (Story 21.21, D-835) `[CANDIDATE]`
 
 `list` asks no node. It prints what this wallet's own scan found, and its last line names the block the scan reached and the node it read from (the file records it; an older file says it does not). Notes found fewer than 1,440 blocks below that block are **arriving**: spendable, but a reorganisation can still undo them. Deeper notes are **settled**. Each class has its own total, and the list has the total of both. A send takes a settled note when one can pay, and an arriving one only when it must. A change note says it is your own. The 1,440 is the chain's rewind cap, defined in `docs/mechanisms.md` section 2. `docs/wallet/wallet-ux.md` section 4.8 has the full text.
+
+`send` and `sweep` print the recipient (the two ends of the address), amount, fee, owed, city and change before they prove anything. At a terminal they then wait for you to type `yes`; anything else stops there, and nothing is proved or sent. Compare both ends of the address with the one the payee gave you: a payment cannot be taken back. With no terminal on standard input, or with `--yes`, they do not ask.
 
 ## What this wallet does not defend
 

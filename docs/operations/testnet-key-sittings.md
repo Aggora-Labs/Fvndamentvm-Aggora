@@ -139,8 +139,8 @@ Sticks: `AGC-FND-1`, `AGC-FND-2`. **No checkpoint stick anywhere near.**
    `ONES=$(printf '01%.0s' {1..32})`
    `KEY=$(awk '$1 == "agc-hybrid-v1" {print $2 $3}' $ORIG/foundation.hybrid.pub)`
    `rm -f ~/test.hex`
-   `~/agc_sign foundation-pay --network localnet --no-policy-check --seq 0 --amount 1000000000 --to-pk $ONES --purpose "key ceremony test" --expiry-height 1 --key-file $ORIG/foundation-testnet.store --out ~/test.hex > /dev/null`
-   **Screen:** `key store passphrase:`, a line starting `warning: --no-policy-check`, a line starting `wrote`.
+   `~/agc_sign foundation-pay --network localnet --no-policy-check --seq 0 --amount 1000000000 --to-pk $ONES --purpose "key ceremony test" --expiry-height 1 --key-file $ORIG/foundation-testnet.store --out ~/test.hex --yes > /dev/null`
+   **Screen:** `key store passphrase:`, a line starting `warning: --no-policy-check`, a line starting `to be signed on LocalNet` and the lines under it (what the signature will cover), a line starting `wrote`.
    `~/agc_sign verify --network localnet --kind foundation-payment --key $KEY @$HOME/test.hex`
    **Screen:** a line starting `foundation-payment on LocalNet` and containing `accepts its 1 signature(s)`, then a line starting `fields:`. (This test signature works on no real network. Never send it anywhere.)
 10. The backup signs too: repeat the last three commands of step 9 (`rm`, `foundation-pay`, `verify`) with `$SPARE` in place of `$ORIG`.
@@ -183,8 +183,8 @@ Only after sitting 2's sticks are put away, and after a power-off. Sticks: `AGC-
    `ONES=$(printf '01%.0s' {1..32})`
    `KEY=$(awk '$1 == "agc-hybrid-v1" {print $2 $3}' $ORIG/checkpoint.hybrid.pub)`
    `rm -f ~/test.hex`
-   `~/agc_sign checkpoint --network localnet --no-policy-check --height 1 --hash $ONES --key-file $ORIG/founder-testnet.store --out ~/test.hex > /dev/null`
-   **Screen:** `key store passphrase:`, one or more lines starting `warning:`, a line starting `wrote`.
+   `~/agc_sign checkpoint --network localnet --no-policy-check --height 1 --hash $ONES --key-file $ORIG/founder-testnet.store --out ~/test.hex --yes > /dev/null`
+   **Screen:** `key store passphrase:`, a line starting `to be signed on LocalNet` and the lines under it (what the signature will cover), one or more lines starting `warning:`, a line starting `wrote`.
    `~/agc_sign verify --network localnet --kind checkpoint --key $KEY @$HOME/test.hex`
    **Screen:** a line starting `checkpoint on LocalNet` and containing `accepts its 1 signature(s)`, then a line starting `fields:`. (It names "the LocalNet founder key set"; it means the key you gave.)
 10. The backup signs too: repeat the last three commands of step 9 (`rm`, `checkpoint`, `verify`) with `$SPARE` in place of `$ORIG`.

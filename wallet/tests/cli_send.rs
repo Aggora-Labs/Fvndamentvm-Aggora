@@ -1267,7 +1267,8 @@ fn story_21_26a_a_restore_says_what_it_does_not_bring_back() {
     std::fs::write(dir.join("outbox").join("0011223344556677.agcpay"), &wire).unwrap();
     std::fs::remove_file(&w.path).unwrap();
 
-    let (ok, out, err) = cli_input(&w, &["restore", "--network", "local"], &format!("{}\npw\npw\n", &*phrase));
+    let new = "a new passphrase";
+    let (ok, out, err) = cli_input(&w, &["restore", "--network", "local"], &format!("{}\n{new}\n{new}\n", &*phrase));
     assert!(ok, "{out} {err}");
     assert!(out.contains(wallet::words::WHAT_A_RESTORE_BRINGS_BACK), "{out}");
     for said in [
@@ -1280,15 +1281,16 @@ fn story_21_26a_a_restore_says_what_it_does_not_bring_back() {
     ] {
         assert!(out.contains(said), "restore does not say {said:?}: {out}");
     }
-    assert!(records_of(&w.path).is_empty(), "and it is so: no record came back");
-    let (ok, out, err) = cli(&w, &["sent"]);
+    assert!(Store::open(&w.path, new).unwrap().sent_records().unwrap().is_empty(), "and it is so: no record came back");
+    let sent = || cli_input(&w, &["sent"], &format!("{new}\n"));
+    let (ok, out, err) = sent();
     assert!(ok, "{out} {err}");
     assert!(out.contains(wallet::words::SENT_NONE) && out.contains("1 payment file(s) beside this wallet have no record here") && out.contains("No record is made up for it"), "{out}");
     assert!(!out.contains(&bob.pair_address().to_text(Network::LocalNet)) && !out.contains(&hex_of(&bob.address().pk)), "{out}");
 
     // With no entry and a payment directory that cannot be listed, `sent` says the count was not made, and speaks of no one payment.
     std::fs::write(wallet::route::archive_dir(&w.path), b"not a directory").unwrap();
-    let (ok, out, err) = cli(&w, &["sent"]);
+    let (ok, out, err) = sent();
     assert!(ok, "{out} {err}");
     assert!(out.contains(wallet::words::SENT_NONE) && out.contains("so whether any of them has no record here is not said"), "{out}");
     assert!(!out.contains("this payment's file") && !out.contains("payment file(s) beside this wallet have no record"), "{out}");
@@ -1813,3 +1815,149 @@ fn story_28_9_a_wallet_of_another_genesis_shows_nothing_old_and_names_the_comman
     assert!(notes.iter().all(|n| n.commitment != old_note), "and none of the old chain's");
 }
 
+
+// ---- the preview and the typed yes (wallet-ux 6.2) ------------------------------------------------------------------------------------------------
+
+/// Runs the binary with a pseudo-terminal as its standard input, as a person at a shell has it, and types `typed` there. `assets` is where it looks for the
+/// prover. The passphrase goes the same way (`--passphrase-stdin`).
+fn at_a_terminal(w: &Wallet, args: &[&str], typed: &str, assets: &Path) -> (bool, String, String) {
+    use std::io::Write;
+    use std::os::fd::FromRawFd;
+    use std::process::{Command, Stdio};
+    let (mut master, mut slave) = (0, 0);
+    // SAFETY: openpty writes two file descriptors into the two integers, and each is owned by exactly one `File` below.
+    let rc = unsafe { libc::openpty(&mut master, &mut slave, std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut()) };
+    assert_eq!(rc, 0, "openpty");
+    let (mut master, slave) = unsafe { (std::fs::File::from_raw_fd(master), std::fs::File::from_raw_fd(slave)) };
+    let c = Command::new(env!("CARGO_BIN_EXE_agc-wallet"))
+        .args(["--wallet", w.path.to_str().unwrap(), "--passphrase-stdin"])
+        .args(args)
+        .env("AGC_PLONK_DIR", assets)
+        .stdin(Stdio::from(slave))
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    // The end-of-input key last, so a command that asks for more than was typed ends instead of waiting for ever.
+    master.write_all(format!("{typed}\x04").as_bytes()).unwrap();
+    let o = c.wait_with_output().unwrap();
+    drop(master);
+    (o.status.success(), String::from_utf8_lossy(&o.stdout).into(), String::from_utf8_lossy(&o.stderr).into())
+}
+
+/// No payment was offered, written or recorded as sent, so every note is as spendable as it was.
+fn assert_nothing_was_sent(w: &Wallet, log: &Arc<Mutex<Vec<String>>>) {
+    assert_eq!(count(log, "SubmitAgcPayment"), 0);
+    assert!(outbox(w).is_empty(), "{:?}", outbox(w));
+    assert!(Store::open(&w.path, "pw").unwrap().sent_records().unwrap().is_empty());
+}
+
+const QUESTION: &str = "Type `yes` to go on";
+
+/// The preview is on the screen BEFORE the proof is made: with no prover to be found the command fails at proving, and has said everything by then. With no
+/// terminal on standard input it asks nothing.
+#[test]
+fn a_send_says_what_it_will_pay_before_it_proves_it() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let w = wallet("preview", Some(6));
+    let (addr, log) = node(chain_for(&w.addr.pk), Node { log: Default::default(), state: 0, submit: Submit::Accept });
+    let to = w.pair.to_text(agc_constants::Network::LocalNet);
+    let no_prover = w.path.parent().unwrap().join("no-prover-here");
+    let mut c = Command::new(env!("CARGO_BIN_EXE_agc-wallet"))
+        .args(["--wallet", w.path.to_str().unwrap(), "--passphrase-stdin"])
+        .args(send_args(&to, &addr))
+        .env("AGC_PLONK_DIR", &no_prover)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    c.stdin.take().unwrap().write_all(b"pw\n").unwrap();
+    let o = c.wait_with_output().unwrap();
+    let (out, err) = (String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+    assert!(!o.status.success() && err.contains("agc_prover"), "it stops at the missing prover: {out} {err}");
+    let city = wallet::city::Roster::embedded().unwrap().get(6).unwrap().describe();
+    assert!(out.contains("Before anything is proved:"), "{out}");
+    assert!(out.contains(&format!("Recipient: {}...{} ({} characters)", &to[..16], &to[to.len() - 16..], to.len())), "the recipient, short: {out}");
+    assert!(out.contains("Amount:    100.000000000 AGC"), "{out}");
+    assert!(out.contains(&format!("City:      {city}")), "{out}");
+    for line in ["Fee:       ", "Owed:      ", "Change:    "] {
+        assert!(out.contains(line), "{line}: {out}");
+    }
+    assert!(!out.contains(QUESTION), "no question without a terminal: {out}");
+    assert_nothing_was_sent(&w, &log);
+}
+
+/// At a terminal the payment waits for the word `yes`. Anything else, or the end of input, leaves nothing behind; the same wallet then pays on `yes`, and the
+/// figures it was asked about are the ones the payment carries.
+#[test]
+fn at_a_terminal_anything_but_yes_proves_and_sends_nothing() {
+    let w = wallet("asked", Some(6));
+    let (addr, log) = node(chain_for(&w.addr.pk), Node { log: Default::default(), state: 0, submit: Submit::Accept });
+    let to = w.pair.to_text(agc_constants::Network::LocalNet);
+    for answer in ["no\n", "y\n", "YES please\n", "\n", ""] {
+        let (ok, out, err) = at_a_terminal(&w, &send_args(&to, &addr), &format!("pw\n{answer}"), common::assets());
+        assert!(!ok, "{answer:?}: {out} {err}");
+        assert!(out.contains("Before anything is proved:") && out.contains(QUESTION), "{answer:?}: {out}");
+        assert!(err.starts_with("Nothing was sent: you did not type `yes`"), "{answer:?}: {err}");
+        assert_nothing_was_sent(&w, &log);
+    }
+    let (ok, out, err) = at_a_terminal(&w, &send_args(&to, &addr), "pw\nyes\n", common::assets());
+    assert!(ok, "{out} {err}");
+    assert_eq!((count(&log, "SubmitAgcPayment"), outbox(&w).len()), (1, 1));
+    let shown = |name: &str| out.lines().find_map(|l| l.trim_start().strip_prefix(name)).unwrap_or_else(|| panic!("no {name}: {out}")).trim().to_string();
+    let (fee, owed) = (shown("Fee:"), shown("Owed:").replace(" to the city", ""));
+    assert!(out.contains(&format!("Fee {fee} and {owed} owed to the city")), "what was asked about is what was paid: {out}");
+}
+
+/// `--yes` answers for a person who is there; `sweep` asks the same question as `send`.
+#[test]
+fn yes_may_be_given_as_a_flag_and_a_sweep_asks_too() {
+    let w = wallet("flag", Some(6));
+    let (addr, log) = node(chain_for(&w.addr.pk), Node { log: Default::default(), state: 0, submit: Submit::Accept });
+    let to = w.pair.to_text(agc_constants::Network::LocalNet);
+    let mut args = send_args(&to, &addr);
+    args.push("--yes");
+    let (ok, out, err) = at_a_terminal(&w, &args, "pw\n", common::assets());
+    assert!(ok, "{out} {err}");
+    assert!(out.contains("Before anything is proved:") && !out.contains(QUESTION), "{out}");
+    assert_eq!(count(&log, "SubmitAgcPayment"), 1);
+    let (ok, _, err) = cli(&w, &["list", "--yes", "--network", "local"]);
+    assert!(!ok && err.contains("--yes applies only to send and sweep"), "{err}");
+
+    let (w, chain) = wallet_with_award("sweepasked");
+    let (addr, log) = node(chain(), Node { log: Default::default(), state: 0, submit: Submit::Accept });
+    let sweep = ["sweep", "--node", addr.as_str(), "--network", "local"];
+    let (ok, out, err) = at_a_terminal(&w, &sweep, "pw\nno\n", common::assets());
+    assert!(!ok && out.contains("Recipient: your own address (a sweep)") && out.contains(QUESTION), "{out} {err}");
+    assert!(err.starts_with("Nothing was sent: you did not type `yes`"), "{err}");
+    assert_nothing_was_sent(&w, &log);
+    let (ok, out, err) = at_a_terminal(&w, &sweep, "pw\nyes\n", common::assets());
+    assert!(ok, "{out} {err}");
+    assert_eq!((count(&log, "SubmitAgcPayment"), outbox(&w).len()), (1, 1));
+}
+
+// ---- a new wallet's passphrase ----------------------------------------------------------------------------------------------------
+
+/// `create` and `restore` make no file under a passphrase of fewer than 12 bytes; a file already sealed under a shorter one still opens.
+#[test]
+fn a_new_wallet_needs_a_passphrase_of_twelve_bytes_and_an_older_file_still_opens() {
+    let old = wallet("short-passphrase", None);
+    let (ok, out, err) = cli(&old, &["address", "--network", "local"]);
+    assert!(ok, "{out} {err}");
+
+    let phrase = Keys::phrase(&[7; 32]).unwrap();
+    let dir = old.path.parent().unwrap();
+    for (command, before) in [("create", String::new()), ("restore", format!("{}\n", &*phrase))] {
+        let new = Wallet { path: dir.join(format!("{command}.agcw")), addr: old.addr, pair: old.pair.clone() };
+        let typed = |passphrase: &str| format!("{before}{passphrase}\n{passphrase}\nI understand that losing my seed means losing my coins permanently\n");
+        for short in ["", "a", "eleven byte"] {
+            let (ok, out, err) = cli_input(&new, &[command, "--network", "local"], &typed(short));
+            assert!(!ok && err.contains("at least 12 bytes"), "{command} {short:?}: {out} {err}");
+            assert!(!new.path.exists(), "{command} {short:?} made a file");
+        }
+        let (ok, out, err) = cli_input(&new, &[command, "--network", "local"], &typed("twelve bytes"));
+        assert!(ok && new.path.exists(), "{command}: {out} {err}");
+    }
+}

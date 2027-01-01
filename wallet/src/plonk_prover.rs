@@ -268,9 +268,27 @@ pub struct PlonkProof {
     pub public_inputs: Vec<[u8; 32]>,
 }
 
+/// What a payment about to be proved says, in base units: the numbers of the statement itself, so what is shown is what is proved.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Figures {
+    /// What the recipient gets. For a sweep, what reaches the wallet's own address.
+    pub amount: u64,
+    pub fee: u64,
+    /// What comes back to the payer.
+    pub change: u64,
+    /// The `(city, owed)` of each tuple the payment publishes, in the wire's order.
+    pub published: Vec<(u32, u64)>,
+}
+
 /// The thing that proves, on the PLONK path. [`PinnedProver`] is the real one; tests substitute faults. A distinct trait from [`crate::send::Prove`] on
 /// purpose: the old trait takes a Noir `Prover.toml`, the new witness is another format, and nothing can hand one to the other by accident.
 pub trait PlonkProve {
+    /// Called once with the figures of the payment about to be proved, before [`PlonkProve::prove`]. `Err` stops the build there: a caller that answers for
+    /// a user asks them here, while nothing has been proved, recorded or offered. The default goes on.
+    fn approve(&self, _figures: &Figures) -> Result<(), SendError> {
+        Ok(())
+    }
+
     fn prove(&self, witness: &Witness) -> Result<PlonkProof, SendError>;
 }
 

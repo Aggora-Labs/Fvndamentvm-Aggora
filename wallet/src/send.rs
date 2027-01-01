@@ -88,6 +88,9 @@ pub enum SendError {
     SizeMoved { assumed: usize, actual: usize },
     #[error("{0}")]
     Io(String),
+    /// The user was shown the payment and did not type yes ([`crate::plonk_prover::PlonkProve::approve`]).
+    #[error("you did not type `yes`, so nothing was proved, offered or recorded as sent. Your coins are as they were")]
+    NotConfirmed,
     /// Story 9.13.
     /// Story 9.13; ⭐ Story 22.12: the words say "one-time note" (a release, a coinbase or a Foundation payment). The variant keeps its name.
     #[error("this wallet holds no note paid to a one-time key (an award's release, a block it mined or a Foundation payment) to sweep")]

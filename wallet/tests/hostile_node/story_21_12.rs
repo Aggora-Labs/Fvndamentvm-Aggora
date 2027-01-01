@@ -929,18 +929,27 @@ fn story_21_12_row_10_the_first_run_says_what_the_wallet_trusts() {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    c.stdin.take().unwrap().write_all(format!("{}\npw\npw\n", phrase.as_str()).as_bytes()).unwrap();
+    c.stdin.take().unwrap().write_all(format!("{}\na passphrase\na passphrase\n", phrase.as_str()).as_bytes()).unwrap();
     let o = c.wait_with_output().unwrap();
     let first_run = format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
     // Control: the restore itself works.
     assert!(o.status.success() && first_run.contains("Wallet restored"), "{first_run}");
-    assert_eq!(Store::open(&restored.path, "pw").unwrap().notes().unwrap().len(), 0);
+    assert_eq!(Store::open(&restored.path, "a passphrase").unwrap().notes().unwrap().len(), 0);
     // The recovery, run before the assertion that fails today so that it is checked today.
     let pk = r.pk;
     let node = serve(headed_handler(move |_| pk, 10));
-    let (ok, out) = rescan(&restored, &node);
-    assert!(ok, "{out}");
-    assert_eq!(Store::open(&restored.path, "pw").unwrap().notes().unwrap().len(), HEIGHT as usize);
+    // Not `rescan`: the rig's passphrase is shorter than a new wallet may have.
+    let mut c = Command::new(env!("CARGO_BIN_EXE_agc-wallet"))
+        .args(["--wallet", restored.path.to_str().unwrap(), "--passphrase-stdin", "rescan", "--node", &node, "--network", "local"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    c.stdin.take().unwrap().write_all(b"a passphrase\n").unwrap();
+    let o = c.wait_with_output().unwrap();
+    assert!(o.status.success(), "{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+    assert_eq!(Store::open(&restored.path, "a passphrase").unwrap().notes().unwrap().len(), HEIGHT as usize);
     // Defended.
     assert!(first_run.contains("proof of work"), "the first run must say that no proof of work is checked and whose word the balance is: {first_run}");
 }

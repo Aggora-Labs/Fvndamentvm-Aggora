@@ -106,7 +106,8 @@ must be reachable and distinguishable in a non-graphical interface. Presentation
 1. Keys are generated locally. The wallet says, before anything else: *"Your keys are created on this device and
    never leave it. No one, including AGC, can recover them for you."*
 2. The wallet asks for a passphrase (entered twice) that encrypts the local store. It states plainly: *"The
-   passphrase protects the files on this device. It is not your recovery. Your seed is."* A passphrase can be
+   passphrase protects the files on this device. It is not your recovery. Your seed is."* The passphrase of a new
+   wallet file has at least 12 bytes; a file made with a shorter one still opens. A passphrase can be
    changed later; it cannot be recovered.
 3. **The seed is shown once.** It is displayed in full, one time, with the instruction to write it down on paper
    and keep it off the device. It is **never** shown again by any command, never copied to a log, never sent.
@@ -474,6 +475,10 @@ Requirements:
    When the note spent owes nothing, the preview does not say that it routes anything to the chosen city: it says that the payment owes nothing, routes nothing to any city, and that a city drawn at random is published with it (or, with `--publish-my-city`, the chosen one); after the build the wallet lists the `(city, owed)` it published.
 5. **Nothing is proved or sent until the user confirms.** The wallet does not begin proving as a side effect of
    showing a preview.
+   On the command line, `send` and `sweep` show the recipient (the two ends of the address), the amount, the fee, the
+   owed, the city and the change, and then wait for a typed `yes`. There are two exceptions, where the preview is shown
+   and the wallet goes on without a question: standard input is not a terminal (a script or a pipe), or the user passed
+   `--yes`.
 6. **The fee shown is the fee submitted.** If the node's schedule moves between preview and submission so that the
    shown fee would no longer be accepted, the wallet says so, shows a new preview, and asks again. It never submits a
    different fee than the one the user confirmed.
@@ -510,11 +515,11 @@ value. The two integers are shown.
   and, while a refused payment is still held, stops there (section 6.9)
   (the wallet keeps its OWN note tree and checks it against the node's note root: a node that serves no root is refused as too old to spend against), **selects** one
   note (the same rule the preview uses; never an award note; never a note whose payment is already in the outbox or in `outbox/refused/`, section 6.9), **proves on this device** and builds the payment from the
-  wallet's own membership path, **records it in the wallet file** (section 6.8), **writes it to the outbox**, **asks the node where the payment is**, and only then **offers** it.
+  wallet's own membership path (**after the preview and the typed yes** of 6.2 rule 5), **records it in the wallet file** (section 6.8), **writes it to the outbox**, **asks the node where the payment is**, and only then **offers** it.
 - **The outbox** is a directory named `outbox` beside the wallet file, one file per payment (`<16 hex>.agcpay`, ⭐ **since Story 22.14 a keyed hash of its bytes, and the file is SEALED under a key from the seed**: every command that reads it asks for the passphrase, `submit FILE` too, and a plain file written before is read as it is and never rewritten; the same payment is the
   same file), mode 0600 in a 0700 directory. What a person with the device and no passphrase still sees, and why: `docs/security/wallet-threat-model.md`, "The files beside the wallet". The archive's records are sealed the same way. `send` and `award-pk` take their details from standard input with `--details-stdin` (the passphrase first, then one `KEY VALUE` line each: `to`, `amount`, `city`; `c`), so they are not on the process list; an argument stays visible to other users while the command runs. `send` writes it BEFORE any node hears of the payment and **never deletes from it**; `status` (section 6.5) archives a payment the wallet's own scan has recorded as decided (section 6.7), and
   the wallet never deletes an archived payment either. A note whose payment is in the outbox, or in `outbox/refused/`, is not selected a second time.
-- **What it prints.** The city and its D-49 warning; the preview (*"You own X; this routes Y to city C."*, or, when no single note covers the payment, that it spends two notes
+- **What it prints.** The city and its D-49 warning; before proving, the recipient, amount, fee, owed, city and change (6.2 rule 5); after it, the preview (*"You own X; this routes Y to city C."*, or, when no single note covers the payment, that it spends two notes
   together); the fee and what is routed (when the answer settles the payment: next bullet); then the node's answer, named, and where the file is kept: *"Your node (HOST:PORT)'s answer: accepted. It holds the payment, pending a block."*, *"Your node (HOST:PORT) already
   holds this payment, pending a block. Nothing was offered again."* or *"... says its chain already holds this payment, in block N. ..."*, and *"The payment is kept at PATH."* Exit status 0.
 - **Whose payment the node says it is (Story 21.3).** The two "holds this payment" sentences are said only when the node says THESE bytes are pending (`pending_is`) or spent the coin

@@ -2431,7 +2431,8 @@ def sign_tool(*args: str, check: bool = True) -> subprocess.CompletedProcess:
     if not SIGN.exists():
         raise Fail(f"{SIGN} is missing: build it (cd node && cargo build --release -p agc_node --bins --features localnet-foundation-signer)")
     try:
-        r = subprocess.run([str(SIGN), *args], capture_output=True, text=True, timeout=300)
+        # No terminal on standard input: agc_sign shows what it signs and does not wait for a typed answer.
+        r = subprocess.run([str(SIGN), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
     except subprocess.TimeoutExpired as e:
         raise Fail(f"agc_sign {args[0]} did not finish within 300s") from e
     if check and r.returncode != 0:

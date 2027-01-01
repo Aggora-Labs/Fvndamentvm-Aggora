@@ -9,6 +9,7 @@ use crate::grpc::SpentBy;
 use crate::inclusion::{Fact, PaymentRecord, Undone};
 use crate::keys::network_name;
 use crate::node_sync::{NodeSync, SyncVerdict, STALE_TIP_SECS};
+use crate::plonk_prover::Figures;
 use crate::pair_pay::{WIRE_LEN, WIRE_LEN_FIRST, WIRE_LEN_TWO, WIRE_LEN_TWO_FIRST};
 use crate::route::{Hold, NotMoved, Place, Released, RELEASE_WAIT};
 use crate::store::{SentRecord, ROLLBACK_CAP};
@@ -1465,6 +1466,33 @@ pub const NOT_SUBMITTED_LEAD: &str = "Nothing was submitted. The lines below des
 /// Story 21.3: what a built payment carries, when it was not submitted and no node said it holds it (so nothing is said to be routed).
 pub fn built_not_submitted(fee: &str, owed: &str, wire_len: usize) -> String {
     format!("Built with a fee of {fee} and {owed} for the city, in a payment of {wire_len} bytes; it was not submitted.")
+}
+
+/// What `send` and `sweep` ask at a terminal, after [`before_proving`].
+pub const ASK_BEFORE_PROVING: &str = "Type `yes` to go on; anything else stops here and nothing is proved or sent: ";
+
+/// An address is about 1,200 characters, which nobody compares: its two ends, and its length.
+pub fn short_address(text: &str) -> String {
+    const END: usize = 16;
+    if !text.is_ascii() || text.len() <= 2 * END {
+        return text.to_string();
+    }
+    format!("{}...{} ({} characters)", &text[..END], &text[text.len() - END..], text.len())
+}
+
+/// What is about to be proved, said before any proving: `to`, then the figures. `cities` names the city of each tuple, in `f.published`'s order.
+pub fn before_proving(to: &str, f: &Figures, cities: &[String]) -> String {
+    let agc = |units: u64| crate::view::agc(u128::from(units));
+    let owed: u64 = f.published.iter().map(|(_, owed)| owed).sum();
+    let mut s = format!("Before anything is proved:\n  Recipient: {to}\n  Amount:    {}\n  Fee:       {}\n  Owed:      {} to the city", agc(f.amount), agc(f.fee), agc(owed));
+    for (city, (_, owed)) in cities.iter().zip(&f.published) {
+        s.push_str(&format!("\n  City:      {city}"));
+        if f.published.len() > 1 {
+            s.push_str(&format!(", owed {}", agc(*owed)));
+        }
+    }
+    s.push_str(&format!("\n  Change:    {} back to you", agc(f.change)));
+    s
 }
 
 /// Story 18.3's guard, said (Story 21.3: an answer that does not name these bytes leaves a payment unresolved too).

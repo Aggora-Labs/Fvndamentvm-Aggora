@@ -51,10 +51,10 @@ PINS = {
     "START.10": "0bd4c81040f2", "START.11": "7765bf999e71", "START.12": "ae123bd319e6", "START.13": "62b3b505ce21",
     "S1.0": "8627038d2c9f", "S1.1": "23e2807705ac", "S1.2": "bcbc69d47f89", "S1.3": "8e230e80fd44", "S1.4": "cc399611d662", "S1.5": "2370d3479084",
     "S2.0": "3273968b0745", "S2.1": "ede199dc8db5", "S2.2": "000587a1ce4e", "S2.3": "a72fdd505a10", "S2.4": "a2cf1774607b", "S2.5": "2664bcfb0c27",
-    "S2.6": "f3e935d8f55d", "S2.7": "2fcea2aa0966", "S2.8": "d4c3c41ed230", "S2.9": "6c8b4e1c4643", "S2.10": "cbd17e7c0e24", "S2.11": "a3ef602c8835",
+    "S2.6": "f3e935d8f55d", "S2.7": "2fcea2aa0966", "S2.8": "d4c3c41ed230", "S2.9": "117dfd69b0ed", "S2.10": "cbd17e7c0e24", "S2.11": "a3ef602c8835",
     "S2.12": "31459867e51f",
     "S3.0": "e3835fdc98b2", "S3.1": "038530659379", "S3.2": "12765e35a44f", "S3.3": "04038d1507fb", "S3.4": "feb60c286f2d", "S3.5": "261e3660ef68",
-    "S3.6": "f3e935d8f55d", "S3.7": "40e8751649e4", "S3.8": "d4c3c41ed230", "S3.9": "ad5a4d7e936a", "S3.10": "c22d08fb2b9f", "S3.11": "ed2b9e33a7de",
+    "S3.6": "f3e935d8f55d", "S3.7": "40e8751649e4", "S3.8": "d4c3c41ed230", "S3.9": "ea26a9f16b3a", "S3.10": "c22d08fb2b9f", "S3.11": "ed2b9e33a7de",
     "S3.12": "3c44cc9b23fd",
     "S4.0": "2c74a04bb84c", "S4.1": "cbbe4b9ca258", "S4.2": "5f06a2c2b845", "S4.3": "3a08d4798736", "S4.4": "7dc099b7efaa", "S4.5": "a76c943ae33c",
     "S4.6": "b589ed57c419", "S4.7": "69ac2011e776", "S4.8": "de073aef1342", "S4.9": "fa681d28866d", "S4.10": "65d03aefb636", "S4.11": "d52f83bf9133",
@@ -494,8 +494,10 @@ def key_sitting(laptop, parts, section, sticks, practice=None, started=False):
     check(lines(seen) == ["MATCH"], f"{tag}.8: not MATCH", seen)
 
     def signed(screens):
-        # Sitting 2's screen names the one warning; sitting 3's says "one or more lines starting warning:".
-        exactly(screens[0], {"S2": r"warning: --no-policy-check.*", "S3": r"+warning:.*"}[section], r"wrote .*")
+        # Sitting 2's screen names the one warning; sitting 3's says "one or more lines starting warning:". What is to be signed comes before the
+        # warning for a checkpoint and after it for a payment.
+        shown = (rf"to be signed on LocalNet: {kind}", r"+(?!warning:|wrote )\w+: .*")
+        exactly(screens[0], *{"S2": (r"warning: --no-policy-check.*", *shown), "S3": (*shown, r"+warning:.*")}[section], r"wrote .*")
         exactly(screens[1], rf"{kind} on LocalNet \(genesis [0-9a-f]+\): .*accepts its 1 signature\(s\).*", r"fields: .*")
 
     nine = step(9)

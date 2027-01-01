@@ -14,7 +14,16 @@ On Debian or Ubuntu:
 
 ```bash
 sudo apt-get install -y build-essential libsqlite3-dev protobuf-compiler libudev-dev pkg-config clang git curl
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh   # rustup installs the pinned Rust version by itself
+```
+
+Then install `rustup`, which installs the pinned Rust version by itself. The installer runs only if its hash is the one written here:
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSfLo rustup-init https://static.rust-lang.org/rustup/archive/1.28.2/x86_64-unknown-linux-gnu/rustup-init &&
+echo "20a06e644b0d9bd2fbdbfd52d42540bdde820ea7df86e92e533c073da0cdd43c  rustup-init" | sha256sum -c &&
+chmod +x rustup-init &&
+./rustup-init -y --profile minimal --default-toolchain 1.95.0 &&
+. "$HOME/.cargo/env"
 ```
 
 ## Keep the clock right
