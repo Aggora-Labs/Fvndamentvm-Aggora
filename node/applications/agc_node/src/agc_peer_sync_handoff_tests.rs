@@ -141,6 +141,7 @@ async fn a_peer_that_stalls_its_tip_answer_is_not_held_against_the_reaper() {
         None,
         &reservations,
         &clients,
+        &Default::default(),
         tari_common::configuration::Network::LocalNet,
     );
     tokio::pin!(poll);
