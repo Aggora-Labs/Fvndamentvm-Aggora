@@ -810,9 +810,12 @@ city keys are still placeholders. Ten blocks say nothing about a long run: that 
 - Fourth run (`deep_split-20270101-4.json`): every check passed. The losing nodes said `stuck` within 95 s, and all reached the winning tip with
   `--repair-agc-state`.
 
-**A new node among pruned nodes (1 January 2027): it joined, and the run failed on one counter.** The fresh node took 1,740 blocks in 124 s and checked each one
-itself. But it announced every block on the way to all its peers. A change made the same day should have stopped that and had no effect in a running node, because
-the block push and the sync each had a sync gate of their own. They now share one; the leg is to be run again.
+**A new node among pruned nodes, run three times on 1 January 2027; the third run passed** ([record](../../testnet/results/story-26-8/prune-20270101-3.json)).
+- First run: the fresh node took 1,740 blocks in 124 s and checked each one itself, but it announced every block on the way to all its peers. A change made the
+  same day should have stopped that and had no effect in a running node: the block push and the sync each had a sync gate of their own. They now share one.
+- Second run ([record](../../testnet/results/story-26-8/prune-20270101-2.json)): 1,738 of those announcements were held back. The run failed on two skipped pushes of its own making: it mined two blocks at once, 18 sends to nine
+  peers, and a node has 16 in flight at most. The two blocks are now spaced.
+- Third run: every check passed. The fresh node was at the tip in 128 s, and 17,410 hashes compared equal on the ten nodes.
 
 **The whole run in one command** (`testnet/scripts/testnet_rehearsal.py`), for a server nobody watches:
 
