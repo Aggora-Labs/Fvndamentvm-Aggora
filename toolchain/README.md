@@ -11,6 +11,7 @@ Pinned versions, repository checks and git hooks. Measurements, verification key
 | `install_hooks.sh` | Installs the hook (`make setup`) |
 | `check_docs.py` | Checks links and headings in the documents |
 | `check_ci_pins.py` | Checks that every GitHub Action is pinned by commit hash |
+| `check_reachability.py` | Applies the reachability guards of `tari_core`'s tests to all of `node/` without a build. It reads their needles and allowlists from the Rust source |
 | `audit_trees.txt` | Which dependency trees the advisory check covers |
 | `check_assurance_inputs.sh` | Fails early when the mutation suites lack an input |
 | `test_shards.py` | Runs one crate's tests in several processes, and with `--machine 2/3` on several machines. Every test runs exactly once |

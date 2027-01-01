@@ -12,9 +12,10 @@ setup: ## Install the git hooks and check the toolchain (missing Go, setup files
 	sh toolchain/install_hooks.sh
 	-bash toolchain/check.sh
 
-check: ## Fast checks: links, conflict markers, action pins, commit messages
+check: ## Fast checks: links, conflict markers, action pins, reachability guards, commit messages
 	python3 toolchain/check_docs.py
 	python3 toolchain/check_ci_pins.py
+	python3 toolchain/check_reachability.py
 	python3 -m unittest toolchain/test_commit_ruling.py
 
 node: ## Build the node, the miner and the signing tools
@@ -45,5 +46,6 @@ test-fuzz: ## Replay the fuzz corpus and past crashes
 test-toolchain: ## Test the repository's own scripts
 	python3 -m unittest toolchain/test_commit_ruling.py
 	python3 toolchain/test_verify_a_build.py
+	python3 toolchain/test_check_reachability.py
 	python3 toolchain/check_ci_pins.py --self-test
 	bash toolchain/check_assurance_inputs_test.sh
