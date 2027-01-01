@@ -3188,7 +3188,6 @@ use tari_core::{
 
 use crate::{
     agc_peer_sync::{decide, in_order, Connected, Decision, NodeNeighbours},
-    agc_sync_gate::SyncGate,
 };
 
 /// The blocks every chain below shares.
