@@ -128,6 +128,6 @@ while kill -0 "$(cat ~/agc/node.pid)" 2>/dev/null; do sleep 1; done
 
 ## When it stops working
 
-**On a chain more than about 6 days old, the built-in Monero template may be refused.** Without a Monero node, the miner builds every block on one fixed Monero template. A chain refuses it once it is more than 8,256 blocks past the first block that used it ([consensus register](../consensus-register.md), `max_randomx_seed_height`). The miner then needs `--monerod URL --xmr-addr ADDRESS`, with a Monero daemon that is not in the download ([private testnet](private-testnet.md)).
+**A miner from an older release stops after about 6 days.** Without a Monero node, the miner uses a built-in Monero template. Releases built before this page's change kept one seed in it for ever, and a chain refuses a seed more than 8,256 blocks after its first use ([consensus register](../consensus-register.md), `max_randomx_seed_height`). The miner now changes the seed every 4,096 blocks and asks your node for the block it is made from ([private testnet](private-testnet.md)). If your node does not allow that read (`get_agc_public_notes`), the miner stops and says so.
 
 To report a problem, see [report a problem](report-a-problem.md).
