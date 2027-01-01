@@ -113,6 +113,12 @@ impl DonorChain {
         self.headers.len() as u64
     }
 
+    /// One small question to the donor, so that it does not close the session the split search needs.
+    pub async fn ask_donor(&self) -> anyhow::Result<()> {
+        self.client.lock().await.get_agc_tip().await?;
+        Ok(())
+    }
+
     /// **Story 19.19 (H4, H5): the headers this tool built in place of the donor's, from `first_height` up.** Each is `(message, hash)`. The heights
     /// below are still the donor's own, so the donor node's answer to the split search stays true up to the fork; the heights above the last forged
     /// one are never served (a script claims at most the last forged height). Blocks are left as copied: no forging script serves a block.
@@ -170,6 +176,8 @@ pub struct Stats {
     pub turns: AtomicU64,
     pub junk_pieces: AtomicU64,
     pub first_split: Mutex<Option<Instant>>,
+    /// Every split search: when the target asked.
+    pub split_times: Mutex<Vec<Instant>>,
     /// Each piece stream: when the target asked for it, and when it was seen to be dropped (`None`: still held).
     pub junk_holds: Mutex<Vec<(Instant, Option<Instant>)>>,
 }
@@ -258,6 +266,7 @@ impl AgcSyncService for HostileService {
     ) -> Result<Response<AgcFindChainSplitResponse>, RpcStatus> {
         self.stats.split_asks.fetch_add(1, Ordering::SeqCst);
         self.stats.first_split.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(Instant::now);
+        self.stats.split_times.lock().unwrap_or_else(|e| e.into_inner()).push(Instant::now());
         if self.lie == Lie::StallSplit {
             tokio::time::sleep(self.hold).await;
             self.stats.turns.fetch_add(1, Ordering::SeqCst);

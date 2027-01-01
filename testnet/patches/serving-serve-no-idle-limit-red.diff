@@ -1,0 +1,12 @@
+--- a/node/base_layer/core/src/base_node/sync/agc_sync/service.rs
++++ b/node/base_layer/core/src/base_node/sync/agc_sync/service.rs
+@@ -368,7 +368,8 @@ impl AgcSyncRpcService {
+             only_named_build_share: false,
+             push_refusals: Arc::new(PushRefusals::default()),
+             sessions: Arc::new(StreamSessions::for_service()),
+-            stream_idle_limit: STREAM_IDLE_LIMIT,
++            // RED CONTROL: a stream nobody reads keeps its place for a day.
++            stream_idle_limit: STREAM_IDLE_LIMIT * 1_440,
+             header_windows: Arc::new(HeaderWindows::default()),
+             fetch_windows: Arc::new(FetchWindows::default()),
+             fetch_response_cap: FETCH_RESPONSE_CAP_BYTES,

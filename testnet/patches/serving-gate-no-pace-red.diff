@@ -1,0 +1,22 @@
+--- a/node/applications/agc_node/src/agc_sync_gate.rs
++++ b/node/applications/agc_node/src/agc_sync_gate.rs
+@@ -80,7 +80,9 @@ pub fn sync_ceiling(declared_len: u64) -> Duration {
+ /// to the rate its own ceiling already grants it, so a sync that would finish inside its ceiling is never cut by this line. The line is zero until `SYNC_SLACK`, so
+ /// the first step still has the whole `ZERO_WORK_LIMIT` and then some.
+ pub fn pace_floor(elapsed: Duration) -> u64 {
+-    (elapsed.saturating_sub(SYNC_SLACK).as_millis() / PER_BLOCK_BUDGET.as_millis().max(1)) as u64
++    // RED CONTROL: no pace is asked of a sync, by blocks or by bytes; only its ceiling ends it.
++    let _ = elapsed;
++    0
+ }
+ 
+ /// **Story 20.11 (D-834, E7): the pace floor, one line for each lane.** A round's HEADERS are held to [`pace_floor`] of the time the sync has spent fetching headers, and its BODIES to
+@@ -105,7 +107,7 @@ pub fn lane_behind(lanes: &SyncLanes, verified: u64, now: tokio::time::Instant,
+ /// byte rate is `BLOCK_PIECE_BYTES` a `PER_BLOCK_BUDGET` (the rate at which an honest transfer earns exactly the pace floor), which the
+ /// slowest supported upload carries (`time_budgets.rs`). **No new constant:** both numbers are the ceiling's. Under it is dripping: never a ban.
+ pub fn piece_pace() -> PiecePace {
+-    PiecePace { step: PER_BLOCK_BUDGET, grace: SYNC_SLACK }
++    PiecePace { step: PER_BLOCK_BUDGET, grace: Duration::from_secs(86_400) }
+ }
+ 
+ /// How often the pace is checked (a poll).

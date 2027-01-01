@@ -29,5 +29,11 @@ def docker_args(h: dict, name: str, detach: bool = False) -> list[str]:
 
 def with_second_ip(second_ip: str, argv: list[str]) -> list[str]:
     """The command tail: add the address, drop to the caller's uid with no capability, run `argv`."""
-    return ["sh", "-c", f'ip addr add {second_ip}/13 dev eth0 && exec setpriv --reuid={os.getuid()} --regid={os.getgid()} --clear-groups --inh-caps=-all --bounding-set=-all -- "$@"',
+    return with_ips([second_ip], argv)
+
+
+def with_ips(ips: list[str], argv: list[str]) -> list[str]:
+    """`with_second_ip` for any number of addresses: one hostile container then speaks from all of them."""
+    add = " && ".join(f"ip addr add {ip}/13 dev eth0" for ip in ips)
+    return ["sh", "-c", f'{add} && exec setpriv --reuid={os.getuid()} --regid={os.getgid()} --clear-groups --inh-caps=-all --bounding-set=-all -- "$@"',
             "sh", *argv]

@@ -1,0 +1,13 @@
+--- a/node/applications/agc_node/src/agc_peer_sync.rs
++++ b/node/applications/agc_node/src/agc_peer_sync.rs
+@@ -882,6 +882,10 @@ pub(crate) async fn sync_and_report(
+         lease.note_tip_moved();
+         lease.shared.proven.record(peer.as_bytes());
+     }
++    // RED CONTROL: verified headers alone buy standing.
++    if verified > 0 {
++        lease.shared.proven.record(peer.as_bytes());
++    }
+ }
+ 
+ fn report(peer: &impl std::fmt::Display, o: &tari_core::base_node::sync::agc_sync::AgcSyncOutcome) {
