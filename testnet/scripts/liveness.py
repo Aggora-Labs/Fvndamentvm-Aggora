@@ -384,7 +384,7 @@ def l5_agreement(nodes: list[int], read_tips, read_foundation, read_counters) ->
 # L6
 # --------------------------------------------------------------------------------------------------------------
 # The node's own table (node/applications/agc_node/src/drop_counters.rs `Kind`): these are put off or replaced, not lost. L6 records them and does not judge them.
-NOT_DROPS = frozenset({"relay.deferred", "block_relay.over_frame", "block_relay.superseded", "sync.gate_busy", "sync.set_aside"})
+NOT_DROPS = frozenset({"relay.deferred", "block_relay.over_frame", "block_relay.superseded", "block_relay.catching_up", "sync.gate_busy", "sync.set_aside"})
 # The legs that attack, and the only counters they have a derived bound for. A block is offered to each other node at most once, so per node `no_permit` and
 # `send_failed` cannot pass (blocks this leg mined) x (nodes - 1) (agc_block_relay.rs `dispatch_block`). Every other counter must stay 0.
 ATTACK_LEGS = ("pow-legs", "hostile-peer", "eclipse", "checkpoint-door")

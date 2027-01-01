@@ -44,7 +44,7 @@ use std::{
 use tari_comms::{connection_manager::PoolAddressGroup, peer_manager::NodeId};
 use tari_core::{
     agc_service::ProvenLedger,
-    base_node::sync::agc_sync::{PiecePace, SyncLanes, HEADER_ASK_BATCH, MAX_AGC_SYNC_HEADERS, PREEMPTED_FLAG},
+    base_node::sync::agc_sync::{CatchUp, PiecePace, SyncLanes, HEADER_ASK_BATCH, MAX_AGC_SYNC_HEADERS, PREEMPTED_FLAG},
 };
 use tari_utilities::ByteArray;
 use tokio::{sync::Notify, time::Instant};
@@ -319,6 +319,8 @@ pub struct Shared {
     pub boxed: Arc<NotHeavierBox>,
     /// Story 20.19: the penalties by address range, read for a NEW inbound stranger only.
     pub ranges: Arc<crate::agc_range_penalty::RangePenalties>,
+    /// What the sync under this gate still has to bring, read by the block push.
+    pub catch_up: Arc<CatchUp>,
 }
 
 /// What a sync holding the gate carries: the verified-progress counter the synchronizer fills, and the signal that takes the gate away.
@@ -343,6 +345,7 @@ impl Lease {
                 proven: Arc::new(ProvenLedger::new()),
                 boxed: Arc::new(NotHeavierBox::new()),
                 ranges: Arc::new(crate::agc_range_penalty::RangePenalties::new()),
+                catch_up: Arc::default(),
             }),
             moved_tip: Arc::new(AtomicBool::new(false)),
             lanes: Arc::new(SyncLanes::new()),
@@ -453,7 +456,7 @@ impl SyncGate {
     pub fn with_tables(proven: Arc<ProvenLedger>, boxed: Arc<NotHeavierBox>, ranges: Arc<crate::agc_range_penalty::RangePenalties>) -> Arc<Self> {
         Arc::new(Self {
             state: Mutex::new(State::default()),
-            shared: Arc::new(Shared { proven, boxed, ranges }),
+            shared: Arc::new(Shared { proven, boxed, ranges, catch_up: Arc::default() }),
         })
     }
 

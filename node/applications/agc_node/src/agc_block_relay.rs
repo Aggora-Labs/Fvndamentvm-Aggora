@@ -9,9 +9,13 @@
 // - **I-10 (D-26).** Bounded: the queue holds `BLOCK_QUEUE_CAP` blocks and drops the oldest; at most `MAX_CONCURRENT_SENDS` sends are in
 //   flight (a permit before the spawn; with none free the send is skipped and the poll takes it); the sent ledger is bounded per peer and
 //   in peers. A block is shared (`Arc`), not copied per peer. Nothing a peer chooses grows any of them.
-// - **Only the tip.** A block that is no longer this node's tip when its turn comes (a sync applied a run of them) is not pushed: a peer
-//   that is behind by more than one block syncs, and pushing each of a catch-up's blocks to everyone would be the node's cost with no
-//   real use behind it.
+// - **Only the tip.** A block that is no longer this node's tip when its turn comes is not pushed: a peer that is behind by more than one
+//   block syncs.
+// - **Not a catch-up's blocks.** A sync applies its blocks one by one, and each may still be the tip at its turn; pushing them all would be
+//   the node's cost, and its network's push allowance at every receiver, with no use behind it. A block a running sync has more behind
+//   (`agc_sync::CatchUp`) is held back: the next one replaces it, and it is pushed only if the sync ends or is cut on it, or if no next one
+//   comes within `HELD_AT_MOST` (so a peer that stalls a sync keeps this node silent about a block for that long at most). A block a peer
+//   pushed, or one that is not the sync's (a miner's own), is never held.
 // - ⭐ **Compact first (Story 4.7, DW-517).** A block goes to a peer as an ANNOUNCEMENT, method 9 (`push_agc_compact_block`): the header, the nonce, an 8-byte
 //   salted short id per payment, Mechanism 3's items. The receiver rebuilds from its own pool; if it lacks payments it names them and this task sends a
 //   second call with exactly those. The block is decoded ONCE per block (`PreparedPush`), never per peer. A peer that answers `not_implemented` or
@@ -35,7 +39,7 @@ use futures::future::BoxFuture;
 use tari_comms::{CommsNode, peer_manager::NodeId, protocol::rpc::{RpcError, RpcStatusCode}};
 use tari_core::{
     agc_service::{new_relay_secret, BlockRelayQueue, PreparedPush, RelayBlock, SentLedger},
-    base_node::sync::agc_sync::AgcSyncClient,
+    base_node::sync::agc_sync::{AgcSyncClient, CatchUp},
     chain_storage::chain_model_driver::ChainModelDriver,
     agc_service::item_relay::PUSH_NEEDS_SYNC,
     proto::base_node::{AgcPushBlockRequest, AgcPushCompactRequest},
@@ -56,15 +60,20 @@ const TIP_TIMEOUT: Duration = Duration::from_secs(10);
 /// The most pushes in flight at once, across all peers and blocks.
 pub const MAX_CONCURRENT_SENDS: usize = 16;
 
+/// The longest a held block waits for its sync's next one before it is pushed all the same. Far above the time between two blocks of a
+/// catch-up that is going well, and short beside the block time.
+pub const HELD_AT_MOST: Duration = Duration::from_secs(10);
+
 /// Start the block relay task. It does nothing if the driver relays no blocks. It ends when `shutdown` fires.
 pub fn spawn(
     driver: Arc<dyn ChainModelDriver>,
     comms: CommsNode,
     shutdown: ShutdownSignal,
     network: tari_common::configuration::Network,
+    catch_up: Arc<CatchUp>,
 ) -> Option<tokio::task::JoinHandle<()>> {
     let queue = driver.block_relay_queue()?;
-    Some(tokio::spawn(run(driver, queue, comms, shutdown, network)))
+    Some(tokio::spawn(run(driver, queue, comms, shutdown, network, catch_up)))
 }
 
 async fn run(
@@ -73,16 +82,18 @@ async fn run(
     comms: CommsNode,
     mut shutdown: ShutdownSignal,
     network: tari_common::configuration::Network,
+    catch_up: Arc<CatchUp>,
 ) {
     // Story 4.7: this node's secret for the nonces it announces blocks under (random per process).
     let secret = new_relay_secret();
-    info!(target: LOG_TARGET, "AGC block push started: every block this node applies as its tip goes to each connected peer once");
+    info!(target: LOG_TARGET, "AGC block push started: each new tip goes to each connected peer once; of a sync's catch-up, what it ends on");
     let mut connectivity = comms.connectivity();
     let mut ledger = SentLedger::new();
     let permits = Arc::new(Semaphore::new(MAX_CONCURRENT_SENDS));
     let peer_sends = PeerSends::default();
     let (failed_tx, mut failed_rx) = tokio::sync::mpsc::unbounded_channel::<(NodeId, [u8; 32])>();
     let mut reported_drops = 0u64;
+    let mut held = None;
     loop {
         // Sends that failed or were answered "needs sync" are taken back out of the ledger before the next block is dispatched.
         while let Ok((peer, hash)) = failed_rx.try_recv() {
@@ -90,18 +101,14 @@ async fn run(
         }
         let block = tokio::select! {
             _ = &mut shutdown => break,
-            block = queue.pop() => block,
+            block = next_turn(&queue, &catch_up, &mut held) => block,
         };
         while let Ok((peer, hash)) = failed_rx.try_recv() {
             ledger.forget(peer.as_bytes(), &hash);
         }
         // Story 16.30: a block the queue dropped (it drops its oldest when full) is counted; the poll still takes the peers that lack it.
         drop_counters::note_queue_drops(DropReason::BlockRelayQueueFull, queue.dropped(), &mut reported_drops);
-        // Only the tip is pushed (see above). The read is a driver call, so it runs off the async executor.
-        let d = driver.clone();
-        let tip = time::timeout(TIP_TIMEOUT, tokio::task::spawn_blocking(move || d.tip())).await;
-        let tip = tip.map_err(|_| format!("the tip read took over {TIP_TIMEOUT:?}"));
-        if !tip_allows_push(tip, &block) {
+        if !still_the_tip(&driver, &block).await {
             continue;
         }
         let Some(connections) =
@@ -131,6 +138,43 @@ async fn run(
         });
     }
     info!(target: LOG_TARGET, "AGC block push stopped");
+}
+
+/// A held block and the time by which it is pushed all the same.
+pub(crate) type Held = Option<(RelayBlock, time::Instant)>;
+
+/// The next block to look at: the queue's next, or the held one when its sync has ended or has brought nothing after it for `HELD_AT_MOST`.
+/// Cancelling it loses nothing: a held block stays in `held`.
+pub(crate) async fn next_turn(queue: &BlockRelayQueue, catch_up: &CatchUp, held: &mut Held) -> RelayBlock {
+    loop {
+        let now = time::Instant::now();
+        if let Some((block, _)) = held.take_if(|(block, until)| now >= *until || !catch_up.has_more_behind(&block.bytes)) {
+            return block;
+        }
+        let until = held.as_ref().map(|(_, until)| *until);
+        tokio::select! {
+            // A newer block first: it makes the held one old.
+            biased;
+            block = queue.pop() => {
+                *held = None;
+                if block.from_peer.is_some() || !catch_up.has_more_behind(&block.bytes) {
+                    return block;
+                }
+                drop_counters::note(DropReason::BlockRelayCatchingUp, format!("block {}: the sync has more behind it", block.height));
+                *held = Some((block, time::Instant::now() + HELD_AT_MOST));
+            },
+            _ = catch_up.ended() => {},
+            _ = time::sleep_until(until.unwrap_or(now)), if until.is_some() => {},
+        }
+    }
+}
+
+/// Only the tip is pushed (see above). The read is a driver call, so it runs off the async executor.
+pub(crate) async fn still_the_tip(driver: &Arc<dyn ChainModelDriver>, block: &RelayBlock) -> bool {
+    let d = driver.clone();
+    let tip = time::timeout(TIP_TIMEOUT, tokio::task::spawn_blocking(move || d.tip())).await;
+    let tip = tip.map_err(|_| format!("the tip read took over {TIP_TIMEOUT:?}"));
+    tip_allows_push(tip, block)
 }
 
 /// ⭐ **Story 16.30: the decision "is this block still the tip, and could the tip be read?", taken out of `run`'s loop so a test can drive each answer.**
@@ -165,7 +209,7 @@ fn tip_allows_push<E1: std::fmt::Display, E2: std::fmt::Display, E3: std::fmt::D
 /// send function (as `agc_relay::Dispatcher` takes one).** For each peer except the one the block came from: the peer's own cap and the permit FIRST (a send skipped for want of
 /// one stays unrecorded, or it would never be retried), then the ledger's once-per-block-per-peer mark, then the send in its own task holding the permit;
 /// a send that returns `false` is forgotten by the ledger (through `failed_tx`). The dispatcher never awaits a send.
-fn dispatch_block<C, F, Fut>(
+pub(crate) fn dispatch_block<C, F, Fut>(
     block: &RelayBlock,
     peers: Vec<(NodeId, C)>,
     ledger: &mut SentLedger,

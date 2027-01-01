@@ -774,8 +774,10 @@ pub(crate) async fn sync_and_report(
     let owed = OwedClaim::pinned(theirs);
     // Story 20.5: the blocks of this peer's that were applied, read however the sync ends.
     let applied = AtomicU64::new(0);
+    // Watched, so the block push announces what this sync ends on and not every block on the way.
+    let watched = lease.shared.catch_up.watch(rpc);
     // Boxed so that it can be dropped before the work is counted (Story 20.4: dropping it takes back every provisional credit).
-    let mut sync = Box::pin(synchronizer.sync_owing(rpc, theirs, lease.progress.clone(), &owed, &applied, &lease.lanes));
+    let mut sync = Box::pin(synchronizer.sync_owing(&watched, theirs, lease.progress.clone(), &owed, &applied, &lease.lanes));
     let zero = time::sleep(ZERO_WORK_LIMIT);
     let ceil = time::sleep_until(sync_started + ceiling);
     tokio::pin!(zero, ceil);
@@ -823,6 +825,8 @@ pub(crate) async fn sync_and_report(
         }
     };
     drop(sync);
+    // The sync has ended or was cut: the last block it applied may be announced now.
+    drop(watched);
     // Which floor cut a dripping sync, for its log line.
     let mut cut_by_bytes = false;
     let end = match end {

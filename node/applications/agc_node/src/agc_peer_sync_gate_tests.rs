@@ -10,7 +10,8 @@ use std::{
 use tari_common_types::types::FixedHash;
 use tari_comms::peer_manager::NodeId;
 use tari_core::{
-    agc_service::BanPolicy,
+    agc_service::{BanPolicy, BlockRelayQueue, RelayBlock, SentLedger},
+    blocks::agc_block::AgcBlock,
     base_node::sync::agc_sync::{AgcSyncError, AgcSyncPeer, AgcSynchronizer, AgcTipClaim},
     chain_storage::chain_model_driver::{
         ChainModelDriver,
@@ -24,9 +25,12 @@ use tari_core::{
     },
 };
 use tari_utilities::ByteArray;
-use tokio::time;
+use tokio::{sync::Semaphore, time};
 
 use crate::{
+    agc_block_relay::{dispatch_block, next_turn, still_the_tip, HELD_AT_MOST, MAX_CONCURRENT_SENDS},
+    agc_relay::PeerSends,
+    drop_counters::{count, DropReason},
     agc_peer_sync::sync_and_report,
     agc_sync_gate::{Lease, ZERO_WORK_LIMIT},
 };
@@ -473,6 +477,8 @@ struct GateDriver {
     /// How long this node needs to check a block above this height, and to weigh a branch.
     slow_apply: (u64, Duration),
     slow_choice: Duration,
+    /// As the host does: each applied block goes on this queue, under a hash of its own, but the block at the given height takes the peer's tip hash.
+    publish: Option<(Arc<BlockRelayQueue>, u64)>,
 }
 
 /// This node's own work takes `long`: the driver runs beside the paused clock, so it moves the clock itself.
@@ -496,6 +502,7 @@ impl GateDriver {
             weighed: AtomicU64::new(0),
             slow_apply: (0, Duration::ZERO),
             slow_choice: Duration::ZERO,
+            publish: None,
         })
     }
 }
@@ -530,7 +537,7 @@ impl ChainModelDriver for GateDriver {
     fn apply_genesis(&self) -> Result<DrivenBlock, DriverError> {
         unreachable!()
     }
-    fn apply_block_bytes(&self, _: Vec<u8>) -> Result<DrivenBlock, DriverError> {
+    fn apply_block_bytes(&self, bytes: Vec<u8>) -> Result<DrivenBlock, DriverError> {
         if self.refuse_apply {
             return Err(DriverError::Unavailable("refused".into()));
         }
@@ -538,7 +545,15 @@ impl ChainModelDriver for GateDriver {
             work_for(self.slow_apply.1);
         }
         let mut tip = self.tip.lock().unwrap();
-        *tip = DrivenTip { height: tip.height + 1, hash: hash(9) };
+        let height = tip.height + 1;
+        let mut of_block = 9;
+        if let Some((queue, peer_tip)) = &self.publish {
+            if height != *peer_tip {
+                of_block = height as u8;
+            }
+            queue.push(RelayBlock { height, hash: [of_block; 32], bytes: Arc::new(bytes), from_peer: None });
+        }
+        *tip = DrivenTip { height, hash: hash(of_block) };
         self.work.store(self.work_after_apply, Ordering::SeqCst);
         Ok(DrivenBlock {
             height: tip.height,
@@ -3024,4 +3039,140 @@ async fn a_peer_is_not_set_aside_for_the_time_this_node_weighs_its_branch() {
     Arc::get_mut(&mut driver).unwrap().slow_choice = Duration::from_secs(700);
     let r = taken_whole_by(driver, "a slow choice", &LivePeer::new(FORK - 1, 400, Vec::new())).await;
     assert!(r.elapsed >= Duration::from_secs(700), "the choice took its time: {:?}", r.elapsed);
+}
+
+// ---- what the block push announces of a sync ------------------------------------------------------------------------------------
+
+/// A node whose applied blocks go to the push's queue, and the push's own turns (`next_turn`, `still_the_tip`, `dispatch_block`) with one peer
+/// and a sender that only writes down what it is given: `(height, when)`.
+struct Push {
+    driver: Arc<GateDriver>,
+    queue: Arc<BlockRelayQueue>,
+    lease: Lease,
+    sent: Arc<Mutex<Vec<(u64, time::Instant)>>>,
+    started: time::Instant,
+}
+
+impl Push {
+    /// A node under a peer `blocks` above it. `watching`: the push reads the sync's own catch-up; without it, one no sync ever writes to.
+    fn new(blocks: u64, watching: bool) -> Self {
+        let queue = Arc::new(BlockRelayQueue::new_blocks());
+        let mut driver = GateDriver::new(1_000);
+        Arc::get_mut(&mut driver).unwrap().publish = Some((queue.clone(), FORK + blocks));
+        let lease = Lease::detached();
+        let catch_up = if watching { lease.shared.catch_up.clone() } else { Arc::default() };
+        let sent: Arc<Mutex<Vec<(u64, time::Instant)>>> = Arc::default();
+        let (dyn_driver, turns, log): (Arc<dyn ChainModelDriver>, _, _) = (driver.clone(), queue.clone(), sent.clone());
+        tokio::spawn(async move {
+            let (mut held, mut ledger, peer_sends) = (None, SentLedger::new(), PeerSends::default());
+            let permits = Arc::new(Semaphore::new(MAX_CONCURRENT_SENDS));
+            let (failed_tx, _failed_rx) = tokio::sync::mpsc::unbounded_channel();
+            loop {
+                let block = next_turn(&turns, &catch_up, &mut held).await;
+                if still_the_tip(&dyn_driver, &block).await {
+                    let log = log.clone();
+                    dispatch_block(&block, vec![(node(1), ())], &mut ledger, &permits, &peer_sends, &failed_tx, move |_, _, b: RelayBlock| {
+                        log.lock().unwrap().push((b.height, time::Instant::now()));
+                        std::future::ready(true)
+                    });
+                }
+            }
+        });
+        Self { driver, queue, lease, sent, started: time::Instant::now() }
+    }
+
+    async fn sync(&self, rpc: &Archive) -> ArchiveRun {
+        let lease = Lease { shared: self.lease.shared.clone(), ..Lease::detached() };
+        let run = sync_of(self.driver.clone(), rpc, node(90), lease).await;
+        time::sleep(HELD_AT_MOST * 2).await;
+        run
+    }
+
+    /// The heights announced, as blocks above where the node began.
+    fn announced(&self) -> Vec<u64> {
+        self.sent.lock().unwrap().iter().map(|(h, _)| h - FORK).collect()
+    }
+
+    fn announced_after(&self) -> Vec<Duration> {
+        self.sent.lock().unwrap().iter().map(|(_, at)| *at - self.started).collect()
+    }
+}
+
+/// The bytes of the block whose header is `a_header(n)`.
+fn bytes_under(n: u64) -> Vec<u8> {
+    AgcBlock::try_from(a_block_under(a_header(n))).expect("it converts").to_bytes().expect("it encodes")
+}
+
+const STEP: Duration = Duration::from_secs(1);
+
+#[tokio::test(start_paused = true)]
+async fn block_relay_a_sync_of_many_blocks_announces_only_its_last() {
+    let _turn = crate::drop_counters::counter_turn();
+    let before = count(DropReason::BlockRelayCatchingUp);
+    let push = Push::new(6, true);
+    let run = push.sync(&Archive::new(6, 6, STEP, AfterBlocks::Reset)).await;
+    assert_eq!(run.applied, 6);
+    assert_eq!(push.announced(), [6]);
+    assert_eq!(push.announced_after(), [STEP * 6], "and as soon as it is applied");
+    assert_eq!(count(DropReason::BlockRelayCatchingUp) - before, 5, "each block held back is counted");
+    // The control: the same sync, and a push that is told nothing of it, announces every block. Each is the tip at its turn.
+    let blind = Push::new(6, false);
+    blind.sync(&Archive::new(6, 6, STEP, AfterBlocks::Reset)).await;
+    assert_eq!(blind.announced(), [1, 2, 3, 4, 5, 6]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn block_relay_a_sync_of_one_block_is_announced_at_once() {
+    let _turn = crate::drop_counters::counter_turn();
+    let before = count(DropReason::BlockRelayCatchingUp);
+    let push = Push::new(1, true);
+    push.sync(&Archive::new(1, 1, STEP, AfterBlocks::Reset)).await;
+    assert_eq!((push.announced(), push.announced_after()), (vec![1], vec![STEP]));
+    assert_eq!(count(DropReason::BlockRelayCatchingUp), before, "never held");
+}
+
+#[tokio::test(start_paused = true)]
+async fn block_relay_a_mined_or_pushed_block_during_a_long_sync_is_announced() {
+    let _turn = crate::drop_counters::counter_turn();
+    let push = Push::new(6, true);
+    let (driver, queue, catch_up) = (push.driver.clone(), push.queue.clone(), push.lease.shared.catch_up.clone());
+    let others = tokio::spawn(async move {
+        // The host's part for a block that is not the sync's: it becomes the tip and goes on the queue.
+        let offer = |mark: u8, bytes: Vec<u8>, from_peer: Option<Vec<u8>>| {
+            let mut tip = driver.tip.lock().unwrap();
+            tip.hash = hash(mark);
+            queue.push(RelayBlock { height: tip.height, hash: [mark; 32], bytes: Arc::new(bytes), from_peer });
+        };
+        time::sleep(STEP * 5 / 2).await;
+        assert!(!catch_up.has_more_behind(&bytes_under(999)));
+        offer(200, bytes_under(999), None);
+        time::sleep(STEP * 2).await;
+        // One of the sync's own blocks, but a peer pushed it.
+        assert!(catch_up.has_more_behind(&bytes_under(FORK + 4)), "a block the sync brings with more behind it");
+        offer(201, bytes_under(FORK + 4), Some(node(8).as_bytes().to_vec()));
+    });
+    push.sync(&Archive::new(6, 6, STEP, AfterBlocks::Reset)).await;
+    others.await.unwrap();
+    assert_eq!(push.announced(), [2, 4, 6], "the mined block, the pushed one, and the sync's last");
+    assert_eq!(push.announced_after(), [STEP * 5 / 2, STEP * 9 / 2, STEP * 6]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn block_relay_a_cut_sync_announces_the_block_it_was_cut_on() {
+    let _turn = crate::drop_counters::counter_turn();
+    let push = Push::new(6, true);
+    let run = push.sync(&Archive::new(6, 3, STEP, AfterBlocks::Reset)).await;
+    assert_eq!(run.applied, 3);
+    assert_eq!((push.announced(), push.announced_after()), (vec![3], vec![run.elapsed]), "when the sync ends, and not later");
+    assert!(run.elapsed < HELD_AT_MOST);
+}
+
+/// A peer that stops serving keeps the sync open until the pace line cuts it. It cannot keep the node silent about a block that long.
+#[tokio::test(start_paused = true)]
+async fn block_relay_a_stalled_sync_holds_a_block_no_longer_than_its_bound() {
+    let _turn = crate::drop_counters::counter_turn();
+    let push = Push::new(6, true);
+    let run = push.sync(&Archive::new(6, 3, STEP, AfterBlocks::Silence)).await;
+    assert!(run.elapsed > STEP * 3 + HELD_AT_MOST, "the sync was still running: {:?}", run.elapsed);
+    assert_eq!((push.announced(), push.announced_after()), (vec![3], vec![STEP * 3 + HELD_AT_MOST]));
 }
