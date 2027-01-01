@@ -37,6 +37,7 @@ use super::{
     chain_model_driver::{
         BusyTip,
         ChainModelDriver,
+        HeaderTrail,
         ChainModelFatal,
         UnwindGuard,
         DrivenBlock,
@@ -254,8 +255,8 @@ enum HostCommand {
     PruningFloor(Reply<Result<Option<u64>, AgcStateError>>),
     /// Story 2.6j: the header-first gate (chain + proof of work, no payment read).
     CheckHeaders(u64, Vec<Vec<u8>>, Option<Vec<u8>>, Reply<Result<(), AgcStateError>>),
-    /// The same gate, answered with the work the headers carry.
-    WeighHeaders(u64, Vec<Vec<u8>>, Option<Vec<u8>>, Reply<Result<u128, AgcStateError>>),
+    /// The same checks, for headers that go on from a trail.
+    ExtendTrail(HeaderTrail, Vec<Vec<u8>>, Option<Vec<u8>>, Reply<(HeaderTrail, Result<(), AgcStateError>)>),
     /// Weigh the headers of a branch this node will not switch to, for its stuck report (`longer`: the peer's chain goes on).
     ReportUnfollowable(u64, Vec<Vec<u8>>, bool, Option<Vec<u8>>, Reply<Result<(), AgcStateError>>),
     /// Story 3.3c: offer a payment (wire bytes) from `sender` to the host's mempool, under the junk-proof defence (JR-9). Story 14.8a: the
@@ -755,12 +756,12 @@ impl ChainModelHost {
                                 drop(shown);
                                 let _ = reply.send(checked);
                             },
-                            HostCommand::WeighHeaders(fork_height, headers, from_peer, reply) => {
+                            HostCommand::ExtendTrail(mut trail, headers, from_peer, reply) => {
                                 let _origin = state.origin_scope(from_peer);
                                 let shown = ShowWhileBusy::new(&busy_tip_for_thread, state, &note_for_thread, false);
-                                let weighed = state.weigh_headers_bytes(fork_height, &headers);
+                                let judged = state.extend_header_trail(&mut trail, &headers);
                                 drop(shown);
-                                let _ = reply.send(weighed);
+                                let _ = reply.send((trail, judged));
                             },
                             HostCommand::ReportUnfollowable(fork_height, headers, longer, from_peer, reply) => {
                                 let _origin = state.origin_scope(from_peer);
@@ -2803,8 +2804,14 @@ impl ChainModelDriver for ChainModelHost {
         self.ask(|r| HostCommand::CheckHeaders(fork_height, headers, from_peer, r))?.map_err(classify_state)
     }
 
-    fn weigh_headers_from(&self, fork_height: u64, headers: Vec<Vec<u8>>, from_peer: Option<Vec<u8>>) -> Result<Option<u128>, DriverError> {
-        self.ask(|r| HostCommand::WeighHeaders(fork_height, headers, from_peer, r))?.map(Some).map_err(classify_state)
+    fn extend_trail(
+        &self,
+        trail: HeaderTrail,
+        headers: Vec<Vec<u8>>,
+        from_peer: Option<Vec<u8>>,
+    ) -> Result<Option<(HeaderTrail, Option<DriverError>)>, DriverError> {
+        let (trail, judged) = self.ask(|r| HostCommand::ExtendTrail(trail, headers, from_peer, r))?;
+        Ok(Some((trail, judged.err().map(classify_state))))
     }
 
     fn report_tip_while_busy(&self) -> Option<BusyTip> {

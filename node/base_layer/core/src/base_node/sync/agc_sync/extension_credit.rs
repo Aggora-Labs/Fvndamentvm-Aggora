@@ -18,9 +18,18 @@ use std::{
 
 use super::MAX_AGC_SYNC_HEADERS;
 
-/// The blocks a node may take after it has looked around. A quarter of the rewind cap: if one look goes unanswered, the next two still come
-/// while the node can go back.
-pub const EXTENSION_CREDIT: u64 = MAX_AGC_SYNC_HEADERS / 4;
+/// The blocks a node may take after it has looked around. A tenth of the rewind cap, for two reasons. Several looks come while the node can still
+/// go back. And it goes back by the ordinary fork choice, which weighs the blocks the node holds past the split against one branch of the other
+/// chain: difficulty rises by at most 1 % a block, so this few blocks cannot outweigh so many, unless the other chain's difficulty fell by more
+/// than half.
+pub const EXTENSION_CREDIT: u64 = MAX_AGC_SYNC_HEADERS / 10;
+
+/// The blocks a node takes while nobody else answers, before it waits for somebody to. Still short of the rewind cap.
+pub const UNHEARD_LIMIT: u64 = MAX_AGC_SYNC_HEADERS * 3 / 4;
+
+/// How long it waits, once, until somebody does answer. A node with one single peer pays it once after a start. So somebody who is the only peer
+/// to answer for this long still leads the node where they like.
+pub const UNHEARD_WAIT: Duration = Duration::from_secs(120);
 
 /// What a start gives. Enough for a node that was restarted to catch up as it always did, and little, so that restarts do not add up to a
 /// branch.
@@ -30,7 +39,7 @@ pub const EXTENSION_CREDIT_AT_START: u64 = 64;
 /// quickly. A branch that grows that slowly is seen by the poll, which asks every peer for its tip all the time.
 pub const EXTENSION_CREDIT_PERIOD: Duration = Duration::from_secs(30);
 
-const _: () = assert!(EXTENSION_CREDIT_AT_START < EXTENSION_CREDIT);
+const _: () = assert!(EXTENSION_CREDIT_AT_START < EXTENSION_CREDIT && UNHEARD_LIMIT + EXTENSION_CREDIT < MAX_AGC_SYNC_HEADERS);
 
 /// The credit: one per node, held by its chain model's driver, because syncs and pushes both spend it.
 pub struct ExtensionCredit {
@@ -42,11 +51,15 @@ pub struct ExtensionCredit {
 struct State {
     left: u64,
     since: Instant,
+    /// The blocks taken since somebody last answered a look.
+    unheard: u64,
+    /// What is left of [`UNHEARD_WAIT`].
+    wait: Duration,
 }
 
 impl Default for ExtensionCredit {
     fn default() -> Self {
-        Self { armed: AtomicBool::new(false), state: Mutex::new(State { left: EXTENSION_CREDIT_AT_START, since: Instant::now() }) }
+        Self { armed: AtomicBool::new(false), state: Mutex::new(State { left: EXTENSION_CREDIT_AT_START, since: Instant::now(), unheard: 0, wait: UNHEARD_WAIT }) }
     }
 }
 
@@ -61,7 +74,7 @@ impl ExtensionCredit {
     }
 
     fn left_at(&self, now: Instant) -> u64 {
-        let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let mut s = self.lock();
         let periods = now.saturating_duration_since(s.since).as_secs() / EXTENSION_CREDIT_PERIOD.as_secs();
         if periods > 0 {
             s.left = s.left.saturating_add(periods).min(EXTENSION_CREDIT);
@@ -78,13 +91,42 @@ impl ExtensionCredit {
 
     pub fn spend(&self, blocks: u64) {
         self.left();
-        let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        let mut s = self.lock();
         s.left = s.left.saturating_sub(blocks);
+        s.unheard = s.unheard.saturating_add(blocks);
     }
 
-    /// The node has looked around, and no peer proved a better chain.
+    /// The node has looked around, and may go on.
     pub fn restore(&self) {
-        *self.state.lock().unwrap_or_else(|e| e.into_inner()) = State { left: EXTENSION_CREDIT, since: Instant::now() };
+        let mut s = self.lock();
+        (s.left, s.since) = (EXTENSION_CREDIT, Instant::now());
+    }
+
+    /// Somebody answered.
+    pub fn heard(&self) {
+        let mut s = self.lock();
+        (s.unheard, s.wait) = (0, UNHEARD_WAIT);
+    }
+
+    pub fn unheard(&self) -> u64 {
+        self.lock().unheard
+    }
+
+    /// Nobody answered: must the node wait before it takes `taking` blocks more?
+    pub fn must_wait(&self, taking: u64) -> bool {
+        let s = self.lock();
+        s.unheard.saturating_add(taking) > UNHEARD_LIMIT && !s.wait.is_zero()
+    }
+
+    /// The node waited this long. Returns whether that was the last of it.
+    pub fn waited(&self, time: Duration) -> bool {
+        let mut s = self.lock();
+        s.wait = s.wait.saturating_sub(time);
+        s.wait.is_zero()
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
 }
 
@@ -109,7 +151,17 @@ mod tests {
     }
 
     #[test]
-    fn two_looks_without_an_answer_leave_the_network_within_reach() {
-        assert!(3 * EXTENSION_CREDIT + EXTENSION_CREDIT_AT_START < MAX_AGC_SYNC_HEADERS);
+    fn a_node_nobody_answers_waits_once_while_it_can_still_go_back() {
+        let credit = ExtensionCredit::default();
+        credit.spend(UNHEARD_LIMIT - EXTENSION_CREDIT);
+        assert!(!credit.must_wait(EXTENSION_CREDIT));
+        credit.spend(1);
+        assert!(credit.must_wait(EXTENSION_CREDIT));
+        assert!(!credit.waited(UNHEARD_WAIT - Duration::from_secs(1)) && credit.must_wait(EXTENSION_CREDIT));
+        assert!(credit.waited(Duration::from_secs(5)) && !credit.must_wait(EXTENSION_CREDIT), "it goes on alone");
+        credit.heard();
+        assert!(!credit.must_wait(EXTENSION_CREDIT));
+        credit.spend(UNHEARD_LIMIT);
+        assert!(credit.must_wait(EXTENSION_CREDIT), "and waits again after an answer");
     }
 }

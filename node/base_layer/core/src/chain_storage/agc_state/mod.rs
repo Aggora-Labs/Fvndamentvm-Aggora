@@ -4919,12 +4919,6 @@ impl<V: PaymentCheck> AgcChainState<V> {
     /// node will take (not the peer's fault; no body is asked for, and [`Self::report_unfollowable_headers`] raises the stuck report
     /// if the branch is heavier, D-82) from a peer whose headers do not authenticate.
     pub fn check_headers_bytes(&self, fork_height: u64, headers: &[Vec<u8>]) -> Result<(), AgcStateError> {
-        self.weigh_headers_bytes(fork_height, headers).map(|_| ())
-    }
-
-    /// [`check_headers_bytes`](Self::check_headers_bytes), and the work the headers carry: the sum of the targets their proofs of work were
-    /// measured against, as fork choice sums them. Writes nothing and decides nothing.
-    pub fn weigh_headers_bytes(&self, fork_height: u64, headers: &[Vec<u8>]) -> Result<u128, AgcStateError> {
         let tip = self.require_tip()?;
         self.check_branch_lengths(headers)?;
         if let Some(first) = headers.first() {
@@ -4933,12 +4927,50 @@ impl<V: PaymentCheck> AgcChainState<V> {
         let bounds = self.check_branch_bounds(tip, fork_height, headers.len() as u64);
         if let Err(e) = &bounds {
             if !Self::cannot_follow(e) {
-                return bounds.map(|()| 0);
+                return bounds;
             }
         }
         let headers = self.decode_headers_exact(headers)?;
-        let facts = self.authenticate_branch_headers(fork_height, &headers)?;
-        bounds.map(|()| facts.iter().fold(0u128, |a, f| a.saturating_add(u128::from(f.target))))
+        self.authenticate_branch_headers(fork_height, &headers)?;
+        bounds
+    }
+
+    /// **Headers that go on from a trail** ([`HeaderTrail`](crate::chain_storage::chain_model_driver::HeaderTrail)), each held to the checks of every
+    /// other door. Nothing is written and no fork is decided: a sync uses it to compare two chains to their ends, which are further away than a
+    /// branch may be long. What passed before a refusal stays in the trail. The trail grows by one window sample a header, and each of them cost
+    /// its sender a proof of work.
+    pub fn extend_header_trail(
+        &self,
+        trail: &mut crate::chain_storage::chain_model_driver::HeaderTrail,
+        headers: &[Vec<u8>],
+    ) -> Result<(), AgcStateError> {
+        self.check_branch_lengths(headers)?;
+        let fork = trail.fork.height;
+        // It was judged against this chain up to the fork, so it is worth nothing once that block is not ours.
+        if self.record(fork)?.map(|r| FixedHash::from(r.hash)) != Some(trail.fork.hash) {
+            return Err(AgcStateError::BranchDoesNotChain { index: 0 });
+        }
+        let mut context = trail.context.clone().downcast::<BranchSoFar>().unwrap_or_default();
+        // The trail's own hold on it goes, so that it is not copied for every call.
+        trail.context = std::sync::Arc::new(());
+        let branch = std::sync::Arc::make_mut(&mut context);
+        let mut judged = Ok(());
+        for bytes in headers {
+            judged = self.decode_headers_exact(std::slice::from_ref(bytes)).and_then(|one| {
+                let header = &one[0];
+                let facts = self.authenticate_header_on(header, trail.tip.height, trail.tip.hash, fork, branch)?;
+                branch.extend_with(&facts, header.height);
+                trail.tip = crate::chain_storage::chain_model_driver::DrivenTip { height: header.height, hash: header.hash_for_network(self.network) };
+                trail.work = trail.work.saturating_add(u128::from(facts.target));
+                Ok(())
+            });
+            if judged.is_err() {
+                break;
+            }
+            crate::chain_storage::chain_model_watchdog::beat();
+        }
+        trail.context = context;
+        judged
     }
 
     /// [`choose_fork`](Self::choose_fork) over a branch given as bytes. The same function, the same comparer: this adds a
@@ -5457,7 +5489,7 @@ pub enum ReorgOutcome {
 /// What a reorg's pre-check has already judged of the branch above the fork: one sample per block (for the difficulty and the
 /// median-timestamp windows), and each seed a branch block was the first to use (for the seed-age rule). Empty for an
 /// ordinary apply.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct BranchSoFar {
     samples: Vec<WindowSample>,
     seeds: Vec<(Vec<u8>, u64)>,

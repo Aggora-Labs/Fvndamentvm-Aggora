@@ -42,7 +42,7 @@ use tari_comms::protocol::rpc::{RpcError, RpcStatus, RpcStatusCode};
 use tokio::task;
 
 use super::{
-    look_around::{Ahead, Neighbours},
+    look_around::{Ahead, Look, LookMemory, Neighbours},
     pieces::{
         AgcPiecesTransport,
         BlockReassembly,
@@ -206,8 +206,8 @@ pub struct AgcSyncOutcome {
     /// already showed it, and the engine was told, which raises its stuck report if the branch is heavier (read it through the
     /// driver's `health`; D-82, D-92 §2). The caller sets such a peer aside for a while: asking again gives the same answer.
     pub cannot_follow: bool,
-    /// Another peer proved a chain with more work that parts from this peer's (`look_around.rs`), so nothing was taken past the point where
-    /// they part. Not a fault: this peer may believe its chain.
+    /// Another peer proved more work than all of this peer's chain holds, or this peer fell silent while it had to prove its own
+    /// (`look_around.rs`). Nothing was taken past the point where the two part. Not a fault: this peer may believe its chain.
     pub outweighed: bool,
     /// This node's tip afterwards.
     pub tip: DrivenTip,
@@ -969,7 +969,8 @@ pub struct AgcSynchronizer {
     max_header_rounds: u32,
     /// The other peers a long catch-up is compared with. `None` (most tests): it is not.
     neighbours: Option<Arc<dyn Neighbours>>,
-    credit: Arc<ExtensionCredit>,
+    pub(super) credit: Arc<ExtensionCredit>,
+    pub(super) looked: Mutex<LookMemory>,
 }
 
 /// **Story 12.3:** the most requests one round may make to collect its headers when the server stops short at its read budget. An honest
@@ -1033,6 +1034,7 @@ impl AgcSynchronizer {
             driver,
             neighbours: None,
             credit,
+            looked: Mutex::default(),
             state: Mutex::new(AgcSyncState::Idle),
             max_rounds: MAX_SYNC_ROUNDS,
             max_bytes: MAX_BRANCH_BYTES,
@@ -1419,15 +1421,19 @@ impl AgcSynchronizer {
                     self.set(AgcSyncState::SyncingBlocks { next, last });
                     if let Some(neighbours) = self.neighbours.as_ref().filter(|_| self.credit.is_spent()) {
                         // Too much was taken since the other peers were last asked: a false chain is cheap, and out of it there is no way back.
-                        let ahead = Ahead { fork, own_top: next - 1, headers: &headers };
+                        let ahead = Ahead { fork, own_top: next - 1, headers: &headers, peer, end: peer_height };
                         let to = last.min(next - 1 + EXTENSION_CREDIT);
-                        if let Some(parts_at) = self.look_around(neighbours.as_ref(), &ahead, to, origin.as_deref(), lanes).await {
-                            outweighed = true;
-                            if parts_at < next {
-                                break 'round;
-                            }
-                            // Both chains hold the blocks up to there.
-                            last = parts_at;
+                        match self.stop_and_look(neighbours.as_ref(), &ahead, to, to + 1 - next, lanes).await {
+                            Look::Heard | Look::Unheard => {},
+                            Look::Broken(e) => return Err(e),
+                            Look::Outweighed(parts_at) => {
+                                outweighed = true;
+                                if parts_at < next {
+                                    break 'round;
+                                }
+                                // Both chains hold the blocks up to there.
+                                last = last.min(parts_at);
+                            },
                         }
                         self.credit.restore();
                     }
@@ -1495,10 +1501,14 @@ impl AgcSynchronizer {
                 // A branch off our chain: held (bounded) until fork choice says it is stronger.
                 if let Some(neighbours) = self.neighbours.as_ref().filter(|_| want > self.credit.left()) {
                     // A switch takes the whole branch in one step, so it is compared as a long extension is.
-                    let ahead = Ahead { fork, own_top: fork, headers: &headers };
-                    if self.look_around(neighbours.as_ref(), &ahead, last, origin.as_deref(), lanes).await.is_some() {
-                        outweighed = true;
-                        break;
+                    let ahead = Ahead { fork, own_top: fork, headers: &headers, peer, end: peer_height };
+                    match self.stop_and_look(neighbours.as_ref(), &ahead, last, want, lanes).await {
+                        Look::Heard | Look::Unheard => {},
+                        Look::Broken(e) => return Err(e),
+                        Look::Outweighed(_) => {
+                            outweighed = true;
+                            break;
+                        },
                     }
                     self.credit.restore();
                 }
@@ -1763,7 +1773,7 @@ fn take_block(msg: proto::core::AgcBlock, headers: &[Vec<u8>], fork: u64, height
 
 /// The three refusals that mean THIS NODE cannot follow the branch (too deep, below the retention floor, too long), as opposed to
 /// the branch being bad: `AgcChainState`'s own split, read through the driver.
-pub(super) fn is_cannot_follow(e: &DriverError) -> bool {
+fn is_cannot_follow(e: &DriverError) -> bool {
     e.model_error().and_then(|m| m.downcast_ref::<AgcStateError>()).is_some_and(|s| {
         matches!(
             s,

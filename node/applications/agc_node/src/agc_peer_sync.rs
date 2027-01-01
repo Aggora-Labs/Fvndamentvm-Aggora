@@ -61,7 +61,7 @@ use tari_core::{
         ConnectionPieces,
         Neighbours,
         LOOK_DECLARES,
-        LOOK_LIMIT,
+        LOOK_PROOF_WAIT,
         DriverPool,
         OwedClaim,
         PieceReservations,
@@ -217,7 +217,7 @@ type SyncClients = Arc<Mutex<std::collections::HashMap<NodeId, tari_core::base_n
 // gate shares its turns.
 
 // The synchronizer cannot name the ceiling's rate, so the two are held together here.
-const _: () = assert!(LOOK_DECLARES * PER_BLOCK_BUDGET.as_secs() >= LOOK_LIMIT.as_secs());
+const _: () = assert!(LOOK_DECLARES * PER_BLOCK_BUDGET.as_secs() >= LOOK_PROOF_WAIT.as_secs());
 
 /// A peer of this poll round, as far as the choice of whom to ask needs it.
 pub(crate) struct Connected {
@@ -236,15 +236,31 @@ pub(crate) fn in_order(connected: Vec<Connected>) -> Vec<NodeId> {
     chosen.iter().map(|c| c.peer.clone()).chain(strangers.map(|c| c.peer)).collect()
 }
 
-pub(crate) struct NodeNeighbours {
-    clients: SyncClients,
+/// A cached session, as far as a look needs it. A test puts a peer of its own here.
+pub(crate) trait Session: Clone + Send + 'static {
+    fn is_open(&self) -> bool;
+    fn as_peer(&self, peer: &NodeId) -> Arc<dyn AgcSyncPeer>;
+}
+
+impl Session for tari_core::base_node::sync::agc_sync::AgcSyncClient {
+    fn is_open(&self) -> bool {
+        self.is_connected()
+    }
+
+    fn as_peer(&self, peer: &NodeId) -> Arc<dyn AgcSyncPeer> {
+        Arc::new(RpcAgcSyncPeer::for_node(self.clone(), peer))
+    }
+}
+
+pub(crate) struct NodeNeighbours<C> {
+    clients: Arc<Mutex<std::collections::HashMap<NodeId, C>>>,
     gate: Arc<SyncGate>,
     bans: Option<Arc<BanPolicy>>,
     order: Mutex<Vec<NodeId>>,
 }
 
-impl NodeNeighbours {
-    pub fn new(clients: SyncClients, gate: Arc<SyncGate>, bans: Option<Arc<BanPolicy>>) -> Self {
+impl<C: Session> NodeNeighbours<C> {
+    pub fn new(clients: Arc<Mutex<std::collections::HashMap<NodeId, C>>>, gate: Arc<SyncGate>, bans: Option<Arc<BanPolicy>>) -> Self {
         Self { clients, gate, bans, order: Mutex::new(Vec::new()) }
     }
 
@@ -254,7 +270,7 @@ impl NodeNeighbours {
     }
 }
 
-impl Neighbours for NodeNeighbours {
+impl<C: Session> Neighbours for NodeNeighbours<C> {
     fn others(&self, but: Option<&[u8]>) -> Vec<Arc<dyn AgcSyncPeer>> {
         let now = time::Instant::now();
         let order = self.order.lock().unwrap_or_else(|e| e.into_inner()).clone();
@@ -262,12 +278,12 @@ impl Neighbours for NodeNeighbours {
         order
             .iter()
             .filter(|peer| Some(peer.as_bytes()) != but)
-            // A peer this node would not sync from could not lead it out either.
-            .filter(|peer| !self.gate.is_boxed(peer, now) && !self.bans.as_ref().is_some_and(|b| b.is_banned(peer.as_bytes())))
-            .filter_map(|peer| {
-                let client = clients.get(peer).filter(|c| c.is_connected())?.clone();
-                Some(Arc::new(RpcAgcSyncPeer::for_node(client, peer)) as Arc<dyn AgcSyncPeer>)
+            // Being asked is no turn, so a peer that is only set aside is asked: it may be the one honest peer there is.
+            .filter(|peer| {
+                !self.gate.shared().boxed.is_boxed_for_conduct(peer.as_bytes(), now) &&
+                    !self.bans.as_ref().is_some_and(|b| b.is_banned(peer.as_bytes()))
             })
+            .filter_map(|peer| Some(clients.get(peer).filter(|c| c.is_open())?.as_peer(peer)))
             .collect()
     }
 
@@ -1025,7 +1041,8 @@ pub(crate) async fn sync_and_report(
     // A branch this node will not take, or cannot judge further than it did: asking the same peer again at the next poll gives the
     // same answer and costs the same download, so it is set aside for a short while, as a peer that is not heavier. Never a ban: an
     // honest peer on the other side of a split looks exactly like this. After `releases_box`, which its verified work must not undo.
-    // So is a peer whose chain another peer outweighed, whatever it gave before the two part: the other one is asked now.
+    // So is a peer whose whole chain another peer outweighed, whatever it gave before the two part. The other one may be an inbound stranger, which
+    // the gate would serve after this one. It is still asked when this node looks around.
     if matches!(&end, End::Done(Ok(o)) if o.outweighed || ((o.cannot_follow || o.branch_truncated) && o.blocks_applied == 0)) {
         let period = bans.map_or(DEFAULT_SHORT_BAN_PERIOD, |b| b.period(BanTerm::Short));
         let now = time::Instant::now();
@@ -1066,7 +1083,7 @@ fn report(peer: &impl std::fmt::Display, o: &tari_core::base_node::sync::agc_syn
         warn!(target: LOG_TARGET, "peer {peer}: its chain parts from ours deeper than this node will follow (MAX_REWIND_DEPTH); no block of it was asked for and the peer is set aside for a short time. IF the engine judged it heavier it reports itself stuck (the health read says `stuck:` and an error-level line names the HEIGHT): stop the node, run `agc_node --repair-agc-state <HEIGHT>` for a dry run, then again with `--confirm-repair <HEIGHT>`; the node needs a human to resync it (D-92 §3). IF the health read still says `healthy`, the first MAX_BRANCH_LEN blocks of that chain did not outweigh the same number of OUR blocks, both those above the fork and our newest (Story 18.13's like-for-like rule), so the node is not told it is behind, and `--repair-agc-state` will refuse (\"NOT STUCK\"): the way back is the resync-from-scratch procedure (stop the node, delete its `agc_state` and `agc_blocks` directories, start it, preferably with `force_sync_peers` naming peers on the chain you want, or it may rejoin the lighter one first)");
     }
     if o.outweighed {
-        info!(target: LOG_TARGET, "peer {peer}: another peer proved a chain with more work than this one's; no block past the point where they part was taken from it");
+        info!(target: LOG_TARGET, "peer {peer}: another peer proved more work than all of this one's chain, or this one stopped proving it; no block past the point where they part was taken from it");
     }
     if o.branch_truncated {
         debug!(target: LOG_TARGET, "peer {peer}: its branch is longer than one round judges, and that much of it is not heavier than ours");

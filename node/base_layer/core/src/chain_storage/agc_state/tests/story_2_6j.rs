@@ -691,19 +691,32 @@ async fn agc_sync_a_pushed_block_past_the_credit_is_left_to_a_sync() {
     assert!(matches!(handler.handle_new_block_bytes(pushed).await.unwrap(), AgcAnnounceOutcome::Added(_)));
 }
 
-/// The work a sync compares is the work fork choice counts.
+/// A trail goes on from call to call, its work is the work the chain counts, and a header that does not hold stops it where it was.
 #[test]
-fn agc_gate_headers_weigh_what_their_blocks_add_to_the_chain() {
+fn agc_gate_a_trail_of_headers_adds_up_to_the_work_of_the_chain() {
+    use crate::chain_storage::chain_model_driver::{DrivenTip, HeaderTrail};
     let dir = tempfile::tempdir().unwrap();
     let h = host_in(dir.path());
     let mut twin = state_true();
-    let blocks = extend(&mut twin, 4, 10);
+    let blocks = extend(&mut twin, 5, 10);
     let headers: Vec<Vec<u8>> = blocks.iter().map(|b| borsh::to_vec(&b.header).unwrap()).collect();
-    let weighed = h.weigh_headers_from(0, headers, None).unwrap().expect("the engine weighs");
-    assert_eq!(h.tip().unwrap().unwrap().height, 0, "nothing was written");
-    let below = h.work_at(0).unwrap().unwrap();
+    let genesis = h.tip().unwrap().unwrap();
+    let start = HeaderTrail::at(genesis, h.work_at(0).unwrap().unwrap());
+    let (trail, refused) = h.extend_trail(start, headers[..2].to_vec(), None).unwrap().expect("the engine follows trails");
+    assert!(refused.is_none(), "{refused:?}");
+    // The header after the next one does not chain: the one before it still counts.
+    let (trail, refused) = h.extend_trail(trail, vec![headers[2].clone(), headers[4].clone()], None).unwrap().unwrap();
+    assert!(refused.is_some());
+    assert_eq!(trail.tip.height, 3);
+    let (trail, refused) = h.extend_trail(trail, headers[3..].to_vec(), None).unwrap().unwrap();
+    assert!(refused.is_none(), "{refused:?}");
+    assert_eq!(h.tip().unwrap(), Some(genesis), "nothing was written");
     apply_all(&h, &blocks);
-    assert_eq!(h.work_at(4).unwrap().unwrap(), below + weighed);
+    assert_eq!(h.tip().unwrap(), Some(trail.tip));
+    assert_eq!(h.work_at(5).unwrap(), Some(trail.work));
+    // A trail from a block that is not this chain's is worth nothing.
+    let elsewhere = HeaderTrail::at(DrivenTip { height: 1, hash: genesis.hash }, 1);
+    assert!(h.extend_trail(elsewhere, headers[1..2].to_vec(), None).unwrap().unwrap().1.is_some());
 }
 
 // ---- review patches (items 1-8) ------------------------------------------------------------------------------------------

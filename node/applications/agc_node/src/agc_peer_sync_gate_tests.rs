@@ -3179,15 +3179,16 @@ async fn block_relay_a_stalled_sync_holds_a_block_no_longer_than_its_bound() {
 
 // ---- a long catch-up is compared with the other peers --------------------------------------------------------------------------------
 
-use std::collections::HashSet;
+use std::{collections::HashSet, sync::atomic::AtomicBool};
 
 use tari_core::{
-    base_node::sync::agc_sync::{ExtensionCredit, Neighbours, EXTENSION_CREDIT, EXTENSION_CREDIT_AT_START, LOOK_ANSWER_LIMIT, LOOK_LIMIT},
+    base_node::sync::agc_sync::{ExtensionCredit, Neighbours, EXTENSION_CREDIT, EXTENSION_CREDIT_AT_START, LOOK_ANSWER_LIMIT, LOOK_SHORT_LIMIT, UNHEARD_LIMIT, UNHEARD_WAIT},
     blocks::agc_block::AgcBlockHeader,
+    chain_storage::chain_model_driver::HeaderTrail,
 };
 
 use crate::{
-    agc_peer_sync::{decide, in_order, Connected, Decision, NodeNeighbours},
+    agc_peer_sync::{decide, in_order, Connected, Decision, NodeNeighbours, Session},
 };
 
 /// The blocks every chain below shares.
@@ -3301,13 +3302,21 @@ impl ChainModelDriver for ChainDriver {
     fn extension_credit(&self) -> Option<Arc<ExtensionCredit>> {
         Some(self.credit.clone())
     }
-    fn check_headers_bytes_from(&self, fork: u64, headers: Vec<Vec<u8>>, from: Option<Vec<u8>>) -> Result<(), DriverError> {
-        self.weigh_headers_from(fork, headers, from).map(|_| ())
+    fn extend_trail(&self, mut trail: HeaderTrail, headers: Vec<Vec<u8>>, _: Option<Vec<u8>>) -> Result<Option<(HeaderTrail, Option<DriverError>)>, DriverError> {
+        assert_eq!(self.hash_at(trail.fork.height)?, Some(trail.fork.hash), "a trail begins on this node's chain");
+        for bytes in headers {
+            let header = Self::decoded(&bytes);
+            if header.prev_hash != trail.tip.hash.to_vec() {
+                return Ok(Some((trail, Some(DriverError::Model("a header that does not chain".into())))));
+            }
+            trail.tip = DrivenTip { height: trail.tip.height + 1, hash: id_of(&header) };
+            trail.work += u128::from(header.nonce);
+        }
+        Ok(Some((trail, None)))
     }
-    fn weigh_headers_from(&self, fork: u64, headers: Vec<Vec<u8>>, _: Option<Vec<u8>>) -> Result<Option<u128>, DriverError> {
+    fn check_headers_bytes_from(&self, fork: u64, headers: Vec<Vec<u8>>, _: Option<Vec<u8>>) -> Result<(), DriverError> {
         let chain = self.chain.lock().unwrap();
         let mut parent = chain.hashes[fork as usize];
-        let mut work = 0;
         for (i, bytes) in headers.iter().enumerate() {
             let header = Self::decoded(bytes);
             let own_block = i == 0 && chain.hashes.get(fork as usize + 1) == Some(&id_of(&header));
@@ -3315,12 +3324,11 @@ impl ChainModelDriver for ChainDriver {
                 return Err(DriverError::Model("a header that does not belong here".into()));
             }
             parent = id_of(&header);
-            work += u128::from(header.nonce);
         }
         if chain.height() - fork > tari_core::base_node::sync::agc_sync::MAX_AGC_SYNC_HEADERS {
             return Err((self.past_the_cap)());
         }
-        Ok(Some(work))
+        Ok(())
     }
     fn apply_genesis(&self) -> Result<DrivenBlock, DriverError> {
         unreachable!()
@@ -3361,8 +3369,12 @@ struct ChainPeer {
     id: NodeId,
     chain: Chain,
     delay: Duration,
-    /// It says this is its work, holds nothing of anybody's chain but the genesis, and serves headers that do not chain.
-    lies: Option<u128>,
+    /// The work it says it has, if that is not the truth.
+    claims: Option<u128>,
+    /// It serves headers that do not chain.
+    junk: bool,
+    /// This node has a session with it.
+    open: AtomicBool,
     asked: Mutex<Vec<String>>,
 }
 
@@ -3372,12 +3384,20 @@ impl ChainPeer {
     }
 
     fn slow(id: u8, chain: &Chain, delay: Duration) -> Arc<Self> {
-        Arc::new(Self { id: node(id), chain: chain.clone(), delay, lies: None, asked: Mutex::default() })
+        Arc::new(Self::plain(id, chain, delay))
     }
 
     fn liar(id: u8) -> Arc<Self> {
         let chain = Chain::genesis().branch(0, 3_000, 1, 3);
-        Arc::new(Self { id: node(id), chain, delay: Duration::ZERO, lies: Some(u128::MAX / 2), asked: Mutex::default() })
+        Arc::new(Self { claims: Some(u128::MAX / 2), junk: true, ..Self::plain(id, &chain, Duration::ZERO) })
+    }
+
+    fn plain(id: u8, chain: &Chain, delay: Duration) -> Self {
+        Self { id: node(id), chain: chain.clone(), delay, claims: None, junk: false, open: AtomicBool::new(true), asked: Mutex::default() }
+    }
+
+    fn served_blocks(&self) -> bool {
+        self.asked().iter().any(|a| a.starts_with("blocks"))
     }
 
     async fn answer(&self, asked: String) {
@@ -3398,7 +3418,7 @@ impl AgcSyncPeer for ChainPeer {
     async fn tip_claim(&self) -> Result<Option<AgcTipClaim>, AgcSyncError> {
         self.answer("tip".into()).await;
         let height = self.chain.height();
-        let work = self.lies.unwrap_or_else(|| self.chain.work(height));
+        let work = self.claims.unwrap_or_else(|| self.chain.work(height));
         Ok(Some(AgcTipClaim { height, hash: self.chain.hashes[height as usize], work: Some(work), pruned_below: None, floor_advertised: true }))
     }
     async fn find_split(&self, points: Vec<(u64, FixedHash)>) -> Result<Option<u64>, AgcSyncError> {
@@ -3408,7 +3428,7 @@ impl AgcSyncPeer for ChainPeer {
     }
     async fn headers(&self, start: u64, count: u64) -> Result<Vec<proto::core::AgcBlockHeader>, AgcSyncError> {
         self.answer(format!("headers {start} {count}")).await;
-        let skipped = u64::from(self.lies.is_some());
+        let skipped = u64::from(self.junk);
         Ok((start + skipped..start + skipped + count).filter_map(|h| self.chain.headers.get(h as usize).cloned()).collect())
     }
     async fn blocks(&self, start: u64, count: u64) -> Result<Vec<proto::core::AgcBlock>, AgcSyncError> {
@@ -3420,25 +3440,21 @@ impl AgcSyncPeer for ChainPeer {
     }
 }
 
-/// The node's own [`NodeNeighbours`], except that the peers are the fake ones (it finds its peers by their RPC session).
-struct FakeNeighbours {
-    peers: Vec<Arc<ChainPeer>>,
-    gate: Arc<SyncGate>,
-    node: NodeNeighbours,
+/// The node keeps the fake peers as it keeps its sessions, so the looks below go through its own choice of whom to ask.
+impl Session for Arc<ChainPeer> {
+    fn is_open(&self) -> bool {
+        self.open.load(Ordering::SeqCst)
+    }
+    fn as_peer(&self, _: &NodeId) -> Arc<dyn AgcSyncPeer> {
+        self.clone()
+    }
 }
 
-impl Neighbours for FakeNeighbours {
-    fn others(&self, but: Option<&[u8]>) -> Vec<Arc<dyn AgcSyncPeer>> {
-        let now = time::Instant::now();
-        let others = self.peers.iter().filter(|p| Some(p.id.as_bytes()) != but && !self.gate.is_boxed(&p.id, now));
-        others.map(|p| p.clone() as Arc<dyn AgcSyncPeer>).collect()
-    }
-    fn proved_heavier(&self, peer: &[u8]) {
-        self.node.proved_heavier(peer)
-    }
-    fn misled(&self, peer: &[u8], why: &AgcSyncError) {
-        self.node.misled(peer, why)
-    }
+fn neighbours_of(peers: &[Arc<ChainPeer>], gate: &Arc<SyncGate>, bans: &Arc<BanPolicy>) -> Arc<NodeNeighbours<Arc<ChainPeer>>> {
+    let sessions = peers.iter().map(|p| (p.id.clone(), p.clone())).collect();
+    let neighbours = NodeNeighbours::new(Arc::new(Mutex::new(sessions)), gate.clone(), Some(bans.clone()));
+    neighbours.now_connected(peers.iter().map(|p| Connected { peer: p.id.clone(), chosen: true, range: None }).collect());
+    Arc::new(neighbours)
 }
 
 /// A node with its gate, its synchronizer and its peers, from one start to the next.
@@ -3456,14 +3472,16 @@ impl Node {
         let bans = Arc::new(BanPolicy::new());
         let mut synchronizer = AgcSynchronizer::new(driver.clone());
         if compares {
-            let node = NodeNeighbours::new(Arc::default(), gate.clone(), Some(bans.clone()));
-            synchronizer = synchronizer.with_neighbours(Arc::new(FakeNeighbours { peers: peers.to_vec(), gate: gate.clone(), node }));
+            synchronizer = synchronizer.with_neighbours(neighbours_of(peers, &gate, &bans));
         }
         Self { driver, synchronizer, gate, bans, peers: peers.to_vec() }
     }
 
     /// The poll's part for one peer: ask its tip, decide, sync under the gate.
     async fn poll(&self, peer: &Arc<ChainPeer>) {
+        if self.bans.is_banned(peer.id.as_bytes()) {
+            return;
+        }
         let (ours, theirs) = (self.driver.tip_claim().unwrap(), peer.tip_claim().await.unwrap());
         let now = time::Instant::now();
         if let Decision::Sync(ticket) = decide(&HashSet::new(), &peer.id, true, &theirs, &ours, &self.gate, now) {
@@ -3510,6 +3528,95 @@ async fn a_slow_honest_peer_is_still_heard() {
     assert!(driver.is_on(&honest), "height {}", driver.height());
 }
 
+/// A chain that began small and grew: its first 1,600 blocks are light, and it goes on with heavy ones.
+fn grown_chain() -> Chain {
+    shared_chain().branch(SHARED, 1_600, 1, 2).branch(SHARED + 1_600, 400, 10, 2)
+}
+
+/// A branch from an old block. It outweighs as many blocks of the grown chain as one branch may hold, and it is far lighter than all of it.
+fn old_branch() -> Chain {
+    shared_chain().branch(SHARED, 500, 4, 1)
+}
+
+/// Two chains are compared to their ends. By their first 1,440 blocks the old branch wins.
+#[tokio::test(start_paused = true)]
+async fn an_old_cheap_branch_does_not_pull_a_node_off_the_chain_with_more_work() {
+    let (old, grown) = (old_branch(), grown_chain());
+    assert!(old.work(old.height()) > grown.work(SHARED + 1_440) && old.work(old.height()) < grown.work(grown.height()));
+    for boast in [None, Some(u128::MAX / 2)] {
+        let driver = ChainDriver::started(shared_chain());
+        let rival = Arc::new(ChainPeer { claims: boast, ..ChainPeer::plain(1, &old, Duration::ZERO) });
+        let honest = ChainPeer::new(2, &grown);
+        let node = Node::start(driver.clone(), &[honest.clone(), rival.clone()], true);
+        node.poll(&honest).await;
+        assert!(driver.is_on(&grown), "height {}", driver.height());
+        assert!(!node.gate.is_boxed(&honest.id, time::Instant::now()), "the honest peer keeps its turns");
+        assert!(rival.asked().iter().any(|a| a.starts_with("headers")) && !rival.served_blocks(), "it was heard, and not followed");
+    }
+}
+
+/// The other way round: the old branch has the turn, and the honest chain must prove itself far past the point where one branch ends.
+#[tokio::test(start_paused = true)]
+async fn a_node_on_an_old_cheap_branch_leaves_it_whatever_its_peer_claims() {
+    for boast in [None, Some(u128::MAX / 2)] {
+        let driver = ChainDriver::started(shared_chain());
+        let hostile = Arc::new(ChainPeer { claims: boast, ..ChainPeer::plain(1, &old_branch(), Duration::ZERO) });
+        let honest = ChainPeer::new(2, &grown_chain());
+        let node = Node::start(driver.clone(), &[hostile.clone(), honest], true);
+        node.poll(&hostile).await;
+        assert_eq!(driver.height(), SHARED + EXTENSION_CREDIT_AT_START);
+        assert_eq!(node.bans.is_banned(hostile.id.as_bytes()), boast.is_some(), "only the false claim is a fault");
+        node.run(3).await;
+        assert!(driver.is_on(&grown_chain()), "height {}", driver.height());
+    }
+}
+
+/// Being asked is no turn: the one honest peer is asked although it was set aside.
+#[tokio::test(start_paused = true)]
+async fn a_peer_that_is_set_aside_is_still_asked() {
+    let (hostile, honest) = (ChainPeer::new(1, &cheap_chain()), ChainPeer::new(2, &honest_chain()));
+    let driver = ChainDriver::started(shared_chain());
+    let node = Node::start(driver.clone(), &[hostile.clone(), honest.clone()], true);
+    let now = time::Instant::now();
+    node.gate.shared().boxed.set_aside(honest.id.as_bytes(), now + Duration::from_secs(240), now);
+    node.poll(&hostile).await;
+    assert_eq!(driver.height(), SHARED + EXTENSION_CREDIT_AT_START);
+    node.run(4).await;
+    assert!(driver.is_on(&honest_chain()), "height {}", driver.height());
+}
+
+/// Nobody but the hostile peer has a session at first. The node stops while it can still go back, and an honest peer comes in time.
+#[tokio::test(start_paused = true)]
+async fn a_node_nobody_answers_waits_before_the_point_of_no_return() {
+    let (hostile, honest) = (ChainPeer::new(1, &cheap_chain()), ChainPeer::new(2, &shared_chain().branch(SHARED, 1_600, 10, 2)));
+    honest.open.store(false, Ordering::SeqCst);
+    let driver = ChainDriver::started(shared_chain());
+    let node = Node::start(driver.clone(), &[hostile.clone(), honest.clone()], true);
+    tokio::join!(node.poll(&hostile), async {
+        time::sleep(UNHEARD_WAIT / 2).await;
+        assert!(driver.height() > SHARED + UNHEARD_LIMIT - EXTENSION_CREDIT && driver.height() <= SHARED + UNHEARD_LIMIT, "height {}", driver.height());
+        honest.open.store(true, Ordering::SeqCst);
+    });
+    assert!(driver.height() <= SHARED + UNHEARD_LIMIT, "height {}", driver.height());
+    node.run(4).await;
+    assert!(driver.is_on(&honest.chain), "height {}", driver.height());
+}
+
+/// The node's own choice of whom to ask: an open session, no ban, no box for conduct, and not the peer it syncs from.
+#[tokio::test(start_paused = true)]
+async fn a_look_asks_every_open_peer_that_is_neither_banned_nor_boxed_for_its_conduct() {
+    let peers: Vec<_> = (1..=6).map(|id| ChainPeer::new(id, &Chain::genesis())).collect();
+    let (gate, bans) = (SyncGate::new(Arc::new(tari_core::agc_service::ProvenLedger::new())), Arc::new(BanPolicy::new()));
+    let neighbours = neighbours_of(&peers, &gate, &bans);
+    let (now, later) = (time::Instant::now(), time::Instant::now() + Duration::from_secs(240));
+    peers[1].open.store(false, Ordering::SeqCst);
+    neighbours.misled(node(3).as_bytes(), &AgcSyncError::BadProofOfWork("none".into()));
+    gate.shared().boxed.insert(node(4).as_bytes(), later, now);
+    gate.shared().boxed.set_aside(node(5).as_bytes(), later, now);
+    let asked: Vec<_> = neighbours.others(Some(node(1).as_bytes())).iter().filter_map(|p| p.origin()).collect();
+    assert_eq!(asked, [5, 6].map(|id| node(id).as_bytes().to_vec()).to_vec());
+}
+
 /// The same branch offered as a switch, which takes it in one step. The honest peer is on this node's own chain.
 #[tokio::test(start_paused = true)]
 async fn a_switch_to_a_cheap_long_branch_is_compared_first() {
@@ -3524,14 +3631,15 @@ async fn a_switch_to_a_cheap_long_branch_is_compared_first() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn one_single_peer_is_followed_to_its_tip_without_a_wait() {
+async fn one_single_peer_is_followed_to_its_tip_after_one_wait() {
     let chain = cheap_chain();
     let driver = ChainDriver::started(Chain::genesis());
     let node = Node::start(driver.clone(), &[ChainPeer::new(1, &chain)], true);
     let started = time::Instant::now();
     node.poll(&node.peers[0]).await;
     assert!(driver.is_on(&chain), "height {}", driver.height());
-    assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
+    // Nobody else answers, so it waits once for somebody to, and then goes on alone to the end.
+    assert!(started.elapsed() >= UNHEARD_WAIT && started.elapsed() < UNHEARD_WAIT + Duration::from_secs(5), "{:?}", started.elapsed());
 }
 
 /// One peer claims the most work there is and serves headers that prove nothing; another never answers.
@@ -3544,10 +3652,10 @@ async fn peers_that_prove_nothing_delay_a_sync_by_a_bounded_time() {
     let started = time::Instant::now();
     node.poll(&peers[0]).await;
     assert!(driver.is_on(&chain), "height {}", driver.height());
-    let looks = 1 + (800 - EXTENSION_CREDIT_AT_START) / EXTENSION_CREDIT;
-    let bound = LOOK_ANSWER_LIMIT * u32::try_from(looks).unwrap() + Duration::from_secs(5);
-    assert!(bound < LOOK_LIMIT && started.elapsed() <= bound, "{:?} for {looks} looks", started.elapsed());
-    assert_eq!(peers[1].asked().iter().filter(|a| a.starts_with("headers")).count(), 1, "it lost its say at the first look");
+    // Six looks. The silent peer gets its full time in the first two and in the sixth.
+    assert_eq!(1 + (800 - EXTENSION_CREDIT_AT_START) / EXTENSION_CREDIT, 6);
+    let bound = LOOK_ANSWER_LIMIT * 3 + LOOK_SHORT_LIMIT * 3 + Duration::from_secs(2);
+    assert!(started.elapsed() <= bound, "{:?}", started.elapsed());
     assert!(node.gate.is_boxed(&peers[1].id, time::Instant::now()) && !node.gate.is_boxed(&peers[2].id, time::Instant::now()));
 }
 
@@ -3607,7 +3715,7 @@ fn the_chosen_peers_are_asked_first_and_then_one_stranger_of_each_range() {
 async fn a_peer_that_proved_more_is_released_from_its_box_and_one_that_misled_is_set_aside() {
     let gate = SyncGate::new(Arc::new(tari_core::agc_service::ProvenLedger::new()));
     let bans = Arc::new(BanPolicy::new());
-    let neighbours = NodeNeighbours::new(Arc::default(), gate.clone(), Some(bans.clone()));
+    let neighbours = neighbours_of(&[], &gate, &bans);
     let now = time::Instant::now();
     neighbours.misled(node(1).as_bytes(), &AgcSyncError::PeerFault("another header".into()));
     assert!(gate.is_boxed(&node(1), now) && !bans.is_banned(node(1).as_bytes()));

@@ -82,8 +82,8 @@ mod synchronizer;
 #[cfg(test)]
 pub(crate) use compact::{accept_announcement, decode_fetched, fetch_request};
 pub use catch_up::{CatchUp, Watched};
-pub use extension_credit::{ExtensionCredit, EXTENSION_CREDIT, EXTENSION_CREDIT_AT_START, EXTENSION_CREDIT_PERIOD};
-pub use look_around::{Neighbours, LOOK_ANSWER_LIMIT, LOOK_DECLARES, LOOK_LIMIT, LOOK_PROOF_WAIT, MAX_NEIGHBOURS_ASKED};
+pub use extension_credit::{ExtensionCredit, EXTENSION_CREDIT, EXTENSION_CREDIT_AT_START, EXTENSION_CREDIT_PERIOD, UNHEARD_LIMIT, UNHEARD_WAIT};
+pub use look_around::{Neighbours, LOOK_ANSWER_LIMIT, LOOK_BATCH_WAIT, LOOK_DECLARES, LOOK_PROOF_WAIT, LOOK_SHORT_LIMIT, MAX_NEIGHBOURS_ASKED};
 pub use compact::{AgcCompactTransport, CompactSyncPeer, COMPACT_POLL_MAX_BLOCKS};
 pub use pieces::{
     chunk_piece,

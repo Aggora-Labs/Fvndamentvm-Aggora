@@ -267,6 +267,11 @@ impl NotHeavierBox {
         self.until.lock().unwrap_or_else(|e| e.into_inner()).get(peer).is_some_and(|h| h.until > now)
     }
 
+    /// Is `peer` boxed for its own conduct, and not only [`set_aside`](Self::set_aside)?
+    pub fn is_boxed_for_conduct(&self, peer: &[u8], now: Instant) -> bool {
+        self.until.lock().unwrap_or_else(|e| e.into_inner()).get(peer).is_some_and(|h| h.kept && h.until > now)
+    }
+
     pub fn len(&self) -> usize {
         self.until.lock().unwrap_or_else(|e| e.into_inner()).len()
     }

@@ -79,6 +79,25 @@ pub struct DrivenForkChoice {
     pub replacing_work: u128,
 }
 
+/// **A chain proven by its headers alone**, from a block of this node's own chain (`fork`) up to `tip`. It may be far longer than a branch this
+/// node would switch to, and it holds none of the headers.
+#[derive(Clone)]
+pub struct HeaderTrail {
+    pub fork: DrivenTip,
+    pub tip: DrivenTip,
+    /// The work of the whole chain up to `tip`.
+    pub work: u128,
+    /// What the engine needs to judge the next header. Only the engine reads it.
+    pub context: std::sync::Arc<dyn std::any::Any + Send + Sync>,
+}
+
+impl HeaderTrail {
+    /// The trail that begins at `fork`, a block of this node's chain with this `work`.
+    pub fn at(fork: DrivenTip, work: u128) -> Self {
+        Self { fork, tip: fork, work, context: std::sync::Arc::new(()) }
+    }
+}
+
 /// What a reorg attempt did. `Refused` carries the model's own refusal whole.
 #[derive(Debug)]
 pub enum DrivenReorg {
@@ -1102,10 +1121,14 @@ pub trait ChainModelDriver: Send + Sync {
         self.check_headers_bytes(fork_height, headers)
     }
 
-    /// **The work above `fork_height` that these headers prove:** [`check_headers_bytes_from`](Self::check_headers_bytes_from), and the sum of
-    /// the targets they passed. It writes nothing and decides no fork; a sync uses it to choose which peer to ask. The default weighs
-    /// nothing: `Ok(None)`.
-    fn weigh_headers_from(&self, _fork_height: u64, _headers: Vec<Vec<u8>>, _from_peer: Option<Vec<u8>>) -> Result<Option<u128>, DriverError> {
+    /// **Headers that go on from `trail`**, checked as the header gate checks them. Returns the trail as far as they passed, and the refusal that
+    /// stopped it. It writes nothing and decides no fork; a sync uses it to choose which peer to follow. The default follows none: `Ok(None)`.
+    fn extend_trail(
+        &self,
+        _trail: HeaderTrail,
+        _headers: Vec<Vec<u8>>,
+        _from_peer: Option<Vec<u8>>,
+    ) -> Result<Option<(HeaderTrail, Option<DriverError>)>, DriverError> {
         Ok(None)
     }
 
