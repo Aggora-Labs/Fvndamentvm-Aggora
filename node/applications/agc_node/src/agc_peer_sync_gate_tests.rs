@@ -470,6 +470,16 @@ struct GateDriver {
     too_deep: Option<Box<dyn Fn() -> DriverError + Send + Sync>>,
     /// The headers of such a branch that were weighed for the stuck report.
     weighed: AtomicU64,
+    /// How long this node needs to check a block above this height, and to weigh a branch.
+    slow_apply: (u64, Duration),
+    slow_choice: Duration,
+}
+
+/// This node's own work takes `long`: the driver runs beside the paused clock, so it moves the clock itself.
+fn work_for(long: Duration) {
+    if !long.is_zero() {
+        tokio::runtime::Handle::current().block_on(time::advance(long));
+    }
 }
 
 impl GateDriver {
@@ -484,6 +494,8 @@ impl GateDriver {
             gated: Arc::new(AtomicU64::new(0)),
             too_deep: None,
             weighed: AtomicU64::new(0),
+            slow_apply: (0, Duration::ZERO),
+            slow_choice: Duration::ZERO,
         })
     }
 }
@@ -522,6 +534,9 @@ impl ChainModelDriver for GateDriver {
         if self.refuse_apply {
             return Err(DriverError::Unavailable("refused".into()));
         }
+        if self.tip.lock().unwrap().height >= self.slow_apply.0 {
+            work_for(self.slow_apply.1);
+        }
         let mut tip = self.tip.lock().unwrap();
         *tip = DrivenTip { height: tip.height + 1, hash: hash(9) };
         self.work.store(self.work_after_apply, Ordering::SeqCst);
@@ -539,6 +554,7 @@ impl ChainModelDriver for GateDriver {
         Ok(Some(vec![height as u8]))
     }
     fn choose_fork_bytes(&self, fork_height: u64, branch: Vec<Vec<u8>>) -> Result<DrivenForkChoice, DriverError> {
+        work_for(self.slow_choice);
         Ok(DrivenForkChoice { fork_height, branch_len: branch.len(), replaced_work: 1, replacing_work: 1_000_000 })
     }
     fn reorg_or_restore_bytes(&self, fork: u64, branch: Vec<Vec<u8>>, _: Vec<Vec<u8>>) -> Result<DrivenReorg, DriverError> {
@@ -2891,7 +2907,10 @@ impl AgcSyncPeer for LivePeer {
 
 /// The sync took the whole of the peer's chain, and the peer lost nothing by it.
 async fn taken_whole(name: &str, peer: &LivePeer) -> ArchiveRun {
-    let mut driver = GateDriver::new(1_000);
+    taken_whole_by(GateDriver::new(1_000), name, peer).await
+}
+
+async fn taken_whole_by(mut driver: Arc<GateDriver>, name: &str, peer: &LivePeer) -> ArchiveRun {
     Arc::get_mut(&mut driver).unwrap().reorg_switches = true;
     let r = sync_of(driver.clone(), peer, node(90), Lease::detached()).await;
     println!("{name}: {:?}", r.elapsed);
@@ -2975,7 +2994,7 @@ async fn dw_2423_this_nodes_own_switch_is_not_time_with_nothing_new() {
         lanes.begin_round(&progress);
         lanes.begin_bodies(&progress);
         if switching {
-            lanes.peer_is_done();
+            lanes.own_work_begins();
         }
         time::sleep(2 * NOTHING_NEW_LIMIT).await;
         assert_eq!(nothing_new.too_long(&lanes, 1, time::Instant::now()), !switching);
@@ -2983,4 +3002,26 @@ async fn dw_2423_this_nodes_own_switch_is_not_time_with_nothing_new() {
         time::sleep(NOTHING_NEW_LIMIT + Duration::from_secs(1)).await;
         assert!(nothing_new.too_long(&lanes, 1, time::Instant::now()), "the next round waits for the peer again");
     }
+}
+
+/// The same through a whole sync, and for the blocks of an extension: 300 blocks this node checks at once, then 100 that take it 6 s each. The
+/// peer needs 3 s a block throughout, which is inside the pace.
+#[tokio::test(start_paused = true)]
+async fn a_peer_is_not_set_aside_for_the_time_this_node_checks_its_blocks() {
+    let _turn = crate::drop_counters::counter_turn();
+    let mut driver = GateDriver::new(1_000);
+    Arc::get_mut(&mut driver).unwrap().slow_apply = (FORK + 300, Duration::from_secs(6));
+    let peer = LivePeer { per_body: Duration::from_secs(3), ..LivePeer::new(FORK, 400, Vec::new()) };
+    let r = taken_whole_by(driver, "slow checks", &peer).await;
+    assert!(r.elapsed >= Duration::from_secs(300 * 3 + 100 * 9), "the checks took their time: {:?}", r.elapsed);
+}
+
+/// And for a branch that this node weighs for longer than a peer may bring nothing new.
+#[tokio::test(start_paused = true)]
+async fn a_peer_is_not_set_aside_for_the_time_this_node_weighs_its_branch() {
+    let _turn = crate::drop_counters::counter_turn();
+    let mut driver = GateDriver::new(1_000);
+    Arc::get_mut(&mut driver).unwrap().slow_choice = Duration::from_secs(700);
+    let r = taken_whole_by(driver, "a slow choice", &LivePeer::new(FORK - 1, 400, Vec::new())).await;
+    assert!(r.elapsed >= Duration::from_secs(700), "the choice took its time: {:?}", r.elapsed);
 }
