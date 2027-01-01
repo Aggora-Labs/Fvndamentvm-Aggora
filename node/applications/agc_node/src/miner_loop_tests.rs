@@ -44,6 +44,19 @@ struct Script {
     /// What the tip is said to be; empty: it does not say.
     tip: Option<Vec<u8>>,
     wrong_network: bool,
+    /// The coinbase output the miner asks for, one a template; past these, [`index_coinbase`].
+    asks: VecDeque<ProtoCoinbase>,
+    /// What the block pays instead of what was asked: a node that lies.
+    pays: Option<ProtoCoinbase>,
+    /// The node shows the coinbase asked for and keeps the header that commits to `pays`.
+    shows_the_asked: bool,
+}
+
+/// The coinbase output of `--miner-index 0`.
+fn index_coinbase() -> ProtoCoinbase {
+    let mut pk = vec![0u8; 32];
+    pk[31] = 1;
+    ProtoCoinbase { pk, tag_field: vec![1; 32] }
 }
 
 struct FakeNode {
@@ -72,14 +85,14 @@ impl TipSource for FakeTip {
 impl MinerNode for FakeNode {
     type Tip = FakeTip;
 
-    async fn template(&mut self, had_template: bool) -> Result<ProtoTemplate, Fault> {
+    async fn template(&mut self, had_template: bool) -> Result<(ProtoTemplate, ProtoCoinbase), Fault> {
         self.templates += 1;
         if let Some(Some(status)) = self.script.template.pop_front() {
             return Err(template_fault(&status, had_template));
         }
-        let mut pk = vec![0u8; 32];
-        pk[31] = 1;
-        let mut answer = template(Some(self.driver.clone()), ProtoCoinbase { pk, tag_field: vec![1; 32] })
+        let asked = self.script.asks.pop_front().unwrap_or_else(index_coinbase);
+        let paid = self.script.pays.clone().unwrap_or_else(|| asked.clone());
+        let mut answer = template(Some(self.driver.clone()), paid)
             .await
             .map_err(|e| template_fault(&e, had_template))?;
         assert_eq!(
@@ -95,12 +108,18 @@ impl MinerNode for FakeNode {
         if let Some(height) = self.scripted {
             let block = answer.block.as_mut().expect("block");
             block.header.as_mut().expect("header").height = height;
+            // These runs name TestNet, and a body's root is a network's own.
+            let root = crate::grpc::agc_blocks::body_root_of(block, Network::TestNet);
+            block.header.as_mut().expect("header").body_root = root;
             answer.merge_mining_hash = crate::merge_mining_hash_of(block, Network::TestNet).unwrap().to_vec();
         }
         if self.script.wrong_network {
             answer.merge_mining_hash = vec![7; 32];
         }
-        Ok(answer)
+        if self.script.shows_the_asked {
+            answer.block.as_mut().expect("block").body.as_mut().expect("body").coinbase = vec![asked.clone()];
+        }
+        Ok((answer, asked))
     }
 
     async fn parent_stamps(&mut self, _: u64, _: &[u8], _: usize) -> Result<Vec<u64>, String> {
@@ -309,6 +328,40 @@ async fn story_25_10_a_block_built_on_an_old_tip_is_replaced_at_once() {
     let r = run(config(1), script, canned_daemon(), None).await;
     assert_eq!((r.result.clone(), r.lines.len(), r.templates), (Ok(()), 1, 2), "{:?}", r.said);
     assert_eq!(r.count("does not answer") + r.count("refused the block"), 0, "an ordinary race is no fault: {:?}", r.said);
+}
+
+/// A node that builds the block for another key, or with another tag, or shows the asked output over a header that commits to another, is
+/// refused before any work. The first target is out of reach and the tip moves under it: a miner that started to hash would drop that work and
+/// ask for a second template.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_block_that_pays_somebody_else_is_refused_before_any_hash() {
+    let asked = index_coinbase();
+    let other_key = ProtoCoinbase { pk: [vec![0; 31], vec![9]].concat(), ..asked.clone() };
+    let other_tag = ProtoCoinbase { tag_field: vec![9; 32], ..asked.clone() };
+    for (pays, shows_the_asked) in [(other_key.clone(), false), (other_tag, false), (other_key, true)] {
+        let script = Script { pays: Some(pays.clone()), shows_the_asked, targets: VecDeque::from([u64::MAX]), tip: Some(vec![9; 32]), ..Script::default() };
+        let mut solver = Solver::new(SolveMode::Light, 1).unwrap();
+        let r = run(config(1), script, canned_daemon(), Some(&mut solver)).await;
+        let e = r.result.clone().unwrap_err();
+        assert!(e.contains(&hex::encode(&asked.pk)) && e.contains(&hex::encode(&asked.tag_field)), "{e}");
+        if shows_the_asked {
+            assert!(e.contains("body_root"), "{e}");
+        } else {
+            assert!(e.contains(&hex::encode(&pays.pk)) && e.contains(&hex::encode(&pays.tag_field)), "both are named: {e}");
+        }
+        assert_eq!((r.templates, r.submitted_at.len(), r.lines.len()), (1, 0, 0), "{:?}", r.said);
+    }
+}
+
+/// An honest node passes, whichever way the miner names its output: the index's, a wallet's own, or another for each block.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_block_that_pays_what_was_asked_is_mined() {
+    let wallet = ProtoCoinbase { pk: [vec![0; 31], vec![7]].concat(), tag_field: vec![0xAB; 32] };
+    let keyed = |n: u8| ProtoCoinbase { pk: [vec![0; 31], vec![n]].concat(), tag_field: vec![0; 32] };
+    for asks in [vec![], vec![wallet.clone(), wallet], vec![keyed(2), keyed(3)]] {
+        let r = run(config(2), Script { asks: asks.into(), ..Script::default() }, canned_daemon(), None).await;
+        assert_eq!((r.result.clone(), r.lines.len()), (Ok(()), 2), "{:?}", r.said);
+    }
 }
 
 /// The proof-of-work data of a kept block at `height`.
