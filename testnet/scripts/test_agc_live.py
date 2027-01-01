@@ -1688,6 +1688,14 @@ class Story1617Attack(unittest.TestCase):
         self.assertTrue(self.T.resync_from_scratch_named("THE FORK POINT 0 IS BELOW WHAT THIS NODE CAN REWIND TO (60), so the repair command cannot help"))
         self.assertFalse(self.T.resync_from_scratch_named(log))
 
+    def test_the_repair_text_must_name_the_peers_to_sync_from(self):
+        old = "TO RESYNC: stop the node, run `agc_node --repair-agc-state 40` (a dry run ...) and restart the node\n"
+        new = "TO RESYNC: stop the node, run `agc_node --repair-agc-state 40` (a dry run ...), name peers in `force_sync_peers`\n"
+        self.assertFalse(self.T.repair_names_peers(old))
+        self.assertTrue(self.T.repair_names_peers(old + new))
+        self.assertFalse(self.T.repair_names_peers(new + old), "the LAST text is the one the operator reads")
+        self.assertFalse(self.T.repair_names_peers("force_sync_peers names 2 peers\n"))
+
     def test_story_19_17_the_from_scratch_line_is_followed_only_for_a_fork_below_the_floor(self):
         below = "x\nTHE FORK POINT 297 IS BELOW WHAT THIS NODE CAN REWIND TO (397), so the repair command cannot help: stop the node ...\n"
         self.assertEqual(self.T.below_floor_named(below), (297, 397))
