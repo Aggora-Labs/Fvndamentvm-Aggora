@@ -189,6 +189,17 @@ class TenNodes(unittest.TestCase):
         self.assertFalse(any(c.startswith("restart_node.sh") for c in calls))
 
 
+class TheStateDirectory(unittest.TestCase):
+    def test_the_scripts_write_where_this_program_reads(self):
+        """In a process of its own, as a user starts it: an import changes the two variables behind this program's back."""
+        code = ("import testnet_rehearsal as R, agcnet; e = R.child_env(); "
+                "print(e['AGC_TESTNET_RUN'] == str(agcnet.RUN), e['AGC_TESTNET_SESSION'], R.os.environ['AGC_TESTNET_SESSION'])")
+        env = {k: v for k, v in os.environ.items() if not k.startswith("AGC_")}
+        out = subprocess.run([sys.executable, "-c", code], cwd=Path(R.__file__).parent, env=env, capture_output=True, text=True, check=True).stdout.split()
+        self.assertEqual(out[:2], ["True", agcnet.SESSION_DEFAULT])
+        self.assertNotEqual(out[2], agcnet.SESSION_DEFAULT, "the import no longer changes them: child_env has nothing left to do")
+
+
 class WhatTheRealCodeLeaves(unittest.TestCase):
     """The judges on the real code's own output, so that a changed line or key fails here and not at the end of a server run."""
     TIP = {"height": 10, "hash": "ab" * 32, "synced": True}

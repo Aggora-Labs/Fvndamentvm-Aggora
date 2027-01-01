@@ -29,6 +29,8 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import agcnet  # noqa: E402
+
+SESSION = os.environ.get("AGC_TESTNET_SESSION", agcnet.SESSION_DEFAULT)      # read before the next import, which changes it
 import two_host_session as TH  # noqa: E402
 
 CFG = {"nodes": 10, "blocks": 10, "neighbours": 4,
@@ -59,6 +61,12 @@ def probe() -> dict:
     return {"cores": os.cpu_count() or 1, "load1": os.getloadavg()[0], "mem_total_gb": int(meminfo["MemTotal"]) * 1024 / 1e9,
             "mem_available_mb": int(meminfo["MemAvailable"]) // 1024, "disk_free_gb": shutil.disk_usage(REPO).free / 1e9,
             "busy": TH.busy_processes(procs, mine), "sessions": TH.tmux_sessions()}
+
+
+def child_env() -> dict:
+    """What every script of the run gets: the state directory and session this program itself reads. The import of two_host_session loads
+    hostile_serve, which points both variables at a network of its own."""
+    return {**os.environ, "AGC_TESTNET_RUN": str(agcnet.RUN), "AGC_TESTNET_SESSION": SESSION}
 
 
 def not_ready(s: dict) -> list[str]:
@@ -378,7 +386,7 @@ def main(argv: list | None = None) -> int:
         write(path, {**record, "why": why, "checks": []})
         print(f"testnet_rehearsal: not run, nothing was started: {'; '.join(why)}\nrecord: {path}", file=sys.stderr)
         return 2
-    env = dict(os.environ)
+    env = child_env()
     if machine["mem_total_gb"] < 20:
         env.setdefault("CARGO_BUILD_JOBS", "4")
     run = Run(agcnet.RUN, env)
