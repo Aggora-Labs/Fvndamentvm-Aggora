@@ -509,3 +509,73 @@ mod a_request_that_never_left {
         assert!(matches!(err, RpcError::Io(_)), "single: {err:?}");
     }
 }
+
+mod a_stream_that_breaks {
+    use futures::SinkExt;
+    use prost::Message;
+    use tokio::io::AsyncWriteExt;
+
+    use super::*;
+    use crate::{
+        framing,
+        memsocket::MemorySocket,
+        message::MessageExt,
+        proto,
+        protocol::rpc::{self, Handshake, RpcError, client::RpcClientBuilder},
+    };
+
+    /// What the server does after its first item, in place of sending the rest and the finish flag
+    #[derive(Clone, Copy)]
+    enum Then {
+        HangUp,
+        HangUpInsideAFrame,
+    }
+
+    async fn items_of_a_stream_cut_after_one_item(then: Then) -> Vec<Result<Vec<u8>, RpcError>> {
+        let (client, server) = MemorySocket::new_pair();
+        tokio::spawn(async move {
+            let mut framed = framing::canonical(server, rpc::RPC_MAX_FRAME_SIZE);
+            Handshake::new(&mut framed).perform_server_handshake().await.unwrap();
+            let request = framed.next().await.unwrap().unwrap();
+            let request = proto::rpc::RpcRequest::decode(request).unwrap();
+            let item = proto::rpc::RpcResponse {
+                request_id: request.request_id,
+                payload: vec![1u8; 10].to_encoded_bytes(),
+                ..Default::default()
+            };
+            framed.send(item.to_encoded_bytes().into()).await.unwrap();
+            if matches!(then, Then::HangUpInsideAFrame) {
+                // The length of a 100 byte frame, and one byte of it
+                let socket = framed.get_mut();
+                socket.write_all(&[0, 0, 0, 100, 1]).await.unwrap();
+                socket.flush().await.unwrap();
+            }
+        });
+        let mut client = RpcClientBuilder::<GreetingClient>::new()
+            .connect(framing::canonical(client, rpc::RPC_MAX_FRAME_SIZE))
+            .await
+            .unwrap();
+        let stream = client
+            .slow_stream(SlowStreamRequest {
+                num_items: 3,
+                item_size: 10,
+                delay_ms: 0,
+            })
+            .await
+            .unwrap();
+        stream.collect().await
+    }
+
+    /// A stream that just stopped here would look complete, and its reader would take a part for the whole.
+    #[tokio::test]
+    async fn gives_what_arrived_and_then_the_error() {
+        let items = items_of_a_stream_cut_after_one_item(Then::HangUp).await;
+        assert_eq!(items.len(), 2, "{items:?}");
+        assert_eq!(items[0].as_ref().unwrap(), &vec![1u8; 10]);
+        assert!(matches!(items[1], Err(RpcError::ServerClosedRequest)), "{items:?}");
+
+        let items = items_of_a_stream_cut_after_one_item(Then::HangUpInsideAFrame).await;
+        assert_eq!(items.len(), 2, "{items:?}");
+        assert!(matches!(items[1], Err(RpcError::Io(_))), "{items:?}");
+    }
+}
