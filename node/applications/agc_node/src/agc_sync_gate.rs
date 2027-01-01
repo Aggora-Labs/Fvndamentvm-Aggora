@@ -615,7 +615,7 @@ impl SyncGate {
         self.state.lock().unwrap_or_else(|e| e.into_inner()).waiters.len()
     }
 
-    /// Is any sync holding the gate? (tests)
+    /// Is any sync holding the gate?
     pub fn is_held(&self) -> bool {
         self.state.lock().unwrap_or_else(|e| e.into_inner()).holder.is_some()
     }

@@ -236,6 +236,8 @@ class L4(unittest.TestCase):
         r = LV.l4_no_box_or_ban([0], lambda i: "peer x: it prunes below 300 (a pruning peer)\npruned below 300\n")
         self.assertEqual(r["status"], LV.PASS)
         self.assertGreaterEqual(r["measured"]["pruned_refusals_logged"], 1)
+        r = LV.l4_no_box_or_ban([0], lambda i: "peer x: it prunes below 300 (a pruning peer)\n")
+        self.assertEqual(r["measured"]["pruned_refusals_logged"], 1, "the node's own words")
 
     def test_a_missing_log_is_a_failure_of_the_check_not_a_pass(self):
         with self.assertRaises(LV.Fail):

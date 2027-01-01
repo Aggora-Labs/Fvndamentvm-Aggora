@@ -71,6 +71,7 @@ use tari_shutdown::ShutdownSignal;
 use tari_utilities::ByteArray;
 use tokio::time;
 
+use crate::archive_search::{ArchiveSearch, Dialler, Saw};
 use crate::agc_sync_gate::{lane_behind, piece_pace, sync_ceiling, Admit, GateTicket, Lease, NothingNew, SyncGate, NOTHING_NEW_LIMIT, PACE_CHECK, ZERO_WORK_LIMIT};
 
 const LOG_TARGET: &str = "agc::peer_sync";
@@ -379,6 +380,20 @@ async fn run(
     let reservations = Arc::new(PieceReservations::default());
     let mut connectivity = comms.connectivity();
     let peer_manager = comms.peer_manager();
+    // Finds a first contact that keeps every block when the connected peers have pruned what we need. Not when the operator named whom to sync from.
+    let search = Arc::new(Mutex::new(ArchiveSearch::default()));
+    let dialler = forced.is_empty().then(|| Dialler {
+        search: search.clone(),
+        driver: driver.clone(),
+        connectivity: connectivity.clone(),
+        peer_manager: peer_manager.clone(),
+        gate: sync_gate.clone(),
+        is_banned: {
+            let bans = bans.clone();
+            Arc::new(move |peer: &NodeId| bans.as_ref().is_some_and(|b| b.is_banned(peer.as_bytes())))
+        },
+        this_node: comms.node_identity().node_id().clone(),
+    });
     let mut interval = time::interval(POLL_INTERVAL);
     interval.set_missed_tick_behavior(time::MissedTickBehavior::Delay);
     loop {
@@ -404,6 +419,9 @@ async fn run(
         let pinned: HashSet<NodeId> = peer_manager.pinned_peers().into_iter().map(|p| p.node_id).collect();
         // Story 18.8 (DW-604): and no waiter at the sync gate.
         sync_gate.retain_connected(&connections.iter().map(|c| c.peer_node_id().clone()).collect());
+        if let Some(dialler) = &dialler {
+            dialler.round(connections.iter().map(|c| c.peer_node_id().clone()).collect());
+        }
         for conn in connections {
             let peer = conn.peer_node_id().clone();
             if !is_followed(&forced, &peer) {
@@ -419,6 +437,7 @@ async fn run(
             let guard = InFlight { set: in_flight.clone(), peer: peer.clone() };
             let outbound = conn.direction() == ConnectionDirection::Outbound;
             let is_pinned = pinned.contains(&peer);
+            let (search, polled) = (search.clone(), peer.clone());
             let (synchronizer, driver, sync_gate, forced, bans, reservations, clients, mut shutdown) =
                 (synchronizer.clone(), driver.clone(), sync_gate.clone(), forced.clone(), bans.clone(), reservations.clone(), clients.clone(), shutdown.clone());
             tokio::spawn(async move {
@@ -426,7 +445,9 @@ async fn run(
                 // Shutdown is raced against the poll, so a slow peer cannot hold the node's stop.
                 tokio::select! {
                     _ = &mut shutdown => {},
-                    _ = poll_one(conn, peer, outbound, is_pinned, &synchronizer, driver, &sync_gate, &forced, bans.as_deref(), &reservations, &clients, network) => {},
+                    saw = poll_one(conn, peer, outbound, is_pinned, &synchronizer, driver, &sync_gate, &forced, bans.as_deref(), &reservations, &clients, network) => {
+                        search.lock().unwrap_or_else(|e| e.into_inner()).note(&polled, saw, time::Instant::now());
+                    },
                 }
             });
         }
@@ -478,7 +499,7 @@ pub(crate) async fn reserve_our_slot(
 }
 
 /// One peer, one poll: ask for its tip (own short deadline); only if it claims more work than ours, take the sync gate (or skip until next tick)
-/// and sync from it (own, longer deadline).
+/// and sync from it (own, longer deadline). Returns what it showed about the blocks the peer can give us.
 pub(crate) async fn poll_one(
     mut conn: tari_comms::connection_manager::PeerConnection,
     peer: NodeId,
@@ -492,7 +513,7 @@ pub(crate) async fn poll_one(
     reservations: &Arc<PieceReservations>,
     clients: &SyncClients,
     network: tari_common::configuration::Network,
-) {
+) -> Saw {
     let started = time::Instant::now();
     // Story 20.19: what the address range of this connection is, remembered for the ban sink (a peer that sends a fault and hangs up is still read by its range).
     if let Some(range) = crate::agc_range_penalty::penalisable_range(conn.address()) {
@@ -517,11 +538,12 @@ pub(crate) async fn poll_one(
         Err(_) => {
             clients.lock().unwrap_or_else(|e| e.into_inner()).remove(&peer);
             warn!(target: LOG_TARGET, "peer {peer}: no tip after {TIP_TIMEOUT:?}");
-            return;
+            return Saw::Nothing;
         },
         Ok(Err(e)) => {
             clients.lock().unwrap_or_else(|e| e.into_inner()).remove(&peer);
-            return report_error(&peer, &e, bans);
+            report_error(&peer, &e, bans);
+            return Saw::Nothing;
         },
         Ok(Ok(v)) => v,
     };
@@ -532,48 +554,51 @@ pub(crate) async fn poll_one(
     let ours = match time::timeout(TIP_TIMEOUT, tokio::task::spawn_blocking(move || driver.tip_claim())).await {
         Err(_) => {
             warn!(target: LOG_TARGET, "peer {peer}: this node's own tip could not be read within {TIP_TIMEOUT:?}; the poll waits for the next tick");
-            return;
+            return Saw::Nothing;
         },
         Ok(Err(e)) => {
             warn!(target: LOG_TARGET, "peer {peer}: reading this node's own tip failed: {e}");
-            return;
+            return Saw::Nothing;
         },
         Ok(Ok(Err(e))) => {
             warn!(target: LOG_TARGET, "peer {peer}: this node's chain model could not give its tip: {e}");
-            return;
+            return Saw::Nothing;
         },
         Ok(Ok(Ok(t))) => t,
     };
     // Story 20.25: a peer that claims more work than ours is noted for the `work_not_arriving` alert (a write only: nothing reads it back into a decision).
-    if matches!(judge(&theirs, &ours), Verdict::Sync) {
+    let ahead = matches!(judge(&theirs, &ours), Verdict::Sync);
+    if ahead {
         crate::alerts::global().note_claim_more_work();
     }
+    let saw = if ahead && crate::archive_census::classify(&theirs) == crate::archive_census::Keeps::Full { Saw::Archive } else { Saw::NoArchive };
     // Story 20.10: an inbound stranger's range (read as Stories 18.9 and 20.3 read it; loopback has none), so strangers of one range share one turn.
     let (dialled_by_us, range) = dial_origin(outbound, pinned, conn.address());
     let gate = match decide_in(forced, &peer, dialled_by_us, range, &theirs, &ours, sync_gate, time::Instant::now()) {
         Decision::Sync(gate) => gate,
         Decision::Skip(Verdict::NoClaim) => {
             debug!(target: LOG_TARGET, "peer {peer}: its tip differs from ours and it claims no work: not syncing from it");
-            return;
+            return saw;
         },
-        Decision::Skip(_) | Decision::NotFollowed => return,
+        Decision::Skip(_) | Decision::NotFollowed => return saw,
         Decision::GateBusy => {
             // Story 20.25: counted (a deferral: the next poll asks again), so a gate held for a long time with no progress is visible and alarmed (`gate_held`).
             note_gate_busy(&peer);
-            return;
+            return saw;
         },
     };
     // Held only once the gate is granted: before that the peer has earned nothing, and a handle held over the tip request would keep
     // the reaper off any stranger that is slow to answer it. A connection lost meanwhile ends the poll with no judgement of the peer.
     let Some(_in_use) = pin_for_sync(&conn) else {
         debug!(target: LOG_TARGET, "peer {peer}: its connection closed before the sync started");
-        return;
+        return Saw::Nothing;
     };
     // ⭐ Story 4.7 (DW-517): the poll takes a short gap through compact relay (announcements rebuilt from THIS node's pool, read as one snapshot through the
     // host: `DriverPool`) and a longer catch-up through method 4 (`COMPACT_POLL_MAX_BLOCKS`, the rule beside it). The synchronizer runs unchanged over it.
     let compact = CompactSyncPeer::new(Arc::new(rpc), Arc::new(DriverPool::new(pool_driver)), network);
-    sync_and_report(&peer, &compact, theirs, synchronizer, &ours, started, bans, gate.lease()).await;
+    let refused = sync_and_report(&peer, &compact, theirs, synchronizer, &ours, started, bans, gate.lease()).await;
     drop(gate);
+    if refused { Saw::Refused(ours.map(|(tip, _)| tip.hash)) } else { saw }
 }
 
 /// The strong handle a sync holds while it runs (a sync is many requests, and between two of them nothing else shows the
@@ -730,6 +755,8 @@ fn releases_box(end: &End, verified: u64) -> bool {
 ///   the stuck report when the engine judged the branch heavier. A cut branch raises neither: it is a debug line and the
 ///   `sync.set_aside` counter. The box is keyed by the peer's node id, so a new claimed tip does not open it. It is not written to
 ///   disk ([`NotHeavierBox::set_aside`](crate::agc_sync_gate::NotHeavierBox::set_aside)). Never a ban.
+///
+/// Returns whether the peer refused because it prunes below what this node needs.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn sync_and_report(
     peer: &NodeId,
@@ -740,7 +767,7 @@ pub(crate) async fn sync_and_report(
     started: time::Instant,
     bans: Option<&BanPolicy>,
     lease: &Lease,
-) {
+) -> bool {
     let sync_started = time::Instant::now();
     let mut declared = 1u64;
     let mut ceiling = sync_ceiling(declared);
@@ -902,6 +929,7 @@ pub(crate) async fn sync_and_report(
         lease.note_tip_moved();
         lease.shared.proven.record(peer.as_bytes());
     }
+    pruned_only
 }
 
 fn report(peer: &impl std::fmt::Display, o: &tari_core::base_node::sync::agc_sync::AgcSyncOutcome) {

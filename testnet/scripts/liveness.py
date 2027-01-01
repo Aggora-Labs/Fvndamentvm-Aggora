@@ -266,7 +266,7 @@ L4_SAMPLES = {
     "box": "peer abc: no verified progress in 15s; it loses the sync gate and its claims read NotHeavier for 3600s (not a ban)",
     "ban": "peer abc was banned for 3600s",
 }
-L4_SEED_REFUSAL = re.compile(r"[^\n]*pruned below \d+[^\n]*")      # an honest pruning peer's answer (Story 6.4): counted and recorded, not a fault
+L4_SEED_REFUSAL = re.compile(r"[^\n]*prune[sd] below \d+[^\n]*")      # an honest pruning peer's answer (Story 6.4): counted and recorded, not a fault
 
 
 def l4_positive_control() -> None:
