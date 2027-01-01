@@ -881,6 +881,13 @@ class PruneLegTests(unittest.TestCase):
             with mock.patch.object(L, "kept_blocks_of", return_value=self._dir(full, pruned)), self.assertRaises(L.Fail):
                 L.require_listing(net, 1, tip, archive, "x")
 
+    def test_a_pruned_peers_refusal_is_counted_as_the_node_logs_it_and_none_is_said(self):
+        source = (Path(L.__file__).resolve().parents[2] / "node/applications/agc_node/src/agc_peer_sync.rs").read_text()
+        line = re.search(r'"(peer \{peer\}: it prunes below \{floor\}[^"]*)"', source)[1].replace("{peer}", "ab12").replace("{floor}", "360")
+        self.assertEqual(L.PRUNED_REFUSAL.findall(f"x\n{line}\ny\n"), [line])
+        self.assertIn("1 refusals", L.refusals_said([line]))
+        self.assertIn("NOT SHOWN", L.refusals_said([]))
+
 
 class PairRestoreTests(unittest.TestCase):
     """Story 24.7b: the `pair-restore` leg's own logic that needs no network (owed in the no-test window, the founder 2026-12-09)."""

@@ -702,6 +702,7 @@ fn let_time_pass(dht: &mut DhtConnectivity, by: Duration) {
     dht.dial_backoff.values_mut().for_each(|b| back(&mut b.retry_after));
     dht.dialled_names.values_mut().for_each(|name| back(&mut name.at));
     dht.pinned_dialled.values_mut().for_each(back);
+    dht.rotated_out.values_mut().for_each(back);
 }
 
 /// Puts the pool's churn out of reach of a test's few ticks, so that no pool peer is dropped at random
@@ -2263,4 +2264,157 @@ async fn story_20_29_a_burst_followed_by_silence_is_banned_within_the_flood_wind
         .unwrap()
         .unwrap()
         .unwrap();
+}
+
+/// A peer that answers `get_peers` only once the test lets it, so that a request stays in progress
+struct HeldPeers(Arc<tokio::sync::Semaphore>);
+
+#[tari_comms::async_trait]
+impl crate::rpc::DhtRpcService for HeldPeers {
+    async fn get_peers(
+        &self,
+        _: tari_comms::protocol::rpc::Request<crate::proto::rpc::GetPeersRequest>,
+    ) -> Result<
+        tari_comms::protocol::rpc::Streaming<crate::proto::rpc::GetPeersResponse>,
+        tari_comms::protocol::rpc::RpcStatus,
+    > {
+        let (tx, rx) = tokio::sync::mpsc::channel(1);
+        let release = self.0.clone();
+        tokio::spawn(async move {
+            let _permit = release.acquire().await;
+            let _result = tx.send(Ok(Default::default())).await;
+        });
+        Ok(tari_comms::protocol::rpc::Streaming::new(rx))
+    }
+}
+
+/// An outbound connection with a request in progress on it
+struct BusyConnection {
+    conn: PeerConnection,
+    answer: tari_comms::protocol::rpc::ClientStreaming<crate::proto::rpc::GetPeersResponse>,
+    release: Arc<tokio::sync::Semaphore>,
+    _client: crate::rpc::DhtClient,
+    _server: tari_comms::protocol::rpc::mock::MockRpcServer<crate::rpc::DhtService<HeldPeers>>,
+}
+
+async fn busy_connection() -> BusyConnection {
+    use tari_comms::protocol::{
+        ProtocolId,
+        rpc::{NamedProtocolService, mock::MockRpcServer},
+    };
+    let release = Arc::new(tokio::sync::Semaphore::new(0));
+    let mut server = MockRpcServer::new(
+        crate::rpc::DhtService::new(HeldPeers(release.clone())),
+        make_node_identity(),
+    );
+    server.serve();
+    let mut conn = server
+        .create_connection(
+            make_node_identity().to_peer(),
+            ProtocolId::from_static(crate::rpc::DhtClient::PROTOCOL_NAME),
+        )
+        .await;
+    assert!(conn.direction().is_outbound());
+    let mut client = conn.connect_rpc::<crate::rpc::DhtClient>().await.unwrap();
+    let answer = client.get_peers(Default::default()).await.unwrap();
+    BusyConnection {
+        conn,
+        answer,
+        release,
+        _client: client,
+        _server: server,
+    }
+}
+
+/// A pool that wants no peer, so that every refresh lets go of all it holds
+fn empty_pool_config() -> DhtConfig {
+    DhtConfig {
+        num_neighbouring_nodes: 0,
+        num_random_nodes: 0,
+        ..Default::default()
+    }
+}
+
+async fn pooled(dht: &mut DhtConnectivity, conn: &PeerConnection) {
+    dht.random_pool.push(conn.peer_node_id().clone());
+    dht.insert_connection_handle(conn.clone()).await.unwrap();
+}
+
+/// The pool's rotation frees the slot of a peer whose connection is in use, lets the request on it end, and closes the
+/// connection on the next refresh after that. An idle peer's connection is closed at once.
+#[tokio::test]
+async fn rotation_does_not_close_a_connection_in_use() {
+    for entire_pool in [false, true] {
+        let (mut dht, _, _c, _pm, _, _s) = setup(empty_pool_config(), make_node_identity(), vec![]).await;
+        let mut busy = busy_connection().await;
+        let node_id = busy.conn.peer_node_id().clone();
+        let (idle, idle_closed) = outbound(make_node_identity().node_id().clone());
+        pooled(&mut dht, &busy.conn).await;
+        pooled(&mut dht, &idle).await;
+        assert!(!dht.holds_no_pool_connection());
+
+        dht.refresh_peer_pools(entire_pool).await.unwrap();
+        assert!(idle_closed.load(Ordering::SeqCst), "entire pool: {entire_pool}");
+        assert!(!holds_handle(&dht, idle.peer_node_id()));
+        assert!(dht.random_pool.is_empty(), "the peer in use kept its slot");
+        assert!(busy.conn.is_connected(), "entire pool: {entire_pool}");
+        assert!(holds_handle(&dht, &node_id));
+        // What is left is no pool connection, so it does not stop the refresh of an empty pool
+        assert!(dht.holds_no_pool_connection());
+
+        // Still in use on the next refresh
+        dht.refresh_random_pool().await.unwrap();
+        assert!(busy.conn.is_connected());
+
+        // The request ends whole, and then the connection goes
+        busy.release.add_permits(1);
+        let rows = tokio::time::timeout(Duration::from_secs(10), async {
+            let mut rows = Vec::new();
+            while let Some(row) = futures::StreamExt::next(&mut busy.answer).await {
+                rows.push(row);
+            }
+            rows
+        })
+        .await
+        .unwrap();
+        assert!(matches!(rows.as_slice(), [Ok(_)]), "{rows:?}");
+        async_assert!(
+            {
+                dht.refresh_random_pool().await.unwrap();
+                !busy.conn.is_connected()
+            },
+            max_attempts = 100,
+            interval = Duration::from_millis(20),
+        );
+        assert!(!holds_handle(&dht, &node_id));
+        assert!(dht.rotated_out.is_empty());
+    }
+}
+
+/// A peer cannot keep the connection for ever by keeping it busy, but a strong handle, this node's own work, is not cut.
+#[tokio::test]
+async fn a_busy_peer_that_was_rotated_out_is_closed_after_the_grace_unless_it_is_strongly_held() {
+    let (mut dht, _, _c, _pm, _, _s) = setup(empty_pool_config(), make_node_identity(), vec![]).await;
+    let busy = busy_connection().await;
+    let (held, held_closed) = outbound(make_node_identity().node_id().clone());
+    let strong = held.clone_with(RefKind::Strong);
+    pooled(&mut dht, &busy.conn).await;
+    pooled(&mut dht, &held).await;
+
+    dht.refresh_random_pool().await.unwrap();
+    assert!(dht.random_pool.is_empty());
+    let_time_pass(&mut dht, super::ROTATED_OUT_GRACE - Duration::from_secs(60));
+    dht.refresh_random_pool().await.unwrap();
+    assert!(busy.conn.is_connected(), "closed before the grace was over");
+
+    let_time_pass(&mut dht, Duration::from_secs(60));
+    dht.refresh_random_pool().await.unwrap();
+    assert!(!busy.conn.is_connected(), "a busy peer outlived the grace");
+    assert!(!held_closed.load(Ordering::SeqCst), "a strongly held connection was cut");
+
+    drop(strong);
+    dht.refresh_random_pool().await.unwrap();
+    assert!(held_closed.load(Ordering::SeqCst));
+    assert!(dht.connection_handles.is_empty());
+    assert!(dht.rotated_out.is_empty());
 }
