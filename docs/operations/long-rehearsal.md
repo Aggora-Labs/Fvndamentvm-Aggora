@@ -35,7 +35,8 @@ nohup python3 testnet/scripts/long_rehearsal.py --short --plant split > long.log
 The build and the measurement of the hash rate come on top of these times. `--no-build` uses the programs there are. `--threads N` fixes the miner's threads.
 
 **Planted faults** show that the judge is not blind. `stop-node` kills node 9 (the check `nodes_up` must turn red). `split` cuts the network in two
-halves for 20 minutes (`splits`). `stall-miner` stops the miner for 25 minutes (`block_gap`). The record says `plant_caught`, and with `--plant` the
+halves for 20 minutes (`splits`); for this fault the nodes name their neighbours as seeds (`up.sh --seeds-not-pins`), because a node never bans a pinned
+peer, and the run ends if a link still joins the halves. `stall-miner` stops the miner for 25 minutes (`block_gap`). The record says `plant_caught`, and with `--plant` the
 exit status is 0 if the fault was caught and 1 if it was not.
 
 **Stop and go on.**

@@ -43,7 +43,7 @@ import liveness as LV  # noqa: E402
 import long_judge as J  # noqa: E402
 import netcfg  # noqa: E402
 
-CFG = {"nodes": 10, "fewer_nodes": 5, "miner_node": 0, "join_node": 5, "plant_node": 9, "relay_port_offset": 3, "tick_s": 5, "sample_s": 60,
+CFG = {"nodes": 10, "fewer_nodes": 5, "miner_node": 0, "join_node": 5, "plant_node": 9, "relay_port_offset": 3, "tick_s": 5, "sample_s": 60, "cut_wait_s": 60,
        "blocks": 1_000_000_000,      # the miner is stopped by the run, never by a count
        "push_chunk": 200, "push_most": 4_000, "reread": 12, "read_chunk": 128,
        "flag_margin_s": 60}          # the plan ends a stall; the flag's own end is for a tool that is gone, and must not come first
@@ -434,6 +434,18 @@ class World:
         cut = self.net.n // 2
         return [(i, j) for i in range(cut) for j in range(cut, self.net.n)]
 
+    def require_cut(self) -> None:
+        """The planted split is real only when no link joins the halves: an accepted order shows nothing (a ban of a pinned peer does nothing)."""
+        cut, deadline = self.net.n // 2, time.monotonic() + CFG["cut_wait_s"]
+        while True:
+            left = sorted({(min(i, c["peer"]), max(i, c["peer"])) for i in range(self.net.n) for c in agcnet.connections(self.net, i)
+                           if c["peer"] is not None and (i < cut) != (c["peer"] < cut)})
+            if not left:
+                return
+            if time.monotonic() > deadline:
+                raise agcnet.Fail(f"the planted split did not part the network: links still join the halves: {left}")
+            time.sleep(2)
+
     def act(self, action: dict, plant: str | None, lasts: float) -> bool:
         """Do one thing of the plan; True when it is done. `lasts`: how long until the plan ends it."""
         name, net = action["name"], self.net
@@ -470,6 +482,7 @@ class World:
                 cut = net.n // 2
                 list(ex.map(lambda i: agcnet.node_cmds(net, i, [f"ban-peer {net.pk(j)} {agcnet.BAN_SECONDS}"
                                                                for j in range(net.n) if (i < cut) != (j < cut)]), range(net.n)))
+            self.require_cut()
         elif name == "plant" and plant == "stall-miner":
             self.signal_miner(signal.SIGSTOP)
         elif name == "plant_undo" and plant == "split":
@@ -701,9 +714,11 @@ def close(run: R.Run, world, folder: Path, ended: str, record_path: Path, header
     return {J.PASSED: 0, J.FAILED: 1}.get(record["verdict"], 3)
 
 
-def start_network(run: R.Run, nodes: int, build: bool):
+def start_network(run: R.Run, nodes: int, build: bool, plant: str | None = None):
     run.now = f"up-{nodes}"
     argv = R.script("up.sh") + ["--nodes", nodes, "--network", "testnet", "--monero", "regtest"] + (["--build"] if build else [])
+    if plant == "split":      # a node never bans a pinned peer, so bans cannot part a network of pinned neighbours
+        argv.append("--seeds-not-pins")
     run.must(argv, 3 * HOUR)
     net = agcnet.Net(any_network=True)
     run.results["base_port"] = net.cfg["base_port"]
@@ -717,7 +732,7 @@ def measured(net, threads: int) -> float:
 def prepare(run: R.Run, folder: Path, a: argparse.Namespace, limits: dict):
     """The network, the miner and the first record of the samples file."""
     nodes, why = CFG["nodes"], ""
-    net = start_network(run, nodes, not a.no_build)
+    net = start_network(run, nodes, not a.no_build, a.plant)
 
     def choose(net) -> tuple[int, float]:
         if a.threads:
@@ -732,7 +747,7 @@ def prepare(run: R.Run, folder: Path, a: argparse.Namespace, limits: dict):
         run.now = "down"
         run.must(R.script("down.sh"), 600)
         nodes = CFG["fewer_nodes"]
-        net = start_network(run, nodes, False)
+        net = start_network(run, nodes, False, a.plant)
         threads, rate = choose(net)
     world = World(net, folder)
     world.start_relay()

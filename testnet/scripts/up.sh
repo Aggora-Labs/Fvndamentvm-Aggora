@@ -10,6 +10,8 @@
 #   --monero regtest  the only Monero network supported: a regtest monerod at fixed difficulty 1
 #   --network NAME    localnet (default) or testnet (Story 26.8): TestNet's genesis, epoch, difficulty floor and real RandomX mining, on loopback; no
 #                     LocalNet switch, key or test feature; each node talks to its pinned neighbours alone (docs/operations/private-testnet.md)
+#   --seeds-not-pins  with --network testnet: the same neighbours, named as seeds and not as pinned peers, so that they can be banned (a node never bans
+#                     a pinned peer). For a run that must cut the network in two; nodes may then also find each other.
 #   --prune LIST      nodes that run with --prune-proofs (Story 6.4, D-224): they keep a proofless record of every block below their
 #                     rewind floor and answer a request below it `not_found("pruned below F")`. Default none (every node an archive).
 #                     The measurement run is `--prune 1,2,3,4,5,6,7,8,9`: one archive (node 0) and nine pruned nodes (docs/operations/private-testnet.md).
@@ -51,7 +53,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 inhibit_sleep "$@"
-NODES=10 MONERO="" MINERS="" PRUNE="" BASE=$BASE_PORT_DEFAULT BUILD=0 FORCE=0
+NODES=10 MONERO="" MINERS="" PRUNE="" BASE=$BASE_PORT_DEFAULT BUILD=0 FORCE=0 SEEDS_NOT_PINS=0
 MODE=loopback     # Story 20.7: `--mode addr` hands over to addr_net.py before anything below runs; loopback is this file, unchanged
 SLOW=""
 NETWORK=localnet
@@ -61,6 +63,7 @@ while [ $# -gt 0 ]; do
     --nodes) NODES="$2"; NODES_GIVEN=1; shift 2 ;;
     --monero) MONERO="$2"; shift 2 ;;
     --network) [ $# -ge 2 ] || die "--network needs a value: localnet or testnet"; NETWORK="$2"; shift 2 ;;
+    --seeds-not-pins) SEEDS_NOT_PINS=1; shift ;;
     --miners) MINERS="$2"; shift 2 ;;
     --prune) PRUNE="$2"; shift 2 ;;
     --base-port) BASE="$2"; shift 2 ;;
@@ -72,10 +75,11 @@ while [ $# -gt 0 ]; do
     --host-part) HOST_PART="$2"; shift 2 ;;
     --phase) HOST_PHASE="$2"; shift 2 ;;
     --no-proxy) shift ;;     # a no-op since Story 2.6x: there is no proxy path
-    -h|--help) sed -n '2,30p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
     *) die "unknown option: $1" ;;
   esac
 done
+[ "$SEEDS_NOT_PINS" = 0 ] || [ "$NETWORK" = testnet ] || die "--seeds-not-pins goes with --network testnet: LocalNet pins no peer"
 case "$NETWORK" in
   localnet) ;;
   testnet)     # Story 26.8: nothing of LocalNet reaches TestNet, and nothing outside this machine reaches these nodes
@@ -398,8 +402,12 @@ for i in $(seq 0 $((NODES - 1))); do
       base_node.http_wallet_query_service.listen_ip=127.0.0.1 auto_update.check_interval=0
     if [ -n "$seeds" ]; then printf '  -p %q \\\n' "localnet.p2p.seeds.peer_seeds=$seeds"; fi
     if [ "$NETWORK" = testnet ]; then     # Story 26.8: no seed of any kind, and no connection in or out except these neighbours
-      printf '  -p %q -p %q \\\n' testnet.p2p.seeds.dns_seeds= testnet.p2p.seeds.peer_seeds=
-      printf '  -p %q -p %q \\\n' "base_node.pinned_peers=$(pinned_of "$i")" base_node.connect_only=true
+      if [ "$SEEDS_NOT_PINS" = 1 ]; then
+        printf '  -p %q -p %q \\\n' testnet.p2p.seeds.dns_seeds= "testnet.p2p.seeds.peer_seeds=$(pinned_of "$i")"
+      else
+        printf '  -p %q -p %q \\\n' testnet.p2p.seeds.dns_seeds= testnet.p2p.seeds.peer_seeds=
+        printf '  -p %q -p %q \\\n' "base_node.pinned_peers=$(pinned_of "$i")" base_node.connect_only=true
+      fi
     fi
     if is_pruned "$i"; then echo '  --prune-proofs \'; fi
     echo '  "$@"'

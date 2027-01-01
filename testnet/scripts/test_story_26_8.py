@@ -81,6 +81,26 @@ def pinned(start: str) -> list:
     return m.group(1).replace("\\", "").split(",") if m else []
 
 
+class SeedsNotPins(unittest.TestCase):
+    def test_the_same_neighbours_are_seeds_and_no_peer_is_pinned(self):
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as b:
+            plain = up(Path(a), ["--network", "testnet", "--force"])[1]
+            cp, starts, _, _ = up(Path(b), ["--network", "testnet", "--force", "--seeds-not-pins"])
+        self.assertEqual(cp.returncode, 0, cp.stderr)
+        for i, s in starts.items():
+            self.assertNotIn("pinned_peers", s)
+            self.assertNotIn("connect_only", s)
+            self.assertRegex(s, r"testnet\.p2p\.seeds\.dns_seeds= ")
+            seeds = re.search(r"testnet\.p2p\.seeds\.peer_seeds=(\S+)", s).group(1).replace("\\", "").split(",")
+            self.assertEqual(seeds, pinned(plain[i]))
+
+    def test_localnet_refuses_the_option(self):
+        with tempfile.TemporaryDirectory() as d:
+            cp = up(Path(d), ["--force", "--seeds-not-pins"])[0]
+        self.assertNotEqual(cp.returncode, 0)
+        self.assertIn("--seeds-not-pins goes with --network testnet", cp.stderr + cp.stdout)
+
+
 class TenNodesOnTestnet(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

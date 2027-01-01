@@ -708,6 +708,22 @@ class Runner(unittest.TestCase):
             world.act({"name": "stall_end"}, None, 0.0)
             self.assertFalse(world.flag.exists())
 
+    def test_a_planted_split_that_leaves_a_link_between_the_halves_ends_the_run(self):
+        # The run of 2027-01-01: every ban was accepted and none did anything, for a node never bans a pinned peer.
+        net = mock.Mock(n=10)
+        everyone = lambda _net, i: [{"peer": j} for j in range(10) if j != i]
+        with tempfile.TemporaryDirectory() as d, redirect_stdout(io.StringIO()), mock.patch.dict(L.CFG, cut_wait_s=0), \
+                mock.patch.object(L.agcnet, "node_cmds"), mock.patch.object(L.agcnet, "connections", side_effect=everyone):
+            with self.assertRaisesRegex(L.agcnet.Fail, "did not part the network"):
+                L.World(net, Path(d)).act({"name": "plant"}, "split", 0.0)
+
+    def test_only_a_planted_split_starts_nodes_that_can_ban_their_neighbours(self):
+        for plant, wanted in ((None, False), ("stop-node", False), ("split", True)):
+            run = mock.Mock(results={})
+            with mock.patch.object(L.agcnet, "Net"):
+                L.start_network(run, 10, False, plant)
+            self.assertEqual("--seeds-not-pins" in run.must.call_args.args[0], wanted, plant)
+
     def test_each_plant_does_to_the_network_what_it_names(self):
         net = mock.Mock(n=10)
         net.pk = lambda i: f"pk{i}"
@@ -716,7 +732,9 @@ class Runner(unittest.TestCase):
             with mock.patch.object(L.agcnet, "kill_node") as kill:
                 world.act({"name": "plant"}, "stop-node", 0.0)
             kill.assert_called_once_with(net, 9)
-            with mock.patch.object(L.agcnet, "node_cmds") as cmds, mock.patch.object(L.agcnet, "lift_bans") as lift:
+            within = lambda _net, i: [{"peer": j} for j in range(10) if j != i and (i < 5) == (j < 5)]
+            with mock.patch.object(L.agcnet, "node_cmds") as cmds, mock.patch.object(L.agcnet, "lift_bans") as lift, \
+                    mock.patch.object(L.agcnet, "connections", side_effect=within):
                 world.act({"name": "plant"}, "split", 0.0)
                 banned = {c.args[1]: c.args[2] for c in cmds.call_args_list}
                 self.assertEqual(sorted(banned), list(range(10)))
@@ -837,7 +855,7 @@ class TheWholeCommand(unittest.TestCase):
         node_logs.mkdir(parents=True, exist_ok=True)
         (node_logs / "base_layer.log").write_text("all is well\n")
 
-        def up(run, nodes, build):
+        def up(run, nodes, build, plant=None):
             run.results["base_port"] = 28100
             return outside.net
 
