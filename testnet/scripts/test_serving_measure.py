@@ -98,14 +98,9 @@ N = S.node_numbers()
 
 
 def held_tool(nets, lo, hold, count):
-    """A tool report whose turns cover `nets` networks, each turn `hold` s long, filling from `lo`."""
-    turns, holds, at = [], [], lo
-    for j in range(count):
-        ip = f"10.{nets[j % len(nets)]}.9.10"
-        turns.append({"ip": ip, "at_s": at})
-        holds.append({"id": j, "ip": ip, "from_s": at, "held_s": hold, "open": False})
-        at += hold
-    return {"turns": turns, "holds": holds}
+    """A tool report, in the words the tool uses for a tip flood, whose turns cover `nets` networks, one every `hold` s from `lo`."""
+    return {"armed": True, "armed_at_s": 0.0, "junk_holds": [],
+            "turns": [{"id": j, "ip": f"10.{nets[j % len(nets)]}.9.10", "at_s": lo + j * hold} for j in range(count)]}
 
 
 def reading(delivered, connected_at=3.0, watched=900.0, directions=("Inbound",), error=None, tool=None):
@@ -118,7 +113,7 @@ def reading(delivered, connected_at=3.0, watched=900.0, directions=("Inbound",),
 
 class WaitReadingInvalid(unittest.TestCase):       # coordinator's point 1
     def test_a_served_inbound_reading_with_the_gate_held_is_valid(self):
-        tool = held_tool([240, 243, 245, 246], 3.0, 18.0, 20)
+        tool = held_tool([240, 243, 245, 246], 3.0, 15.0, 20)
         r = S.wait_reading(reading(120.0, tool=tool), k=4, n=N)
         self.assertTrue(r["valid"], r["why_invalid"])
         self.assertTrue(r["served"])
@@ -134,12 +129,12 @@ class WaitReadingInvalid(unittest.TestCase):       # coordinator's point 1
         self.assertTrue(any("never connected" in w for w in r["why_invalid"]))
 
     def test_a_peer_the_target_dialled_is_not_an_inbound_stranger(self):
-        r = S.wait_reading(reading(10.0, directions=("Outbound",), tool=held_tool([240], 3.0, 18.0, 20)), k=1, n=N)
+        r = S.wait_reading(reading(10.0, directions=("Outbound",), tool=held_tool([240], 3.0, 15.0, 20)), k=1, n=N)
         self.assertFalse(r["valid"])
         self.assertTrue(any("inbound" in w for w in r["why_invalid"]))
 
     def test_invalid_readings_are_out_of_the_statistics_and_counted_beside(self):
-        good = S.wait_reading(reading(120.0, tool=held_tool([240, 243, 245, 246], 3.0, 18.0, 20)), k=4, n=N)
+        good = S.wait_reading(reading(120.0, tool=held_tool([240, 243, 245, 246], 3.0, 15.0, 20)), k=4, n=N)
         bad = S.wait_reading(reading(5.0, error="boom"), k=4, n=N)
         block = S.wait_block([good, bad], k=4, cap=900)
         self.assertEqual(block["invalid"], 1)
@@ -151,8 +146,24 @@ class WaitAttackHeld(unittest.TestCase):           # coordinator's point 2
     def test_merged_span_unions_overlapping_intervals(self):
         self.assertEqual(S.merged_span([(0, 10), (5, 20), (25, 30)], 0, 40), 25.0)
 
+    def recorded(self, **more):
+        """What the tool wrote on 1 January 2027, one network: armed 65.8 s after its own start, a turn a minute, no hold times."""
+        tool = {"armed": True, "armed_at_s": 65.783, "junk_holds": [], **more,
+                "turns": [{"id": i, "ip": f"10.240.9.{10 + i}", "at_s": at} for i, at in enumerate((3.761, 65.762, 125.762, 187.762))]}
+        return reading(17.0, connected_at=0.0, tool=tool)
+
+    def test_the_recorded_report_of_the_tool_is_read_as_an_attack_that_held(self):
+        r = S.wait_reading(self.recorded(), k=1, n=N)
+        self.assertTrue(r["valid"], r["why_invalid"])
+        self.assertEqual((r["attack"]["turns"], r["attack"]["turn_len_s"]["max"]), (1, N["ZERO_WORK_LIMIT"]))
+
+    def test_the_two_clocks_are_brought_together(self):
+        r = S.wait_reading(self.recorded(armed_at_s=90.0), k=1, n=N)      # the wait then falls between two turns
+        self.assertFalse(r["valid"])
+        self.assertTrue(any("stood free" in w for w in r["why_invalid"]))
+
     def test_fewer_than_k_networks_had_a_turn_is_invalid(self):
-        tool = held_tool([240, 243], 3.0, 18.0, 20)      # only 2 networks, but K = 4
+        tool = held_tool([240, 243], 3.0, 15.0, 20)      # only 2 networks, but K = 4
         r = S.wait_reading(reading(120.0, tool=tool), k=4, n=N)
         self.assertFalse(r["valid"])
         self.assertTrue(any("of 4 networks" in w for w in r["why_invalid"]))
@@ -164,7 +175,7 @@ class WaitAttackHeld(unittest.TestCase):           # coordinator's point 2
         self.assertTrue(any("stood free" in w for w in r["why_invalid"]))
 
     def test_the_record_says_whether_turns_ran_as_long_as_allowed(self):
-        short = S.wait_attack(held_tool([240], 0.0, 1.0, 5), 0.0, 60.0, N)
+        short = S.wait_attack(held_tool([240], 0.0, 1.0, 5), 0.0, 3.5, N)      # the last turn has no end in the report: outside
         self.assertFalse(short["as_long_as_allowed"])
         longer = S.wait_attack(held_tool([240], 0.0, N["ZERO_WORK_LIMIT"], 5), 0.0, 5 * N["ZERO_WORK_LIMIT"], N)
         self.assertTrue(longer["as_long_as_allowed"])

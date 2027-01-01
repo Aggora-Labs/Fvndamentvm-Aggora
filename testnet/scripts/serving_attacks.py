@@ -57,7 +57,7 @@ CFG = {"prefix": 40, "honest_blocks": 5, "donor_blocks": 20, "near_chain": 1480,
        "press_s": 130, "short_press_s": 20, "long_press_s": 240, "setup_max_s": 15, "newcomer_setup_max_s": 30, "min_link_share": 0.9, "sample_s": 0.5,
        "arm_wait_s": 600, "end_wait_s": 120, "tip_wait_s": 120, "status_wait_s": 90, "alone_wait_s": 120,
        "late_probe_after_s": 15, "min_cores": 8, "min_total_gb": 16, "need_free_mb": 8000, "disk_build_gb": 20, "disk_gb": 5, "tool_mb": 2048,
-       "tool_pids": 2048, "beside": 7, "epoch_blocks": 10, "wait_cap_s": 900}
+       "tool_pids": 2048, "beside": 7, "epoch_blocks": 10, "wait_cap_s": 300}
 COIN = 10**9      # atomic units per AGC; the minimum award is 1 AGC
 SIG, ED = 7_920, 64      # a hybrid signature: Ed25519 (64 B) then SLH-DSA-SHA2-128s, at the END of an item's wire (`mechanisms.md` section 1.5)
 CREDIT_WARMUP = 6      # valid items a credit sender may offer before the flood to earn credit (matches the tool's CREDIT_WARMUP_TRIES)
@@ -120,8 +120,8 @@ MINUTES = {"build": 60, "other": 10, "control": 2}
 # honest net (242) and the target's (244) free, and puts 241 (the donor's /16) last, so only the largest K reaches into it.
 MEASURE_POOL = (240, 243, 245, 246, 247, 241)
 MEASURE = [
-    {"leg": "strangers-wait", "kind": "wait", "ks": [0, 1, 2, 4, 6], "beside_k": 4, "connections": 3, "cap_s": 900, "per_network": 6,
-     "tool": ["addr-gate", "--press", "tip-flood"], "headers": 20, "minutes": 60},
+    {"leg": "strangers-wait", "kind": "wait", "ks": [0, 1, 2, 4, 6], "beside_k": 4, "connections": 3, "cap_s": 300, "per_network": 6,
+     "tool": ["addr-gate", "--press", "tip-flood"], "headers": 20, "minutes": 120},
     {"leg": "item-flood", "kind": "flood", "ks": [0, 1, 2, 4], "per_network": 4, "press_s": 180, "honest_every_ms": 20_000, "city": 7, "broken_city": 11,
      "minutes": 25},
 ]
@@ -976,11 +976,19 @@ def merged_span(intervals: list, lo: float, hi: float) -> float:
     return total
 
 
+def flood_holds(tool: dict, n: dict) -> list:
+    """PURE. How long each turn of a tip flood held the gate. The tool reports when a turn began and no end: an identity of a flood says nothing more, so the
+    node ends its turn after `ZERO_WORK_LIMIT`, or earlier, when the next turn begins."""
+    at = [t["at_s"] for t in (tool.get("turns") or []) if "at_s" in t]
+    ends = [*at[1:], float("inf")]
+    return [{"from_s": a, "held_s": round(min(n["ZERO_WORK_LIMIT"], b - a), 3)} for a, b in zip(at, ends)]
+
+
 def wait_attack(tool: dict, lo: float, hi: float, n: dict) -> dict:
     """PURE. How the gate was held while the stranger waited ([lo, hi] in the tool's own clock): networks that had a turn, the share of the wait in which an
     attacker held the gate, the turn lengths, and whether the longest turn was as long as the node allows (the tool ending a turn early is not the worst case)."""
     turns = [t for t in (tool.get("turns") or []) if lo - n["POLL_INTERVAL"] <= t.get("at_s", -1) <= hi]
-    holds = tool.get("holds") or []
+    holds = flood_holds(tool, n)
     spans = [(h["from_s"], h["from_s"] + h["held_s"]) for h in holds if "from_s" in h and "held_s" in h]
     lens = sorted(h["held_s"] for h in holds if "held_s" in h and h["from_s"] < hi and h["from_s"] + h["held_s"] > lo)
     span = hi - lo
@@ -1005,7 +1013,10 @@ def wait_reading(obs: dict, k: int, n: dict, min_held_share: float = 0.8) -> dic
     attack = None
     if k and lo is not None:
         span = delivered if delivered is not None else watched
-        attack = wait_attack(obs.get("tool") or {}, lo, lo + (span or 0), n) if span else None
+        # The stranger's times count from the moment the attack was armed, the tool's from its own start.
+        tool = obs.get("tool") or {}
+        at = lo + (tool.get("armed_at_s") or 0.0)
+        attack = wait_attack(tool, at, at + (span or 0), n) if span else None
         if attack is None:
             why.append("the wait window could not be read")
         else:

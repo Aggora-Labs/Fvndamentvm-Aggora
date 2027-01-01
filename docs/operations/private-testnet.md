@@ -579,7 +579,7 @@ Records: [run 1](../../testnet/results/story-27-5/run-1.json), [run 2](../../tes
 **Two legs that measure and do not judge (Story 20.22c) `[CANDIDATE]`.** Two more cases of the same command, same image and addresses. They print numbers, not a pass or a fail: a reading is `measured`, or `invalid` only when the setup did not hold what it claims. The result of each is pending its run on the server.
 
 ```sh
-python3 testnet/scripts/serving_attacks.py --no-build --leg strangers-wait    # about 1 hour
+python3 testnet/scripts/serving_attacks.py --no-build --leg strangers-wait    # about 2 hours
 python3 testnet/scripts/serving_attacks.py --no-build --leg item-flood        # about 25 minutes
 ```
 
