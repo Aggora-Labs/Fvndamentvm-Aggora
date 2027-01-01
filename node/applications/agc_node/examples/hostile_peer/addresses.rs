@@ -480,16 +480,37 @@ impl ItemTally {
     }
 }
 
-/// How a sender is driven: an attacker floods the broken item as fast as the node lets it; an honest sender offers the valid item every `honest_every`.
+/// How a sender is driven: an attacker floods a broken item, a DIFFERENT one each offer; an honest sender offers a fresh valid item every `honest_every`.
 #[derive(Clone, Copy, PartialEq)]
 enum ItemRole {
     Attacker,
     Honest,
 }
 
-/// One item sender: its session already open, it offers an item from `wires` every `every` until `press` from `started`, and tallies the node's answers. It
-/// steps through `wires` in order so an honest sender offers a FRESH item each time (a copy of one already held is refused cheaply, before any budget); an
-/// attacker's broken items may repeat, since a refused item is never stored.
+/// The base item with ONE byte of its SLH-DSA half flipped, a different byte for each `off`, so every offer is a wire of its own whose cheap Ed25519 half
+/// still verifies and whose full check must run (a refused item is never remembered, but a distinct one cannot even be mistaken for a copy). `region` is
+/// `(start, len)` of the SLH-DSA half inside the wire; with none, the base is sent unchanged.
+fn flip_slh(base: &[u8], region: Option<(usize, usize)>, off: usize) -> Vec<u8> {
+    let mut w = base.to_vec();
+    if let Some((start, len)) = region {
+        if len > 0 && start + (off % len) < w.len() {
+            w[start + (off % len)] ^= 0x01;
+        }
+    }
+    w
+}
+
+/// One submit, reduced to `(outcome, reason)` or an error string: for the warm-up, where the answer is read at once.
+async fn client_submit(client: &mut AgcSyncClient, kind: u32, wire: Vec<u8>) -> Result<(u32, String), String> {
+    match client.submit_agc_item(AgcRelayItemRequest { kind, wire }).await {
+        Ok(a) => Ok((a.outcome, a.reason)),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// One item sender: its session already open, it offers an item every `every` until `press` from `started`, beginning at `start_off` in `wires`, and tallies
+/// the node's answers. An attacker breaks each wire afresh (`flip_slh`); an honest sender steps through distinct valid wires so none is a copy of the last.
+#[allow(clippy::too_many_arguments)]
 fn spawn_item_sender(
     comms: CommsNode,
     conn: PeerConnection,
@@ -498,6 +519,8 @@ fn spawn_item_sender(
     role: ItemRole,
     kind: u32,
     wires: Vec<Vec<u8>>,
+    region: Option<(usize, usize)>,
+    start_off: usize,
     every: Duration,
     started: Instant,
     press: Duration,
@@ -509,7 +532,11 @@ fn spawn_item_sender(
         let mut off = 0usize;
         while started.elapsed() < press {
             let at = since(started, Instant::now());
-            let wire = wires[off % wires.len()].clone();
+            let idx = start_off + off;
+            let wire = match role {
+                ItemRole::Attacker => flip_slh(&wires[idx % wires.len()], region, idx),
+                ItemRole::Honest => wires[idx % wires.len()].clone(),
+            };
             off += 1;
             match client.submit_agc_item(AgcRelayItemRequest { kind, wire }).await {
                 Ok(answer) => {
@@ -533,10 +560,28 @@ fn spawn_item_sender(
     })
 }
 
-/// **The item flood (DW-2433 in the report, never here).** Attackers at real addresses send an item whose Ed25519 half is genuine and whose SLH-DSA half is
-/// broken, as fast as the node lets them; an honest stranger and an honest sender with credit each offer a VALID item every `honest_every`. It states no
-/// verdict: it reports what each address offered and what the node answered. The sessions are opened first (one per sender), so the leg can say the flood was
-/// pressed from every address the target accepted a session from; a sender that got none is named and not counted as armed.
+/// A sender about to flood, its session open. `region` is set for an attacker (the SLH-DSA window to break), `start_off` is where it begins in `wires`.
+struct Sender {
+    label: &'static str,
+    ip: IpAddr,
+    role: ItemRole,
+    wires: Vec<Vec<u8>>,
+    region: Option<(usize, usize)>,
+    start_off: usize,
+    every: Duration,
+    comms: CommsNode,
+    conn: PeerConnection,
+    client: AgcSyncClient,
+}
+
+/// How many valid items a sender with credit may offer before the flood to EARN credit (`ITEM_CREDIT_PER_VALID` per item that passes); the proof is that one
+/// is accepted here, while the global budget is still full.
+const CREDIT_WARMUP_TRIES: usize = 6;
+
+/// **The item flood (DW-2433 in the report, never here).** Attackers at real addresses send items whose Ed25519 half is genuine and whose SLH-DSA half is
+/// broken, a different one each offer, as fast as the node lets them; an honest stranger and an honest sender with credit each offer a VALID item every
+/// `honest_every`. The sender with credit first earns it, before the flood, by getting one valid item accepted (recorded as `credit_proof`). It states no
+/// verdict: it reports what each address offered and what the node answered. `slh_region` is `(start, len)` of the SLH-DSA half the attackers break.
 #[allow(clippy::too_many_arguments)]
 pub async fn items(
     shutdown: &Shutdown,
@@ -546,38 +591,66 @@ pub async fn items(
     kind: u32,
     broken_wires: Vec<Vec<u8>>,
     valid_wires: Vec<Vec<u8>>,
+    slh_region: Option<(usize, usize)>,
     honest: &[IpAddr],
     credit: &[IpAddr],
     honest_every: Duration,
     rate_ms: u64,
 ) -> anyhow::Result<Value> {
     anyhow::ensure!(sources.is_empty() || !broken_wires.is_empty(), "at least one broken item wire is needed when there are attackers");
+    anyhow::ensure!(sources.is_empty() || slh_region.is_some(), "--slh-region is needed so each attacker offer is a distinct broken wire");
     // Each honest sender gets its OWN disjoint slice of the valid wires, so two honest senders never offer the same item (which the second would see refused
-    // as a copy, not admitted): `valid_wires` must hold at least one per honest sender.
+    // as a copy, not admitted): `valid_wires` must hold enough for a slice each, the one with credit including its warm-up tries.
     let honest_senders = honest.len() + credit.len();
     anyhow::ensure!(honest_senders == 0 || valid_wires.len() >= honest_senders,
         "{} honest senders need at least that many valid wires, got {}", honest_senders, valid_wires.len());
     let per = if honest_senders == 0 { 0 } else { valid_wires.len() / honest_senders };
-    let started = Instant::now();
-    let press = Duration::from_secs(press_secs);
     let flood_every = Duration::from_millis(rate_ms);
-    let mut tasks: Vec<(&str, IpAddr, tokio::task::JoinHandle<(IpAddr, ItemTally, Vec<Value>)>)> = Vec::new();
+    // Open a session for every sender first; a sender that gets none is named and not counted as armed.
+    let mut senders: Vec<Sender> = Vec::new();
     let mut failed = Vec::new();
-    // every sender of the run: (label, address, role, the wires it steps through, the gap between its offers)
-    let mut plan: Vec<(&str, IpAddr, ItemRole, Vec<Vec<u8>>, Duration)> =
-        sources.iter().map(|ip| ("attacker", *ip, ItemRole::Attacker, broken_wires.clone(), flood_every)).collect();
-    for (h, (&ip, label)) in honest.iter().map(|ip| (ip, "honest_stranger")).chain(credit.iter().map(|ip| (ip, "honest_with_credit"))).enumerate() {
-        plan.push((label, ip, ItemRole::Honest, valid_wires[h * per..(h + 1) * per].to_vec(), honest_every));
-    }
-    for (label, ip, role, wires, every) in plan {
+    let plan = sources.iter().map(|ip| ("attacker", *ip, ItemRole::Attacker, broken_wires.clone(), slh_region, flood_every))
+        .chain(honest.iter().enumerate().map(|(h, ip)| ("honest_stranger", *ip, ItemRole::Honest, valid_wires[h * per..(h + 1) * per].to_vec(), None, honest_every)))
+        .chain(credit.iter().enumerate().map(|(h, ip)| {
+            let base = (honest.len() + h) * per;
+            ("honest_with_credit", *ip, ItemRole::Honest, valid_wires[base..base + per].to_vec(), None, honest_every)
+        }));
+    for (label, ip, role, wires, region, every) in plan {
         let comms = spawn_comms(shutdown, None, ip).await?;
         match timeout(ASK_LIMIT, dial_and_open(&comms, target)).await {
-            Ok(Ok((conn, client))) => tasks.push((label, ip, spawn_item_sender(comms, conn, client, ip, role, kind, wires, every, started, press))),
+            Ok(Ok((conn, client))) => senders.push(Sender { label, ip, role, wires, region, start_off: 0, every, comms, conn, client }),
             Ok(Err(e)) => failed.push(json!({"ip": ip.to_string(), "role": label, "why": e.to_string()})),
             Err(_) => failed.push(json!({"ip": ip.to_string(), "role": label, "why": format!("no session within {ASK_LIMIT:?}")})),
         }
     }
-    say(&json!({"phase": "armed", "script": "addr-items", "senders": tasks.len(), "without_a_session": failed.len()}));
+    // The warm-up: a sender with credit earns it before any attacker floods, so its first accept proves the credit is real.
+    let mut credit_proofs = Vec::new();
+    for s in senders.iter_mut().filter(|s| s.label == "honest_with_credit") {
+        let mut proof = json!({"ip": s.ip.to_string(), "earned": false});
+        for try_i in 0..CREDIT_WARMUP_TRIES.min(s.wires.len()) {
+            let wire = s.wires[try_i].clone();
+            match client_submit(&mut s.client, kind, wire).await {
+                Ok((0, reason)) => {
+                    proof = json!({"ip": s.ip.to_string(), "earned": true, "at_try": try_i, "reason": reason});
+                    s.start_off = try_i + 1;
+                    break;
+                },
+                Ok((outcome, reason)) => proof["last"] = json!({"try": try_i, "outcome": outcome, "reason": reason}),
+                Err(e) => proof["last"] = json!({"try": try_i, "error": e}),
+            }
+            s.start_off = try_i + 1;
+        }
+        credit_proofs.push(proof);
+    }
+    // Now the flood: every sender starts its timed loop together.
+    let started = Instant::now();
+    let press = Duration::from_secs(press_secs);
+    let mut tasks: Vec<(&str, IpAddr, tokio::task::JoinHandle<(IpAddr, ItemTally, Vec<Value>)>)> = Vec::new();
+    for s in senders {
+        let Sender { label, ip, role, wires, region, start_off, every, comms, conn, client } = s;
+        tasks.push((label, ip, spawn_item_sender(comms, conn, client, ip, role, kind, wires, region, start_off, every, started, press)));
+    }
+    say(&json!({"phase": "armed", "script": "addr-items", "senders": tasks.len(), "without_a_session": failed.len(), "credit_proofs": credit_proofs}));
     let (mut attackers, mut honest_out) = (Vec::new(), Vec::new());
     for (label, _ip, task) in tasks {
         let (ip, tally, offers) = task.await.map_err(|e| anyhow::anyhow!("a sender task failed: {e}"))?;
@@ -593,7 +666,7 @@ pub async fn items(
     let wanted = sources.len() + honest.len() + credit.len();
     Ok(json!({
         "script": "addr-items", "armed": failed.len() < wanted, "pressed_s": started.elapsed().as_secs_f64(), "kind": kind,
-        "attackers": attackers, "honest": honest_out, "senders_that_got_no_session": failed,
+        "attackers": attackers, "honest": honest_out, "credit_proofs": credit_proofs, "senders_that_got_no_session": failed,
     }))
 }
 
@@ -613,6 +686,28 @@ mod tests {
         assert_eq!(item_bucket(2, "this node has no relay slot free for you"), "busy_relay_slot");
         assert_eq!(item_bucket(2, "offer it again shortly"), "busy_other");
     }
+
+    #[test]
+    fn each_attacker_offer_is_a_distinct_broken_wire_with_its_ed25519_half_untouched() {
+        let base = vec![7u8; 9_000];
+        let (start, len) = (base.len() - SIG_LEN_FOR_TEST + ED_LEN_FOR_TEST, SIG_LEN_FOR_TEST - ED_LEN_FOR_TEST);
+        let w0 = flip_slh(&base, Some((start, len)), 0);
+        let w1 = flip_slh(&base, Some((start, len)), 1);
+        assert_ne!(w0, w1, "two offers are two different wires");
+        assert_eq!(w0.len(), base.len());
+        // every flipped byte is inside the SLH-DSA half, never in the first ED bytes (the Ed25519 half) of the signature
+        for off in [0usize, 1, 5, len - 1, len, len + 3] {
+            let w = flip_slh(&base, Some((start, len)), off);
+            let differ: Vec<usize> = (0..base.len()).filter(|&i| base[i] != w[i]).collect();
+            assert_eq!(differ.len(), 1, "off {off}: exactly one byte changed");
+            assert!(differ[0] >= start && differ[0] < start + len, "off {off}: the change is in the SLH-DSA half");
+        }
+        // with no region, the base is sent unchanged
+        assert_eq!(flip_slh(&base, None, 3), base);
+    }
+
+    const SIG_LEN_FOR_TEST: usize = 7_920;
+    const ED_LEN_FOR_TEST: usize = 64;
 
     #[test]
     fn a_senders_first_accepted_item_sets_its_time_once() {

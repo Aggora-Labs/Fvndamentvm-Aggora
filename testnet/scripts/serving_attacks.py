@@ -60,6 +60,10 @@ CFG = {"prefix": 40, "honest_blocks": 5, "donor_blocks": 20, "near_chain": 1480,
        "tool_pids": 2048, "beside": 7, "epoch_blocks": 10, "wait_cap_s": 900}
 COIN = 10**9      # atomic units per AGC; the minimum award is 1 AGC
 SIG, ED = 7_920, 64      # a hybrid signature: Ed25519 (64 B) then SLH-DSA-SHA2-128s, at the END of an item's wire (`mechanisms.md` section 1.5)
+CREDIT_WARMUP = 6      # valid items a credit sender may offer before the flood to earn credit (matches the tool's CREDIT_WARMUP_TRIES)
+# Stage actions are not flooded here: a valid one must reference an award already applied on the target, and this leg's target starts from a fixed prefix
+# chain that holds none; the broken-signature flood uses awards, whose full check a stage action shares.
+STAGE_ACTION_NOTE = "not flooded: a valid stage action references an award already applied on the target, which this leg's target does not hold"
 WORK = Path.home() / "scratch-tmp" / "agc-addr" / "serving"
 CONSOLES = ("agc-serving-target", "agc-serving-honest")
 TOOL = f"{AN.PREFIX}hostile0"
@@ -183,6 +187,14 @@ def flood_held(tool: dict) -> list[str]:
 def measure_word(held: list[str]) -> str:
     """PURE. `measured` when the attack held what it says, else `invalid`."""
     return INVALID if held else "measured"
+
+
+def flood_held_for(obs: dict, k: int) -> list[str]:
+    """PURE. Why one item-flood reading is NOT a measurement (empty: it is). A run that errored or whose target stopped is never a measurement; for K > 0 the
+    flood itself must also have held ([`flood_held`])."""
+    return (([f"the run errored: {obs['error']}"] if obs.get("error") else [])
+            + (["the target's program ended during the flood"] if obs.get("target_stopped") else [])
+            + (flood_held(obs.get("tool") or {}) if k else []))
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -953,38 +965,82 @@ def wait_variant(k: int, m: dict) -> dict:
             "sources": sources(*((n, m["per_network"], m["per_network"]) for n in nets)), "honest": "Inbound", "checks": [], "press": "wait_cap_s"}
 
 
+def merged_span(intervals: list, lo: float, hi: float) -> float:
+    """PURE. Seconds of [lo, hi] covered by the union of the intervals."""
+    total, cur = 0.0, lo
+    for a, b in sorted((max(lo, a), min(hi, b)) for a, b in intervals if b > lo and a < hi):
+        cur = max(cur, a)
+        if b > cur:
+            total += b - cur
+            cur = b
+    return total
+
+
+def wait_attack(tool: dict, lo: float, hi: float, n: dict) -> dict:
+    """PURE. How the gate was held while the stranger waited ([lo, hi] in the tool's own clock): networks that had a turn, the share of the wait in which an
+    attacker held the gate, the turn lengths, and whether the longest turn was as long as the node allows (the tool ending a turn early is not the worst case)."""
+    turns = [t for t in (tool.get("turns") or []) if lo - n["POLL_INTERVAL"] <= t.get("at_s", -1) <= hi]
+    holds = tool.get("holds") or []
+    spans = [(h["from_s"], h["from_s"] + h["held_s"]) for h in holds if "from_s" in h and "held_s" in h]
+    lens = sorted(h["held_s"] for h in holds if "held_s" in h and h["from_s"] < hi and h["from_s"] + h["held_s"] > lo)
+    span = hi - lo
+    return {"networks_with_a_turn": len({network_of(t["ip"]) for t in turns}), "turns": len(turns),
+            "gate_held_share": round(merged_span(spans, lo, hi) / span, 3) if span > 0 else 0.0,
+            "turn_len_s": ({"min": lens[0], "median": round(lens[len(lens) // 2], 1), "max": lens[-1]} if lens else None),
+            "as_long_as_allowed": bool(lens and max(lens) >= n["ZERO_WORK_LIMIT"] - n["POLL_INTERVAL"])}
+
+
+def wait_reading(obs: dict, k: int, n: dict, min_held_share: float = 0.8) -> dict:
+    """PURE. One connection of the honest stranger turned into a reading. It is `invalid` (out of the statistics, counted beside them) when the run errored, the
+    stranger never connected, it was not an inbound stranger, or — for K > 0 — the attack did not hold (fewer than K networks had a turn, or the gate stood free
+    for more than `1 - min_held_share` of the wait). A stranger served quickly only BECAUSE the attack could not hold the gate is thus told from a real serve."""
+    honest, why = obs.get("honest") or {}, []
+    delivered, lo, watched, dirs = honest.get("delivered_s"), honest.get("connected_at_s"), honest.get("watched_s"), honest.get("directions") or []
+    if obs.get("error"):
+        why.append(f"the run errored: {obs['error']}")
+    if lo is None or not dirs:
+        why.append("the honest peer never connected")
+    elif "Inbound" not in dirs:
+        why.append(f"the honest peer was not an inbound stranger (directions {dirs})")
+    attack = None
+    if k and lo is not None:
+        span = delivered if delivered is not None else watched
+        attack = wait_attack(obs.get("tool") or {}, lo, lo + (span or 0), n) if span else None
+        if attack is None:
+            why.append("the wait window could not be read")
+        else:
+            if attack["networks_with_a_turn"] < k:
+                why.append(f"only {attack['networks_with_a_turn']} of {k} networks had a turn: the attack did not hold the gate")
+            if attack["gate_held_share"] < min_held_share:
+                why.append(f"the gate stood free for {round((1 - attack['gate_held_share']) * 100)}% of the wait: the attack did not hold it")
+    return {"delivered_s": delivered, "served": delivered is not None, "valid": not why, "why_invalid": why,
+            "connected_after_s": honest.get("connected_after_s"), "directions": dirs, "attack": attack, "reading": obs}
+
+
+def wait_block(conns: list, k: int, cap: float, extra: dict | None = None) -> dict:
+    """PURE. The statistics of one K: over the VALID readings only, with the invalid ones counted beside them."""
+    valid = [c["delivered_s"] for c in conns if c["valid"]]
+    early = [c["attack"]["as_long_as_allowed"] for c in conns if c["valid"] and c.get("attack")]
+    return {"networks": 0 if k == 0 else len(measure_networks(k)), "cap_s": cap, "connections": conns,
+            "invalid": sum(not c["valid"] for c in conns), "turns_as_long_as_allowed": (all(early) if early else None),
+            "stats": wait_stats(valid, cap), **(extra or {})}
+
+
 def strangers_wait_run(m: dict, chains: Path, node: Path, numbers: dict, logs: Path, save, out: dict) -> None:
     """For each K (0 = no attack), connect the inbound honest stranger `connections` times and record the time for the target's tip to reach the stranger's
-    block. Then once more at `beside_k` with a second honest peer the target DIALLED beside it. The honest stranger is on the `honest` chain (a few blocks over
-    the target); a reading that does not arrive within the cap is `None`."""
+    block, while proving that the attack held the gate. Then once more at `beside_k` with a second honest peer the target DIALLED beside it. An error, a peer
+    that never connected, one connected only by the target's dial, or — for K > 0 — an attack that did not hold, is `invalid`: out of the statistics."""
     cap = m["cap_s"]
-    for k in m["ks"]:
+    plan = [(k, f"k{k}", None) for k in m["ks"]] + [(m["beside_k"], f"k{m['beside_k']}-beside", CFG["beside"])]
+    for k, key, beside in plan:
         v = None if k == 0 else wait_variant(k, m)
         conns = []
         for i in range(m["connections"]):
-            name = f"strangers-wait-k{k}-{i}"
-            AN.say(f"strangers-wait: K={k}, connection {i + 1} of {m['connections']}")
-            obs = one_run(name, v, "Inbound", False, chains, node, numbers, logs)
-            h = obs.get("honest") or {}
-            conns.append({"delivered_s": h.get("delivered_s"), "connected_after_s": h.get("connected_after_s"), "directions": h.get("directions"),
-                          "hostile_seen": len(obs.get("hostile_seen") or []), "turns": len((obs.get("tool") or {}).get("turns") or []),
-                          "error": obs.get("error"), "reading": obs})
-            out[f"k{k}"] = {"networks": 0 if k == 0 else len(measure_networks(k)), "cap_s": cap, "connections": conns,
-                            "stats": wait_stats([c["delivered_s"] for c in conns], cap)}
+            AN.say(f"strangers-wait: {key}, connection {i + 1} of {m['connections']}")
+            obs = one_run(f"strangers-wait-{key}-{i}", v, "Inbound", False, chains, node, numbers, logs, beside=beside)
+            conns.append(wait_reading(obs, k, numbers))
+            out[key] = wait_block(conns, k, cap, {"dialled_peer_index": beside} if beside is not None else None)
             save()
-    bk = m["beside_k"]
-    v = wait_variant(bk, m)
-    conns = []
-    for i in range(m["connections"]):
-        name = f"strangers-wait-k{bk}-beside-{i}"
-        AN.say(f"strangers-wait: K={bk} with a dialled honest peer beside, connection {i + 1} of {m['connections']}")
-        obs = one_run(name, v, "Inbound", False, chains, node, numbers, logs, beside=CFG["beside"])
-        h = obs.get("honest") or {}
-        conns.append({"delivered_s": h.get("delivered_s"), "connected_after_s": h.get("connected_after_s"), "directions": h.get("directions"),
-                      "hostile_seen": len(obs.get("hostile_seen") or []), "error": obs.get("error"), "reading": obs})
-        out[f"k{bk}-beside"] = {"networks": len(measure_networks(bk)), "cap_s": cap, "dialled_peer_index": CFG["beside"], "connections": conns,
-                                "stats": wait_stats([c["delivered_s"] for c in conns], cap)}
-        save()
 
 
 def agc_pay(plain: Path, *args: str) -> dict:
@@ -1009,33 +1065,33 @@ def award_wire(plain: Path, work: Path, city: int, expiry_epoch: int, code: int)
     return wire
 
 
-def broken_award(wire_hex: str) -> str:
-    """The same award with ONE bit of its SLH-DSA half flipped: its cheap Ed25519 half still verifies, its full check does not (DW is in the report, not here)."""
-    b = bytearray(bytes.fromhex(wire_hex))
-    at = len(b) - SIG
+def slh_region_of(wire_hex: str) -> tuple[int, int]:
+    """PURE. `(start, len)` of the SLH-DSA half of an item whose hybrid signature ends the wire: the 64-byte Ed25519 half first, then the SLH-DSA half."""
+    at = len(bytes.fromhex(wire_hex)) - SIG
     if at < 0:
-        raise AN.Fail(f"an award of {len(b)} B is shorter than one hybrid signature ({SIG} B)")
-    b[at + ED + 1_000] ^= 0x01      # a byte well inside the SLH-DSA half, past the 64 B Ed25519 half
-    return b.hex()
+        raise AN.Fail(f"an item of {len(wire_hex) // 2} B is shorter than one hybrid signature ({SIG} B)")
+    return at + ED, SIG - ED
 
 
-def build_item_wires(plain: Path, work: Path, m: dict, target: dict) -> tuple[list[str], list[str]]:
-    """The valid items the honest senders offer (one set per sender, each distinct so none is a copy of another's) and the broken items the attackers flood.
-    Built against the target's tip epoch, so the award's expiry is in range."""
+def build_item_wires(plain: Path, work: Path, m: dict, target: dict) -> tuple[list[str], str, tuple[int, int]]:
+    """The valid items the honest senders offer (a disjoint set each, the one with credit including its warm-up tries) and the genuine base the attackers
+    break, plus the SLH-DSA window they flip. Built against the target's tip epoch, so each award's expiry is in range."""
     height = (AN.http_tip(target["v4"]) or {}).get("height") or CFG["prefix"]
     epoch = height // CFG["epoch_blocks"]
     expiry = epoch + 5      # at most 6 epochs after the registration epoch (the current one)
-    per_sender = max(1, -(-m["press_s"] // (m["honest_every_ms"] // 1000)))      # ceil: offers one honest sender could make
+    offers = max(1, -(-m["press_s"] // (m["honest_every_ms"] // 1000)))      # ceil: offers one honest sender could make in the flood
+    per_sender = offers + CREDIT_WARMUP + 2      # the credit sender spends some on the warm-up; a margin keeps none a copy
     valid = [award_wire(plain, work, m["city"], expiry, c) for c in range(2 * per_sender)]      # two honest senders, a disjoint set each
-    broken = [broken_award(award_wire(plain, work, m["broken_city"], expiry, 0xB00)), broken_award(award_wire(plain, work, m["broken_city"], expiry, 0xB01))]
-    return valid, broken
+    base = award_wire(plain, work, m["broken_city"], expiry, 0xB00)      # genuine; the tool flips one SLH-DSA byte of it per offer
+    return valid, base, slh_region_of(base)
 
 
-def items_command(target: dict, sources_ips: list[str], honest_ip: str, credit_ip: str, broken: list[str], valid: list[str], press_s: int, every_ms: int) -> list[str]:
+def items_command(target: dict, sources_ips: list[str], honest_ip: str, credit_ip: str, base: str, region: tuple[int, int], valid: list[str], press_s: int,
+                  every_ms: int) -> list[str]:
     """The docker command that runs `addr-items` from one container holding every sender's address."""
     h = AN.hostile_addresses(1)[0]
     sub = ["addr-items", *(x for ip in sources_ips for x in ("--source", ip)), "--press-secs", str(press_s),
-           *(x for w in broken for x in ("--broken-wire", w)), *(x for w in valid for x in ("--valid-wire", w)),
+           "--broken-wire", base, "--slh-region", f"{region[0]}:{region[1]}", *(x for w in valid for x in ("--valid-wire", w)),
            "--honest", honest_ip, "--credit", credit_ip, "--honest-every-ms", str(every_ms)]
     args = S2.docker_args(h, TOOL)
     for flag, value in (("--memory", f"{CFG['tool_mb']}m"), ("--pids-limit", str(CFG['tool_pids']))):
@@ -1044,14 +1100,41 @@ def items_command(target: dict, sources_ips: list[str], honest_ip: str, credit_i
     return ["docker", *args, *S2.with_ips(held, AN.tool_argv(target, h, sub))]
 
 
+def cpu_seconds(name: str) -> float | None:
+    """The container's CPU so far, in seconds, from its cgroup (v2). `None` if it cannot be read."""
+    r = AN.docker("exec", name, "cat", "/sys/fs/cgroup/cpu.stat", check=False)
+    match = re.search(r"usage_usec (\d+)", r.stdout)
+    return int(match[1]) / 1e6 if match else None
+
+
+def mine_through(target: dict, stop: threading.Event, every_s: float, blocks: list) -> None:
+    """Mine one block at a time on the target, about every `every_s`, until `stop`: the node's time per block while the flood runs. Each block's wall-clock
+    gap from the last is recorded; a block that cannot be mined (no miner reachable) stops the thread and is noted once."""
+    last = time.monotonic()
+    while not stop.wait(every_s):
+        at = time.monotonic()
+        try:
+            rows = AN.mine(target, 1)
+        except (AN.Fail, subprocess.SubprocessError, OSError) as e:
+            blocks.append({"error": f"{type(e).__name__}: {e}"[:200]})
+            return
+        blocks.append({"at_s": round(at - last, 2), "interval_s": round(time.monotonic() - at, 2),
+                       "height": (rows[-1].get("height") if rows else None)})
+        last = time.monotonic()
+
+
 def item_flood_run(m: dict, plain: Path, chains: Path, numbers: dict, logs: Path, save, out: dict) -> None:
-    """For each K (0 = no attack), run the item flood and record what the node answered. The honest stranger (net 242) and the honest sender with credit (net
-    247) are addresses the one hostile container holds, not nodes; only the target is a node. The attackers' networks (K of them) never overlap those two."""
+    """For each K (0 = no attack), run the item flood and record what the node answered, how long the node took per block while it ran, and the CPU it spent.
+    The honest stranger (net 242) and the honest sender with credit (net 247) are addresses the one hostile container holds, not nodes; only the target is a
+    node. The attackers' networks (K of them) never overlap those two."""
     honest_ip, credit_ip = "10.242.9.10", "10.247.9.10"      # a free net each; not the target's (244) or an attacker's
     for k in m["ks"]:
         name = f"item-flood-k{k}"
         AN.say(f"item-flood: K={k}")
         tool = target = None
+        blocks: list = []
+        mining = threading.Event()
+        miner: threading.Thread | None = None
         obs: dict = {"k": k, "networks": len(measure_networks(k))}
         try:
             AN.ensure_network()
@@ -1059,25 +1142,35 @@ def item_flood_run(m: dict, plain: Path, chains: Path, numbers: dict, logs: Path
             launch(target, None)
             work = logs / f"{name}-wires"
             work.mkdir(parents=True, exist_ok=True)
-            valid, broken = build_item_wires(plain, work, m, target)
+            valid, base, region = build_item_wires(plain, work, m, target)
             srcs = sources(*((n, m["per_network"], m["per_network"]) for n in measure_networks(k))) if k else []
-            if k == 0:      # no attack: the honest senders alone, so their plain latency is the baseline
-                srcs = []
-            argv = items_command(target, srcs, honest_ip, credit_ip, broken, valid, m["press_s"], m["honest_every_ms"])
+            argv = items_command(target, srcs, honest_ip, credit_ip, base, region, valid, m["press_s"], m["honest_every_ms"])
             tool = Tool(argv, logs / f"{name}-tool.log")
             first = tool.first(CFG["arm_wait_s"])
             obs["armed_line"] = first
-            if first.get("phase") != "armed" and k:
+            if first.get("phase") != "armed":
                 obs["tool"] = first or {"armed": False, "why": "the tool said nothing"}
             else:
+                cpu_before = cpu_seconds(target["name"])
+                miner = threading.Thread(target=mine_through, args=(target, mining, m["honest_every_ms"] / 1000, blocks), daemon=True)
+                miner.start()
                 time.sleep(m["press_s"] + 5)
+                mining.set()
+                miner.join(timeout=120)
                 obs["tool"] = tool.last(CFG["end_wait_s"])
+                cpu_after = cpu_seconds(target["name"])
+                obs["cpu_seconds"] = None if cpu_before is None or cpu_after is None else round(cpu_after - cpu_before, 1)
+            obs["blocks"] = blocks
+            obs["block_intervals_s"] = [b["interval_s"] for b in blocks if "interval_s" in b]
             obs["summary"] = flood_summary(obs["tool"] or {})
-            obs["attack_held"] = [] if k == 0 else flood_held(obs["tool"] or {})
+            obs["credit_proofs"] = (obs["tool"] or {}).get("credit_proofs") or (first or {}).get("credit_proofs")
             obs["target_stopped"] = AN.container_labels(target["name"]) is not None and not running(target["name"])
         except (AN.Fail, A.Fail, subprocess.SubprocessError, OSError, ValueError) as e:
             obs["error"] = f"{type(e).__name__}: {e}"[:600]
         finally:
+            mining.set()
+            if miner:
+                miner.join(timeout=120)
             if target:
                 try:
                     (logs / f"{name}-target.log").write_text(M.log_since(target, {}))
@@ -1086,6 +1179,7 @@ def item_flood_run(m: dict, plain: Path, chains: Path, numbers: dict, logs: Path
             if tool:
                 tool.close()
             teardown()
+        obs["attack_held"] = flood_held_for(obs, k)
         out[f"k{k}"] = obs
         save()
 
@@ -1100,8 +1194,14 @@ def run_measures(legs: list[str], builds: Path, work: Path, record: dict, save) 
         record.setdefault("measures", {})[leg] = block = {"kind": m["kind"], "readings": out}
         if m["kind"] == "wait":
             strangers_wait_run(m, chains, plain / "agc_node", numbers, logs, save, out)
-            block["verdict"] = "measured"      # a wait reading cannot be invalid; the numbers stand on their own
+            # the leg stands if at least one reading of an attacked K held the gate and was valid; if every attacked reading was invalid, the attack never held
+            attacked = [r for key, blk in out.items() if key != "k0" for r in blk["connections"]]
+            held = [r for r in attacked if r["valid"] and r.get("attack")]
+            block["verdict"] = "measured" if held else INVALID
+            if not held:
+                block["why_invalid"] = ["no attacked reading held the gate: the attack did not hold in any connection"]
         else:
+            block["stage_actions"] = STAGE_ACTION_NOTE
             item_flood_run(m, plain, chains, numbers, logs, save, out)
             held = [why for r in out.values() for why in (r.get("attack_held") or [])]
             block["verdict"] = measure_word(held)

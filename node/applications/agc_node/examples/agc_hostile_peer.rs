@@ -361,6 +361,9 @@ enum Cmd {
         /// A valid honest item (repeat it): its wire in hex. Each honest sender gets its own disjoint share, so pass at least as many as there are honest senders.
         #[clap(long = "valid-wire")]
         valid_wire: Vec<String>,
+        /// The SLH-DSA half of the broken item, as `START:LEN` byte offsets: the attackers flip one byte of it, a different one each offer.
+        #[clap(long)]
+        slh_region: Option<String>,
         /// An honest stranger's address (repeat it): it offers the valid item and has no history.
         #[clap(long = "honest")]
         honest: Vec<IpAddr>,
@@ -1159,13 +1162,21 @@ async fn main() -> anyhow::Result<()> {
         Cmd::AddrPush { donor, at, interval_ms } => addresses::push(&shutdown, &target, &donor, &at, interval_ms).await?,
         Cmd::AddrStanding { donor, at, fill, probe } => addresses::standing(&shutdown, &target, &donor, &numbers, &at, &fill, probe).await?,
         Cmd::AddrDrain { at } => addresses::drain(&shutdown, &target, &at).await?,
-        Cmd::AddrItems { source, press_secs, item_kind, broken_wire, valid_wire, honest, credit, honest_every_ms, rate_ms } => {
+        Cmd::AddrItems { source, press_secs, item_kind, broken_wire, valid_wire, slh_region, honest, credit, honest_every_ms, rate_ms } => {
             let decode = |what: &str, hexes: &[String]| -> anyhow::Result<Vec<Vec<u8>>> {
                 hexes.iter().map(|h| hex::decode(h.trim()).map_err(|e| anyhow::anyhow!("a {what} is not hex: {e}"))).collect()
             };
             let broken = decode("--broken-wire", &broken_wire)?;
             let valid = decode("--valid-wire", &valid_wire)?;
-            addresses::items(&shutdown, &target, &source, press_secs, item_kind, broken, valid, &honest, &credit, std::time::Duration::from_millis(honest_every_ms), rate_ms)
+            let region = match slh_region {
+                Some(r) => {
+                    let (a, b) = r.split_once(':').ok_or_else(|| anyhow::anyhow!("--slh-region must be START:LEN"))?;
+                    Some((a.parse::<usize>()?, b.parse::<usize>()?))
+                },
+                None => None,
+            };
+            addresses::items(&shutdown, &target, &source, press_secs, item_kind, broken, valid, region, &honest, &credit,
+                std::time::Duration::from_millis(honest_every_ms), rate_ms)
                 .await?
         },
     };

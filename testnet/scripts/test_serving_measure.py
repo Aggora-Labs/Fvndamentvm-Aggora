@@ -94,21 +94,108 @@ class Flood(unittest.TestCase):
         self.assertTrue(S.flood_held({"armed": False, "why": "no session"}))
 
 
-class Wires(unittest.TestCase):
-    def test_breaking_an_award_flips_one_byte_inside_the_slh_half_and_keeps_the_length(self):
+N = S.node_numbers()
+
+
+def held_tool(nets, lo, hold, count):
+    """A tool report whose turns cover `nets` networks, each turn `hold` s long, filling from `lo`."""
+    turns, holds, at = [], [], lo
+    for j in range(count):
+        ip = f"10.{nets[j % len(nets)]}.9.10"
+        turns.append({"ip": ip, "at_s": at})
+        holds.append({"id": j, "ip": ip, "from_s": at, "held_s": hold, "open": False})
+        at += hold
+    return {"turns": turns, "holds": holds}
+
+
+def reading(delivered, connected_at=3.0, watched=900.0, directions=("Inbound",), error=None, tool=None):
+    obs = {"honest": {"delivered_s": delivered, "connected_at_s": connected_at, "connected_after_s": 1.0, "watched_s": watched,
+                      "directions": list(directions)}, "tool": tool or {}}
+    if error:
+        obs["error"] = error
+    return obs
+
+
+class WaitReadingInvalid(unittest.TestCase):       # coordinator's point 1
+    def test_a_served_inbound_reading_with_the_gate_held_is_valid(self):
+        tool = held_tool([240, 243, 245, 246], 3.0, 18.0, 20)
+        r = S.wait_reading(reading(120.0, tool=tool), k=4, n=N)
+        self.assertTrue(r["valid"], r["why_invalid"])
+        self.assertTrue(r["served"])
+
+    def test_an_errored_reading_is_invalid(self):
+        r = S.wait_reading(reading(None, error="Fail: docker fell over"), k=4, n=N)
+        self.assertFalse(r["valid"])
+        self.assertTrue(any("errored" in w for w in r["why_invalid"]))
+
+    def test_a_peer_that_never_connected_is_invalid(self):
+        r = S.wait_reading({"honest": {"delivered_s": None, "connected_at_s": None, "directions": []}, "tool": {}}, k=1, n=N)
+        self.assertFalse(r["valid"])
+        self.assertTrue(any("never connected" in w for w in r["why_invalid"]))
+
+    def test_a_peer_the_target_dialled_is_not_an_inbound_stranger(self):
+        r = S.wait_reading(reading(10.0, directions=("Outbound",), tool=held_tool([240], 3.0, 18.0, 20)), k=1, n=N)
+        self.assertFalse(r["valid"])
+        self.assertTrue(any("inbound" in w for w in r["why_invalid"]))
+
+    def test_invalid_readings_are_out_of_the_statistics_and_counted_beside(self):
+        good = S.wait_reading(reading(120.0, tool=held_tool([240, 243, 245, 246], 3.0, 18.0, 20)), k=4, n=N)
+        bad = S.wait_reading(reading(5.0, error="boom"), k=4, n=N)
+        block = S.wait_block([good, bad], k=4, cap=900)
+        self.assertEqual(block["invalid"], 1)
+        self.assertEqual(block["stats"]["readings"], 1)      # only the valid one
+        self.assertEqual(block["stats"]["min_s"], 120.0)
+
+
+class WaitAttackHeld(unittest.TestCase):           # coordinator's point 2
+    def test_merged_span_unions_overlapping_intervals(self):
+        self.assertEqual(S.merged_span([(0, 10), (5, 20), (25, 30)], 0, 40), 25.0)
+
+    def test_fewer_than_k_networks_had_a_turn_is_invalid(self):
+        tool = held_tool([240, 243], 3.0, 18.0, 20)      # only 2 networks, but K = 4
+        r = S.wait_reading(reading(120.0, tool=tool), k=4, n=N)
+        self.assertFalse(r["valid"])
+        self.assertTrue(any("of 4 networks" in w for w in r["why_invalid"]))
+
+    def test_a_gate_that_stood_free_too_long_is_invalid(self):
+        tool = held_tool([240, 243, 245, 246], 3.0, 2.0, 4)      # four short turns, then a long free gate over a 120 s wait
+        r = S.wait_reading(reading(120.0, tool=tool), k=4, n=N)
+        self.assertFalse(r["valid"])
+        self.assertTrue(any("stood free" in w for w in r["why_invalid"]))
+
+    def test_the_record_says_whether_turns_ran_as_long_as_allowed(self):
+        short = S.wait_attack(held_tool([240], 0.0, 1.0, 5), 0.0, 60.0, N)
+        self.assertFalse(short["as_long_as_allowed"])
+        longer = S.wait_attack(held_tool([240], 0.0, N["ZERO_WORK_LIMIT"], 5), 0.0, 5 * N["ZERO_WORK_LIMIT"], N)
+        self.assertTrue(longer["as_long_as_allowed"])
+
+
+class FloodMeasurement(unittest.TestCase):         # coordinator's point 5
+    def test_a_run_that_errored_is_not_a_measurement(self):
+        self.assertTrue(S.flood_held_for({"error": "Fail: boom"}, k=4))
+
+    def test_a_target_that_stopped_is_not_a_measurement(self):
+        self.assertTrue(S.flood_held_for({"tool": HELD_FLOOD, "target_stopped": True}, k=4))
+
+    def test_a_held_flood_with_no_error_is_a_measurement(self):
+        self.assertEqual(S.flood_held_for({"tool": HELD_FLOOD}, k=4), [])
+        self.assertEqual(S.measure_word(S.flood_held_for({"tool": HELD_FLOOD}, k=4)), "measured")
+
+    def test_the_no_attack_baseline_needs_no_flood_but_still_fails_on_error(self):
+        self.assertEqual(S.flood_held_for({"tool": {}}, k=0), [])
+        self.assertTrue(S.flood_held_for({"error": "boom"}, k=0))
+
+
+class Wires(unittest.TestCase):                    # coordinator's point 3 (the tool flips one SLH-DSA byte per offer; here the window the driver hands it)
+    def test_the_slh_region_is_the_signature_past_its_ed25519_half(self):
         wire = "ab" * 9000      # a plausible award: longer than one hybrid signature
-        broken = S.broken_award(wire)
-        self.assertEqual(len(broken), len(wire))
-        a, b = bytes.fromhex(wire), bytes.fromhex(broken)
-        differ = [i for i in range(len(a)) if a[i] != b[i]]
-        self.assertEqual(len(differ), 1)
-        at = len(a) - S.SIG
-        self.assertGreater(differ[0], at + S.ED, "the flipped byte is past the Ed25519 half")
-        self.assertLess(differ[0], len(a), "and inside the wire")
+        start, length = S.slh_region_of(wire)
+        self.assertEqual(start, len(bytes.fromhex(wire)) - S.SIG + S.ED)
+        self.assertEqual(length, S.SIG - S.ED)
 
     def test_an_award_shorter_than_a_signature_is_refused(self):
         with self.assertRaises(S.AN.Fail):
-            S.broken_award("ab" * 10)
+            S.slh_region_of("ab" * 10)
 
 
 if __name__ == "__main__":
