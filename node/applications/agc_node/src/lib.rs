@@ -439,7 +439,8 @@ pub async fn run_base_node_with_cli(
             critical_tasks::supervise(critical_tasks::TX_RELAY, relay, move || stop.is_triggered());
         }
         // Story 9.10 (D-139): the send side of the block push, a task of its own. The poll below stays as the fallback.
-        if let Some(push) = agc_block_relay::spawn(driver.clone(), ctx.base_node_comms().clone(), shutdown.to_signal(), config.base_node.network) {
+        let catch_up = agc_peer_sync::node_sync_gate().shared().catch_up.clone();
+        if let Some(push) = agc_block_relay::spawn(driver.clone(), ctx.base_node_comms().clone(), shutdown.to_signal(), config.base_node.network, catch_up) {
             let stop = shutdown.to_signal();
             critical_tasks::supervise(critical_tasks::BLOCK_RELAY, push, move || stop.is_triggered());
         }

@@ -76,6 +76,8 @@ reasons! {
     BlockRelayNoPermit => ("block_relay.no_permit", Drop),
     BlockRelaySendFailed => ("block_relay.send_failed", Drop),
     BlockRelayOverFrame => ("block_relay.over_frame", Deferral),
+    // A block a running sync has more behind: the one the sync ends on is announced instead.
+    BlockRelayCatchingUp => ("block_relay.catching_up", Deferral),
     // The peer sync (`agc_peer_sync.rs`).
     SyncNoConnectionList => ("sync.no_connection_list", Drop),
     SyncNoWorkBox => ("sync.no_work_box", Drop),
@@ -86,7 +88,7 @@ reasons! {
     SyncGateBusy => ("sync.gate_busy", Deferral),
 }
 
-const N: usize = 18;
+const N: usize = 19;
 // `N` is the number of reasons above; the test `all_is_the_array_length` checks it against `ALL`.
 
 #[allow(clippy::declare_interior_mutable_const)]
