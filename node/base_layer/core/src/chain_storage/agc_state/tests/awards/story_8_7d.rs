@@ -599,3 +599,27 @@ fn story_23_4_a_second_valid_signature_does_not_apply_a_payment_twice() {
     assert_eq!(slh_dsa_verifications(), before);
     assert_eq!((balance(&s), s.foundation().unwrap().paid()), (after, 1), "nothing is applied or charged a second time");
 }
+
+/// A Foundation payment with nothing pending draws the full budget only if its Ed25519 halves pass.
+#[test]
+fn a_foundation_payment_with_a_wrong_ed25519_half_draws_only_a_cheap_check() {
+    use crate::agc_service::item_lane::{ITEM_CHEAP_GLOBAL_BURST as CHEAP, ITEM_GLOBAL_BURST as FULL};
+    reset_signature_memory();
+    let k = keys(1);
+    let _g = install(&k, 1);
+    let mut s = started(ModelCheck::default());
+    let mut pool = lane_pool();
+    let from = Origin::Peer(b"stranger".to_vec());
+    let good = pay(0, 5 * coin(), b"purpose", &one(&k[0]));
+    let mut junk_ed = good.clone();
+    junk_ed.signatures[0].1[3] ^= 1;
+    let mut junk_slh = good.clone();
+    junk_slh.signatures[0].1[100] ^= 1;
+    for (junk, left) in [(junk_ed, (FULL, CHEAP - 1)), (junk_slh, (FULL - 1, CHEAP - 2))] {
+        let e = pool.submit_foundation_from(&from, junk, &mut s, 0).unwrap_err();
+        assert!(matches!(&e, AgcMempoolError::ItemRefused(e) if matches!(reason(e), E::BadSignature { index: 0 })), "{e:?}");
+        assert_eq!(pool.lane().budget().checks_left(), left);
+    }
+    pool.submit_foundation_from(&from, good, &mut s, 0).expect("the genuine payment");
+    assert_eq!(pool.lane().budget().checks_left(), (FULL - 2, CHEAP - 3));
+}

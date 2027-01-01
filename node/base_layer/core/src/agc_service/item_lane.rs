@@ -36,9 +36,16 @@
 //     a global one that can take at most `ITEM_GLOBAL_REFILL_PER_SEC x ITEM_CHECK_COST_US` = 0.1 core, however many senders
 //     there are, and a per-sender one so one sender cannot spend the global one alone. The cheap refusals (a conflict key already
 //     pending, an item bigger than the lane) come BEFORE a token is spent and cost a map lookup.
+//     **The Ed25519 half first, under its own small charge.** An item with a hybrid signature first spends one CHEAP check (`ITEM_CHEAP_CHECK_COST_US`,
+//     its own buckets: per sender and for the node, half of the node's kept for senders with credit). Only an item whose Ed25519 half passes then spends from
+//     the global bucket above, which prices SLH-DSA. A wrong Ed25519 half costs its sender one check of its own quota and a credit, and the node's SLH-DSA
+//     budget nothing, so a flood of them cannot empty it. Charging is all that the first look decides: the verdict is still the apply's own check.
+//     ⚠️ Left: a published, genuine Ed25519 half on a broken SLH-DSA half passes the first step and draws the global bucket as before (unless the item is
+//     pending or applied here); and stage actions and term chunks, which carry no hybrid signature, still draw it for a check that runs no SLH-DSA.
 //     DW-977: strangers together can only take the node's budget down to `ITEM_RESERVED`; the rest is for senders with CREDIT, which an item that passed
 //     its check earns (and a peer that has relayed `GRADUATION_VALID` payments that verified starts with). A credit is spent on each check, so what a sender
-//     draws from the reserve is at most `ITEM_CREDIT_PER_VALID` checks for each valid item it brought. The total is what it was: a tenth of a core.
+//     draws from the reserve is at most `ITEM_CREDIT_PER_VALID` checks for each valid item it brought. The SLH-DSA total is what it was: a tenth of a core,
+//     and the cheap step's is a second tenth.
 //     ⚠️ What is left: a peer that has brought this node nothing valid yet still competes with the strangers for its first item.
 //  4. *Revalidation is bounded by the same caps, and does not re-verify a signature it has verified* (Story 23.3): after a block the lane re-judges at
 //     most `LANE_MAX_ITEMS` items, but a hybrid signature that verified once is REMEMBERED (`authority_sig::verify_remembered`, keyed by the hash of the
@@ -192,10 +199,26 @@ pub const ITEM_RESERVED: u64 = ITEM_GLOBAL_BURST / 2;
 pub const ITEM_CREDIT_PER_VALID: u64 = 4;
 pub const ITEM_CREDIT_MAX: u64 = ITEM_SENDER_BURST;
 const _: () = assert!(ITEM_SENDER_BURST <= ITEM_RESERVED && ITEM_SENDER_BURST <= ITEM_GLOBAL_BURST - ITEM_RESERVED, "either half holds one sender's burst");
+// **The cheap step: the Ed25519 half of a hybrid signature, before the item may draw the budget above.** Node policy, never consensus.
+/// What one item's first look costs a core, rounded up `[ESTIMATE]`: a wrong Ed25519 half is refused in 0.12 ms, and the apply's check, which then gives the
+/// verdict, looks at it again; an item may carry three such halves (two Foundation signatures and a founder's). So 500 us covers four of them and a few reads.
+pub const ITEM_CHEAP_CHECK_COST_US: u64 = 500;
+/// Cheap checks a second the whole node spends: 200 x 500 us = a tenth of a core, beside the tenth above. It is far above the 33 full checks a second, so a
+/// few senders cannot take it: at 5 a second each, strangers need 40 of them.
+pub const ITEM_CHEAP_GLOBAL_REFILL_PER_SEC: u64 = 200;
+pub const ITEM_CHEAP_GLOBAL_BURST: u64 = 2_000;
+/// The part of the cheap burst that only a sender with credit may draw: half, as [`ITEM_RESERVED`] is of the full one. Senders without an item that passed
+/// cannot take it, however many identities and addresses they use.
+pub const ITEM_CHEAP_RESERVED: u64 = ITEM_CHEAP_GLOBAL_BURST / 2;
+// One sender's cheap quota is its full one (`ITEM_SENDER_REFILL_PER_SEC`, `ITEM_SENDER_BURST`): an honest item takes one of each.
+const _: () = assert!(ITEM_CHEAP_GLOBAL_REFILL_PER_SEC * ITEM_CHEAP_CHECK_COST_US <= MAX_ADMISSION_CPU_US_PER_SEC);
+const _: () = assert!(ITEM_CHEAP_GLOBAL_BURST * ITEM_CHEAP_CHECK_COST_US <= 1_000_000, "the burst is at most one core-second");
+const _: () = assert!(ITEM_CHEAP_GLOBAL_REFILL_PER_SEC > ITEM_GLOBAL_REFILL_PER_SEC, "the cheap step must not be the narrower one");
+const _: () = assert!(ITEM_SENDER_BURST <= ITEM_CHEAP_RESERVED && ITEM_SENDER_BURST <= ITEM_CHEAP_GLOBAL_BURST - ITEM_CHEAP_RESERVED);
 /// The most items of an abandoned branch a reorg offers back (each is a check).
 pub const MAX_REORG_ITEM_READD: usize = LANE_MAX_ITEMS;
 
-/// The most CPU the lane's admission can take, however large the flood: a tenth of a core.
+/// The most CPU each step of the lane's admission can take, however large the flood: a tenth of a core.
 const MAX_ADMISSION_CPU_US_PER_SEC: u64 = 100_000;
 const _: () = assert!(ITEM_GLOBAL_REFILL_PER_SEC * ITEM_CHECK_COST_US <= MAX_ADMISSION_CPU_US_PER_SEC);
 const _: () = assert!(ITEM_GLOBAL_BURST * ITEM_CHECK_COST_US <= 1_000_000, "the burst is at most one core-second");
@@ -286,23 +309,68 @@ impl Tokens {
     }
 }
 
-/// The signature-cost tier of the I-10 answer: a global and a per-sender token bucket, in checks.
+/// The signature-cost tier of the I-10 answer: global and per-sender token buckets, in checks, for the full check and for the cheap step before it.
 #[derive(Debug)]
 pub struct CheckBudget {
     global: Tokens,
+    /// The node's cheap checks (the Ed25519 half).
+    cheap: Tokens,
     senders: HashMap<Vec<u8>, Sender>,
 }
 
 #[derive(Clone, Copy, Debug)]
 struct Sender {
     own: Tokens,
+    /// This sender's cheap checks. Apart from `own`, so an item that passes its cheap step and then finds no full check left is still counted.
+    cheap: Tokens,
     /// DW-977: how many more checks this sender may draw from the reserve.
     credit: u64,
 }
 
 impl CheckBudget {
     fn new() -> Self {
-        CheckBudget { global: Tokens::full(ITEM_GLOBAL_BURST, 0), senders: HashMap::new() }
+        CheckBudget { global: Tokens::full(ITEM_GLOBAL_BURST, 0), cheap: Tokens::full(ITEM_CHEAP_GLOBAL_BURST, 0), senders: HashMap::new() }
+    }
+
+    /// The record of `sender`, made on first sight (evicting one if the table is full), its quotas refilled to `now_ms`.
+    fn track<'a>(senders: &'a mut HashMap<Vec<u8>, Sender>, sender: &[u8], known: bool, now_ms: u64) -> &'a mut Sender {
+        if !senders.contains_key(sender) && senders.len() >= MAX_TRACKED_SENDERS {
+            if let Some(oldest) = senders.iter().min_by_key(|(_, s)| (s.credit > 0, s.own.last_ms)).map(|(k, _)| k.clone()) {
+                senders.remove(&oldest);
+            }
+        }
+        let s = senders.entry(sender.to_vec()).or_insert_with(|| Sender {
+            own: Tokens::full(ITEM_SENDER_BURST, now_ms),
+            cheap: Tokens::full(ITEM_SENDER_BURST, now_ms),
+            credit: if known { ITEM_CREDIT_PER_VALID } else { 0 },
+        });
+        s.own.refill(now_ms, ITEM_SENDER_REFILL_PER_SEC, ITEM_SENDER_BURST);
+        s.cheap.refill(now_ms, ITEM_SENDER_REFILL_PER_SEC, ITEM_SENDER_BURST);
+        s
+    }
+
+    /// Spends one CHEAP check for `sender`, to look at an item's Ed25519 half; otherwise spends nothing and says no. A sender whose full quota is spent gets
+    /// none (there is nothing its item could go on to), and a sender without credit may not take the node's cheap bucket below [`ITEM_CHEAP_RESERVED`].
+    /// A credit is not spent here: [`admit`](Self::admit) or [`ed25519_refused`](Self::ed25519_refused) follows.
+    pub fn admit_cheap(&mut self, sender: &[u8], known: bool, now_ms: u64) -> bool {
+        self.cheap.refill(now_ms, ITEM_CHEAP_GLOBAL_REFILL_PER_SEC, ITEM_CHEAP_GLOBAL_BURST);
+        let s = Self::track(&mut self.senders, sender, known, now_ms);
+        let from_reserve = self.cheap.milli < (ITEM_CHEAP_RESERVED + 1) * 1_000;
+        if !s.own.has_one() || !s.cheap.has_one() || !self.cheap.has_one() || (from_reserve && s.credit == 0) {
+            return false;
+        }
+        s.cheap.milli -= 1_000;
+        self.cheap.milli -= 1_000;
+        true
+    }
+
+    /// The item `sender` was let in for had a wrong Ed25519 half: one check of its own quota and a credit, as a refused item has always cost it, and
+    /// nothing of the node's full budget.
+    pub fn ed25519_refused(&mut self, sender: &[u8]) {
+        if let Some(s) = self.senders.get_mut(sender) {
+            s.own.milli = s.own.milli.saturating_sub(1_000);
+            s.credit = s.credit.saturating_sub(1);
+        }
     }
 
     /// Spends one check for `sender` if both its bucket and the node's have one; otherwise spends nothing and says no. A sender without credit may not take
@@ -310,16 +378,7 @@ impl CheckBudget {
     /// item's credit when it is first tracked, and never gets it twice while it is.
     pub fn admit(&mut self, sender: &[u8], known: bool, now_ms: u64) -> bool {
         self.global.refill(now_ms, ITEM_GLOBAL_REFILL_PER_SEC, ITEM_GLOBAL_BURST);
-        if !self.senders.contains_key(sender) && self.senders.len() >= MAX_TRACKED_SENDERS {
-            if let Some(oldest) = self.senders.iter().min_by_key(|(_, s)| (s.credit > 0, s.own.last_ms)).map(|(k, _)| k.clone()) {
-                self.senders.remove(&oldest);
-            }
-        }
-        let s = self.senders.entry(sender.to_vec()).or_insert_with(|| Sender {
-            own: Tokens::full(ITEM_SENDER_BURST, now_ms),
-            credit: if known { ITEM_CREDIT_PER_VALID } else { 0 },
-        });
-        s.own.refill(now_ms, ITEM_SENDER_REFILL_PER_SEC, ITEM_SENDER_BURST);
+        let s = Self::track(&mut self.senders, sender, known, now_ms);
         let from_reserve = self.global.milli < (ITEM_RESERVED + 1) * 1_000;
         if !s.own.has_one() || !self.global.has_one() || (from_reserve && s.credit == 0) {
             return false;
@@ -330,6 +389,11 @@ impl CheckBudget {
         s.own.milli -= 1_000;
         self.global.milli -= 1_000;
         true
+    }
+
+    /// Whole checks left in the node's own two buckets, as of the last charge: (full, cheap). For tests and a node's measurements.
+    pub fn checks_left(&self) -> (u64, u64) {
+        (self.global.milli / 1_000, self.cheap.milli / 1_000)
     }
 
     /// DW-977: an item `sender` brought passed its check.
@@ -542,6 +606,16 @@ impl ItemLane {
     /// Spends one check of `sender`'s budget (and the node's). `false` = over budget; nothing was spent.
     pub fn charge(&mut self, sender: &[u8], known: bool, now_ms: u64) -> bool {
         self.budget.admit(sender, known, now_ms)
+    }
+
+    /// Spends one cheap check of `sender`'s and the node's ([`CheckBudget::admit_cheap`]). `false` = over budget; nothing was spent.
+    pub fn charge_cheap(&mut self, sender: &[u8], known: bool, now_ms: u64) -> bool {
+        self.budget.admit_cheap(sender, known, now_ms)
+    }
+
+    /// The item `sender` was let in for had a wrong Ed25519 half ([`CheckBudget::ed25519_refused`]).
+    pub fn ed25519_refused(&mut self, sender: &[u8]) {
+        self.budget.ed25519_refused(sender);
     }
 
     /// DW-977: the item `sender` was charged for passed its check.
@@ -955,6 +1029,44 @@ mod tests {
         assert_eq!(draws(&mut b, false), ITEM_SENDER_BURST - 2 * ITEM_CREDIT_PER_VALID, "a store of credit never lifts the sender's own quota");
         b.passed(b"nobody");
         assert_eq!(b.tracked_senders(), MAX_TRACKED_SENDERS, "credit tracks nobody new");
+    }
+
+    /// However many senders ask, the cheap step runs no more than its buckets hold, and senders without credit cannot take the half kept from them. It never
+    /// touches the full checks' budget.
+    #[test]
+    fn a_flood_cannot_take_more_than_the_cheap_step_allows_or_the_part_kept_for_senders_with_credit() {
+        let t0 = 1_000_000;
+        let mut b = CheckBudget::new();
+        let mut flood = |b: &mut CheckBudget, from: u32, known, now| {
+            (from..from + 10_000).filter(|i| b.admit_cheap(&i.to_be_bytes(), known, now)).count() as u64
+        };
+        let strangers = ITEM_CHEAP_GLOBAL_BURST - ITEM_CHEAP_RESERVED;
+        assert_eq!(flood(&mut b, 0, false, t0), strangers);
+        assert!(b.admit_cheap(b"earned", true, t0), "a sender with credit is let in when strangers have taken all they can");
+        assert_eq!(flood(&mut b, 20_000, true, t0), ITEM_CHEAP_RESERVED - 1, "never one more than the burst, whoever asks");
+        assert_eq!(flood(&mut b, 40_000, false, t0 + 1_000), 0, "a second's refill goes to the part kept back first");
+        assert_eq!(flood(&mut b, 60_000, true, t0 + 1_000), ITEM_CHEAP_GLOBAL_REFILL_PER_SEC);
+        assert!(b.tracked_senders() <= MAX_TRACKED_SENDERS);
+        assert_eq!(b.checks_left(), (ITEM_GLOBAL_BURST, 0), "the full checks' budget is untouched");
+    }
+
+    /// One sender's cheap checks are its own quota, whether they come to a wrong Ed25519 half (which also costs the quota and a credit) or find no full
+    /// check left.
+    #[test]
+    fn a_senders_cheap_checks_are_bounded_by_its_own_quota_and_a_wrong_half_costs_it() {
+        let t0 = 1_000_000;
+        let mut b = CheckBudget::new();
+        assert_eq!((0..100).filter(|_| b.admit_cheap(b"a", false, t0)).count() as u64, ITEM_SENDER_BURST, "looked at, never charged further");
+        let mut b = CheckBudget::new();
+        let mut looked = 0;
+        while b.admit_cheap(b"a", true, t0) {
+            b.ed25519_refused(b"a");
+            looked += 1;
+        }
+        assert_eq!(looked, ITEM_SENDER_BURST);
+        assert!(!b.admit(b"a", false, t0), "its full quota is spent with it");
+        assert_eq!(b.senders[b"a".as_slice()].credit, 0, "and its credit");
+        assert_eq!(b.checks_left().0, ITEM_GLOBAL_BURST, "nothing of the node's full budget");
     }
 
     fn cancel(c: u8, city: u32) -> LaneItem {

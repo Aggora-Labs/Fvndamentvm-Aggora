@@ -559,7 +559,7 @@ own treasury **14,377,308 atomic units (0.0144 AGC) a block, about 20.7 AGC a da
 commitment cap. It cannot cross a city line: the Mechanism 3 budget is the floor, `M3_BLOCK_FLOOR_BYTES` 32,768 B, **four** largest awards a block for ALL cities
 together, so a flood of keys can occupy the budget but never exceed it, and the item lane's byte cap (`LANE_MAX_BYTES` = four floor blocks) bounds what a node holds
 for them. What it cannot do is raise a node's cost without real use: a node's CPU for the junk (`ITEM_CHECK_COST_US` 3,000 `[ESTIMATE]`, `docs/mechanisms.md` §1.5
-"Order") is a tenth of a core at most, and a copy of an item already pending or applied costs a lookup.
+"Order") is a tenth of a core at most, with a second tenth for the Ed25519 look that comes first, and a copy of an item already pending or applied costs a lookup.
 
 **The honest cost of a hybrid award to the network.** A year of the roster's real awards at 8 KB each is bytes the chain carries once and a pruned node drops (§9's
 kept-state figures are payments', and an award row is a few hundred bytes; the 8 KB signature lives in the block, not in the award row, `awards.rs`). The decision to

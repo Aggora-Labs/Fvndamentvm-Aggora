@@ -236,6 +236,10 @@ impl FreePushes {
 /// is 26 x 60 / 16, about 98 ranges' worth, so a few ranges cannot use it up. While the tokens are not scarce no range is refused: the peers of one range
 /// (one home router, one mobile operator) share what comes back. A source with no range (loopback, a Tor forwarder's peers) is held to the tokens only.
 pub const STRANGER_PROOFS_PER_RANGE: u32 = 16;
+/// **The items with a wrong signature one address range may send in one [`FREE_PUSH_WINDOW`]** (`[ESTIMATE]`, node policy). Node ids are free, so the item
+/// lane's quota per sender does not bound a range; an honest node checks an item before it relays it. The lane's cheap step takes 200 a second, so filling it
+/// from strangers needs about 190 ranges. A source with no range, a peer this node chose and a peer with a payment history are not counted.
+pub const BAD_ITEMS_PER_RANGE: u32 = 64;
 /// How many senders' admitted payments are remembered (I-10). An entry needs a valid payment this node did not have yet, the sender's own or another's that
 /// it relayed first; when full, the one with the fewest goes.
 pub const MAX_PROVEN_RELAYERS: usize = 1_024;
@@ -310,6 +314,12 @@ impl StrangerProofs {
             }),
             ranges: FreePushes::with_limits(FREE_PUSH_WINDOW, STRANGER_PROOFS_PER_RANGE),
         }
+    }
+
+    /// Whether `sender` has the admitted payments that free it from the strangers' limits.
+    pub fn has_history(&self, sender: &[u8]) -> bool {
+        let s = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        s.admitted.get(sender).is_some_and(|n| *n >= self.history)
     }
 
     /// Lets one payment of the stranger `sender` through to the pool at `now`, or `None`: "offer it again shortly", never a verdict.
