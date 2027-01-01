@@ -1057,7 +1057,9 @@ impl ConnectivityManagerActor {
                 conn.peer_node_id().short_str()
             );
 
-            match disconnect_with_timeout(
+            // A seed in the middle of a request (a block being pushed, say) is left for the next refresh: closing it
+            // would lose that request
+            match disconnect_if_idle_with_timeout(
                 &mut conn,
                 Minimized::Yes,
                 Some(task_id),
@@ -1065,9 +1067,10 @@ impl ConnectivityManagerActor {
             )
             .await
             {
-                Ok(_) => {
+                Ok(true) => {
                     self.pool.remove(conn.peer_node_id());
                 },
+                Ok(false) => {},
                 Err(err) => {
                     debug!(
                         target: LOG_TARGET,
@@ -1963,6 +1966,27 @@ async fn disconnect_with_timeout(
     requester: &str,
 ) -> Result<(), PeerConnectionError> {
     match tokio::time::timeout(PEER_DISCONNECT_TIMEOUT, connection.disconnect(minimized, requester)).await {
+        Ok(res) => res,
+        Err(_) => {
+            warn!(
+                target: LOG_TARGET,
+                "Timeout disconnecting peer ({:?}) '{}'",
+                task_id,
+                connection.peer_node_id().short_str(),
+            );
+            Err(PeerConnectionError::DisconnectTimeout)
+        },
+    }
+}
+
+/// Returns whether a disconnect was asked for: a connection in use is left alone.
+async fn disconnect_if_idle_with_timeout(
+    connection: &mut PeerConnection,
+    minimized: Minimized,
+    task_id: Option<u64>,
+    requester: &str,
+) -> Result<bool, PeerConnectionError> {
+    match tokio::time::timeout(PEER_DISCONNECT_TIMEOUT, connection.disconnect_if_idle(minimized, requester)).await {
         Ok(res) => res,
         Err(_) => {
             warn!(
