@@ -119,6 +119,11 @@ const MAX_DIAL_BACKOFF_ENTRIES: usize = 500;
 const MAX_GROUP_FETCH_ROUNDS: usize = 8;
 const GROUP_FETCH_OVERSAMPLE: usize = 4;
 
+/// How long the connection of a peer that rotation took out of the pool may stay open because it is in use. Longer than
+/// any one request may take, so that the work on it can end. Without a limit a peer could keep a connection this node
+/// dialled for as long as it kept asking for something. A strong handle is this node's own work and is never cut.
+const ROTATED_OUT_GRACE: Duration = Duration::from_secs(10 * 60);
+
 /// Story 20.15a: the most anchors one start dials first (the node keeps at most four; a larger list in the config is cut to this).
 const MAX_ANCHOR_DIALS: usize = 4;
 
@@ -229,6 +234,9 @@ pub(crate) struct DhtConnectivity {
     pinned_last_check: Option<Instant>,
     /// Holds references to peer connections that should be kept alive
     connection_handles: Vec<PeerConnection>,
+    /// Peers that rotation took out of the pool while their connection was in use, and when. The handle stays in
+    /// `connection_handles` until the connection is closed: see [`Self::release_connection_handle`].
+    rotated_out: HashMap<NodeId, Instant>,
     stats: Stats,
     dht_events: broadcast::Receiver<Arc<DhtEvent>>,
     metrics_collector: MetricsCollectorHandle,
@@ -257,6 +265,7 @@ impl DhtConnectivity {
             pinned_dialled: HashMap::new(),
             pinned_last_check: None,
             connection_handles: Vec::with_capacity(pool_size),
+            rotated_out: HashMap::new(),
             config,
             peer_manager,
             connectivity,
@@ -327,7 +336,7 @@ impl DhtConnectivity {
                             if let Err(err) = self.redial_pinned(false).await {
                                 error!(target: LOG_TARGET, "Error redialling the pinned peers: {err:?}");
                             }
-                            if !leaves_pool_alone && self.connection_handles.is_empty() {
+                            if !leaves_pool_alone && self.holds_no_pool_connection() {
                                 debug!(target: LOG_TARGET, "No active peer connections detected. Triggering aggressive peer pool refresh.");
                                 if let Err(err) = self.refresh_peer_pools(true).await {
                                      error!(target: LOG_TARGET, "Error during aggressive peer pool refresh: {err:?}");
@@ -622,7 +631,7 @@ impl DhtConnectivity {
         }
         // Make sure we drop any connection handles that removed from the pool
         for old_peer in &old_peers {
-            self.remove_connection_handle(old_peer).await?;
+            self.release_connection_handle(old_peer).await?;
         }
         self.dial_multiple_peers(&new_peers).await?;
         self.random_pool_last_refresh = Some(Instant::now());
@@ -945,7 +954,7 @@ impl DhtConnectivity {
         // Drop any connection handles that were removed from the pool
         for peer_to_disconnect in &disconnected_peers {
             self.pending_dials.remove(peer_to_disconnect);
-            self.remove_connection_handle(peer_to_disconnect).await?;
+            self.release_connection_handle(peer_to_disconnect).await?;
         }
         // Clean up any connection handles not in the current pool (e.g. accumulated between refresh cycles)
         let stale_handles: Vec<NodeId> = self
@@ -962,8 +971,11 @@ impl DhtConnectivity {
                 "Removing stale connection handle for '{}' (not in current pool)",
                 node_id.short_str()
             );
-            self.remove_connection_handle(node_id).await?;
+            self.release_connection_handle(node_id).await?;
         }
+        let connection_handles = &self.connection_handles;
+        self.rotated_out
+            .retain(|node_id, _| connection_handles.iter().any(|c| c.peer_node_id() == node_id));
         self.dial_multiple_peers(&new_peers).await?;
 
         // Forget dials for peers that have since left the pool, or that outlived the grace period
@@ -1395,7 +1407,51 @@ impl DhtConnectivity {
         Ok(())
     }
 
+    /// Lets go of a peer that rotation took out of the pool. Its slot is free already, whatever happens here. Its
+    /// connection is closed unless it is in use (a strong handle, or a request in progress in either direction):
+    /// closing that would cut the work on it. It is then tried again on every refresh, and after [`ROTATED_OUT_GRACE`]
+    /// only a strong handle still keeps it open.
+    async fn release_connection_handle(&mut self, node_id: &NodeId) -> Result<(), PeerConnectionError> {
+        let Some(conn) = self.connection_handles.iter_mut().find(|c| c.peer_node_id() == node_id) else {
+            return Ok(());
+        };
+        let rotated_out_at = *self.rotated_out.entry(node_id.clone()).or_insert_with(Instant::now);
+        let may_wait = conn.is_strongly_held() || rotated_out_at.elapsed() < ROTATED_OUT_GRACE;
+        if conn.is_connected() && may_wait {
+            match conn.disconnect_if_idle(Minimized::No, "DhtConnectivity rotation").await {
+                Ok(false) => {
+                    debug!(
+                        target: LOG_TARGET,
+                        "Peer '{}' left the pool. Its connection is in use and is closed later",
+                        node_id.short_str()
+                    );
+                    return Ok(());
+                },
+                Ok(true) => {},
+                Err(err) => {
+                    self.forget_connection_handle(node_id);
+                    return Err(err);
+                },
+            }
+        }
+        // Closes the connection if it is still open
+        self.remove_connection_handle(node_id).await
+    }
+
+    fn forget_connection_handle(&mut self, node_id: &NodeId) {
+        self.connection_handles.retain(|c| c.peer_node_id() != node_id);
+        self.rotated_out.remove(node_id);
+    }
+
+    /// Whether every connection held here is one that rotation has let go
+    fn holds_no_pool_connection(&self) -> bool {
+        self.connection_handles
+            .iter()
+            .all(|c| self.rotated_out.contains_key(c.peer_node_id()))
+    }
+
     async fn remove_connection_handle(&mut self, node_id: &NodeId) -> Result<(), PeerConnectionError> {
+        self.rotated_out.remove(node_id);
         if let Some(idx) = self.connection_handles.iter().position(|c| c.peer_node_id() == node_id) {
             let mut conn = self.connection_handles.swap_remove(idx);
             if conn.is_connected() {

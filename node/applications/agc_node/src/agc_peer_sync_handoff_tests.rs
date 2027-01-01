@@ -205,13 +205,13 @@ mod set_aside {
 
     const NET: Network = Network::LocalNet;
 
-    struct Node {
-        host: Arc<ChainModelHost>,
+    pub(super) struct Node {
+        pub(super) host: Arc<ChainModelHost>,
         _dir: tempfile::TempDir,
     }
 
     /// A node with `blocks` coinbase-only blocks of difficulty 1 above the genesis; `tag` keeps two nodes' blocks apart.
-    async fn mined(blocks: u8, tag: u8) -> Node {
+    pub(super) async fn mined(blocks: u8, tag: u8) -> Node {
         let one = Difficulty::from_u64(1).unwrap();
         let constants = ConsensusConstantsBuilder::new(NET)
             .clear_proof_of_work()
@@ -439,6 +439,77 @@ mod set_aside {
         assert_eq!(driver.tip_claim().unwrap(), a.host.tip_claim().unwrap());
         assert!(!gate.is_boxed(&id, time::Instant::now()));
     }
+    /// A peer that says the chains part at the genesis, whatever it holds, and serves the real headers from there. With `altered` it
+    /// claims one block only, and serves the header of this node's own block with another proof of work (difficulty is 1 here, so any will do).
+    struct LowSplit {
+        inner: WirePeer,
+        altered: bool,
+        tips: AtomicUsize,
+    }
+
+    #[async_trait::async_trait]
+    impl AgcSyncPeer for LowSplit {
+        async fn tip(&self) -> Result<Option<(u64, FixedHash)>, AgcSyncError> {
+            Ok(self.tip_claim().await?.map(|c| (c.height, c.hash)))
+        }
+        async fn tip_claim(&self) -> Result<Option<AgcTipClaim>, AgcSyncError> {
+            let n = self.tips.fetch_add(1, Ordering::SeqCst) % 100;
+            Ok(self.inner.tip_claim().await?.map(|c| AgcTipClaim {
+                height: if self.altered { 1 } else { c.height },
+                hash: hash(100 + u8::try_from(n).unwrap()),
+                ..c
+            }))
+        }
+        async fn find_split(&self, points: Vec<(u64, FixedHash)>) -> Result<Option<u64>, AgcSyncError> {
+            Ok(points.iter().any(|(h, _)| *h == 0).then_some(0))
+        }
+        async fn headers(&self, start: u64, count: u64) -> Result<Vec<proto::core::AgcBlockHeader>, AgcSyncError> {
+            time::sleep(Duration::from_millis(200)).await;
+            let mut out = self.inner.headers(start, count).await?;
+            if self.altered {
+                let pow = &mut out[0].pow.as_mut().unwrap().pow_data;
+                let mut monero = <monero::BlockHeader as monero::consensus::Decodable>::consensus_decode(&mut &pow[..]).unwrap();
+                let len = monero::consensus::serialize(&monero).len();
+                monero.nonce = monero.nonce.wrapping_add(1);
+                *pow = [monero::consensus::serialize(&monero), pow[len..].to_vec()].concat();
+            }
+            Ok(out)
+        }
+        async fn blocks(&self, _: u64, _: u64) -> Result<Vec<proto::core::AgcBlock>, AgcSyncError> {
+            self.inner.bodies_asked.fetch_add(1, Ordering::SeqCst);
+            Ok(Vec::new())
+        }
+    }
+
+    /// This node's own headers earn nothing, whatever height a peer says the chains part at: the engine refuses a branch that begins with a
+    /// block of ours, and our own block with another proof of work, which passes the gate, is no new one.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn dw_2423_a_split_answered_too_low_earns_nothing_for_this_nodes_own_headers() {
+        let (a, b) = (mined(6, 1).await, mined(0, 1).await);
+        for h in 1..=3 {
+            b.host.apply_block_bytes(a.host.block_bytes_at(h).unwrap().unwrap()).unwrap();
+        }
+        let driver: Arc<dyn ChainModelDriver> = b.host.clone();
+        let ours = driver.tip_claim().unwrap();
+        // The engine alone holds the first leg, whatever the sync counts; the second is what the sync itself must refuse to count.
+        for altered in [false, true] {
+            let peer = LowSplit { inner: WirePeer::over(&a), altered, tips: AtomicUsize::new(0) };
+            let theirs = peer.tip_claim().await.unwrap();
+            let lanes = tari_core::base_node::sync::agc_sync::SyncLanes::new();
+            let progress = Arc::new(std::sync::atomic::AtomicU64::new(0));
+            let owed = tari_core::base_node::sync::agc_sync::OwedClaim::pinned(theirs);
+            let end = AgcSynchronizer::new(driver.clone())
+                .with_max_rounds(5)
+                .sync_owing(&peer, theirs, progress.clone(), &owed, &Default::default(), &lanes)
+                .await;
+            println!("altered {altered}: {} credited, ended {end:?}", progress.load(Ordering::SeqCst));
+            assert_eq!(progress.load(Ordering::SeqCst), 0, "altered {altered}");
+            let passed_the_gate = peer.inner.bodies_asked.load(Ordering::SeqCst) > 0;
+            assert_eq!(passed_the_gate, altered, "a body is asked for only when the headers passed the gate");
+        }
+        assert_eq!(driver.tip_claim().unwrap(), ours);
+    }
+
     /// A repair and a resync both end in a restart, on another chain, and the peer that was set aside is then the one to ask. It is asked
     /// at the first poll, named by the operator or not, on an empty chain and on one with blocks. A box a peer earned by its conduct is
     /// still there after the same restart.
@@ -487,5 +558,168 @@ mod set_aside {
                 let _ = task.await;
             }
         }
+    }
+}
+
+// ---- the search for a node that keeps every block (`archive_search.rs`) --------------------------------------------------------
+//
+// Through the real poll loop, connectivity manager and peer pool, over in-memory connections.
+
+mod archive_search_poll {
+    use std::time::{Duration, Instant};
+
+    use tari_common::configuration::Network;
+    use tari_common_sqlite::connection::{DbConnection, DbConnectionUrl};
+    use tari_comms::{
+        peer_manager::{
+            database::{PeerDatabaseSql, MIGRATIONS},
+            PeerFeatures,
+            PeerFlags,
+        },
+        protocol::rpc::RpcServer,
+        test_utils::node_identity::build_node_identity,
+        transports::MemoryTransport,
+        CommsBuilder,
+        CommsNode,
+        RefKind,
+        UnspawnedCommsNode,
+    };
+    use tari_comms_dht::{Dht, DhtConfig};
+    use tari_core::base_node::sync::agc_sync::create_agc_sync_rpc_service;
+    use tari_shutdown::{Shutdown, ShutdownSignal};
+
+    use super::{set_aside::mined, *};
+
+    /// A node over the same chain as an archive, which has pruned block 1.
+    struct Pruned(Arc<dyn ChainModelDriver>);
+
+    impl ChainModelDriver for Pruned {
+        fn pruning_floor(&self) -> Result<Option<u64>, DriverError> {
+            Ok(Some(2))
+        }
+        fn tip(&self) -> Result<Option<DrivenTip>, DriverError> {
+            self.0.tip()
+        }
+        fn tip_claim(&self) -> Result<Option<(DrivenTip, Option<u128>)>, DriverError> {
+            self.0.tip_claim()
+        }
+        fn work_at(&self, h: u64) -> Result<Option<u128>, DriverError> {
+            self.0.work_at(h)
+        }
+        fn hash_at(&self, h: u64) -> Result<Option<FixedHash>, DriverError> {
+            self.0.hash_at(h)
+        }
+        fn block_bytes_at(&self, h: u64) -> Result<Option<Vec<u8>>, DriverError> {
+            if h < 2 { Ok(None) } else { self.0.block_bytes_at(h) }
+        }
+        fn apply_genesis(&self) -> Result<DrivenBlock, DriverError> {
+            unreachable!()
+        }
+        fn apply_block_bytes(&self, _: Vec<u8>) -> Result<DrivenBlock, DriverError> {
+            unreachable!()
+        }
+        fn choose_fork_bytes(&self, _: u64, _: Vec<Vec<u8>>) -> Result<DrivenForkChoice, DriverError> {
+            unreachable!()
+        }
+        fn reorg_or_restore_bytes(&self, _: u64, _: Vec<Vec<u8>>, _: Vec<Vec<u8>>) -> Result<DrivenReorg, DriverError> {
+            unreachable!()
+        }
+        fn build_template(&self, _: Vec<u8>, _: usize) -> Result<DrivenTemplate, DriverError> {
+            unreachable!()
+        }
+        fn health(&self) -> Result<DriverHealth, DriverError> {
+            unreachable!()
+        }
+    }
+
+    /// The seeds are not dialled by the connectivity manager here, as on a node that has reached one and has outbound peers enough.
+    fn comms(stop: ShutdownSignal) -> UnspawnedCommsNode {
+        let identity = build_node_identity(PeerFeatures::COMMUNICATION_NODE);
+        let db = DbConnection::connect_temp_file_and_migrate(MIGRATIONS).unwrap();
+        CommsBuilder::new()
+            .allow_test_addresses()
+            .with_listener_address(identity.first_public_address().unwrap())
+            .with_shutdown_signal(stop)
+            .with_peer_storage(PeerDatabaseSql::new(db, &identity.to_peer()).unwrap())
+            .with_node_identity(identity)
+            .with_proactive_dialing_enabled(false)
+            .build()
+            .unwrap()
+    }
+
+    async fn serving(driver: Arc<dyn ChainModelDriver>, stop: ShutdownSignal) -> CommsNode {
+        comms(stop)
+            .add_protocol_extension(RpcServer::new().add_service(create_agc_sync_rpc_service(Some(driver))))
+            .spawn_with_transport(MemoryTransport)
+            .await
+            .unwrap()
+    }
+
+    async fn is_connected(node: &CommsNode, to: &NodeId) -> bool {
+        node.connectivity().get_connection(to.clone(), RefKind::Weak).await.unwrap().is_some_and(|c| c.is_connected())
+    }
+
+    /// A new node's pool is full of peers that prune. The one node that still has the first blocks is a seed it is not connected to.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn archive_search_poll_a_new_node_among_twelve_pruned_peers_syncs_from_an_idle_seed() {
+        const POOL: usize = 12;
+        let stop = Shutdown::new();
+        let (archive, new) = (mined(2, 1).await, mined(0, 2).await);
+        let whole: Arc<dyn ChainModelDriver> = archive.host.clone();
+        let ours: Arc<dyn ChainModelDriver> = new.host.clone();
+
+        let node = comms(stop.to_signal());
+        let mut config = DhtConfig::default_local_test();
+        config.num_neighbouring_nodes = 0;
+        config.num_random_nodes = POOL;
+        config.network_discovery.enabled = false;
+        let dht_dir = tempfile::tempdir().unwrap();
+        let (outbound, _messages) = tokio::sync::mpsc::unbounded_channel();
+        let _dht = Dht::builder()
+            .with_config(config)
+            .with_database_url(DbConnectionUrl::file(dht_dir.path().join("dht.db")))
+            .with_outbound_sender(outbound)
+            .build(node.node_identity(), node.peer_manager(), node.connectivity(), node.shutdown_signal())
+            .await
+            .unwrap();
+        let node = node.spawn_with_transport(MemoryTransport).await.unwrap();
+
+        let mut pruned = Vec::new();
+        for _ in 0..POOL {
+            let peer = serving(Arc::new(Pruned(whole.clone())), stop.to_signal()).await;
+            node.peer_manager().add_or_update_peer(peer.node_identity().to_peer()).await.unwrap();
+            node.connectivity().dial_peer(peer.node_identity().node_id().clone(), RefKind::Weak).await.unwrap();
+            pruned.push(peer);
+        }
+        let seed = serving(whole.clone(), stop.to_signal()).await;
+        let seed_id = seed.node_identity().node_id().clone();
+        let mut row = seed.node_identity().to_peer();
+        row.add_flags(PeerFlags::SEED);
+        node.peer_manager().add_or_update_peer(row).await.unwrap();
+        tokio::time::sleep(Duration::from_secs(1)).await;
+
+        // The pool is full: an ordinary dial of the seed is closed at once
+        let _dialled = node.connectivity().dial_peer(seed_id.clone(), RefKind::Weak).await.unwrap();
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert!(!is_connected(&node, &seed_id).await, "the control: nothing holds this connection, and the pool has no place");
+
+        let sync = crate::agc_peer_sync::spawn(ours.clone(), node.clone(), stop.to_signal(), vec![], Network::LocalNet);
+        let started = Instant::now();
+        let mut connected_at = None;
+        while ours.tip().unwrap() != whole.tip().unwrap() {
+            assert!(started.elapsed() < Duration::from_secs(90), "still at {:?}; seed connected at {connected_at:?}", ours.tip().unwrap());
+            match (is_connected(&node, &seed_id).await, connected_at) {
+                (true, None) => connected_at = Some(started.elapsed()),
+                (false, Some(at)) => panic!("the seed's connection, up at {at:?}, was closed at {:?} before the sync", started.elapsed()),
+                _ => {},
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        println!("seed connected after {connected_at:?}, tip reached after {:?}", started.elapsed());
+        for peer in &pruned {
+            assert!(is_connected(&node, peer.node_identity().node_id()).await, "no peer lost its place for it");
+        }
+        drop(stop);
+        sync.await.unwrap();
     }
 }

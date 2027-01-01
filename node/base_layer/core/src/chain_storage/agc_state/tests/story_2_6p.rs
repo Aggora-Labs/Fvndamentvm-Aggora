@@ -64,6 +64,8 @@ fn agc_2_6p_a_stuck_node_leaves_a_note_the_offline_command_can_read() {
     assert_eq!(note.floor, x.stuck().unwrap().floor);
     let text = resync_instruction(6, 0);
     assert!(text.contains("--repair-agc-state 6") && text.contains("--confirm-repair 6"), "{text}");
+    // Measured on ten nodes: a node repaired without named peers synced the losing chain again from a companion still on it.
+    assert!(text.contains("force_sync_peers"), "{text}");
     let below = resync_instruction(3, 10);
     assert!(below.contains("agc_state") && below.contains("agc_blocks") && !below.contains("--confirm-repair"), "{below}");
     // DW-2362: a wiped node keeps the standing of its old companions, so without named peers it can go back to the chain it left
@@ -234,7 +236,7 @@ fn agc_2_6p_the_command_end_to_end_on_a_stuck_store_with_kept_blocks() {
 
     // (d) the confirmed run at the fork height.
     let text = run(&state, 6, Some(6)).expect("repair");
-    assert!(text.contains("REPAIRED") && text.contains("forgotten"), "{text}");
+    assert!(text.contains("REPAIRED") && text.contains("forgotten") && text.contains("force_sync_peers"), "{text}");
     assert!(stuck_note_in(&state).unwrap().is_none());
     assert_eq!(open_at(&state).tip_height().unwrap(), Some(6));
     let names = kept_heights(&blocks);

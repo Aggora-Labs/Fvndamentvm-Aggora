@@ -102,6 +102,13 @@ def from_scratch_names_peers(log_text: str) -> bool:
     return bool(hits) and "force_sync_peers" in hits[-1]
 
 
+def repair_names_peers(log_text: str) -> bool:
+    """Does the LAST `TO RESYNC` text of the log tell the operator to name peers with `force_sync_peers`? Without them a repaired node can sync the losing
+    chain again from a companion that is still on it."""
+    hits = re.findall(r"TO RESYNC: stop the node[^\n]*", log_text)
+    return bool(hits) and "force_sync_peers" in hits[-1]
+
+
 def below_floor_named(log_text: str) -> tuple[int, int] | None:
     """(fork, floor) of the LAST `THE FORK POINT F IS BELOW WHAT THIS NODE CAN REWIND TO (R)` line, the text `resync_instruction` (agc_state/mod.rs) prints
     when F < R; None when there is none, or when the line names F >= R (then the node must print `TO RESYNC`, and naming the from-scratch text is wrong).
@@ -413,7 +420,7 @@ def past_cap_recovery(a, net: A.Net, res: dict, half_a: list[int], half_b: list[
 
 def recover_node(net: A.Net, i: int, want_tip: str, losing: list[str], own_tip: str, t_heal: float, a, chosen: list[int]) -> dict:
     """One stuck node, by the text the node prints: stop, `--repair-agc-state H` (a dry run, saved), `--confirm-repair H` (the same H), start, wait for the tip.
-    `chosen`: the peers on the wanted chain an operator names when the text is the from-scratch one."""
+    `chosen`: the peers on the wanted chain the operator names, as both texts say."""
     out: dict = {}
     log = log_since(net, i, 0)
     h = repair_height(log)
@@ -434,6 +441,8 @@ def recover_node(net: A.Net, i: int, want_tip: str, losing: list[str], own_tip: 
         if not out["reached_tip"]:
             raise Fail(f"node {i} did not reach the winning tip within {a.sync_timeout:.0f} s of its restart (from scratch, as it named)")
         return out
+    if not repair_names_peers(log):
+        raise Fail(f"node {i}: the repair text it printed does not tell the operator to name peers with `force_sync_peers`")
     out["repair_height"] = h
     out["log_line"] = log_lines(log, r"TO RESYNC", 1)
     t_op = time.monotonic()
@@ -452,7 +461,8 @@ def recover_node(net: A.Net, i: int, want_tip: str, losing: list[str], own_tip: 
     if rc != 0:
         raise Fail(f"node {i}: --confirm-repair {h} exited {rc}: {(so + se)[-400:]}")
     t = time.monotonic()
-    A.start_node(net, i)
+    start_with_args(net, i, force_sync_arg(net, chosen))
+    out["force_sync_peers"] = chosen
     out["first_answer_s"] = wait_first_answer(net, i)
     tip_s = wait_node_tip(net, i, want_tip, a.sync_timeout)
     out["restart_to_tip_s"] = round(time.monotonic() - t, 1) if tip_s is not None else None
@@ -461,6 +471,7 @@ def recover_node(net: A.Net, i: int, want_tip: str, losing: list[str], own_tip: 
     if tip_s is None:
         raise Fail(f"node {i} did not reach the winning tip within {a.sync_timeout:.0f} s of its restart")
     out["reached_tip"] = True
+    out["normal_restart"] = back_to_normal(net, i, want_tip, a.sync_timeout)
     return out
 
 

@@ -236,6 +236,8 @@ class L4(unittest.TestCase):
         r = LV.l4_no_box_or_ban([0], lambda i: "peer x: it prunes below 300 (a pruning peer)\npruned below 300\n")
         self.assertEqual(r["status"], LV.PASS)
         self.assertGreaterEqual(r["measured"]["pruned_refusals_logged"], 1)
+        r = LV.l4_no_box_or_ban([0], lambda i: "peer x: it prunes below 300 (a pruning peer)\n")
+        self.assertEqual(r["measured"]["pruned_refusals_logged"], 1, "the node's own words")
 
     def test_a_missing_log_is_a_failure_of_the_check_not_a_pass(self):
         with self.assertRaises(LV.Fail):
@@ -463,6 +465,10 @@ ALLOWLIST = {
     "upgrade_and_back.py:CITY": "harness-owned: the roster city the run's payments name (a city id is the harness's choice)",
     "upgrade_and_back.py:FUND_BLOCKS": "harness-owned: how many blocks fund the wallet before the first payment",
     "upgrade_and_back.py:AMOUNT": "harness-owned: what each payment sends; the total is compared with what the payee's wallet shows",
+    "from_download.py:SEED_HTTP": "harness-owned: the port the run gives the private network's seed node",
+    "pay.py:CHUNK": "harness-owned: how many blocks one call of the miner makes, so that each call keeps its own time limit",
+    "stop_in_order.py:START_S": "harness-owned: how long a first start may take before the check gives up",
+    "stop_in_order.py:BOUND_S": "harness-owned: how long an orderly stop may take; the check wants it below the node's own limit, after which the node ends with an error",
     "spy_run.py:PAYMENT_BATCHES": "harness-owned: how the payments are spread over blocks",
     "spy_run.py:MIN_PAYMENTS": "the story's least volume",
     "spy_run.py:MIN_BLOCKS": "the story's least volume",

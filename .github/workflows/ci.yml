@@ -68,6 +68,8 @@ jobs:
         run: python3 testnet/scripts/test_test_coins.py
       - name: The mine and pay pages and the runs that test them agree, and each of their checks can fail
         run: python3 testnet/scripts/test_mine_block.py && python3 testnet/scripts/test_pay.py
+      - name: The ten-node rehearsal judges what its drivers leave, and each of its checks can fail
+        run: python3 testnet/scripts/test_testnet_rehearsal.py
       - name: Joining the parts of the honest corpus refuses anything but the whole
         run: python3 toolchain/test_join_honest_parts.py
       - name: Pick the jobs
@@ -140,6 +142,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # tari_core's tests walk all of node/, and a quick run that changes only another crate leaves them out. First, so it answers in seconds.
+      - name: No file under node/ names a module it must not reach
+        run: python3 toolchain/check_reachability.py && python3 toolchain/test_check_reachability.py
       - name: Read the pinned Rust toolchain version
         id: pins
         run: |

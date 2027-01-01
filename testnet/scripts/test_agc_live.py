@@ -881,6 +881,13 @@ class PruneLegTests(unittest.TestCase):
             with mock.patch.object(L, "kept_blocks_of", return_value=self._dir(full, pruned)), self.assertRaises(L.Fail):
                 L.require_listing(net, 1, tip, archive, "x")
 
+    def test_a_pruned_peers_refusal_is_counted_as_the_node_logs_it_and_none_is_said(self):
+        source = (Path(L.__file__).resolve().parents[2] / "node/applications/agc_node/src/agc_peer_sync.rs").read_text()
+        line = re.search(r'"(peer \{peer\}: it prunes below \{floor\}[^"]*)"', source)[1].replace("{peer}", "ab12").replace("{floor}", "360")
+        self.assertEqual(L.PRUNED_REFUSAL.findall(f"x\n{line}\ny\n"), [line])
+        self.assertIn("1 refusals", L.refusals_said([line]))
+        self.assertIn("NOT SHOWN", L.refusals_said([]))
+
 
 class PairRestoreTests(unittest.TestCase):
     """Story 24.7b: the `pair-restore` leg's own logic that needs no network (owed in the no-test window, the founder 2026-12-09)."""
@@ -1687,6 +1694,14 @@ class Story1617Attack(unittest.TestCase):
         self.assertIsNone(self.T.repair_height("nothing"))
         self.assertTrue(self.T.resync_from_scratch_named("THE FORK POINT 0 IS BELOW WHAT THIS NODE CAN REWIND TO (60), so the repair command cannot help"))
         self.assertFalse(self.T.resync_from_scratch_named(log))
+
+    def test_the_repair_text_must_name_the_peers_to_sync_from(self):
+        old = "TO RESYNC: stop the node, run `agc_node --repair-agc-state 40` (a dry run ...) and restart the node\n"
+        new = "TO RESYNC: stop the node, run `agc_node --repair-agc-state 40` (a dry run ...), name peers in `force_sync_peers`\n"
+        self.assertFalse(self.T.repair_names_peers(old))
+        self.assertTrue(self.T.repair_names_peers(old + new))
+        self.assertFalse(self.T.repair_names_peers(new + old), "the LAST text is the one the operator reads")
+        self.assertFalse(self.T.repair_names_peers("force_sync_peers names 2 peers\n"))
 
     def test_story_19_17_the_from_scratch_line_is_followed_only_for_a_fork_below_the_floor(self):
         below = "x\nTHE FORK POINT 297 IS BELOW WHAT THIS NODE CAN REWIND TO (397), so the repair command cannot help: stop the node ...\n"
