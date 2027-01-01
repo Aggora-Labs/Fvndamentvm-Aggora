@@ -29,6 +29,7 @@ mod table;
 pub mod agc_state_ops;
 mod agc_ban;
 pub mod archive_census;
+mod archive_search;
 mod agc_block_relay;
 mod agc_peer_sync;
 #[cfg(test)]
