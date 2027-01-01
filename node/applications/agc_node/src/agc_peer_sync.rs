@@ -173,8 +173,11 @@ impl crate::agc_standing::StandingTable for BanPolicy {
 }
 
 /// **Story 20.14: the node's sync gate**: over the ONE proven ledger and the ONE `NotHeavier` box that `agc_standing` keeps across a restart.
+/// One gate for the process, whoever asks: the block push reads what the sync under it writes (`CatchUp`), and a second gate would hand it
+/// a record that no sync ever fills.
 pub fn node_sync_gate() -> Arc<SyncGate> {
-    SyncGate::with_tables(node_proven_ledger(), node_not_heavier_box(), node_range_penalties())
+    static GATE: std::sync::OnceLock<Arc<SyncGate>> = std::sync::OnceLock::new();
+    GATE.get_or_init(|| SyncGate::with_tables(node_proven_ledger(), node_not_heavier_box(), node_range_penalties())).clone()
 }
 
 /// **Story 20.19: this node's ONE table of penalties by address range**, the one its sync gate reads, its ban sink writes and `agc_standing` keeps.
@@ -1025,6 +1028,15 @@ mod tests {
         assert_eq!(no_work_period(&End::Ceiling, Duration::ZERO, short), short);
         let set_shorter = Duration::from_secs(5);
         assert_eq!(no_work_period(&busy(), Duration::ZERO, set_shorter), set_shorter, "never longer than the period the node is set to");
+    }
+
+    /// The block push is given its gate's record at the start and the sync loop asks for the gate later: both must get the same one, or the push
+    /// never learns that a sync has more behind and announces every block of a catch-up.
+    #[test]
+    fn the_node_has_one_sync_gate_so_the_push_reads_what_the_sync_writes() {
+        let (push, sync) = (node_sync_gate(), node_sync_gate());
+        assert!(Arc::ptr_eq(&push, &sync));
+        assert!(Arc::ptr_eq(&push.shared().catch_up, &sync.shared().catch_up));
     }
 
     #[test]
