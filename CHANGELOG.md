@@ -7,6 +7,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 ## [Unreleased]
 
 ### Changed
+- Node: while it catches up by sync, the node now announces to its peers only the block the sync ends on, not every block on the way; blocks it mines or is sent are announced as before. The private test network's liveness check judges the pushes of its two mass-mining legs on blocks mined at a spaced pace. No rule of the chain changes. `[CANDIDATE]`.
 - Wallet: when `submit` gets no answer from the node, it no longer says the payment was not offered. It says the node may have it, and what is safe to do from where the file is. No rule of the chain changes. `[CANDIDATE]`.
 - Wallet: when `submit` offers a payment that had been let go and the node does not refuse it, the wallet now warns that paying again from another coin could pay the recipient twice. No rule of the chain changes. `[CANDIDATE]`.
 - Genesis: the check for practice city keys also refuses a MainNet or TestNet table that holds any of LocalNet's published keys, and a freeze build is refused while `AGC_SKIP_PLONK` is set. The guide for the key sittings now checks the live stick on a second computer. No key, no table and no rule changes. `[CANDIDATE]`.

@@ -100,6 +100,25 @@ class Mark(unittest.TestCase):
             L.DROP_MARKS.clear()
 
 
+    def test_after_the_mass_mining_a_restarted_node_counts_from_zero_and_the_next_leg_has_no_reading(self):
+        answers = {"now": reading({"block_relay.no_permit": 9000})}
+        net = types.SimpleNamespace(n=1, nodes=[{"dir": "/nonexistent", "grpc": 1}])
+        saved = (L.drop_reading, L.time.sleep)
+        L.drop_reading, L.time.sleep = lambda n, i: answers["now"], lambda s: None
+        try:
+            L.mark_logs(net)
+            self.assertIsNone(L.read_added_drop_counters(net, 0), "no mass mining yet: nothing is excused")
+            L.mark_mass_mining_done(net)
+            self.assertEqual(L.read_added_drop_counters(net, 0), {"block_relay.no_permit": 0})
+            answers["now"] = reading({"block_relay.no_permit": 2}, since=2000)
+            self.assertEqual(L.read_added_drop_counters(net, 0), {"block_relay.no_permit": 2})
+            L.mark_logs(net)
+            self.assertIsNone(L.read_added_drop_counters(net, 0), "a reading of an earlier leg excuses nothing")
+        finally:
+            L.drop_reading, L.time.sleep = saved
+            L.DROP_MARKS.clear()
+            L.PACED_MARKS.clear()
+
     def test_the_end_of_an_attack_leg_is_bounded_by_the_blocks_that_leg_mined(self):
         seen = []
         saved = (LV.end_of_leg, L.live_readers, list(L.MINED), set(L.MINED_MARK))
@@ -197,7 +216,7 @@ class Judge(unittest.TestCase):
     def test_the_not_judged_list_is_the_nodes_own_kind_table(self):
         table = dict(re.findall(r'=> \("([a-z_]+\.[a-z_]+)", (\w+)\)', NAMES_RS.read_text()))
         self.assertEqual(LV.NOT_DROPS, {name for name, kind in table.items() if kind != "Drop"})
-        for name in LV.PER_BLOCK_PER_PEER:
+        for name in [*LV.PER_BLOCK_PER_PEER, *LV.SPEED_COUNTERS]:
             self.assertEqual(table[name], "Drop")
 
 

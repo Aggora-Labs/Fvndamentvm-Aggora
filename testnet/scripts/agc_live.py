@@ -430,6 +430,7 @@ def node_log(net: A.Net, i: int) -> Path:
 
 DROP_MARKS: dict[int, dict | None] = {}  # node -> its drop counters when the running leg began (counters run from the node's start)
 MINED_MARK: set[str] = set()             # the blocks mined before the running leg: what THIS leg mined bounds what an attack leg may skip
+PACED_MARKS: dict[int, dict] = {}        # node -> its drop counters when the running leg's mass mining ended (empty in a leg that does none)
 
 
 def mined_hashes() -> set[str]:
@@ -443,6 +444,7 @@ def mark_logs(net: A.Net) -> None:
     MINED_MARK.clear()
     MINED_MARK.update(mined_hashes())
     DROP_MARKS.clear()
+    PACED_MARKS.clear()
     A.STOPS.clear()
     for i in range(net.n):
         DROP_MARKS[i] = drop_reading(net, i)
@@ -485,11 +487,40 @@ def read_drop_counters(net: A.Net, i: int) -> dict | None:
     return moved
 
 
+def mark_mass_mining_done(net: A.Net) -> None:
+    """Read each node's drop counters once the fast blocks are mined. L6 judges the counters that speed explains on what is added after this."""
+    time.sleep(LV.need(K, "AGC_BLOCK_RELAY_SEND_DEADLINE_MS")[0] / 1000)      # a push of a fast block still in flight ends within its deadline
+    PACED_MARKS.clear()
+    for i in range(net.n):
+        now = drop_reading(net, i)
+        if now is not None:
+            PACED_MARKS[i] = now
+
+
+def read_added_drop_counters(net: A.Net, i: int) -> dict | None:
+    """What node `i`'s counters gained since `mark_mass_mining_done`, or None when it was not read then or does not answer now. A node restarted since
+    counts from 0: everything its new process counted."""
+    mark = PACED_MARKS.get(i)
+    now = drop_reading(net, i) if mark is not None else None
+    return None if now is None else DC.since_mark(now, mark, None)[0]
+
+
+def mine_spaced(a: argparse.Namespace, net: A.Net, res: dict, node: int) -> None:
+    """The end of a leg that mass-mined: a few blocks at a pace at which no node has a reason to skip a push."""
+    say(f"  {LV.PACED_BLOCKS} more blocks at node {node}, {LV.PACED_PAUSE_MS / 1000:.0f} s apart")
+    rows = mine(net, node, LV.PACED_BLOCKS, pause_ms=LV.PACED_PAUSE_MS)
+    if len(rows) != LV.PACED_BLOCKS:
+        raise Fail(f"agc_miner printed {len(rows)} of {LV.PACED_BLOCKS} spaced blocks")
+    fin = require_single_tip(net, "after the spaced blocks", timeout=a.settle, want=rows[-1]["hash"])
+    res["spaced_blocks"] = {"node": node, "blocks": len(rows), "pause_ms": LV.PACED_PAUSE_MS, "tip_height": fin["height"]}
+
+
 def live_readers(net: A.Net) -> dict:
     return {"tips": lambda nodes: agc_tips(net, list(nodes)), "foundation": lambda i: foundation(net, i),
             "counters": lambda nodes: all_city_counters(net, list(nodes)),
             "status": lambda i, pid: pay("status", "--payment", pid, "--node", grpc_of(net, i)), "miner_active": miner_running,
             "log": lambda i: log_since_mark(net, i), "drops": lambda i: read_drop_counters(net, i),
+            "drops_added": lambda i: read_added_drop_counters(net, i),
             "stops": lambda: list(A.STOPS)}
 
 
@@ -773,6 +804,8 @@ def _partition(a, net, res, half_a, half_b, ma, mb, state) -> None:
     if sa["hash"] == sb["hash"] or sa["height"] != h0 + a.blocks_a or sb["height"] != h0 + a.blocks_b:
         raise Fail(f"the halves did not diverge as expected: A {sa} B {sb}")
     res["diverged"] = {"a": sa, "b": sb}
+    if getattr(a, "past_cap", False):
+        mark_mass_mining_done(net)
     say(f"  diverged: A at {sa['height']} ({sa['hash'][:10]}) | B at {sb['height']} ({sb['hash'][:10]}): B is heavier")
     hook = getattr(a, "on_diverged", None)       # Story 8.7: a caller may look at each half before the heal (default: nothing)
     if hook:
@@ -784,6 +817,7 @@ def _partition(a, net, res, half_a, half_b, ma, mb, state) -> None:
     if getattr(a, "past_cap", False):
         import agc_attack
         agc_attack.past_cap_recovery(a, net, res, half_a, half_b, sa, sb, out["a"], h0, t_heal)
+        mine_spaced(a, net, res, mb)
         return
     dialled = False
     while True:
@@ -4309,6 +4343,7 @@ def cmd_prune(a: argparse.Namespace, net: A.Net, res: dict) -> None:
     require_healthy(net)
     res["mined"] = {"tip": tip["height"], "seconds": round(time.monotonic() - t0, 1)}
     say(f"  tip {tip['height']} on all {net.n} nodes after {res['mined']['seconds']} s; floor {max(tip['height'] - REWIND, 0)}")
+    mark_mass_mining_done(net)
 
     # ---- every node holds exactly what its role says
     listings = {i: require_listing(net, i, tip["height"], i == archive, "at the target") for i in range(net.n)}
@@ -4351,6 +4386,7 @@ def cmd_prune(a: argparse.Namespace, net: A.Net, res: dict) -> None:
     say(f"  B's own scan through pruned node {other} finds the {amount // 10**9}-coin note in block {hp}, below the floor: the ciphertext came from the kept statement")
 
     _prune_fresh_node(a, net, res, archive, tip)
+    mine_spaced(a, net, res, archive)
 
 
 def _prune_fresh_node(a: argparse.Namespace, net: A.Net, res: dict, archive: int, tip: dict) -> None:
