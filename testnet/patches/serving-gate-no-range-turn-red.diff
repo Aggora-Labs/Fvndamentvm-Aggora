@@ -1,0 +1,11 @@
+--- a/node/applications/agc_node/src/agc_sync_gate.rs
++++ b/node/applications/agc_node/src/agc_sync_gate.rs
+@@ -522,7 +522,7 @@ impl SyncGate {
+                     .iter()
+                     .filter(|(_, w)| {
+                         w.class > Class::Inbound
+-                            || w.range.is_none_or(|r| s.stranger_turns.get(&r).is_none_or(|t| now.saturating_duration_since(*t) >= STRANGER_RANGE_INTERVAL))
++                            || w.range.is_none_or(|r| s.stranger_turns.get(&r).is_none_or(|t| now.saturating_duration_since(*t) >= Duration::ZERO))
+                     })
+                     .max_by_key(|(_, w)| (w.class, std::cmp::Reverse(w.seq)))
+                     .map(|(k, _)| k.clone())
