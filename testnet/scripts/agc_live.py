@@ -4444,7 +4444,9 @@ def _prune_fresh_node(a: argparse.Namespace, net: A.Net, res: dict, archive: int
         raise Fail(f"a pruned peer's honest refusal must never ban anyone, but the fresh node logged: {banned[0]}")
     say(f"  node {victim} reached the tip {fin['height']} in {res['fresh_node']['synced_s']} s, every block verified by its own engine; "
         f"{refusals_said(refusals)}; {len(banned)} ban lines; {res['agreement']['headers_compared']} hashes compared, all equal")
-    more = mine(net, victim, 2)
+    # Spaced like the blocks that end the leg: this is after the mass mining, so L6 judges it. Two blocks at once to nine peers are 18 sends, and a node has
+    # 16 in flight at most, so without the pause the leg made the skips it then failed on.
+    more = mine(net, victim, 2, pause_ms=LV.PACED_PAUSE_MS)
     if len(more) < 2:
         raise Fail(f"the fresh node {victim} mined only {len(more)} of 2 blocks")
     require_single_tip(net, "after the fresh node mined", timeout=60, want=more[-1]["hash"])
