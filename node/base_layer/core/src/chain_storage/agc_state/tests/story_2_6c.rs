@@ -1808,6 +1808,110 @@ fn agc_state_a_repair_asserts_alignment_before_clearing_the_marker_and_refuses_a
     assert!(matches!(open_at(dir.path()), Err(AgcStateError::DurablyPoisoned { .. })), "the marker stands");
 }
 
+// ---- the repair also checks the tables no header commits to ------------------------------------------------------------------
+
+/// A chain of six blocks whose fourth carries two one-input payments and a two-input one, so that the spent set holds four rows.
+fn store_with_spends(dir: &std::path::Path) {
+    let mut s = reopen(dir);
+    s.apply_genesis().unwrap();
+    extend(&mut s, 3, 10);
+    let root = root_now(&s);
+    let block = build(&mut s, Build::new(vec![payment(1, root), payment(2, root)], 77).with_two_input(vec![two_input(1, root)]));
+    s.apply_block(&block).unwrap();
+    extend(&mut s, 2, 20);
+}
+
+/// Writes `ops` into the closed store, as a faulty disk would.
+fn damage(dir: &std::path::Path, ops: &[StagedOp]) {
+    let mut raw = Lmdb::open(dir, tari_storage::lmdb_store::LMDBConfig::default()).unwrap();
+    raw.commit_batch(ops).unwrap();
+}
+
+/// A city that minted one unit at epoch 0, when nothing had accrued: no chain can hold this row.
+fn a_city_row_damaged() -> StagedOp {
+    let mut row = vec![0u8; 7 * 16 + 1 + 4];
+    row[7 * 16 - 1] = 1; // `minted`, the seventh counter
+    StagedOp { table: AgcTable::CityCounters, key: 7u32.to_be_bytes().to_vec(), value: Some(row) }
+}
+
+/// The repair to `target` rewinds, finds the damage, names the check and leaves the store refusing to open.
+fn assert_the_repair_finds(dir: &std::path::Path, target: u64, check: &str) {
+    let e = AgcChainState::<ModelCheck>::repair_rewind(NET, rules(), lmdb(dir), ModelCheck::default(), randomx(), target, &RepairConfirmation::naming(target))
+        .expect_err(check);
+    assert!(
+        matches!(&e, AgcStateError::RepairFoundDamage(m) if m.contains(check) && m.contains(crate::chain_storage::agc_state::RESYNC_FROM_SCRATCH)),
+        "{e:?}"
+    );
+    assert!(matches!(open_at(dir), Err(AgcStateError::DurablyPoisoned { .. })), "the store stays poisoned");
+}
+
+/// A damaged city row in a poisoned store, which the rewind does not touch: the repair refuses it.
+#[test]
+fn agc_state_a_repair_refuses_a_damaged_city_row_that_the_rewind_does_not_touch() {
+    let dir = tempfile::tempdir().unwrap();
+    poisoned_store(dir.path(), 4);
+    damage(dir.path(), &[a_city_row_damaged()]);
+    assert_the_repair_finds(dir.path(), 2, "the city counters check failed");
+}
+
+/// A row lost from the spent set while its stored count stays: the alignment passes (it reads the count), the repair does not.
+#[test]
+fn agc_state_a_repair_refuses_a_spent_set_that_has_lost_a_row() {
+    let dir = tempfile::tempdir().unwrap();
+    store_with_spends(dir.path());
+    reopen(dir.path()).poison_for_test("a fault of the test".into());
+    let nullifier = payment(1, [0; 32]).nullifier;
+    damage(dir.path(), &[StagedOp { table: AgcTable::Nullifiers, key: nullifier.to_vec(), value: None }]);
+    assert_the_repair_finds(dir.path(), 5, "the spent set check failed");
+}
+
+/// A Foundation balance that its boundaries and records do not leave is refused.
+#[test]
+fn agc_state_a_repair_refuses_a_damaged_foundation_balance() {
+    let dir = tempfile::tempdir().unwrap();
+    poisoned_store(dir.path(), 4);
+    let balance = {
+        let raw = Lmdb::open(dir.path(), tari_storage::lmdb_store::LMDBConfig::default()).unwrap();
+        let row = raw.get(AgcTable::Foundation, &[0x01]).unwrap().expect("the balance row");
+        u128::from_be_bytes(row.try_into().unwrap())
+    };
+    damage(dir.path(), &[StagedOp { table: AgcTable::Foundation, key: vec![0x01], value: Some((balance + 1).to_be_bytes().to_vec()) }]);
+    assert_the_repair_finds(dir.path(), 2, "the Foundation balance check failed");
+}
+
+/// A store with no marker (a stuck node is repaired too) that the repair finds damaged is marked then, so no restart opens it.
+#[test]
+fn agc_state_a_repair_of_an_unmarked_store_marks_it_when_it_finds_damage() {
+    let dir = tempfile::tempdir().unwrap();
+    store_with_spends(dir.path());
+    damage(dir.path(), &[a_city_row_damaged()]);
+    drop(open_at(dir.path()).expect("no start reads the city rows"));
+    assert_the_repair_finds(dir.path(), 5, "the city counters check failed");
+}
+
+/// An honest store with payments, credits to cities and an epoch boundary still repairs, down to the genesis.
+#[test]
+fn agc_state_an_honest_store_with_spends_and_a_boundary_still_repairs() {
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let mut s = reopen(dir.path());
+        s.apply_genesis().unwrap();
+        extend(&mut s, 3, 10);
+        let root = root_now(&s);
+        let two = crate::validation::payment::TwoInputPayment { owed_a: 11, owed_b: 13, ..two_input(1, root) };
+        let block = build(&mut s, Build::new(vec![owing(1, root, 3, 1_000)], 77).with_two_input(vec![two]));
+        s.apply_block(&block).unwrap();
+        extend(&mut s, 9, 20);
+        s.poison_for_test("a fault of the test".into());
+    }
+    // At the tip nothing is rewound; 11 is past the boundary at 10; 4 holds the payments; 3 and 0 have none.
+    for target in [13, 11, 4, 3, 0] {
+        AgcChainState::<ModelCheck>::repair_rewind(NET, rules(), lmdb(dir.path()), ModelCheck::default(), randomx(), target, &RepairConfirmation::naming(target))
+            .unwrap_or_else(|e| panic!("repair to {target}: {e}"));
+        assert_eq!(open_at(dir.path()).expect("the repaired store opens").tip_height().unwrap(), Some(target));
+    }
+}
+
 // ---- DW-165, DW-166, DW-167 (Story 2.6d): the repair is a command, the marker survives its store, a repair is confirmed ------
 
 /// A store whose writes can be made to fail from outside: the thing that set the poison, failing again when the poison tries to
@@ -2199,6 +2303,8 @@ fn agc_state_the_rejection_set_is_pinned() {
         ("StaleForkChoice", RefusesRewindOrReorg),
         ("DurablyPoisoned", MachineFault),
         ("RepairRefused", RefusesCaller),
+        // The repair's report of a damaged table after its rewind. The machine's own fault: it refuses no block and changes no rule.
+        ("RepairFoundDamage", MachineFault),
         ("SeedNotAdmitted", RefusesCaller),
         // Story 9.2 (D-131): a READ wider than its cap (I-10). It refuses the caller's request and touches no block, rewind or state, so it
         // is no reorg semantic.
@@ -2275,6 +2381,7 @@ fn agc_state_the_rejection_set_is_pinned() {
         AgcStateError::StaleForkChoice,
         AgcStateError::DurablyPoisoned { reason: "x".into() },
         AgcStateError::RepairRefused("x".into()),
+        AgcStateError::RepairFoundDamage("x".into()),
         AgcStateError::SeedNotAdmitted { reason: "x" },
         AgcStateError::PublicNotesRange { requested: 257, max: 256 },
         AgcStateError::SupplyDifference { height: 1, quantity: "coinbase", city: None, re_derived: 1, recorded: 2 },

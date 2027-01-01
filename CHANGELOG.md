@@ -7,6 +7,8 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 ## [Unreleased]
 
 ### Changed
+- Node: `--repair-agc-state` also checks the city counters against the mint rule, the spent set against its count and the Foundation balance against its records, and keeps the store poisoned if one fails. No rule of the chain changes. `[CANDIDATE]`.
+- Supply audit: `agc_supply_audit` refuses a nullifier spent twice (from a snapshot, only above the anchor) and says that it does not check city mints against entitlements. No rule of the chain changes. `[CANDIDATE]`.
 - Miner: `agc_miner` checks that a template pays the coinbase key and tag it asked for, and that the header commits to that body, before it hashes and again before it submits. It stops if not. No rule of the chain changes. `[CANDIDATE]`.
 - Wallet: `send`, `address`, `create` and `restore` show a fingerprint of the whole address, 20 characters for payer and receiver to compare by phone. No address and no rule of the chain changes. `[CANDIDATE]`.
 - Wallet: a receiver with more than 10,000 one-time payers can keep more: `agc-wallet rescan --max-payers N` (up to 200,000) reads the chain again, finds the later payments of forgotten payers, and the wallet file keeps the number. No rule of the chain changes. `[CANDIDATE]`.

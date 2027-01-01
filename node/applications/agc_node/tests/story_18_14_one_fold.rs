@@ -112,6 +112,10 @@ fn the_tool_exits_0_from_genesis_and_from_a_named_snapshot() {
         assert!(full_text.contains(key), "{key}: {full_text}");
     }
 
+    // The report says what a clean exit does and does not cover.
+    assert!(full_text.contains("\nchecked no nullifier is spent twice in the blocks above the anchor\n"), "{full_text}");
+    assert!(full_text.contains("\nnot_checked whether a city's new coins stay within its entitlement\ncities "), "{full_text}");
+
     let snap = root.join("snap.txt");
     let wrote = run(&["--network", "localnet", "--blocks", head.to_str().unwrap(), "--write-snapshot", snap.to_str().unwrap()]);
     assert_eq!(wrote.status.code(), Some(0), "{}", String::from_utf8_lossy(&wrote.stderr));
