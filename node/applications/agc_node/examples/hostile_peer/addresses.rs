@@ -22,7 +22,7 @@ use serde_json::{json, Value};
 use tari_comms::{peer_manager::Peer, CommsNode, PeerConnection};
 use tari_core::{
     base_node::sync::agc_sync::AgcSyncClient,
-    proto::base_node::{AgcPushBlockRequest, AgcSyncHeadersRequest},
+    proto::base_node::{AgcPushBlockRequest, AgcRelayItemRequest, AgcSyncHeadersRequest},
 };
 use tari_shutdown::Shutdown;
 use tokio::time::{timeout, Instant};
@@ -437,11 +437,194 @@ pub async fn drain(shutdown: &Shutdown, target: &Peer, args: &AddressArgs) -> an
     }))
 }
 
+// ---------------------------------------------------------------------------------------------------------------------------------------
+// item flood
+// ---------------------------------------------------------------------------------------------------------------------------------------
+
+/// The node's answer to one submitted item, put in a bucket the leg counts. The strings are the node's own (`service.rs` `relay_item_from`,
+/// `mempool.rs`), matched here so the leg can say which budget ran out without reading the node's log.
+fn item_bucket(outcome: u32, reason: &str) -> &'static str {
+    match outcome {
+        0 => "accepted",
+        1 => "refused",      // a verdict: the item was checked and failed (the broken SLH-DSA half)
+        3 => "banned",
+        _ if reason.contains("too many bad signatures") => "busy_bad_signature_range",
+        _ if reason.contains("item-check budget") => "busy_item_budget",
+        _ if reason.contains("no relay slot") => "busy_relay_slot",
+        _ if reason.contains("too many bad proofs") => "busy_proof_budget",
+        _ => "busy_other",
+    }
+}
+
+/// One item sender's running tally, by bucket, plus the first time an item of its was accepted.
+#[derive(Default)]
+struct ItemTally {
+    offered: u64,
+    buckets: std::collections::BTreeMap<String, u64>,
+    first_accept_s: Option<f64>,
+}
+
+impl ItemTally {
+    fn add(&mut self, at: f64, outcome: u32, reason: &str) {
+        self.offered += 1;
+        let bucket = item_bucket(outcome, reason);
+        *self.buckets.entry(bucket.to_string()).or_default() += 1;
+        if bucket == "accepted" && self.first_accept_s.is_none() {
+            self.first_accept_s = Some(at);
+        }
+    }
+
+    fn json(&self, ip: IpAddr) -> Value {
+        json!({"ip": ip.to_string(), "offered": self.offered, "accepted": self.buckets.get("accepted").copied().unwrap_or(0),
+               "buckets": self.buckets, "first_accept_s": self.first_accept_s})
+    }
+}
+
+/// How a sender is driven: an attacker floods the broken item as fast as the node lets it; an honest sender offers the valid item every `honest_every`.
+#[derive(Clone, Copy, PartialEq)]
+enum ItemRole {
+    Attacker,
+    Honest,
+}
+
+/// One item sender: its session already open, it offers an item from `wires` every `every` until `press` from `started`, and tallies the node's answers. It
+/// steps through `wires` in order so an honest sender offers a FRESH item each time (a copy of one already held is refused cheaply, before any budget); an
+/// attacker's broken items may repeat, since a refused item is never stored.
+fn spawn_item_sender(
+    comms: CommsNode,
+    conn: PeerConnection,
+    mut client: AgcSyncClient,
+    ip: IpAddr,
+    role: ItemRole,
+    kind: u32,
+    wires: Vec<Vec<u8>>,
+    every: Duration,
+    started: Instant,
+    press: Duration,
+) -> tokio::task::JoinHandle<(IpAddr, ItemTally, Vec<Value>)> {
+    tokio::spawn(async move {
+        let _held = (comms, conn);
+        let mut tally = ItemTally::default();
+        let mut offers = Vec::new();      // kept in full for an honest sender only
+        let mut off = 0usize;
+        while started.elapsed() < press {
+            let at = since(started, Instant::now());
+            let wire = wires[off % wires.len()].clone();
+            off += 1;
+            match client.submit_agc_item(AgcRelayItemRequest { kind, wire }).await {
+                Ok(answer) => {
+                    tally.add(at, answer.outcome, &answer.reason);
+                    if role == ItemRole::Honest {
+                        offers.push(json!({"at_s": at, "outcome": answer.outcome, "bucket": item_bucket(answer.outcome, &answer.reason), "reason": answer.reason}));
+                    }
+                },
+                Err(e) => {
+                    tally.offered += 1;
+                    *tally.buckets.entry("error".to_string()).or_default() += 1;
+                    if role == ItemRole::Honest {
+                        offers.push(json!({"at_s": at, "error": e.to_string()}));
+                    }
+                    tokio::time::sleep(Duration::from_millis(200)).await;
+                },
+            }
+            tokio::time::sleep(every.max(Duration::from_millis(1))).await;
+        }
+        (ip, tally, offers)
+    })
+}
+
+/// **The item flood (DW-2433 in the report, never here).** Attackers at real addresses send an item whose Ed25519 half is genuine and whose SLH-DSA half is
+/// broken, as fast as the node lets them; an honest stranger and an honest sender with credit each offer a VALID item every `honest_every`. It states no
+/// verdict: it reports what each address offered and what the node answered. The sessions are opened first (one per sender), so the leg can say the flood was
+/// pressed from every address the target accepted a session from; a sender that got none is named and not counted as armed.
+#[allow(clippy::too_many_arguments)]
+pub async fn items(
+    shutdown: &Shutdown,
+    target: &Peer,
+    sources: &[IpAddr],
+    press_secs: u64,
+    kind: u32,
+    broken_wires: Vec<Vec<u8>>,
+    valid_wires: Vec<Vec<u8>>,
+    honest: &[IpAddr],
+    credit: &[IpAddr],
+    honest_every: Duration,
+    rate_ms: u64,
+) -> anyhow::Result<Value> {
+    anyhow::ensure!(sources.is_empty() || !broken_wires.is_empty(), "at least one broken item wire is needed when there are attackers");
+    // Each honest sender gets its OWN disjoint slice of the valid wires, so two honest senders never offer the same item (which the second would see refused
+    // as a copy, not admitted): `valid_wires` must hold at least one per honest sender.
+    let honest_senders = honest.len() + credit.len();
+    anyhow::ensure!(honest_senders == 0 || valid_wires.len() >= honest_senders,
+        "{} honest senders need at least that many valid wires, got {}", honest_senders, valid_wires.len());
+    let per = if honest_senders == 0 { 0 } else { valid_wires.len() / honest_senders };
+    let started = Instant::now();
+    let press = Duration::from_secs(press_secs);
+    let flood_every = Duration::from_millis(rate_ms);
+    let mut tasks: Vec<(&str, IpAddr, tokio::task::JoinHandle<(IpAddr, ItemTally, Vec<Value>)>)> = Vec::new();
+    let mut failed = Vec::new();
+    // every sender of the run: (label, address, role, the wires it steps through, the gap between its offers)
+    let mut plan: Vec<(&str, IpAddr, ItemRole, Vec<Vec<u8>>, Duration)> =
+        sources.iter().map(|ip| ("attacker", *ip, ItemRole::Attacker, broken_wires.clone(), flood_every)).collect();
+    for (h, (&ip, label)) in honest.iter().map(|ip| (ip, "honest_stranger")).chain(credit.iter().map(|ip| (ip, "honest_with_credit"))).enumerate() {
+        plan.push((label, ip, ItemRole::Honest, valid_wires[h * per..(h + 1) * per].to_vec(), honest_every));
+    }
+    for (label, ip, role, wires, every) in plan {
+        let comms = spawn_comms(shutdown, None, ip).await?;
+        match timeout(ASK_LIMIT, dial_and_open(&comms, target)).await {
+            Ok(Ok((conn, client))) => tasks.push((label, ip, spawn_item_sender(comms, conn, client, ip, role, kind, wires, every, started, press))),
+            Ok(Err(e)) => failed.push(json!({"ip": ip.to_string(), "role": label, "why": e.to_string()})),
+            Err(_) => failed.push(json!({"ip": ip.to_string(), "role": label, "why": format!("no session within {ASK_LIMIT:?}")})),
+        }
+    }
+    say(&json!({"phase": "armed", "script": "addr-items", "senders": tasks.len(), "without_a_session": failed.len()}));
+    let (mut attackers, mut honest_out) = (Vec::new(), Vec::new());
+    for (label, _ip, task) in tasks {
+        let (ip, tally, offers) = task.await.map_err(|e| anyhow::anyhow!("a sender task failed: {e}"))?;
+        if label == "attacker" {
+            attackers.push(tally.json(ip));
+        } else {
+            let mut j = tally.json(ip);
+            j["role"] = json!(label);
+            j["offers"] = json!(offers);
+            honest_out.push(j);
+        }
+    }
+    let wanted = sources.len() + honest.len() + credit.len();
+    Ok(json!({
+        "script": "addr-items", "armed": failed.len() < wanted, "pressed_s": started.elapsed().as_secs_f64(), "kind": kind,
+        "attackers": attackers, "honest": honest_out, "senders_that_got_no_session": failed,
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const SERVICE_SOURCE: &str = include_str!("../../../../base_layer/core/src/base_node/sync/agc_sync/service.rs");
+
+    #[test]
+    fn an_item_answer_falls_in_the_bucket_of_the_budget_that_ran_out() {
+        assert_eq!(item_bucket(0, ""), "accepted");
+        assert_eq!(item_bucket(1, "does not verify under the city's own key"), "refused");
+        assert_eq!(item_bucket(3, "SenderBanned"), "banned");
+        assert_eq!(item_bucket(2, "this node has had too many bad signatures from peers it does not know near you"), "busy_bad_signature_range");
+        assert_eq!(item_bucket(2, "ItemOverBudget: this node's item-check budget for you is spent"), "busy_item_budget");
+        assert_eq!(item_bucket(2, "this node has no relay slot free for you"), "busy_relay_slot");
+        assert_eq!(item_bucket(2, "offer it again shortly"), "busy_other");
+    }
+
+    #[test]
+    fn a_senders_first_accepted_item_sets_its_time_once() {
+        let mut t = ItemTally::default();
+        t.add(1.0, 2, "item-check budget");
+        t.add(2.0, 0, "");
+        t.add(3.0, 0, "");
+        assert_eq!(t.offered, 3);
+        assert_eq!(t.first_accept_s, Some(2.0));
+        assert_eq!(t.buckets.get("accepted").copied(), Some(2));
+        assert_eq!(t.buckets.get("busy_item_budget").copied(), Some(1));
+    }
 
     #[test]
     fn the_words_of_a_push_that_was_not_judged_are_the_nodes_own() {

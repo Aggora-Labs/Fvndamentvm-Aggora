@@ -57,7 +57,9 @@ CFG = {"prefix": 40, "honest_blocks": 5, "donor_blocks": 20, "near_chain": 1480,
        "press_s": 130, "short_press_s": 20, "long_press_s": 240, "setup_max_s": 15, "newcomer_setup_max_s": 30, "min_link_share": 0.9, "sample_s": 0.5,
        "arm_wait_s": 600, "end_wait_s": 120, "tip_wait_s": 120, "status_wait_s": 90, "alone_wait_s": 120,
        "late_probe_after_s": 15, "min_cores": 8, "min_total_gb": 16, "need_free_mb": 8000, "disk_build_gb": 20, "disk_gb": 5, "tool_mb": 2048,
-       "tool_pids": 2048}
+       "tool_pids": 2048, "beside": 7, "epoch_blocks": 10, "wait_cap_s": 900}
+COIN = 10**9      # atomic units per AGC; the minimum award is 1 AGC
+SIG, ED = 7_920, 64      # a hybrid signature: Ed25519 (64 B) then SLH-DSA-SHA2-128s, at the END of an item's wire (`mechanisms.md` section 1.5)
 WORK = Path.home() / "scratch-tmp" / "agc-addr" / "serving"
 CONSOLES = ("agc-serving-target", "agc-serving-honest")
 TOOL = f"{AN.PREFIX}hostile0"
@@ -105,6 +107,82 @@ LEGS = list(dict.fromkeys(v["leg"] for v in VARIANTS))
 CASES = [f"{v['leg']}/{v['variant']}" for v in VARIANTS]
 CONTROLS = {"block-dialled": "Outbound", "block-stranger": "Inbound", "newcomer": "Outbound"}      # the same honest peer, no attack
 MINUTES = {"build": 60, "other": 10, "control": 2}
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+# the two MEASURING legs: they state no pass or fail, only numbers and the word `measured` (or `invalid` when the attack did not hold what it says).
+# They are kept apart from VARIANTS, which the red-control judging is built around; a measure has no red control.
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+# The networks a measure's attackers come from. The node's nets are 240-244 (donor 241, honest 242, target 244); 245-247 hold no node. This pool leaves the
+# honest net (242) and the target's (244) free, and puts 241 (the donor's /16) last, so only the largest K reaches into it.
+MEASURE_POOL = (240, 243, 245, 246, 247, 241)
+MEASURE = [
+    {"leg": "strangers-wait", "kind": "wait", "ks": [0, 1, 2, 4, 6], "beside_k": 4, "connections": 3, "cap_s": 900, "per_network": 6,
+     "tool": ["addr-gate", "--press", "tip-flood"], "headers": 20, "minutes": 60},
+    {"leg": "item-flood", "kind": "flood", "ks": [0, 1, 2, 4], "per_network": 4, "press_s": 180, "honest_every_ms": 20_000, "city": 7, "broken_city": 11,
+     "minutes": 25},
+]
+MEASURE_LEGS = [m["leg"] for m in MEASURE]
+
+
+def measure(leg: str) -> dict:
+    return next(m for m in MEASURE if m["leg"] == leg)
+
+
+def measure_networks(k: int) -> list[int]:
+    """PURE. The K networks the attackers of a measure come from, K at most the pool."""
+    if k > len(MEASURE_POOL):
+        raise AN.Fail(f"K={k} needs more networks than the pool has ({len(MEASURE_POOL)})")
+    return list(MEASURE_POOL[:k])
+
+
+def wait_stats(values: list, cap: float) -> dict:
+    """PURE. Minimum, median and maximum of the times in `values` (seconds); a `None` reading is one that did not arrive within `cap`, and sorts as `cap`.
+    `not_served` counts those. The median is of all readings, a `None` counted as `cap`."""
+    served = sorted(v for v in values if v is not None)
+    ranked = sorted(cap if v is None else v for v in values)
+    if not ranked:
+        return {"readings": 0, "served": 0, "not_served": 0, "min_s": None, "median_s": None, "max_s": None, "cap_s": cap}
+    mid = len(ranked) // 2
+    median = ranked[mid] if len(ranked) % 2 else (ranked[mid - 1] + ranked[mid]) / 2
+    return {"readings": len(values), "served": len(served), "not_served": sum(v is None for v in values),
+            "min_s": served[0] if served else None, "median_s": round(median, 1), "max_s": (served[-1] if len(served) == len(values) else cap),
+            "cap_s": cap}
+
+
+def flood_summary(tool: dict) -> dict:
+    """PURE. The raw counts of one item flood: what the attackers offered and in which bucket the node put it, and how each honest sender fared."""
+    attackers = tool.get("attackers") or []
+    totals: dict = {}
+    for a in attackers:
+        for bucket, count in (a.get("buckets") or {}).items():
+            totals[bucket] = totals.get(bucket, 0) + count
+    honest = [{"ip": h.get("ip"), "role": h.get("role"), "offered": h.get("offered"), "accepted": h.get("accepted"),
+               "first_accept_s": h.get("first_accept_s")} for h in (tool.get("honest") or [])]
+    return {"attacker_addresses": len(attackers), "attacker_offered": sum(a.get("offered", 0) for a in attackers), "attacker_buckets": totals,
+            "honest": honest, "honest_accepted": sum(h.get("accepted") or 0 for h in honest)}
+
+
+def flood_held(tool: dict) -> list[str]:
+    """PURE. Why the flood was NOT the one described (empty: it held). It must have armed, been pressed, and the node must have answered the attackers' broken
+    items by CHECKING and refusing them (a verdict) or by a spent budget (busy_*): an accepted broken item, or no broken item answered at all, is invalid."""
+    if tool.get("armed") is not True:
+        return [f"the flood did not arm: {tool.get('why') or 'the tool reported nothing'}"]
+    s = flood_summary(tool)
+    b = s["attacker_buckets"]
+    bad = []
+    if not s["attacker_offered"]:
+        bad.append("no attacker offered an item")
+    if b.get("accepted"):
+        bad.append(f"the node ACCEPTED {b['accepted']} broken item(s): the broken half was not caught")
+    answered = b.get("refused", 0) + sum(v for k, v in b.items() if k.startswith("busy_"))
+    if not answered:
+        bad.append("the node answered no broken item with a verdict or a spent budget")
+    return bad
+
+
+def measure_word(held: list[str]) -> str:
+    """PURE. `measured` when the attack held what it says, else `invalid`."""
+    return INVALID if held else "measured"
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -562,11 +640,14 @@ def teardown() -> None:
     M.teardown()
 
 
-def one_run(name: str, v: dict | None, way: str | None, newcomer: bool, chains: Path, node: Path, numbers: dict, logs: Path, pinned: bool = True) -> dict:
+def one_run(name: str, v: dict | None, way: str | None, newcomer: bool, chains: Path, node: Path, numbers: dict, logs: Path, pinned: bool = True,
+            beside: int | None = None) -> dict:
     """A fresh network: the donor, the target (`node` is its program) and the honest node, then the attack `v` (None: no attack), then all of it removed.
-    A newcomer's container is started only when the attack is armed: a pinned one would be dialled, and served, before. `pinned` is read for a newcomer only."""
+    A newcomer's container is started only when the attack is armed: a pinned one would be dialled, and served, before. `pinned` is read for a newcomer only.
+    `beside` (a node index) is a second honest node, on the same heavier chain, that the TARGET dials (so it is a dialled peer, not a stranger), kept up for the
+    whole run: the strangers-wait measure reads whether such a peer changes the inbound stranger's wait."""
     obs: dict = {"tool": None, "honest": None, "probes": [], **({"pinned": pinned} if newcomer else {})}
-    tool = link = target = honest = None      # what the cleanup looks at
+    tool = link = target = honest = aside_link = None      # what the cleanup looks at
     try:
         AN.ensure_network()
         donor = None
@@ -584,6 +665,10 @@ def one_run(name: str, v: dict | None, way: str | None, newcomer: bool, chains: 
         if way:
             who, console = (honest, target_console) if way == "Outbound" else (target, honest_console)
             link = GX.DialLink(lambda first: console.cmds(GX.dial_commands(who["pk"], f"/ip4/{who['v4']}/tcp/{AN.PORTS['p2p']}", first)))
+        if beside is not None:
+            aside = new_node(beside, chains / "honest.tar")
+            launch(aside, None)
+            aside_link = GX.DialLink(lambda first: target_console.cmds(GX.dial_commands(aside["pk"], f"/ip4/{aside['v4']}/tcp/{AN.PORTS['p2p']}", first)))
         if newcomer:
             # It starts 20 blocks behind: a node checks all the headers it lacks before the first block, which is no part of the question
             delivered = lambda: height(honest["v4"]) > CFG["near_chain"]      # noqa: E731
@@ -607,6 +692,8 @@ def one_run(name: str, v: dict | None, way: str | None, newcomer: bool, chains: 
             if newcomer:
                 launch(honest, None, look=watch.look)      # a pinned one may be connected before its tip is read
             link.start()
+            if aside_link:
+                aside_link.start()
         if v and "idle" in v["checks"]:
             watch.until(t0 + numbers["STREAM_IDLE_LIMIT"] + CFG["late_probe_after_s"] + 1)
             at = round(time.monotonic() - t0, 1)
@@ -626,6 +713,8 @@ def one_run(name: str, v: dict | None, way: str | None, newcomer: bool, chains: 
         return obs
     finally:
         try:
+            if aside_link:
+                aside_link.stop()
             if link:
                 link.stop()
             if target:
@@ -766,7 +855,8 @@ def runs_of(v: dict) -> int:
 
 def estimate(legs: list[str], build: bool) -> list[tuple[str, int]]:
     """PURE. Minutes, rounded up from the first runs: each attack once, once more for each red control and each second reading."""
-    rows = [(name, sum(v["minutes"] * runs_of(v) for v in picked([name]))) for name in legs]
+    rows = [(name, sum(v["minutes"] * runs_of(v) for v in picked([name]))) for name in legs if name not in MEASURE_LEGS]
+    rows += [(name, measure(name)["minutes"]) for name in legs if name in MEASURE_LEGS]
     return [*([("build", MINUTES["build"])] if build else []), ("chains and machine", MINUTES["other"]), ("no attack", MINUTES["control"] * len(CONTROLS)), *rows]
 
 
@@ -777,6 +867,9 @@ def plan_text(legs: list[str], build: bool) -> str:
         lines.append(f"{v['leg']}/{v['variant']}: {len(v['sources'])} identities at {len(set(v['sources']))} addresses in "
                      f"{len({network_of(x) for x in v['sources']})} network(s); red controls: {', '.join(v['reds'])}"
                      + (f"; second reading: {v['contrast']}" if "contrast" in v else ""))
+    for name in (leg for leg in legs if leg in MEASURE_LEGS):
+        m = measure(name)
+        lines.append(f"{name}: MEASURES, no verdict; K in {m['ks']}" + (f" (+ one at K={m['beside_k']} with a dialled peer beside)" if "beside_k" in m else ""))
     return "\n".join(lines)
 
 
@@ -850,16 +943,183 @@ def run_legs(legs: list[str], builds: Path, work: Path, record: dict, save, runn
         save()
 
 
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+# the two measuring legs (runners; the numbers are read from these, no verdict)
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+def wait_variant(k: int, m: dict) -> dict:
+    """The synthetic attack of one strangers-wait reading: a tip flood from K networks, pressed to the measure's cap."""
+    nets = measure_networks(k)
+    return {"leg": "strangers-wait", "variant": f"k{k}", "tool": m["tool"], "headers": m["headers"], "donor": True,
+            "sources": sources(*((n, m["per_network"], m["per_network"]) for n in nets)), "honest": "Inbound", "checks": [], "press": "wait_cap_s"}
+
+
+def strangers_wait_run(m: dict, chains: Path, node: Path, numbers: dict, logs: Path, save, out: dict) -> None:
+    """For each K (0 = no attack), connect the inbound honest stranger `connections` times and record the time for the target's tip to reach the stranger's
+    block. Then once more at `beside_k` with a second honest peer the target DIALLED beside it. The honest stranger is on the `honest` chain (a few blocks over
+    the target); a reading that does not arrive within the cap is `None`."""
+    cap = m["cap_s"]
+    for k in m["ks"]:
+        v = None if k == 0 else wait_variant(k, m)
+        conns = []
+        for i in range(m["connections"]):
+            name = f"strangers-wait-k{k}-{i}"
+            AN.say(f"strangers-wait: K={k}, connection {i + 1} of {m['connections']}")
+            obs = one_run(name, v, "Inbound", False, chains, node, numbers, logs)
+            h = obs.get("honest") or {}
+            conns.append({"delivered_s": h.get("delivered_s"), "connected_after_s": h.get("connected_after_s"), "directions": h.get("directions"),
+                          "hostile_seen": len(obs.get("hostile_seen") or []), "turns": len((obs.get("tool") or {}).get("turns") or []),
+                          "error": obs.get("error"), "reading": obs})
+            out[f"k{k}"] = {"networks": 0 if k == 0 else len(measure_networks(k)), "cap_s": cap, "connections": conns,
+                            "stats": wait_stats([c["delivered_s"] for c in conns], cap)}
+            save()
+    bk = m["beside_k"]
+    v = wait_variant(bk, m)
+    conns = []
+    for i in range(m["connections"]):
+        name = f"strangers-wait-k{bk}-beside-{i}"
+        AN.say(f"strangers-wait: K={bk} with a dialled honest peer beside, connection {i + 1} of {m['connections']}")
+        obs = one_run(name, v, "Inbound", False, chains, node, numbers, logs, beside=CFG["beside"])
+        h = obs.get("honest") or {}
+        conns.append({"delivered_s": h.get("delivered_s"), "connected_after_s": h.get("connected_after_s"), "directions": h.get("directions"),
+                      "hostile_seen": len(obs.get("hostile_seen") or []), "error": obs.get("error"), "reading": obs})
+        out[f"k{bk}-beside"] = {"networks": len(measure_networks(bk)), "cap_s": cap, "dialled_peer_index": CFG["beside"], "connections": conns,
+                                "stats": wait_stats([c["delivered_s"] for c in conns], cap)}
+        save()
+
+
+def agc_pay(plain: Path, *args: str) -> dict:
+    """One JSON line from the wallet tool `agc_pay`, built into `plain/`."""
+    r = subprocess.run([str(plain / "agc_pay"), *args], capture_output=True, text=True, timeout=300)
+    if r.returncode != 0:
+        raise AN.Fail(f"agc_pay {args[0]} failed: {r.stderr.strip()[-400:]}")
+    rows = [ln for ln in r.stdout.splitlines() if ln.startswith("{")]
+    if not rows:
+        raise AN.Fail(f"agc_pay {args[0]} printed no JSON: {r.stdout.strip()[-200:]}")
+    return json.loads(rows[-1])
+
+
+def award_wire(plain: Path, work: Path, city: int, expiry_epoch: int, code: int) -> str:
+    """A valid award for `city`, signed with its LocalNet key: the hex of the item's wire. Offline (no node): the node decides admission."""
+    out = work / f"award-{city}-{code:08x}.json"
+    built = agc_pay(plain, "award", "--city", str(city), "--total", str(COIN), "--expiry-epoch", str(expiry_epoch),
+                    "--code", f"{code:064x}", "--out", str(out), "--no-preflight")
+    wire = built.get("wire")
+    if not wire:
+        raise AN.Fail(f"agc_pay award for city {city} printed no wire: {built}")
+    return wire
+
+
+def broken_award(wire_hex: str) -> str:
+    """The same award with ONE bit of its SLH-DSA half flipped: its cheap Ed25519 half still verifies, its full check does not (DW is in the report, not here)."""
+    b = bytearray(bytes.fromhex(wire_hex))
+    at = len(b) - SIG
+    if at < 0:
+        raise AN.Fail(f"an award of {len(b)} B is shorter than one hybrid signature ({SIG} B)")
+    b[at + ED + 1_000] ^= 0x01      # a byte well inside the SLH-DSA half, past the 64 B Ed25519 half
+    return b.hex()
+
+
+def build_item_wires(plain: Path, work: Path, m: dict, target: dict) -> tuple[list[str], list[str]]:
+    """The valid items the honest senders offer (one set per sender, each distinct so none is a copy of another's) and the broken items the attackers flood.
+    Built against the target's tip epoch, so the award's expiry is in range."""
+    height = (AN.http_tip(target["v4"]) or {}).get("height") or CFG["prefix"]
+    epoch = height // CFG["epoch_blocks"]
+    expiry = epoch + 5      # at most 6 epochs after the registration epoch (the current one)
+    per_sender = max(1, -(-m["press_s"] // (m["honest_every_ms"] // 1000)))      # ceil: offers one honest sender could make
+    valid = [award_wire(plain, work, m["city"], expiry, c) for c in range(2 * per_sender)]      # two honest senders, a disjoint set each
+    broken = [broken_award(award_wire(plain, work, m["broken_city"], expiry, 0xB00)), broken_award(award_wire(plain, work, m["broken_city"], expiry, 0xB01))]
+    return valid, broken
+
+
+def items_command(target: dict, sources_ips: list[str], honest_ip: str, credit_ip: str, broken: list[str], valid: list[str], press_s: int, every_ms: int) -> list[str]:
+    """The docker command that runs `addr-items` from one container holding every sender's address."""
+    h = AN.hostile_addresses(1)[0]
+    sub = ["addr-items", *(x for ip in sources_ips for x in ("--source", ip)), "--press-secs", str(press_s),
+           *(x for w in broken for x in ("--broken-wire", w)), *(x for w in valid for x in ("--valid-wire", w)),
+           "--honest", honest_ip, "--credit", credit_ip, "--honest-every-ms", str(every_ms)]
+    args = S2.docker_args(h, TOOL)
+    for flag, value in (("--memory", f"{CFG['tool_mb']}m"), ("--pids-limit", str(CFG['tool_pids']))):
+        args[args.index(flag) + 1] = value
+    held = sorted({*sources_ips, honest_ip, credit_ip})
+    return ["docker", *args, *S2.with_ips(held, AN.tool_argv(target, h, sub))]
+
+
+def item_flood_run(m: dict, plain: Path, chains: Path, numbers: dict, logs: Path, save, out: dict) -> None:
+    """For each K (0 = no attack), run the item flood and record what the node answered. The honest stranger (net 242) and the honest sender with credit (net
+    247) are addresses the one hostile container holds, not nodes; only the target is a node. The attackers' networks (K of them) never overlap those two."""
+    honest_ip, credit_ip = "10.242.9.10", "10.247.9.10"      # a free net each; not the target's (244) or an attacker's
+    for k in m["ks"]:
+        name = f"item-flood-k{k}"
+        AN.say(f"item-flood: K={k}")
+        tool = target = None
+        obs: dict = {"k": k, "networks": len(measure_networks(k))}
+        try:
+            AN.ensure_network()
+            target = new_node(CFG["target"], chains / "prefix.tar", plain / "agc_node")
+            launch(target, None)
+            work = logs / f"{name}-wires"
+            work.mkdir(parents=True, exist_ok=True)
+            valid, broken = build_item_wires(plain, work, m, target)
+            srcs = sources(*((n, m["per_network"], m["per_network"]) for n in measure_networks(k))) if k else []
+            if k == 0:      # no attack: the honest senders alone, so their plain latency is the baseline
+                srcs = []
+            argv = items_command(target, srcs, honest_ip, credit_ip, broken, valid, m["press_s"], m["honest_every_ms"])
+            tool = Tool(argv, logs / f"{name}-tool.log")
+            first = tool.first(CFG["arm_wait_s"])
+            obs["armed_line"] = first
+            if first.get("phase") != "armed" and k:
+                obs["tool"] = first or {"armed": False, "why": "the tool said nothing"}
+            else:
+                time.sleep(m["press_s"] + 5)
+                obs["tool"] = tool.last(CFG["end_wait_s"])
+            obs["summary"] = flood_summary(obs["tool"] or {})
+            obs["attack_held"] = [] if k == 0 else flood_held(obs["tool"] or {})
+            obs["target_stopped"] = AN.container_labels(target["name"]) is not None and not running(target["name"])
+        except (AN.Fail, A.Fail, subprocess.SubprocessError, OSError, ValueError) as e:
+            obs["error"] = f"{type(e).__name__}: {e}"[:600]
+        finally:
+            if target:
+                try:
+                    (logs / f"{name}-target.log").write_text(M.log_since(target, {}))
+                except (AN.Fail, OSError):
+                    pass
+            if tool:
+                tool.close()
+            teardown()
+        out[f"k{k}"] = obs
+        save()
+
+
+def run_measures(legs: list[str], builds: Path, work: Path, record: dict, save) -> None:
+    """The measuring legs asked for. Each writes its raw readings under `record["measures"][leg]` and the word `measured` (or `invalid`)."""
+    numbers, logs, chains, plain = node_numbers(), work / "logs", work / "chains", builds / "plain"
+    for leg in (name for name in legs if name in MEASURE_LEGS):
+        m = measure(leg)
+        AN.say(f"measure: {leg}")
+        out: dict = {}
+        record.setdefault("measures", {})[leg] = block = {"kind": m["kind"], "readings": out}
+        if m["kind"] == "wait":
+            strangers_wait_run(m, chains, plain / "agc_node", numbers, logs, save, out)
+            block["verdict"] = "measured"      # a wait reading cannot be invalid; the numbers stand on their own
+        else:
+            item_flood_run(m, plain, chains, numbers, logs, save, out)
+            held = [why for r in out.values() for why in (r.get("attack_held") or [])]
+            block["verdict"] = measure_word(held)
+            if held:
+                block["why_invalid"] = held
+        save()
+
+
 def main(argv: list | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--leg", action="append", choices=[*LEGS, *CASES], metavar="LEG[/CASE]")
+    ap.add_argument("--leg", action="append", choices=[*LEGS, *CASES, *MEASURE_LEGS], metavar="LEG[/CASE]")
     ap.add_argument("--plan", action="store_true")
     ap.add_argument("--check-machine", action="store_true")
     ap.add_argument("--no-build", action="store_true")
     ap.add_argument("--work", type=Path, default=WORK, help="builds, chains and logs (about 15 GB while building)")
     ap.add_argument("--record", type=Path, help="where the JSON record goes (default testnet/results/serving-attacks/)")
     a = ap.parse_args(argv)
-    legs, build = a.leg or LEGS, not (a.no_build or a.check_machine)
+    legs, build = a.leg or [*LEGS, *MEASURE_LEGS], not (a.no_build or a.check_machine)
     if a.plan:
         print(plan_text(legs, build))
         return 0
@@ -911,6 +1171,7 @@ def main(argv: list | None = None) -> int:
         else:
             make_chains(work / "chains")
             run_legs(legs, builds, work, record, save)
+            run_measures(legs, builds, work, record, save)
     except KeyboardInterrupt:
         record["why"] = ["the run was stopped by a signal"]
     except Exception as e:      # noqa: BLE001. Whatever it was, the record says so and the cleanup below runs
@@ -932,9 +1193,17 @@ def main(argv: list | None = None) -> int:
         save()
     for leg, x in result.items():
         print(f"  {x['verdict']:8s} {leg}: " + "; ".join(f"{k} {p['verdict']} ({p['reasons'][0][:160]})" for k, p in x["variants"].items()))
+    measures = record.get("measures", {})
+    for leg, block in measures.items():
+        print(f"  {block['verdict']:8s} {leg} (measured)")
     print(f"serving_attacks: {record['verdict']}{'; ' + '; '.join(record['why']) if record.get('why') else ''}{'; LEFT BEHIND: ' + '; '.join(record['left']) if record['left'] else ''}\nrecord: {path}")
     if record["left"]:
         return 1
+    if any(block["verdict"] == INVALID for block in measures.values()):
+        return 1
+    # a measuring leg that ran is a success of its own (the numbers stand); only the attack legs carry a pass/fail
+    if not result and measures:
+        return 0
     return 0 if record["verdict"] == PASS else code
 
 

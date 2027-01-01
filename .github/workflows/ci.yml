@@ -70,6 +70,8 @@ jobs:
         run: python3 testnet/scripts/test_mine_block.py && python3 testnet/scripts/test_pay.py
       - name: The serving attacks judge what they measure, and every red-control patch still applies to the node
         run: python3 testnet/scripts/test_serving_attacks.py
+      - name: The two measuring serving legs turn their raw readings into numbers and into measured or invalid
+        run: python3 testnet/scripts/test_serving_measure.py
       - name: The ten-node rehearsal judges what its drivers leave, and each of its checks can fail
         run: python3 testnet/scripts/test_testnet_rehearsal.py
       - name: Joining the parts of the honest corpus refuses anything but the whole
