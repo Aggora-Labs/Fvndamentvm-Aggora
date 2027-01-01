@@ -215,6 +215,7 @@ It sends nothing. Read the file, then follow [`report-a-problem.md`](report-a-pr
 
 ## What a seed does not give you
 
+- Other nodes can see, to the second, when your node last signed its identity. It signs again only when something in it changed, for example its address.
 - A seed that only waits to be called can be shut off from the honest network by an attacker with addresses in four networks ([`design.md`](../design.md) §7b). Once other seeds or nodes that you trust are named, keep a connection to them with `pinned_peers` ([`eclipse-runbook.md`](eclipse-runbook.md) §2).
 - One seed is one point of failure. Seeds should be run by different people on different networks.
 - Running a seed has been tried only in tests on one operator's machines, never on a public network.
