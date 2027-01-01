@@ -38,6 +38,7 @@ use log::*;
 use tari_comms::{
     connection_manager::ConnectionDirection,
     peer_manager::{NodeId, Peer},
+    protocol::rpc::RpcPoolClient,
     utils::cidr::AnyIpCidr,
     CommsNode,
 };
@@ -58,6 +59,9 @@ use tari_core::{
         AgcTipClaim,
         CompactSyncPeer,
         ConnectionPieces,
+        Neighbours,
+        LOOK_DECLARES,
+        LOOK_LIMIT,
         DriverPool,
         OwedClaim,
         PieceReservations,
@@ -73,7 +77,7 @@ use tari_utilities::ByteArray;
 use tokio::time;
 
 use crate::archive_search::{ArchiveSearch, Dialler, Saw};
-use crate::agc_sync_gate::{lane_behind, piece_pace, sync_ceiling, Admit, GateTicket, Lease, NothingNew, SyncGate, NOTHING_NEW_LIMIT, PACE_CHECK, ZERO_WORK_LIMIT};
+use crate::agc_sync_gate::{lane_behind, piece_pace, sync_ceiling, Admit, GateTicket, Lease, NothingNew, SyncGate, NOTHING_NEW_LIMIT, PACE_CHECK, PER_BLOCK_BUDGET, ZERO_WORK_LIMIT};
 
 const LOG_TARGET: &str = "agc::peer_sync";
 
@@ -205,6 +209,85 @@ pub const PROVEN_PEERS_PER_ADDRESS_RANGE: usize = MAX_STREAMS_PER_ADDRESS;
 /// **Story 18.7 (S5): one RPC session per peer, reused by every poll** (it was one opened and closed every `POLL_INTERVAL`, a session-slot
 /// churn on the peer's pool). A cached client is used only while it is still connected; a failed poll drops it so the next opens afresh.
 type SyncClients = Arc<Mutex<std::collections::HashMap<NodeId, tari_core::base_node::sync::agc_sync::AgcSyncClient>>>;
+
+// Which other peers a long catch-up is compared with, and what follows from what they prove (`agc_sync::Neighbours`).
+//
+// Only peers the poll already asks for their tip, over the session it already keeps: nothing is dialled for this. The peers this node chose
+// (pinned, named or dialled) come first, because a stranger can make itself many; then one inbound peer for each address range, as the sync
+// gate shares its turns.
+
+// The synchronizer cannot name the ceiling's rate, so the two are held together here.
+const _: () = assert!(LOOK_DECLARES * PER_BLOCK_BUDGET.as_secs() >= LOOK_LIMIT.as_secs());
+
+/// A peer of this poll round, as far as the choice of whom to ask needs it.
+pub(crate) struct Connected {
+    pub peer: NodeId,
+    /// This node dialled it, or the operator named it.
+    pub chosen: bool,
+    /// The address range of an inbound stranger; `None` when it has none or is exempt.
+    pub range: Option<tari_comms::connection_manager::PoolAddressGroup>,
+}
+
+/// The chosen peers, then the first stranger of each range. A stranger with no range (loopback, an exempt address) stands for itself.
+pub(crate) fn in_order(connected: Vec<Connected>) -> Vec<NodeId> {
+    let (chosen, strangers): (Vec<_>, Vec<_>) = connected.into_iter().partition(|c| c.chosen);
+    let mut ranges = HashSet::new();
+    let strangers = strangers.into_iter().filter(|c| c.range.is_none_or(|r| ranges.insert(r)));
+    chosen.iter().map(|c| c.peer.clone()).chain(strangers.map(|c| c.peer)).collect()
+}
+
+pub(crate) struct NodeNeighbours {
+    clients: SyncClients,
+    gate: Arc<SyncGate>,
+    bans: Option<Arc<BanPolicy>>,
+    order: Mutex<Vec<NodeId>>,
+}
+
+impl NodeNeighbours {
+    pub fn new(clients: SyncClients, gate: Arc<SyncGate>, bans: Option<Arc<BanPolicy>>) -> Self {
+        Self { clients, gate, bans, order: Mutex::new(Vec::new()) }
+    }
+
+    /// The peers of this poll round. The caller leaves out the ones it does not follow.
+    pub fn now_connected(&self, connected: Vec<Connected>) {
+        *self.order.lock().unwrap_or_else(|e| e.into_inner()) = in_order(connected);
+    }
+}
+
+impl Neighbours for NodeNeighbours {
+    fn others(&self, but: Option<&[u8]>) -> Vec<Arc<dyn AgcSyncPeer>> {
+        let now = time::Instant::now();
+        let order = self.order.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let clients = self.clients.lock().unwrap_or_else(|e| e.into_inner());
+        order
+            .iter()
+            .filter(|peer| Some(peer.as_bytes()) != but)
+            // A peer this node would not sync from could not lead it out either.
+            .filter(|peer| !self.gate.is_boxed(peer, now) && !self.bans.as_ref().is_some_and(|b| b.is_banned(peer.as_bytes())))
+            .filter_map(|peer| {
+                let client = clients.get(peer).filter(|c| c.is_connected())?.clone();
+                Some(Arc::new(RpcAgcSyncPeer::for_node(client, peer)) as Arc<dyn AgcSyncPeer>)
+            })
+            .collect()
+    }
+
+    fn proved_heavier(&self, peer: &[u8]) {
+        self.gate.shared().boxed.release(peer);
+        if let Ok(peer) = NodeId::from_canonical_bytes(peer) {
+            self.gate.serve_next(&peer);
+        }
+    }
+
+    fn misled(&self, peer: &[u8], why: &AgcSyncError) {
+        if let (Some(class), Some(bans)) = (FaultClass::of_sync_error(why), &self.bans) {
+            bans.report(peer, class);
+        }
+        // An unnamed fault can be an honest disagreement (a clock, a chain that moved), so it is set aside as a sync that ends in one is.
+        let period: Duration = self.bans.as_ref().map_or(DEFAULT_SHORT_BAN_PERIOD, |b| b.period(BanTerm::Short));
+        let now = time::Instant::now();
+        self.gate.shared().boxed.set_aside(peer, now + period, now);
+    }
+}
 
 /// **Story 18.7 (S5):** the peer's cached session if it is still connected, else `open` one and cache it. Generic so a test counts the opens.
 async fn reuse_or_open<C, E, F, Fut>(
@@ -373,7 +456,6 @@ async fn run(
     } else {
         info!(target: LOG_TARGET, "AGC peer sync started: asking the {} peer(s) of force_sync_peers for their tip every {POLL_INTERVAL:?}", forced.len());
     }
-    let synchronizer = Arc::new(AgcSynchronizer::new(driver.clone()));
     // **DW-262 (D-137).** One task per peer per poll, so a dead peer holds only itself. Two things are shared and both are bounded: the
     // set of peers with a poll in flight (a peer is not polled again until its last poll ended, so a hung peer costs one task, not one
     // per tick), and the sync gate (the synchronizer applies and reorganises this node's chain, and two syncs at once would race each
@@ -382,6 +464,8 @@ async fn run(
     let sync_gate = node_sync_gate();
     ask_named_peers_at_once(&forced, &sync_gate);
     let clients: SyncClients = Arc::new(Mutex::new(std::collections::HashMap::new()));
+    let neighbours = Arc::new(NodeNeighbours::new(clients.clone(), sync_gate.clone(), bans.clone()));
+    let synchronizer = Arc::new(AgcSynchronizer::new(driver.clone()).with_neighbours(neighbours.clone()));
     // Story 16.25: the node's ONE table of bytes peers have declared they will send in pieces, shared by every peer's poll so the node-wide budget holds.
     let reservations = Arc::new(PieceReservations::default());
     let mut connectivity = comms.connectivity();
@@ -428,6 +512,18 @@ async fn run(
         if let Some(dialler) = &dialler {
             dialler.round(connections.iter().map(|c| c.peer_node_id().clone()).collect());
         }
+        neighbours.now_connected(
+            connections
+                .iter()
+                .filter(|c| is_followed(&forced, c.peer_node_id()))
+                .map(|c| {
+                    let peer = c.peer_node_id().clone();
+                    let named = pinned.contains(&peer) || forced.contains(&peer);
+                    let (chosen, range) = dial_origin(c.direction() == ConnectionDirection::Outbound, named, c.address(), &exempt);
+                    Connected { peer, chosen, range }
+                })
+                .collect(),
+        );
         for conn in connections {
             let peer = conn.peer_node_id().clone();
             if !is_followed(&forced, &peer) {
@@ -929,7 +1025,8 @@ pub(crate) async fn sync_and_report(
     // A branch this node will not take, or cannot judge further than it did: asking the same peer again at the next poll gives the
     // same answer and costs the same download, so it is set aside for a short while, as a peer that is not heavier. Never a ban: an
     // honest peer on the other side of a split looks exactly like this. After `releases_box`, which its verified work must not undo.
-    if matches!(&end, End::Done(Ok(o)) if (o.cannot_follow || o.branch_truncated) && o.blocks_applied == 0) {
+    // So is a peer whose chain another peer outweighed, whatever it gave before the two part: the other one is asked now.
+    if matches!(&end, End::Done(Ok(o)) if o.outweighed || ((o.cannot_follow || o.branch_truncated) && o.blocks_applied == 0)) {
         let period = bans.map_or(DEFAULT_SHORT_BAN_PERIOD, |b| b.period(BanTerm::Short));
         let now = time::Instant::now();
         lease.shared.boxed.set_aside(peer.as_bytes(), now + period, now);
@@ -967,6 +1064,9 @@ fn report(peer: &impl std::fmt::Display, o: &tari_core::base_node::sync::agc_syn
         // difficulty they never did for a split past the cap, so the health read stayed `healthy` (Story 18.13 now compares the prefix with the SAME NUMBER of this node's own blocks, so it reports stuck there too; what follows is true when that prefix is lighter), no error-level line is written and `--repair-agc-state`
         // refuses ("NOT STUCK"). The text names both cases; it used to say the engine reports itself stuck whatever it did.
         warn!(target: LOG_TARGET, "peer {peer}: its chain parts from ours deeper than this node will follow (MAX_REWIND_DEPTH); no block of it was asked for and the peer is set aside for a short time. IF the engine judged it heavier it reports itself stuck (the health read says `stuck:` and an error-level line names the HEIGHT): stop the node, run `agc_node --repair-agc-state <HEIGHT>` for a dry run, then again with `--confirm-repair <HEIGHT>`; the node needs a human to resync it (D-92 §3). IF the health read still says `healthy`, the first MAX_BRANCH_LEN blocks of that chain did not outweigh the same number of OUR blocks, both those above the fork and our newest (Story 18.13's like-for-like rule), so the node is not told it is behind, and `--repair-agc-state` will refuse (\"NOT STUCK\"): the way back is the resync-from-scratch procedure (stop the node, delete its `agc_state` and `agc_blocks` directories, start it, preferably with `force_sync_peers` naming peers on the chain you want, or it may rejoin the lighter one first)");
+    }
+    if o.outweighed {
+        info!(target: LOG_TARGET, "peer {peer}: another peer proved a chain with more work than this one's; no block past the point where they part was taken from it");
     }
     if o.branch_truncated {
         debug!(target: LOG_TARGET, "peer {peer}: its branch is longer than one round judges, and that much of it is not heavier than ours");
