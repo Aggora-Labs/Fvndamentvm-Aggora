@@ -12,7 +12,9 @@
 // - **When not.** While a connected peer keeps every block and claims more work than ours, its turn to be asked comes, so no seed is
 //   dialled. That claim is free as well, so it only delays the search by `ARCHIVE_GRACE`; it cannot stop it.
 // - **The connection is held** for `HOLD`. A full pool closes an outbound connection that nothing holds as soon as it is made, which is before
-//   the next poll. A seed that turns out to have nothing for us is let go at once, so its place is free for others.
+//   the next poll. The pool can close it before this node has its handle, and then it is dialled again at once, `DIAL_TRIES` times in all. A seed that turns out to have nothing for us is let go at once, so its place is free for others.
+// - **It is asked first.** The peers that refused go on waiting at the sync gate, so the seed has the next turn there, once for each dial
+//   (`SyncGate::serve_next`).
 use std::{
     collections::{HashMap, HashSet},
     sync::{Arc, Mutex},
@@ -33,8 +35,7 @@ const LOG_TARGET: &str = "agc::archive_search";
 /// The shortest time between two dials.
 const DIAL_EVERY: Duration = Duration::from_secs(60);
 
-/// How long a dialled seed is held. The peers that refused wait at the sync gate too, and about one of them has its turn at each poll, so the
-/// seed's first turn can take most of a minute.
+/// How long a dialled seed is held, which leaves it time for its first turn at the sync gate and for a "retry later".
 const HOLD: Duration = DIAL_EVERY;
 
 /// How long a refusal counts. Peers that prune refuse again within a minute while this node is behind.
@@ -43,6 +44,12 @@ const REFUSAL_COUNTS_FOR: Duration = Duration::from_secs(300);
 /// How long a connected peer that says it has the blocks keeps this node from looking further, if our tip does not move. A busy one
 /// answers "retry later", and is asked again many times within this.
 const ARCHIVE_GRACE: Duration = Duration::from_secs(300);
+
+/// How often a seed is dialled in one turn when the connection does not last.
+const DIAL_TRIES: u32 = 3;
+
+/// A full pool closes a connection as soon as it hears of it. One that is still up after this is held.
+const SETTLE: Duration = Duration::from_secs(1);
 
 /// The longest this waits for our own tip, and for a dial.
 const WAIT: Duration = Duration::from_secs(30);
@@ -172,6 +179,7 @@ impl Dialler {
             search.release(now)
         };
         if let Some((held, close)) = released {
+            self.gate.serve_in_turn(held.peer_node_id());
             let pinned = self.peer_manager.is_pinned(held.peer_node_id());
             let mut conn = held.clone_weak();
             drop(held);
@@ -221,10 +229,19 @@ impl Dialler {
         seeds.shuffle(&mut rand::rng());
         let Some(seed) = self.search().pick(now, our_tip, &seeds) else { return };
         info!(target: LOG_TARGET, "peers refused us blocks they have pruned, and no connected peer has them: dialling first contact {seed}");
-        match time::timeout(WAIT, self.connectivity.dial_peer(seed.clone(), RefKind::Strong)).await {
-            Ok(Ok(conn)) => self.search().held = Some(Held { conn, until: Instant::now() + HOLD, useless: false }),
-            Ok(Err(e)) => debug!(target: LOG_TARGET, "first contact {seed} could not be reached: {e}"),
-            Err(_) => debug!(target: LOG_TARGET, "first contact {seed} did not answer within {WAIT:?}"),
+        for _ in 0..DIAL_TRIES {
+            let conn = match time::timeout(WAIT, self.connectivity.dial_peer(seed.clone(), RefKind::Strong)).await {
+                Ok(Ok(conn)) => conn,
+                Ok(Err(e)) => return debug!(target: LOG_TARGET, "first contact {seed} could not be reached: {e}"),
+                Err(_) => return debug!(target: LOG_TARGET, "first contact {seed} did not answer within {WAIT:?}"),
+            };
+            time::sleep(SETTLE).await;
+            if conn.is_connected() {
+                self.search().held = Some(Held { conn, until: Instant::now() + HOLD, useless: false });
+                self.gate.serve_next(&seed);
+                return;
+            }
+            debug!(target: LOG_TARGET, "first contact {seed}: the connection was closed at once");
         }
     }
 }
@@ -302,6 +319,54 @@ mod tests {
         s.note(&node(50), Saw::Archive, t);
         s.note(&node(50), Saw::Refused(tip(1)), t);
         assert_eq!(dial(&mut s, t, tip(1), &seeds), Some(node(100)));
+    }
+
+    /// The pool can close the new connection before this node holds it. That costs a second, not the minute until the next turn.
+    #[tokio::test]
+    async fn archive_search_dials_again_at_once_when_the_connection_was_closed_before_it_was_held() {
+        use tari_comms::{
+            peer_manager::{PeerFeatures, PeerFlags},
+            test_utils::{
+                mocks::{create_connectivity_mock, create_dummy_peer_connection},
+                node_identity::build_node_identity,
+            },
+        };
+        let peer_manager = tari_core::test_helpers::create_peer_manager();
+        let mut seed = build_node_identity(PeerFeatures::COMMUNICATION_NODE).to_peer();
+        seed.add_flags(PeerFlags::SEED);
+        let id = seed.node_id.clone();
+        peer_manager.add_or_update_peer(seed).await.unwrap();
+        let (connectivity, mock) = create_connectivity_mock();
+        let pool = mock.spawn();
+        let (closed, requests) = create_dummy_peer_connection(id.clone());
+        drop(requests);
+        pool.add_active_connection(closed).await;
+
+        let tip = crate::agc_peer_sync_gate_tests::GenesisOnly.tip().unwrap().map(|t| t.hash);
+        let mut search = ArchiveSearch::default();
+        search.note(&node(1), Saw::Refused(tip), Instant::now());
+        assert!(search.take_turn(Instant::now()));
+        let dialler = Dialler {
+            search: Arc::new(Mutex::new(search)),
+            driver: Arc::new(crate::agc_peer_sync_gate_tests::GenesisOnly),
+            connectivity,
+            peer_manager,
+            gate: SyncGate::new(crate::agc_peer_sync::node_proven_ledger()),
+            is_banned: Arc::new(|_| false),
+            this_node: node(2),
+        };
+        let none = HashSet::new();
+        let (live, _requests) = create_dummy_peer_connection(id.clone());
+        let second = async {
+            while !pool.is_peer_dialed(&id).await {
+                time::sleep(Duration::from_millis(10)).await;
+            }
+            pool.add_active_connection(live.clone()).await;
+        };
+        tokio::join!(dialler.dial_one(&none), second);
+        assert_eq!(pool.get_dialed_peers().await.len(), 2);
+        assert!(live.is_strongly_held());
+        assert!(dialler.search().held.is_some());
     }
 
     #[tokio::test]

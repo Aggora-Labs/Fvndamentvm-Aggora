@@ -36,6 +36,7 @@ const TABLE: &[Row] = &[
     Row { site: "agc_block_relay.rs::run (BlockRelayQueue::dropped)", reason: "block_relay.queue_full", kind: Kind::Drop, test: "story_16_30_the_block_queue_dropping_its_oldest_is_counted" },
     Row { site: "agc_block_relay.rs::tip_allows_push (the tip could not be read)", reason: "block_relay.tip_unreadable", kind: Kind::Drop, test: "story_16_30_a_tip_that_could_not_be_read_is_a_counted_drop" },
     Row { site: "agc_block_relay.rs::tip_allows_push (no longer the tip)", reason: "block_relay.superseded", kind: Kind::Supersession, test: "story_16_30_a_block_that_is_no_longer_the_tip_is_a_supersession" },
+    Row { site: "agc_block_relay.rs::next_turn (a running sync has more blocks behind this one)", reason: "block_relay.catching_up", kind: Kind::Deferral, test: "block_relay_a_sync_of_many_blocks_announces_only_its_last" },
     Row { site: "agc_block_relay.rs::run (connectivity.get_active_connections fails)", reason: "block_relay.no_connection_list", kind: Kind::Drop, test: "story_16_30_no_connection_list_is_counted" },
     Row { site: "agc_block_relay.rs::dispatch_block (MAX_CONCURRENT_SENDS, or the peer's MAX_IN_FLIGHT_PER_PEER; skipped: the poll recovers)", reason: "block_relay.no_permit", kind: Kind::Drop, test: "story_16_30_a_push_skipped_at_the_permit_cap_is_counted" },
     Row { site: "agc_block_relay.rs::settle_round (the push timed out or failed)", reason: "block_relay.send_failed", kind: Kind::Drop, test: "story_16_30_a_push_that_timed_out_or_failed_is_counted" },

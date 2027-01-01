@@ -293,6 +293,54 @@ class L6(unittest.TestCase):
         self.assertIn("relay = 3", red["detail"])
         self.assertEqual(LV.l6_drops([0, 1], lambda i: {"relay": 3}, {"relay": 5})["status"], LV.PASS)
 
+    def test_after_mass_mining_a_speed_counter_is_judged_on_what_was_added_since(self):
+        whole = {name: 9000 for name in LV.SPEED_COUNTERS}
+        quiet = LV.l6_drops([0, 1], lambda i: whole, read_added=lambda i: {name: 0 for name in LV.SPEED_COUNTERS})
+        self.assertEqual(quiet["status"], LV.PASS)
+        # both numbers are recorded
+        self.assertEqual(quiet["measured"]["1"], whole)
+        self.assertEqual(quiet["added_since_mass_mining"]["1"], {name: 0 for name in LV.SPEED_COUNTERS})
+        # the check can still fail: one skip or failure at the spaced pace is red
+        for name in LV.SPEED_COUNTERS:
+            red = LV.l6_drops([0, 1], lambda i: whole, read_added=lambda i: {name: 1 if i == 1 else 0})
+            self.assertEqual(red["status"], LV.FAILED, name)
+            self.assertIn(f"node 1: {name} = 1 added since the mass mining", red["detail"])
+
+    def test_after_mass_mining_every_other_counter_is_judged_on_the_whole_leg(self):
+        for name in ("sync.no_work_box", "block_relay.queue_full", "relay.queue_full", "a.new_one"):
+            red = LV.l6_drops([0], lambda i: {name: 2}, read_added=lambda i: {name: 0})
+            self.assertEqual(red["status"], LV.FAILED, name)
+            self.assertIn(f"{name} = 2, bound 0", red["detail"])
+
+    def test_a_node_with_no_reading_at_the_end_of_the_mass_mining_is_judged_on_the_whole_leg(self):
+        red = LV.l6_drops([0, 1], lambda i: {"block_relay.no_permit": 5}, read_added=lambda i: {} if i == 0 else None)
+        self.assertEqual(red["status"], LV.FAILED)
+        self.assertIn("node 1: block_relay.no_permit = 5, bound 0", red["detail"])
+
+
+class MassMining(unittest.TestCase):
+    """The harness's side of it, with fakes for the miner and the nodes."""
+
+    def test_the_spaced_blocks_are_at_least_five_and_at_least_five_seconds_apart(self):
+        self.assertGreaterEqual(LV.PACED_BLOCKS, 5)
+        self.assertGreaterEqual(LV.PACED_PAUSE_MS, 5_000)
+        asked, res = [], {}
+        with unittest_patch(L, "mine", lambda net, node, blocks, pause_ms=0: asked.append((node, blocks, pause_ms)) or [{"hash": "h"}] * blocks), \
+                unittest_patch(L, "require_single_tip", lambda net, what, timeout=0, want=None: {"height": 9}):
+            L.mine_spaced(type("A", (), {"settle": 1.0}), None, res, 3)
+        self.assertEqual(asked, [(3, LV.PACED_BLOCKS, LV.PACED_PAUSE_MS)])
+        self.assertEqual(res["spaced_blocks"], {"node": 3, "blocks": LV.PACED_BLOCKS, "pause_ms": LV.PACED_PAUSE_MS, "tip_height": 9})
+
+    def test_the_two_legs_that_mass_mine_take_the_reading_and_end_on_spaced_blocks(self):
+        src = (HERE / "agc_live.py").read_text()
+        prune = src[src.index("def cmd_prune("):src.index("def _prune_fresh_node(")]
+        self.assertLess(prune.index("while cur < a.target:"), prune.index("mark_mass_mining_done(net)"))
+        self.assertLess(prune.index("_prune_fresh_node(a, net, res, archive, tip)\n    mine_spaced"), len(prune))
+        partition = src[src.index("def _partition("):src.index("# restart (a real SIGKILL")]
+        self.assertLess(partition.index('res["diverged"]'), partition.index("mark_mass_mining_done(net)"))
+        self.assertLess(partition.index("agc_attack.past_cap_recovery("), partition.index("mine_spaced(a, net, res, mb)"))
+        self.assertIn('"drops_added": lambda i: read_added_drop_counters(net, i)', src)
+
 
 class EndOfLeg(unittest.TestCase):
     def readers(self, tips_hash="aa" * 32):
@@ -324,6 +372,14 @@ class EndOfLeg(unittest.TestCase):
             LV.end_of_leg("prune", CONSTS, self.readers(), want="aa" * 32, nodes=[0, 1, 2])      # prune skips L2 only: L3 needs its wiped node
         with self.assertRaises(LV.Fail):
             LV.end_of_leg("relay", CONSTS, self.readers(), want="aa" * 32, nodes=[0, 1, 2])      # relay skips L3 only: L2 needs its payments
+
+    def test_the_end_of_a_leg_judges_the_speed_counters_on_what_was_added(self):
+        r = self.readers()
+        r["drops"] = lambda i: {"block_relay.no_permit": 7000}
+        for added, status in ((0, LV.PASS), (1, LV.FAILED)):
+            r["drops_added"] = lambda i, added=added: {"block_relay.no_permit": added}
+            b = LV.end_of_leg("propagate", CONSTS, r, want="aa" * 32, nodes=[0, 1, 2])
+            self.assertEqual(b["checks"]["L6"]["status"], status, added)
 
     def test_no_mined_block_skips_l1_by_name(self):
         b = LV.end_of_leg("propagate", CONSTS, self.readers(), want=None, nodes=[0, 1, 2])
@@ -413,6 +469,8 @@ ALLOWLIST = {
     "hostplan.py:TUNNEL_BASE_DEFAULT": "harness-owned: a port",
     "l5_prep.py:done": "a loop counter in a one-off prep script",
     "liveness.py:MIN_RECORDED_RUNS": "the story's rule (D-823): a recorded bound needs at least three passing runs",
+    "liveness.py:PACED_BLOCKS": "harness-owned: the spaced blocks that end a leg that mass-mined, for L6 to judge the pushes on",
+    "liveness.py:PACED_PAUSE_MS": "harness-owned: the pause between those blocks, about twelve times a real chain's pace",
     "link_shaper.py:SEGMENT_DEFAULT": "harness-owned: the link shaper's default segment size",
     "link_shaper.py:READ_DEFAULT": "harness-owned: the link shaper's read size",
     "link_shaper.py:QUEUE_SEGMENTS": "harness-owned: the link shaper's queue depth",
@@ -465,6 +523,10 @@ ALLOWLIST = {
     "upgrade_and_back.py:CITY": "harness-owned: the roster city the run's payments name (a city id is the harness's choice)",
     "upgrade_and_back.py:FUND_BLOCKS": "harness-owned: how many blocks fund the wallet before the first payment",
     "upgrade_and_back.py:AMOUNT": "harness-owned: what each payment sends; the total is compared with what the payee's wallet shows",
+    "from_download.py:SEED_HTTP": "harness-owned: the port the run gives the private network's seed node",
+    "pay.py:CHUNK": "harness-owned: how many blocks one call of the miner makes, so that each call keeps its own time limit",
+    "stop_in_order.py:START_S": "harness-owned: how long a first start may take before the check gives up",
+    "stop_in_order.py:BOUND_S": "harness-owned: how long an orderly stop may take; the check wants it below the node's own limit, after which the node ends with an error",
     "spy_run.py:PAYMENT_BATCHES": "harness-owned: how the payments are spread over blocks",
     "spy_run.py:MIN_PAYMENTS": "the story's least volume",
     "spy_run.py:MIN_BLOCKS": "the story's least volume",

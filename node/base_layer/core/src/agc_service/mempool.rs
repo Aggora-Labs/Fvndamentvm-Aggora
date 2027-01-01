@@ -29,7 +29,9 @@ use crate::{
     blocks::agc_block::{AgcBlock, StageAction},
     chain_storage::{
         agc_state::{AgcChainState, AgcStateError, PaymentCheck},
-        foundation::{term::TermItem, FoundationPayment, FoundationStoreError},
+        authority_sig::ed25519_half_verifies,
+        awards::{AwardDigest, CancelDigest},
+        foundation::{term::TermItem, FoundationPayment, FoundationStoreError, MAX_FOUNDATION_SIGNATURES},
         poseidon2::Field,
     },
     validation::payment::{AnyPayment, GatedReject, MempoolRejectReason, PaymentMempool, PaymentTransaction, RejectReason},
@@ -284,7 +286,8 @@ impl<V: PaymentCheck> AgcMempool<V> {
 
     /// **Story 2.20: admits one Mechanism 3 item** that arrived from `origin`. The order, cheapest first (the I-10 answer is in
     /// `item_lane.rs`): (1) the lane's own refusal (a slot already taken, an item bigger than the lane): a lookup, no budget;
-    /// (1b) Story 23.3: a copy of an item already applied: a lookup, no budget; (2) for a peer, one check from its budget and the node's, or `ItemOverBudget` and NOTHING is checked; (3) the dry run
+    /// (1b) Story 23.3: a copy of an item already applied: a lookup, no budget; (2) for a peer, its budget and the node's ([`charge_peer`](Self::charge_peer):
+    /// the Ed25519 half of an award or a cancellation first, under a cheap charge), or `ItemOverBudget` and the apply's check does not run; (3) the dry run
     /// `AgcChainState::check_items`, the apply's own judgement over scratch rows, which changes nothing; (4) the insert, which
     /// evicts the oldest entries to make room. `Origin::Local` skips (2).
     pub fn submit_item_from<W: PaymentCheck>(
@@ -317,14 +320,65 @@ impl<V: PaymentCheck> AgcMempool<V> {
             e => AgcMempoolError::State(e),
         })?;
         if let Origin::Peer(sender) = origin {
-            if !self.lane.charge(sender, self.defence.is_graduated(sender), now_ms) {
-                return Err(AgcMempoolError::ItemOverBudget);
-            }
+            let wrong = || Self::city_item_has_wrong_ed25519(state, &item, tip);
+            let signed = !matches!(item, LaneItem::Stage(_));
+            self.charge_peer(sender, signed.then_some(&wrong as &dyn Fn() -> bool), now_ms)?;
         }
         Self::check_item(state, &item)?;
         self.item_passed(origin);
         let city = Self::item_city(state, &item)?;
         self.lane.insert(item, city, tip).map_err(refusal)
+    }
+
+    /// **What one item from a peer costs it and the node.** `wrong_ed25519` is `Some` for an item with a hybrid signature: it costs a cheap check first,
+    /// and the SLH-DSA budget is spent only if no Ed25519 half is wrong. It decides the charge alone: the caller runs the apply's check either way (which
+    /// stops at a wrong Ed25519 half, before any SLH-DSA), so a verdict never depends on it.
+    fn charge_peer(&mut self, sender: &Vec<u8>, wrong_ed25519: Option<&dyn Fn() -> bool>, now_ms: u64) -> Result<(), AgcMempoolError> {
+        let known = self.defence.is_graduated(sender);
+        if let Some(wrong) = wrong_ed25519 {
+            if !self.lane.charge_cheap(sender, known, now_ms) {
+                return Err(AgcMempoolError::ItemOverBudget);
+            }
+            if wrong() {
+                self.lane.ed25519_refused(sender);
+                return Ok(());
+            }
+        }
+        if !self.lane.charge(sender, known, now_ms) {
+            return Err(AgcMempoolError::ItemOverBudget);
+        }
+        Ok(())
+    }
+
+    /// `true` only when the apply's check of this award or cancellation cannot reach SLH-DSA: its Ed25519 half is wrong under the key in force for its city
+    /// at the next block (the epoch `judge_items` takes), or the city has no key. A store that cannot be read is `false`: charged in full.
+    fn city_item_has_wrong_ed25519<W: PaymentCheck>(state: &AgcChainState<W>, item: &LaneItem, tip: u64) -> bool {
+        let (city, digest, signature) = match item {
+            LaneItem::Award(a) => (a.terms.city, a.terms.digest(&state.genesis_id()), &a.signature),
+            LaneItem::Cancel(c) => (c.terms.city, c.terms.digest(&state.genesis_id()), &c.signature),
+            LaneItem::Stage(_) => return false,
+        };
+        let epoch = phase1_math::epoch_at_height_in(tip.saturating_add(1), state.blocks_per_epoch());
+        match state.city_keys().map(|keys| keys.key_at(city, epoch)) {
+            Ok(Ok(Some(key))) => !ed25519_half_verifies(&key, &digest, signature),
+            Ok(Ok(None)) => true,
+            _ => false,
+        }
+    }
+
+    /// The same for a Foundation signature list over `digest` (a payment, a term seal, a re-key's Foundation half): an index outside the signer set or a
+    /// wrong Ed25519 half stops the apply before any SLH-DSA. At most `MAX_FOUNDATION_SIGNATURES` are looked at; a longer list is refused by its count.
+    fn foundation_list_has_wrong_ed25519<W: PaymentCheck>(
+        state: &AgcChainState<W>,
+        digest: impl FnOnce(&[u8; 32]) -> [u8; 32],
+        signatures: &[(u32, [u8; phase1_math::HYBRID_SIGNATURE_BYTES])],
+    ) -> bool {
+        let Ok(account) = state.foundation() else { return false };
+        let Some(set) = account.signer_set() else { return false };
+        let digest = digest(account.chain_genesis());
+        signatures.iter().take(MAX_FOUNDATION_SIGNATURES).any(|(index, signature)| {
+            set.signers().get(*index as usize).map_or(true, |key| !ed25519_half_verifies(key, &digest, signature))
+        })
     }
 
     /// DW-977: an item from a peer passed its check, which earns that peer a share of the reserved budget.
@@ -366,7 +420,8 @@ impl<V: PaymentCheck> AgcMempool<V> {
 
     /// **Admits one Foundation payment** that arrived from `origin`. The order, cheapest first (the I-10 answer is in `item_lane.rs`):
     /// (1) the lane's own refusal (the same `seq` pending, a payment bigger than any can be, a full Foundation quota): a lookup, no budget;
-    /// (2) for a peer, one check of its budget and the node's, or `ItemOverBudget` and NOTHING is checked; (3) the apply's own checks
+    /// (2) for a peer, its budget and the node's (with no payment pending, the Ed25519 halves first, under a cheap charge: `charge_peer`), or
+    /// `ItemOverBudget` and the apply's check does not run; (3) the apply's own checks
     /// over the whole pending run plus this payment (`AgcChainState::check_foundation_chain`: `seq` is exactly `paid` plus the payments
     /// already pending, the form and the 1 AGC floor, every signature, the running balance), which changes nothing; (4) the insert,
     /// which evicts nothing. `Origin::Local` skips (2).
@@ -387,9 +442,10 @@ impl<V: PaymentCheck> AgcMempool<V> {
         self.lane.foundation_would_admit(&payment).map_err(refusal)?;
         let tip = state.tip_height()?.ok_or(AgcStateError::NotInitialised)?;
         if let Origin::Peer(sender) = origin {
-            if !self.lane.charge(sender, self.defence.is_graduated(sender), now_ms) {
-                return Err(AgcMempoolError::ItemOverBudget);
-            }
+            let wrong = || Self::foundation_list_has_wrong_ed25519(state, |genesis| payment.digest(genesis), &payment.signatures);
+            // The pending run is judged again in front of this payment, which is not cheap: the cheap step is for a payment with nothing ahead of it.
+            let alone = self.lane.foundation_len() == 0;
+            self.charge_peer(sender, alone.then_some(&wrong as &dyn Fn() -> bool), now_ms)?;
         }
         let mut run = self.lane.foundation_payments();
         run.push(payment.clone());
@@ -484,7 +540,8 @@ impl<V: PaymentCheck> AgcMempool<V> {
 
     /// **Admits one term-decision item** (a seal or a chunk) that arrived from `origin`. The order, cheapest first (the I-10 answer is in
     /// `item_lane.rs`): (1) the lane's own refusal (the same bytes pending, an item bigger than any can be, a full term quota): a lookup, no
-    /// budget; (2) for a peer, one check of its budget and the node's, or `ItemOverBudget` and NOTHING is checked; (3) the apply's own checks
+    /// budget; (2) for a peer, its budget and the node's (a seal or a re-key with nothing pending has its Ed25519 halves looked at first, under a cheap
+    /// charge: `charge_peer`), or `ItemOverBudget` and the apply's check does not run; (3) the apply's own checks
     /// over the whole pending run plus this item (`AgcChainState::check_term_chain`: the form, a seal's signatures, notice and revision, a
     /// chunk's seal and Merkle path and running sum, the fee against the balance), which changes nothing; (4) the insert, which evicts nothing.
     /// ⛔ A chunk with no seal on the chain or ahead of it in the run is refused by name (`NoSealForChunk`). `Origin::Local` skips (2).
@@ -505,9 +562,15 @@ impl<V: PaymentCheck> AgcMempool<V> {
         self.lane.term_would_admit(&item).map_err(refusal)?;
         let tip = state.tip_height()?.ok_or(AgcStateError::NotInitialised)?;
         if let Origin::Peer(sender) = origin {
-            if !self.lane.charge(sender, self.defence.is_graduated(sender), now_ms) {
-                return Err(AgcMempoolError::ItemOverBudget);
-            }
+            // A re-key's founder half is judged after its Foundation half's Ed25519, so the Foundation's alone says whether any SLH-DSA can run.
+            let wrong = || match &item {
+                TermItem::Seal(s) => Self::foundation_list_has_wrong_ed25519(state, |genesis| s.digest(genesis), &s.signatures),
+                TermItem::Rekey(b) => Self::foundation_list_has_wrong_ed25519(state, |genesis| b.foundation_digest(genesis), &b.foundation_signatures),
+                TermItem::Chunk(_) => false,
+            };
+            // As for a Foundation payment: only with no pending run to judge again. A chunk carries no signature.
+            let alone = self.lane.term_len() == 0 && !matches!(item, TermItem::Chunk(_));
+            self.charge_peer(sender, alone.then_some(&wrong as &dyn Fn() -> bool), now_ms)?;
         }
         let mut run = self.lane.term_items();
         run.push(item.clone());

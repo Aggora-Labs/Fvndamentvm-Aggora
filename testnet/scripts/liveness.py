@@ -384,39 +384,60 @@ def l5_agreement(nodes: list[int], read_tips, read_foundation, read_counters) ->
 # L6
 # --------------------------------------------------------------------------------------------------------------
 # The node's own table (node/applications/agc_node/src/drop_counters.rs `Kind`): these are put off or replaced, not lost. L6 records them and does not judge them.
-NOT_DROPS = frozenset({"relay.deferred", "block_relay.over_frame", "block_relay.superseded", "sync.gate_busy", "sync.set_aside"})
+NOT_DROPS = frozenset({"relay.deferred", "block_relay.over_frame", "block_relay.superseded", "block_relay.catching_up", "sync.gate_busy", "sync.set_aside"})
 # The legs that attack, and the only counters they have a derived bound for. A block is offered to each other node at most once, so per node `no_permit` and
 # `send_failed` cannot pass (blocks this leg mined) x (nodes - 1) (agc_block_relay.rs `dispatch_block`). Every other counter must stay 0.
 ATTACK_LEGS = ("pow-legs", "hostile-peer", "eclipse", "checkpoint-door")
 PER_BLOCK_PER_PEER = ("block_relay.no_permit", "block_relay.send_failed")
 
 
+# The legs that mine a whole chain at once (prune; partition-heal past the cap) do it far faster than a chain runs: several blocks a second, a real one
+# being about a minute apart. These counters move from that speed alone. For them L6 judges what was ADDED after a reading taken when the mass mining
+# ended, over the rest of the leg, which ends on PACED_BLOCKS spaced blocks. Every other counter is judged from the start of the leg, as in any leg.
+SPEED_COUNTERS = {
+    "block_relay.no_permit": "a node has 16 sends in flight at most, 4 to a peer; blocks that come faster than the sends end find them all taken",
+    "block_relay.send_failed": "a push waits at its receiver behind the blocks before it and can outlast its deadline",
+    "block_relay.tip_unreadable": "the tip read waits behind the blocks being applied and can outlast its limit",
+}
+# The spaced blocks: 5 s apart is still about twelve times a real chain's pace, and far longer than a push between two nodes of one machine takes, so a
+# node that skips or fails one then has a fault that speed does not explain.
+PACED_BLOCKS = 6
+PACED_PAUSE_MS = 5_000
+
+
 def attack_bounds_for(leg: str, blocks_mined: int, nodes: int) -> dict[str, int]:
     return {name: blocks_mined * (nodes - 1) for name in PER_BLOCK_PER_PEER} if leg in ATTACK_LEGS else {}
 
 
-def l6_drops(nodes: list[int], read_drops, attack_bounds: dict | None = None, excused: dict[int, list[dict]] | None = None) -> dict:
+def l6_drops(nodes: list[int], read_drops, attack_bounds: dict | None = None, excused: dict[int, list[dict]] | None = None, read_added=None) -> dict:
     """L6: the drop counters of Story 16.30 are zero in an honest leg, or each one is explained: `attack_bounds` is {counter: stated bound} for an attack leg.
-    `read_drops(node)` returns {counter: int} or None when the node has no drop counters: then the check reports `not available`, and is never a pass."""
+    `read_drops(node)` returns {counter: int} or None when the node has no drop counters: then the check reports `not available`, and is never a pass.
+    `read_added(node)`, in a leg that mass-mines, returns what moved since the mass mining ended, or None for a node with no such reading: then the node is
+    judged on the whole leg. Only SPEED_COUNTERS are judged on it; the row records both numbers."""
     reads = {i: read_drops(i) for i in nodes}
     if any(r is None for r in reads.values()):
         return row("L6", NOT_AVAILABLE, None, "Story 16.30's drop counters", None, nodes, detail="not available: no drop counters")
     attack_bounds = attack_bounds or {}
     excused = excused or {}
     lines = {str(i): len(v) for i, v in sorted(excused.items())}
+    added = {i: a for i in nodes if read_added and (a := read_added(i)) is not None}
+    extra = {"added_since_mass_mining": {str(i): {n: a.get(n, 0) for n in sorted(SPEED_COUNTERS)} for i, a in sorted(added.items())}} if added else {}
     over = []
     for i, r in sorted(reads.items()):
         for name, v in sorted(r.items()):
             if name == "sync.no_work_box":
                 v -= len(excused.get(i, []))         # only what a readable line shows: warnings are rate-limited, and the rest is not excused
+            if name in SPEED_COUNTERS and i in added:
+                v = added[i].get(name, 0)
             if name not in NOT_DROPS and v > attack_bounds.get(name, 0):
                 over.append((i, name, v, attack_bounds.get(name, 0)))
     measured = {str(i): r for i, r in sorted(reads.items())}
     if over:
         i, name, v, b = over[0]
-        return row("L6", FAILED, 0, "0 in honest legs; a stated bound in attack legs", measured, nodes, detail=f"node {i}: {name} = {v}, bound {b} ({len(over)} counter(s) over)",
-                   excused_lines=lines)
-    return row("L6", PASS, 0, "0 in honest legs; a stated bound in attack legs", measured, nodes, excused_lines=lines)
+        when = " added since the mass mining" if name in SPEED_COUNTERS and i in added else ""
+        return row("L6", FAILED, 0, "0 in honest legs; a stated bound in attack legs", measured, nodes,
+                   detail=f"node {i}: {name} = {v}{when}, bound {b} ({len(over)} counter(s) over)", excused_lines=lines, **extra)
+    return row("L6", PASS, 0, "0 in honest legs; a stated bound in attack legs", measured, nodes, excused_lines=lines, **extra)
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -503,7 +524,7 @@ def end_of_leg(leg: str, consts: dict[str, int], readers: dict, *, want: str | N
     if "L5" not in out:
         out["L5"] = l5_agreement(nodes, readers["tips"], readers["foundation"], readers["counters"])
     if "L6" not in out:
-        out["L6"] = l6_drops(nodes, readers["drops"], attack_bounds, excused_boxes(nodes, readers["log"], stops) if stops else None)
+        out["L6"] = l6_drops(nodes, readers["drops"], attack_bounds, excused_boxes(nodes, readers["log"], stops) if stops else None, readers.get("drops_added"))
     failed = [c for c, r in out.items() if r["status"] == FAILED]
     unavailable = [c for c, r in out.items() if r["status"] == NOT_AVAILABLE]
     verdict = "fail" if failed else ("incomplete" if unavailable else "pass")

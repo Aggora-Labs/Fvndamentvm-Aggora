@@ -11,17 +11,19 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
 from unittest import mock
 
-import agcnet
-import netcfg
-import test_up_hostplan as U
-
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import agcnet  # noqa: E402
+import netcfg  # noqa: E402
+import test_up_hostplan as U  # noqa: E402
+
 ROOT = HERE.parents[1]
 
 # A release build: no published seed in it. It writes the identity under the network it is given.

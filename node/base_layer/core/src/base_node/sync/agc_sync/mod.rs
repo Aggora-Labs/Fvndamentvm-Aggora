@@ -70,6 +70,7 @@ use crate::proto::{
     },
 };
 
+mod catch_up;
 mod compact;
 mod pieces;
 mod push_slots;
@@ -78,6 +79,7 @@ mod synchronizer;
 
 #[cfg(test)]
 pub(crate) use compact::{accept_announcement, decode_fetched, fetch_request};
+pub use catch_up::{CatchUp, Watched};
 pub use compact::{AgcCompactTransport, CompactSyncPeer, COMPACT_POLL_MAX_BLOCKS};
 pub use pieces::{
     chunk_piece,
@@ -150,6 +152,7 @@ pub use push_slots::{
     StrangerProofs,
     MAX_PROVEN_RELAYERS,
     STRANGER_PROOFS_PER_RANGE,
+    BAD_ITEMS_PER_RANGE,
     RelaySlots,
     MAX_CONCURRENT_PUSH_CALLS,
     MAX_CONCURRENT_RELAY_CALLS,

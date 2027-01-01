@@ -146,8 +146,9 @@ pub fn run_repair<V: PaymentCheck>(
         (RepairKind::Poisoned, m) => format!("its poison marker was cleared (it said: {})", m.unwrap_or("no marker")),
     };
     out.push_str(&format!(
-        "\nREPAIRED: the chain state was rewound from height {} to {}, and {cleared}. Restart the node: it will follow the \
-         heaviest chain its peers show it from there.\n",
+        "\nREPAIRED: the chain state was rewound from height {} to {}, and {cleared}. Name peers on the chain you want in \
+         `force_sync_peers` and restart the node: it syncs from them from there. Without that setting it may take the same blocks \
+         back from a peer that still has them.\n",
         report.from_height, report.to_height
     ));
     out.push_str(&trim_kept_blocks(dir, report.to_height));
