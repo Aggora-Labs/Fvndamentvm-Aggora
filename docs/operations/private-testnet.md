@@ -571,7 +571,7 @@ Every `pass` has its red control: on a node without the defence the same check t
 What this does not show:
 
 - Anything about real networks. It is one machine, LocalNet, and addresses made by docker: no delay, no loss, no other operators.
-- How long an honest peer waits that this node did not dial, when attackers come from several networks. In those cases the honest peer was dialled. This is open (DW-2425).
+- How long an honest peer waits that this node did not dial, when attackers come from several networks. In those cases the honest peer was dialled. This has not been measured.
 - That these attacks are all there are, or that other numbers of attackers give the same result.
 
 Records: [run 1](../../testnet/results/story-27-5/run-1.json), [run 2](../../testnet/results/story-27-5/run-2.json).
