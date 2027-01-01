@@ -137,6 +137,7 @@ async fn a_peer_that_stalls_its_tip_answer_is_not_held_against_the_reaper() {
         driver,
         &gate,
         &forced,
+        &[],
         None,
         &reservations,
         &clients,
@@ -706,7 +707,7 @@ mod archive_search_poll {
         // The first refusal and the dial take a poll each, and the seed is asked at the first or second poll after that, when its connection has settled: about
         // 10 s, and 2 s more if the pool closed it twice. Without the early turn it waits for twelve others, 2 s each; without the second dial, a minute.
         const LIMIT: Duration = Duration::from_secs(25);
-        let sync = crate::agc_peer_sync::spawn(ours.clone(), node.clone(), stop.to_signal(), vec![], Network::LocalNet);
+        let sync = crate::agc_peer_sync::spawn(ours.clone(), node.clone(), stop.to_signal(), vec![], vec![], Network::LocalNet);
         let started = Instant::now();
         let mut connected_at = None;
         while ours.tip().unwrap() != whole.tip().unwrap() {

@@ -10,7 +10,8 @@
 //   cancel          --network N --code <64 hex> --city C --c <64 hex> --key-file FILE                      (the city's key, as above)
 //   sync            --network N --c <64 hex> --payee <64 hex> --key-file FILE                              (the key file holds k1's seed)
 //   checkpoint      --network N --height H --hash <64 hex> --key-file FILE            (the founder key, hybrid)
-//       each signing subcommand also takes [--out FILE] [--json] [--no-policy-check], and a Foundation item [--signer-index I] [--partial]
+//       each signing subcommand also takes [--out FILE] [--json] [--no-policy-check] [--yes], and a Foundation item [--signer-index I] [--partial].
+//       Each prints what it is about to sign to stderr, and at a terminal waits for a typed `yes` (`--yes`: does not wait)
 //   keygen          --network N --out STORE --pub FILE [--role foundation|founder|city] [--comment TEXT] [--passphrase-fd N] [--i-am-offline-anyway]
 //       (Story 23.6: a NEW hybrid key from the operating system's generator, sealed in a version-2 store; prints the public file's line and its fingerprint;
 //       refuses while a network interface other than loopback is up. Story 23.6a: --role is required on MainNet and TestNet, sealed and written in the file)
@@ -50,7 +51,11 @@
 // ⛔ It signs offline, over the digest the NODE computes (`tari_core`), builds no preimage, never prints
 // or writes the seed, and never writes over the key file. The hex goes to stdout as ONE line (so it pipes into `submit`), and to `--out` if asked; with
 // `--json` stdout is one JSON object. Everything else goes to stderr. `docs/authority-keys.md` has the runbook for the real keys.
-use std::{io::Write, path::PathBuf, process::ExitCode};
+use std::{
+    io::{IsTerminal, Write},
+    path::PathBuf,
+    process::ExitCode,
+};
 
 use agc_node::{
     city_ceremony::{self, Access, CeremonyEnv, Derive, Runtime, SeedMake},
@@ -121,6 +126,10 @@ struct Common {
     /// Print one JSON object instead of the bare hex line.
     #[clap(long)]
     json: bool,
+    /// Do not wait for a typed `yes` before signing. What is to be signed is printed all the same. Without this flag the question is asked when standard
+    /// input is a terminal.
+    #[clap(long)]
+    yes: bool,
     /// Do not check the key against the network's own (the Foundation set, the city's table entry, the founder set): for one part of an m-of-n set, or a network
     /// whose keys this build does not carry. Says so on stderr.
     #[clap(long)]
@@ -548,6 +557,41 @@ fn emit(item: &Item, common: &Common, inputs: &[(&std::path::Path, &str)], extra
     Ok(())
 }
 
+/// **What is about to be signed, on standard error, one field a line so that it can be compared with a source that did not carry the file; then,
+/// at a terminal, a typed `yes`.** Anything else is an `Err` and nothing is signed. A script has no terminal on standard input and is not asked.
+fn show_and_ask(network: tari_common::configuration::Network, items: &[(Kind, serde_json::Value)], yes: bool) -> Result<(), String> {
+    // A value comes from a carried file: nothing in it may move the cursor of the terminal it is read on.
+    let shown = |text: String| -> String { text.chars().map(|c| if c.is_control() { c.escape_unicode().to_string() } else { c.to_string() }).collect() };
+    for (kind, fields) in items {
+        eprintln!("to be signed on {network:?}: {}", kind.name());
+        for (name, value) in fields.as_object().into_iter().flatten() {
+            // The signatures are not in yet: an empty list of signers would read as a fault.
+            if name == "signer_indices" {
+                continue;
+            }
+            match value.as_array().filter(|list| list.iter().any(serde_json::Value::is_object)) {
+                Some(list) => {
+                    eprintln!("  {name}:");
+                    for entry in list {
+                        eprintln!("    {}", shown(entry.to_string()));
+                    }
+                },
+                None => eprintln!("  {name}: {}", shown(value.to_string())),
+            }
+        }
+    }
+    if yes || !std::io::stdin().is_terminal() {
+        return Ok(());
+    }
+    eprint!("Type `yes` to sign, anything else to stop: ");
+    let mut answer = String::new();
+    std::io::stdin().read_line(&mut answer).map_err(|e| e.to_string())?;
+    if answer.trim() != "yes" {
+        return Err("refused: you did not type `yes`: nothing is signed and nothing is written".to_string());
+    }
+    Ok(())
+}
+
 fn print_item(item: &Item, line: &str, bytes: usize, as_json: bool, extra: serde_json::Value) {
     if as_json {
         let mut v = json!({"kind": item.kind().name(), "wire_bytes": bytes, "signatures": item.signature_count(), "wire": line, "fields": item.fields()});
@@ -677,7 +721,7 @@ fn run(cli: Cli) -> Result<(), String> {
                 expiry_height,
                 threshold,
             };
-            let payment = sign::sign_payment(&cx, &key, &spec)?;
+            let payment = sign::sign_payment_asked(&cx, &key, &spec, &mut |item| show_and_ask(cx.network, &[(item.kind(), item.fields())], common.yes))?;
             let extra = json!({"seq": payment.seq, "amount": payment.amount, "fee": payment.fee, "signer_index": foundation.signer_index, "partial": foundation.partial});
             emit(&Item::Payment(payment), &common, &[], extra)
         },
@@ -685,7 +729,9 @@ fn run(cli: Cli) -> Result<(), String> {
             let cx = sign_context(&common.network, Some(&foundation), common.no_policy_check)?;
             let key = foundation_key_of(cx.network, &common)?;
             let csv = std::fs::read_to_string(&entries).map_err(|e| format!("{}: {e}", entries.display()))?;
-            let (seal, chunks) = sign::sign_term_seal(&cx, &key, boundary, revision, &csv)?;
+            let (seal, chunks) = sign::sign_term_seal_asked(&cx, &key, boundary, revision, &csv, &mut |items| {
+                show_and_ask(cx.network, &items.iter().map(|item| (item.kind(), item.fields())).collect::<Vec<_>>(), common.yes)
+            })?;
             std::fs::create_dir_all(&out_dir).map_err(|e| format!("{}: {e}", out_dir.display()))?;
             let mut written = vec![("seal.hex".to_string(), Item::Seal(seal.clone()))];
             written.extend(chunks.iter().map(|c| (format!("chunk-{}.hex", c.index), Item::Chunk(c.clone()))));
@@ -734,6 +780,7 @@ fn run(cli: Cli) -> Result<(), String> {
             let terms_path = terms;
             let terms = sign::parse_award_terms(&std::fs::read_to_string(&terms_path).map_err(|e| format!("{}: {e}", terms_path.display()))?)?;
             let city = terms.city;
+            show_and_ask(network, &[(Kind::Award, sign::award_fields(&terms))], common.yes)?;
             let award = sign::sign_award(network, !common.no_policy_check, &key, terms)?;
             emit(&Item::Award(award), &common, &[(terms_path.as_path(), "--terms")], json!({"city": city}))
         },
@@ -741,19 +788,24 @@ fn run(cli: Cli) -> Result<(), String> {
             let network = network_of(&common.network)?;
             let key = sign::read_city_key(network, &common.key_file, common.passphrase_fd)?;
             let terms = phase1_math::CancelTerms { code: unhex::<32>("--code", &code)?, city, commitment: unhex::<32>("--c", &c)? };
+            show_and_ask(network, &[(Kind::Cancel, sign::cancel_fields(&terms))], common.yes)?;
             let cancel = sign::sign_cancel(network, !common.no_policy_check, &key, terms)?;
             emit(&Item::Cancel(cancel), &common, &[], json!({"city": city}))
         },
         Command::Sync { common, c, payee } => {
             let network = network_of(&common.network)?;
             let key = key_of(network, &common)?;
-            let sync = sign::sign_sync(network, &key, unhex::<32>("--c", &c)?, unhex::<32>("--payee", &payee)?)?;
+            let (c, payee) = (unhex::<32>("--c", &c)?, unhex::<32>("--payee", &payee)?);
+            show_and_ask(network, &[(Kind::StageAction, sign::sync_fields(&c, &sign::k1_public(&key)?, &payee))], common.yes)?;
+            let sync = sign::sign_sync(network, &key, c, payee)?;
             emit(&Item::Stage(sync), &common, &[], json!({}))
         },
         Command::Checkpoint { common, height, hash } => {
             let network = network_of(&common.network)?;
             let key = sign::read_founder_key(network, &common.key_file, common.passphrase_fd)?;
-            let checkpoint = sign::sign_checkpoint_item(network, !common.no_policy_check, &key, height, unhex::<32>("--hash", &hash)?)?;
+            let hash = unhex::<32>("--hash", &hash)?;
+            show_and_ask(network, &[(Kind::Checkpoint, sign::checkpoint_fields(height, &hash))], common.yes)?;
+            let checkpoint = sign::sign_checkpoint_item(network, !common.no_policy_check, &key, height, hash)?;
             emit(&Item::Checkpoint(checkpoint), &common, &[], json!({"height": height}))
         },
         Command::Keygen { network, out, public_file, role, comment, passphrase_fd, i_am_offline_anyway } => {

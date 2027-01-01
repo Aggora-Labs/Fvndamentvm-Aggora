@@ -107,6 +107,12 @@ def inside(container: str, script: str, user: str = "root", check: bool = True, 
     return docker("exec", "-i", "-u", user, container, "bash", "-e", "-o", "pipefail", "-s", data=f"{{\n{script}\n}} </dev/null\n", check=check, timeout=timeout)
 
 
+def paste(path: str, mark: str) -> str:
+    """What the reader's shell is given for one block. The mark is printed only if the block succeeded: also a block joined with `&&` ends the shell
+    when one of its commands fails."""
+    return f"set -e -o pipefail\n. {path} </dev/null\necho {mark}\n"
+
+
 class Shell:
     """One terminal of the reader: the blocks run one after another in the same shell, so variables and the directory carry over, as they do for them."""
 
@@ -127,7 +133,7 @@ class Shell:
         say(f"guide block `{name}`")
         docker("exec", "-i", "-u", self.user, self.container, "sh", "-c", f"cat > /tmp/join-{name}.sh", data=script)
         mark = f"@@end-{name}-{time.monotonic_ns()}"
-        self.proc.stdin.write(f"set -e -o pipefail\n. /tmp/join-{name}.sh </dev/null\necho {mark}\n".encode())
+        self.proc.stdin.write(paste(f"/tmp/join-{name}.sh", mark).encode())
         self.proc.stdin.flush()
         out, end = [], time.monotonic() + timeout
         with self.log.open("a") as log:

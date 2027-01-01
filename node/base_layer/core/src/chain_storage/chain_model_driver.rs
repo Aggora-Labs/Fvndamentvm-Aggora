@@ -553,6 +553,8 @@ const PASS_ONE_ANSWER_FIXED_BYTES: u64 = 256;
 const PASS_ONE_BLOCK_BYTES: u64 = 72;
 /// Story 24.7a: a nullifier's bytes in an answer: the field key, the length, the 32 bytes.
 const PASS_ONE_NULLIFIER_BYTES: u64 = 34;
+/// The least one payment can add: two outputs with no trailer (14 B each) and one nullifier. A page with less room than this reads no further block.
+const PASS_ONE_SMALLEST_PAYMENT_BYTES: u64 = 2 * 14 + PASS_ONE_NULLIFIER_BYTES;
 /// Story 9.5 (I-10): the most positions one pass-2 read may ask for, at 72 bytes each (commitment and 40-byte ciphertext): about 290 KB.
 pub const MAX_CIPHERTEXT_POSITIONS: u64 = 4_096;
 
@@ -626,6 +628,11 @@ pub fn page_pass_one(
     let mut took_a_payment = false;
     let mut height = start;
     while height < stop {
+        // No room for even the smallest payment: end the page before reading a block it would only drop. A block is read whole, up to the block
+        // ceiling. (A payment bigger than the room left is only known once its block is read, so that read remains.)
+        if took_a_payment && used.saturating_add(PASS_ONE_BLOCK_BYTES + PASS_ONE_SMALLEST_PAYMENT_BYTES) > MAX_PASS_ONE_ANSWER_BYTES {
+            break;
+        }
         let block = load(height)?;
         let first = match cursor {
             Some(c) if height == start => c.payment_index as usize,
@@ -1467,6 +1474,29 @@ mod story_24_7a_pass_one {
             .collect();
         assert_eq!(outputs, want, "the union of the pages is the block's outputs, trailers included");
         assert_eq!(nullifiers, payments.iter().flat_map(|p| p.nullifiers.clone()).collect::<Vec<_>>(), "and its nullifiers, in the block's order");
+    }
+
+    /// A page that has no room for another payment does not read the next block. Every block read here is a block served.
+    #[test]
+    fn story_24_7a_pass_one_a_full_page_reads_no_block_it_does_not_serve() {
+        assert_eq!(PASS_ONE_SMALLEST_PAYMENT_BYTES, pass_one_payment_bytes(&payment(0, false, 1)));
+        // Room for the fixed parts and one block, filled with the smallest payments to within one payment and a block's own fields.
+        let room = MAX_PASS_ONE_ANSWER_BYTES - PASS_ONE_ANSWER_FIXED_BYTES - PASS_ONE_BLOCK_BYTES;
+        let n = (room / PASS_ONE_SMALLEST_PAYMENT_BYTES - 1) as u32;
+        let left = room - u64::from(n) * PASS_ONE_SMALLEST_PAYMENT_BYTES;
+        assert!(left >= PASS_ONE_BLOCK_BYTES && left < PASS_ONE_BLOCK_BYTES + PASS_ONE_SMALLEST_PAYMENT_BYTES, "{left}");
+        let chain = [
+            block(1, 0, 0, (0..n).map(|i| payment(i, false, 1)).collect()),
+            block(2, 2 * u64::from(n), 0, vec![payment(n, false, 1)]),
+        ];
+        let mut read = Vec::new();
+        let (served, next_height, cursor) = page_pass_one(1, 3, None, |h| {
+            read.push(h);
+            Ok(chain[(h - 1) as usize].clone())
+        })
+        .unwrap();
+        assert_eq!((served.len(), next_height, cursor), (1, 2, None));
+        assert_eq!(read, vec![1], "the second block was read and dropped");
     }
 
     /// A payment planted in the last page is found there, whole, with its trailer; and a payment that opens a page (a trailer on a page boundary) is whole too.

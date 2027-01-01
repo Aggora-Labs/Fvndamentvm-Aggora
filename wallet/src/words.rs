@@ -9,6 +9,7 @@ use crate::grpc::SpentBy;
 use crate::inclusion::{Fact, PaymentRecord, Undone};
 use crate::keys::network_name;
 use crate::node_sync::{NodeSync, SyncVerdict, STALE_TIP_SECS};
+use crate::plonk_prover::Figures;
 use crate::pair_pay::{WIRE_LEN, WIRE_LEN_FIRST, WIRE_LEN_TWO, WIRE_LEN_TWO_FIRST};
 use crate::route::{Hold, NotMoved, Place, Released, RELEASE_WAIT};
 use crate::store::{SentRecord, ROLLBACK_CAP};
@@ -183,26 +184,48 @@ is in use. The payment keys this file kept with each person you had paid were di
 and visible as a first payment), and no tag of this wallet's own pairs is used a second time. Two copies of one wallet file in use at once link their payments to each other: stop using the \
 other copy, and scan before you pay from this one.";
 
-/// **Story 24.7b: idle payment pairs this wallet forgot over its bound in THIS scan** (`pair_state::MAX_IDLE_PAIRS`). A later payment under such a pair is not found by a
-/// scan, and scanning again from the start does not change that while the chain is the same: it reads the same blocks in the same order under the same bound. Blocks that are
-/// later undone are the exception (DW-2262, [`pairs_forgotten_before_undone_blocks`]).
-pub fn pairs_forgotten(n: u64) -> String {
+/// **Story 24.7b: idle payment pairs this wallet forgot over its bound in THIS scan** (`max` of them are kept: `Store::max_payers`). A later payment under such a pair is not
+/// found by a scan, and a plain scan from the start does not change that while the chain is the same: it reads the same blocks in the same order under the same bound. A scan
+/// from the start with a larger bound does. Blocks that are later undone are the other exception (DW-2262, [`pairs_forgotten_before_undone_blocks`]).
+pub fn pairs_forgotten(n: u64, max: usize) -> String {
+    let limit = crate::pair_state::MAX_IDLE_PAIRS_LIMIT;
+    let head = format!(
+        "In this scan, {n} person(s) who had paid you once and not since were forgotten, because this wallet keeps at most {max} of them, the least valuable first. The payment that started \
+each is still yours and is kept. A LATER payment from one of them would not be found by a scan"
+    );
+    if max >= limit {
+        return format!(
+            "{head}, and this wallet cannot keep more of them. If one of them pays again, ask them for the opening of that payment (`agc-wallet sent` on their side), then run \
+`agc-wallet import-note` with it and `agc-wallet rescan`."
+        );
+    }
     format!(
-        "In this scan, {n} person(s) who had paid you once and not since were forgotten, because this wallet keeps at most {} of them, the least valuable first. The payment that started \
-each is still yours and is kept. A LATER payment from one of them would not be found by a scan, and scanning again from the start would not find it either while the chain is the same: it \
-reads the same blocks under the same limit. If blocks are undone later, this wallet says so, and then a scan from the start (`agc-wallet rescan`) can find them again.",
-        crate::pair_state::MAX_IDLE_PAIRS
+        "{head}, and a plain `rescan` would not find it either while the chain is the same: it reads the same blocks under the same limit. To keep more of them, run \
+`agc-wallet rescan --node HOST:PORT --max-payers N`, with N above {max} and at most {limit}. It reads the chain again from the start, finds the later payments of everyone it now keeps, \
+and later scans of this wallet file keep to N."
     )
 }
 
 /// **DW-2262: blocks were undone, and this wallet had forgotten payers over its bound.** What pushed them out may have been in the undone blocks (one node can serve an invented
 /// branch full of first payments), and undoing a block does not bring a forgotten pair back; reading the chain again from the start does. `n` is the file's running total.
-pub fn pairs_forgotten_before_undone_blocks(n: u64) -> String {
+pub fn pairs_forgotten_before_undone_blocks(n: u64, max: usize) -> String {
     format!(
-        "Blocks this wallet had read are no longer in the chain, and it has forgotten {n} person(s) who had paid you, over its limit of {}. If the undone blocks are what pushed them out, a \
-later payment from them is not found until you run `agc-wallet rescan`, which reads the chain again from the start.",
-        crate::pair_state::MAX_IDLE_PAIRS
+        "Blocks this wallet had read are no longer in the chain, and it has forgotten {n} person(s) who had paid you, over its limit of {max}. If the undone blocks are what pushed them out, a \
+later payment from them is not found until you run `agc-wallet rescan`, which reads the chain again from the start."
     )
+}
+
+/// `rescan --max-payers` outside its range.
+pub fn max_payers_range() -> String {
+    format!("--max-payers needs a whole number from {} to {}", crate::pair_state::MAX_IDLE_PAIRS, crate::pair_state::MAX_IDLE_PAIRS_LIMIT)
+}
+
+/// `rescan --max-payers` with a later starting block: the payers to get back are the ones whose first payment is below it.
+pub const MAX_PAYERS_NEEDS_THE_START: &str = "--max-payers reads the chain again from the start, so leave out --from: a forgotten payer's later payment is found only when their first payment is read again";
+
+/// Said before the scan of `rescan --max-payers`.
+pub fn max_payers_set(max: usize) -> String {
+    format!("This wallet file now keeps up to {max} people who paid you once and not since, in this scan and in later ones.")
 }
 
 /// **Story 21.19: a block that holds payments, from a node that listed no spent coin for it** (an older node, or one that withholds the list). It is not
@@ -1465,6 +1488,69 @@ pub const NOT_SUBMITTED_LEAD: &str = "Nothing was submitted. The lines below des
 /// Story 21.3: what a built payment carries, when it was not submitted and no node said it holds it (so nothing is said to be routed).
 pub fn built_not_submitted(fee: &str, owed: &str, wire_len: usize) -> String {
     format!("Built with a fee of {fee} and {owed} for the city, in a payment of {wire_len} bytes; it was not submitted.")
+}
+
+/// What `send` and `sweep` ask at a terminal, after [`before_proving`].
+pub const ASK_BEFORE_PROVING: &str = "Type `yes` to go on; anything else stops here and nothing is proved or sent: ";
+
+/// An address is about 1,200 characters, which nobody compares: its two ends, and its length.
+pub fn short_address(text: &str) -> String {
+    const END: usize = 16;
+    if !text.is_ascii() || text.len() <= 2 * END {
+        return text.to_string();
+    }
+    format!("{}...{} ({} characters)", &text[..END], &text[text.len() - END..], text.len())
+}
+
+/// What a fingerprint is for, said wherever one is shown beside an address.
+pub const FINGERPRINT_USE: &str = "The fingerprint is made from the whole address: before a payment, compare it with the other person, by phone or in person, to see that nobody changed the address on the way.";
+
+/// Twenty characters from a hash of the WHOLE address text, in groups of four: what two people can compare by voice. The two ends do not stand
+/// for the middle, which can be made to differ behind equal ends. The 32 characters leave out 0, O, 1 and I, which are taken for each other.
+/// 100 bits, so nobody can make a second address with the same one.
+pub fn address_fingerprint(text: &str) -> String {
+    const CHARS: &[u8; 32] = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+    let hash = blake2b_simd::Params::new().hash_length(32).personal(b"AGC_addr_print").hash(text.as_bytes());
+    let mut bits = u128::from_be_bytes(hash.as_bytes()[..16].try_into().expect("16 bytes"));
+    let mut out = String::with_capacity(24);
+    for i in 0..20 {
+        if i > 0 && i % 4 == 0 {
+            out.push(' ');
+        }
+        out.push(char::from(CHARS[(bits >> 123) as usize]));
+        bits <<= 5;
+    }
+    out
+}
+
+/// The fingerprint and what it is for, as `address`, `create` and `restore` print them under the address.
+pub fn fingerprint_lines(text: &str) -> String {
+    format!("Fingerprint: {}\n{FINGERPRINT_USE}", address_fingerprint(text))
+}
+
+/// The recipient as `send` shows it before anything is proved.
+pub fn recipient_shown(text: &str) -> String {
+    format!("{}\n  Fingerprint: {}\n  {FINGERPRINT_USE}", short_address(text), address_fingerprint(text))
+}
+
+/// A sweep's recipient: the wallet's own address, which nobody typed, with the fingerprint `address` shows.
+pub fn own_address_shown(text: &str) -> String {
+    format!("your own address (a sweep)\n  Fingerprint: {} (the one `agc-wallet address` shows)", address_fingerprint(text))
+}
+
+/// What is about to be proved, said before any proving: `to`, then the figures. `cities` names the city of each tuple, in `f.published`'s order.
+pub fn before_proving(to: &str, f: &Figures, cities: &[String]) -> String {
+    let agc = |units: u64| crate::view::agc(u128::from(units));
+    let owed: u64 = f.published.iter().map(|(_, owed)| owed).sum();
+    let mut s = format!("Before anything is proved:\n  Recipient: {to}\n  Amount:    {}\n  Fee:       {}\n  Owed:      {} to the city", agc(f.amount), agc(f.fee), agc(owed));
+    for (city, (_, owed)) in cities.iter().zip(&f.published) {
+        s.push_str(&format!("\n  City:      {city}"));
+        if f.published.len() > 1 {
+            s.push_str(&format!(", owed {}", agc(*owed)));
+        }
+    }
+    s.push_str(&format!("\n  Change:    {} back to you", agc(f.change)));
+    s
 }
 
 /// Story 18.3's guard, said (Story 21.3: an answer that does not name these bytes leaves a payment unresolved too).

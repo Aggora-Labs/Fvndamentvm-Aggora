@@ -394,6 +394,24 @@ impl KeptBlockStore {
         }
     }
 
+    /// The first `len` bytes of the block kept for `height` (all of it if it is shorter), for a reader that wants the header alone. A whole block
+    /// only, as [`get`](Self::get). The file carries no checksum of its own: what is read is checked against the chain index, header by header.
+    pub fn get_front(&self, height: u64, len: usize) -> io::Result<Option<Vec<u8>>> {
+        use std::io::Read;
+        match self {
+            KeptBlockStore::Memory { blocks, .. } => Ok(blocks.get(&height).map(|b| b[..b.len().min(len)].to_vec())),
+            KeptBlockStore::Directory(dir) => match std::fs::File::open(Self::file(dir, height)) {
+                Ok(f) => {
+                    let mut front = Vec::new();
+                    f.take(len as u64).read_to_end(&mut front)?;
+                    Ok(Some(front))
+                },
+                Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+                Err(e) => Err(e),
+            },
+        }
+    }
+
     /// **Story 6.4: what is kept for `height`**, and which kind it is. A whole block wins if both exist (a prune that died between writing
     /// the record and removing the block leaves both; the block is the superset, and the next prune finishes the job).
     pub fn get_kept(&self, height: u64) -> io::Result<Kept> {

@@ -88,11 +88,11 @@ for pair in "foundation foundation" "founder checkpoint"; do
     got="$(sign 1 city-key-public --network testnet --key-file "$WORK/$name/$copy/$role-testnet.store.rehearsal" 2>/dev/null)"
     [ "$got" = "$key" ] || die "$name: the $copy store does not hold the public file's key"
     if [ "$role" = foundation ]; then
-      sign 1 foundation-pay --network localnet --no-policy-check --seq 0 --amount 1000000000 --to-pk "$ONES" --purpose "key ceremony test" --expiry-height 1 \
+      sign 1 foundation-pay --network localnet --no-policy-check --seq 0 --amount 1000000000 --to-pk "$ONES" --purpose "key ceremony test" --expiry-height 1 --yes \
         --key-file "$WORK/$name/$copy/$role-testnet.store.rehearsal" --out "$WORK/$name/$copy/test.hex.rehearsal" >/dev/null 2>&1
       kind=foundation-payment
     else
-      sign 1 checkpoint --network localnet --no-policy-check --height 1 --hash "$ONES" \
+      sign 1 checkpoint --network localnet --no-policy-check --height 1 --hash "$ONES" --yes \
         --key-file "$WORK/$name/$copy/$role-testnet.store.rehearsal" --out "$WORK/$name/$copy/test.hex.rehearsal" >/dev/null 2>&1
       kind=checkpoint
     fi

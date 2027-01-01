@@ -56,6 +56,8 @@ inert | node/base_layer/core/src/blocks/pre_mine/mod.rs | BLOCKS_PER_DAY | - | I
 local-policy | node/base_layer/core/src/chain_storage/agc_selector.rs | HELD_BESIDE_REASON | - | It is text for a reply or a log line.
 local-policy | node/base_layer/core/src/chain_storage/agc_selector.rs | TIP_LOG_TARGET | - | It is text for a reply or a log line.
 local-policy | node/base_layer/core/src/chain_storage/agc_selector.rs | MAX_PRUNES_PER_CALL | - | It bounds how much old body data one pruning call removes.
+local-policy | node/base_layer/core/src/chain_storage/agc_selector.rs | HEADER_FRONT_BYTES | - | It says how much of a kept block file is read to cut out its header; the hash check decides whether the header is right.
+local-policy | node/base_layer/core/src/chain_storage/agc_selector.rs | HEADER_FRONT_MAX_BYTES | - | It says how much of a kept block file is read to cut out its header; the hash check decides whether the header is right.
 
 local-policy | node/base_layer/core/src/chain_storage/agc_state/audit.rs | POOL_CSV_HEADER | - | Only the offline supply audit reads it.
 local-policy | node/base_layer/core/src/chain_storage/agc_state/audit.rs | AnchorSnapshot::FIRST_LINE | - | Only the offline supply audit reads it.
@@ -129,6 +131,7 @@ local-policy | node/base_layer/core/src/chain_storage/chain_model_driver.rs | MA
 local-policy | node/base_layer/core/src/chain_storage/chain_model_driver.rs | PASS_ONE_ANSWER_FIXED_BYTES | - | It limits one read answer this node serves to a wallet.
 local-policy | node/base_layer/core/src/chain_storage/chain_model_driver.rs | PASS_ONE_BLOCK_BYTES | - | It limits one read answer this node serves to a wallet.
 local-policy | node/base_layer/core/src/chain_storage/chain_model_driver.rs | PASS_ONE_NULLIFIER_BYTES | - | It limits one read answer this node serves to a wallet.
+local-policy | node/base_layer/core/src/chain_storage/chain_model_driver.rs | PASS_ONE_SMALLEST_PAYMENT_BYTES | - | It limits one read answer this node serves to a wallet.
 local-policy | node/base_layer/core/src/chain_storage/chain_model_driver.rs | MAX_CIPHERTEXT_POSITIONS | - | It limits one read answer this node serves to a wallet.
 local-policy | node/base_layer/core/src/chain_storage/chain_model_driver.rs | FOUNDATION_STATE_DIGEST_DOMAIN | - | It labels a digest of a read answer that no block commits to.
 local-policy | node/base_layer/core/src/chain_storage/chain_model_driver.rs | HEALTH_TIMEOUT | - | It is about node health reporting and process exit.

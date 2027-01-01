@@ -106,7 +106,8 @@ must be reachable and distinguishable in a non-graphical interface. Presentation
 1. Keys are generated locally. The wallet says, before anything else: *"Your keys are created on this device and
    never leave it. No one, including AGC, can recover them for you."*
 2. The wallet asks for a passphrase (entered twice) that encrypts the local store. It states plainly: *"The
-   passphrase protects the files on this device. It is not your recovery. Your seed is."* A passphrase can be
+   passphrase protects the files on this device. It is not your recovery. Your seed is."* The passphrase of a new
+   wallet file has at least 12 bytes; a file made with a shorter one still opens. A passphrase can be
    changed later; it cannot be recovered.
 3. **The seed is shown once.** It is displayed in full, one time, with the instruction to write it down on paper
    and keep it off the device. It is **never** shown again by any command, never copied to a log, never sent.
@@ -167,7 +168,7 @@ Unlocking works **offline** (section 8, E3).
    payer. Use one copy. (b) A file copied back is recognised only by a payment of its own that it did not build; a copy taken before any payment, a copy whose later payments
    were all unmined or without change, and a copy whose scan has not yet run, are not recognised, and a payment made from such a file BEFORE its first scan may repeat a tag.
    Run `scan` after restoring a file. (c) Over 10,000 payers who have paid you once and not since, the wallet forgets the pair worth least and says so in the scan that did it (`words::pairs_forgotten`); a LATER
-   payment from that person is not found, and `rescan` does not find it either while the chain is the same (it reads the same blocks in the same order under the same limit; only a scan with a larger limit would). If blocks are later undone, what pushed that person out may be gone: the scan that undid them says so (`words::pairs_forgotten_before_undone_blocks`), and then `rescan` finds them again (DW-2262). (d) A payee that scans a node whose chain a different node later replaces keeps nothing of the reorganised blocks, but a handshake read in a block this scan did not
+   payment from that person is not found, and a plain `rescan` does not find it either while the chain is the same (it reads the same blocks in the same order under the same limit). **To keep more of them, run `agc-wallet rescan --node HOST:PORT --max-payers N`** (N from 10,000 to 200,000): it reads the chain again from the start, so it finds the later payments of everyone it now keeps, and the wallet file keeps N for later scans. It does not go with `--from`. A large N costs memory (about 4 KB for each payer) and time for each block that brings a payment, so raise it only as far as needed. A wallet restored from the 24 words starts at 10,000 again. If blocks are later undone, what pushed that person out may be gone: the scan that undid them says so (`words::pairs_forgotten_before_undone_blocks`), and then `rescan` finds them again (DW-2262). (d) A payee that scans a node whose chain a different node later replaces keeps nothing of the reorganised blocks, but a handshake read in a block this scan did not
    itself read is found again only by `rescan`. (e) When a payment to you was mined before the first payment that opened its pair, the scan goes back and asks its node for those blocks again (eight such restarts at most per scan, then it stops and is run again), so the requests a node sees depend on where you were paid. K-2 is unchanged by all of this: `owed` and the city of every spend are public, and the age stays private since Story 24.7a.
    **D-804 is reversed for payments after genesis** (basis: D-848 and D-901: the note key has an ML-KEM-512 half; the combiner has no proof in this repository, I-9). **AGC is not called quantum-safe** (D-844): the keys of its
    authorities and the proofs are not part of that claim.
@@ -474,6 +475,14 @@ Requirements:
    When the note spent owes nothing, the preview does not say that it routes anything to the chosen city: it says that the payment owes nothing, routes nothing to any city, and that a city drawn at random is published with it (or, with `--publish-my-city`, the chosen one); after the build the wallet lists the `(city, owed)` it published.
 5. **Nothing is proved or sent until the user confirms.** The wallet does not begin proving as a side effect of
    showing a preview.
+   On the command line, `send` and `sweep` show the recipient (the two ends of the address and its fingerprint), the amount, the fee, the
+   owed, the city and the change, and then wait for a typed `yes`. There are two exceptions, where the preview is shown
+   and the wallet goes on without a question: standard input is not a terminal (a script or a pipe), or the user passed
+   `--yes`.
+   **The fingerprint** is 20 characters, in groups of four, made from the whole address (`words::address_fingerprint`). It uses no `0`, `O`, `1` or `I`.
+   `address`, `create` and `restore` show it for your own address, and `send` for the one you pay. Two addresses can be made to show the same
+   ends, so the payer and the receiver compare the fingerprint, by phone or in person. Reading it from the same message that carried the address
+   proves nothing.
 6. **The fee shown is the fee submitted.** If the node's schedule moves between preview and submission so that the
    shown fee would no longer be accepted, the wallet says so, shows a new preview, and asks again. It never submits a
    different fee than the one the user confirmed.
@@ -510,11 +519,11 @@ value. The two integers are shown.
   and, while a refused payment is still held, stops there (section 6.9)
   (the wallet keeps its OWN note tree and checks it against the node's note root: a node that serves no root is refused as too old to spend against), **selects** one
   note (the same rule the preview uses; never an award note; never a note whose payment is already in the outbox or in `outbox/refused/`, section 6.9), **proves on this device** and builds the payment from the
-  wallet's own membership path, **records it in the wallet file** (section 6.8), **writes it to the outbox**, **asks the node where the payment is**, and only then **offers** it.
+  wallet's own membership path (**after the preview and the typed yes** of 6.2 rule 5), **records it in the wallet file** (section 6.8), **writes it to the outbox**, **asks the node where the payment is**, and only then **offers** it.
 - **The outbox** is a directory named `outbox` beside the wallet file, one file per payment (`<16 hex>.agcpay`, ⭐ **since Story 22.14 a keyed hash of its bytes, and the file is SEALED under a key from the seed**: every command that reads it asks for the passphrase, `submit FILE` too, and a plain file written before is read as it is and never rewritten; the same payment is the
   same file), mode 0600 in a 0700 directory. What a person with the device and no passphrase still sees, and why: `docs/security/wallet-threat-model.md`, "The files beside the wallet". The archive's records are sealed the same way. `send` and `award-pk` take their details from standard input with `--details-stdin` (the passphrase first, then one `KEY VALUE` line each: `to`, `amount`, `city`; `c`), so they are not on the process list; an argument stays visible to other users while the command runs. `send` writes it BEFORE any node hears of the payment and **never deletes from it**; `status` (section 6.5) archives a payment the wallet's own scan has recorded as decided (section 6.7), and
   the wallet never deletes an archived payment either. A note whose payment is in the outbox, or in `outbox/refused/`, is not selected a second time.
-- **What it prints.** The city and its D-49 warning; the preview (*"You own X; this routes Y to city C."*, or, when no single note covers the payment, that it spends two notes
+- **What it prints.** The city and its D-49 warning; before proving, the recipient, amount, fee, owed, city and change (6.2 rule 5); after it, the preview (*"You own X; this routes Y to city C."*, or, when no single note covers the payment, that it spends two notes
   together); the fee and what is routed (when the answer settles the payment: next bullet); then the node's answer, named, and where the file is kept: *"Your node (HOST:PORT)'s answer: accepted. It holds the payment, pending a block."*, *"Your node (HOST:PORT) already
   holds this payment, pending a block. Nothing was offered again."* or *"... says its chain already holds this payment, in block N. ..."*, and *"The payment is kept at PATH."* Exit status 0.
 - **Whose payment the node says it is (Story 21.3).** The two "holds this payment" sentences are said only when the node says THESE bytes are pending (`pending_is`) or spent the coin

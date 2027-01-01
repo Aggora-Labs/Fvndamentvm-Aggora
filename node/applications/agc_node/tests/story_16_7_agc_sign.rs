@@ -701,3 +701,181 @@ fn run_checkpoint_tool(args: &[&str]) -> Out {
     let o = child.wait_with_output().expect("agc_checkpoint exits");
     Out { ok: o.status.success(), stdout: String::from_utf8_lossy(&o.stdout).into_owned(), stderr: String::from_utf8_lossy(&o.stderr).into_owned() }
 }
+
+// ---- what is shown before a signature is made ------------------------------------------------------------------------------------
+
+/// Runs the binary with a pseudo-terminal as its standard input (`script` of util-linux), as a person at a shell has it, and types `typed` there.
+/// A terminal has one screen: everything it showed is in `stdout`.
+#[cfg(target_os = "linux")]
+fn run_at_a_terminal(args: &[&str], typed: &str) -> Out {
+    let line: Vec<String> = std::iter::once(BIN).chain(args.iter().copied()).map(|a| format!("'{a}'")).collect();
+    let mut child = Command::new("script")
+        .args(["-q", "-e", "-c", &line.join(" "), "/dev/null"])
+        .env("SHELL", "/bin/sh")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("script (util-linux) runs");
+    let _ = child.stdin.take().expect("piped").write_all(typed.as_bytes());
+    let o = child.wait_with_output().expect("script exits");
+    Out { ok: o.status.success(), stdout: String::from_utf8_lossy(&o.stdout).replace('\r', ""), stderr: String::from_utf8_lossy(&o.stderr).into_owned() }
+}
+
+/// Each of the six signing commands on LocalNet, without `--out`: the kind it shows, its arguments, and one thing the screen must show before it signs.
+fn six_commands(dir: &Path) -> Vec<(&'static str, Vec<String>, String)> {
+    let key = city_key_file(dir);
+    let k1 = key_file(dir);
+    let terms = path(dir, "terms.json");
+    std::fs::write(
+        &terms,
+        format!(r#"{{"code":"{}","city":11,"total":"10000000000","schedule":[10000],"commitment":"{}","expiry_epoch":9}}"#, "01".repeat(32), "02".repeat(32)),
+    )
+    .unwrap();
+    let csv = path(dir, "decision.csv");
+    std::fs::write(&csv, "rate,2,1\nremove,5,1,idle for a term\n").unwrap();
+    let seal_dir = path(dir, "seal-asked");
+    let words = |words: &[&str], key: &str| {
+        words.iter().copied().chain(["--network", "localnet", "--no-policy-check", "--key-file", key]).map(str::to_string).collect::<Vec<_>>()
+    };
+    let (to, c, hash) = ("07".repeat(32), "02".repeat(32), "42".repeat(32));
+    vec![
+        (
+            "foundation-payment",
+            words(&["foundation-pay", "--seq", "4", "--amount", "2000000000", "--to-pk", &to, "--purpose", "a guide", "--expiry-height", "5000"], &key),
+            format!("recipient_pk: \"{to}\""),
+        ),
+        (
+            "term-seal",
+            words(&["term-seal", "--boundary", "300", "--revision", "1", "--entries", &csv, "--out-dir", &seal_dir], &key),
+            r#""action":"rate","annual_amount":1,"city":2"#.to_string(),
+        ),
+        ("award", words(&["award", "--terms", &terms], &key), "total: \"10000000000\"".to_string()),
+        ("cancel", words(&["cancel", "--code", &"01".repeat(32), "--city", "11", "--c", &c], &key), format!("commitment: \"{c}\"")),
+        ("stage-action", words(&["sync", "--c", &c, "--payee", &to], &k1), format!("payee: \"{to}\"")),
+        ("checkpoint", words(&["checkpoint", "--height", "77", "--hash", &hash], &key), format!("block_hash: \"{hash}\"")),
+    ]
+}
+
+/// **At a terminal nothing is signed until `yes` is typed**, and what will be signed is on the screen before the question.
+#[cfg(target_os = "linux")]
+#[test]
+fn story_16_7_at_a_terminal_every_command_shows_the_fields_and_signs_only_after_yes() {
+    let dir = temp();
+    let out = path(dir.path(), "signed.hex");
+    let seal_dir = path(dir.path(), "seal-asked");
+    for (kind, mut args, shown) in six_commands(dir.path()) {
+        args.extend(["--out".to_string(), out.clone()]);
+        let mut args: Vec<&str> = args.iter().map(String::as_str).collect();
+        for typed in ["no\n", "y\n", "\n", ""] {
+            let o = run_at_a_terminal(&args, typed);
+            assert!(!o.ok && o.stdout.contains("you did not type `yes`"), "{kind} answered {typed:?}: {}", o.stdout);
+            let at = |needle: &str| o.stdout.find(needle).unwrap_or_else(|| panic!("{kind}: no `{needle}` on the screen: {}", o.stdout));
+            assert!(at(&format!("to be signed on LocalNet: {kind}")) < at("Type `yes` to sign") && at(&shown) < at("Type `yes` to sign"));
+            assert!(!Path::new(&out).exists() && !Path::new(&seal_dir).exists(), "{kind} answered {typed:?}: a file was written");
+        }
+        let o = run_at_a_terminal(&args, "yes\n");
+        assert!(o.ok && Path::new(&out).exists(), "{kind} after yes: {}", o.stdout);
+        std::fs::remove_file(&out).unwrap();
+        args.push("--yes");
+        let o = run_at_a_terminal(&args, "");
+        assert!(o.ok && o.stdout.contains(&shown) && !o.stdout.contains("Type `yes`"), "{kind} with --yes: {}", o.stdout);
+        std::fs::remove_file(&out).unwrap();
+        let _ = std::fs::remove_dir_all(&seal_dir);
+    }
+}
+
+/// A script has no terminal: it is not asked, the fields go to stderr, and stdout is still the one line of hex.
+#[test]
+fn story_16_7_without_a_terminal_the_fields_go_to_stderr_and_nothing_is_asked() {
+    let dir = temp();
+    for (kind, args, shown) in six_commands(dir.path()) {
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        let o = run(&args);
+        assert!(o.ok, "{kind}: {}", o.stderr);
+        assert!(o.stderr.contains(&format!("to be signed on LocalNet: {kind}")) && o.stderr.contains(&shown), "{kind}: {}", o.stderr);
+        assert!(!o.stderr.contains("Type `yes`") && o.stdout.lines().count() == 1, "{kind}: {} {}", o.stdout, o.stderr);
+    }
+}
+
+/// Two decisions with the same seal total differ in an entry alone, so the entries are what must be shown before signing.
+#[test]
+fn story_16_7_a_term_decision_shows_every_entry() {
+    let dir = temp();
+    let key = city_key_file(dir.path());
+    let csv = path(dir.path(), "d.csv");
+    // A real key (the throwaway's public half): the node refuses bytes that are none.
+    let added = city_public_hex();
+    std::fs::write(&csv, format!("rate,2,1\nrate,7,12345\nadd,28414,3,777,{added}\n")).unwrap();
+    let out_dir = path(dir.path(), "out");
+    let o = run(&["term-seal", "--network", "localnet", "--boundary", "300", "--revision", "1", "--entries", &csv, "--out-dir", &out_dir, "--key-file", &key, "--no-policy-check"]);
+    assert!(o.ok, "{}", o.stderr);
+    // A chunk carries no signature, so `verify` shows nothing of it: its fields are read as the tool reads them.
+    use agc_node::authority_sign::{hex_or_file, Item};
+    let chunk = Item::from_wire(&hex_or_file(&format!("@{out_dir}/chunk-0.hex")).unwrap(), None).unwrap();
+    let expected = serde_json::json!([
+        {"action": "rate", "city": 2, "annual_amount": 1},
+        {"action": "rate", "city": 7, "annual_amount": 12345},
+        {"action": "add", "city": 28414, "zone": 3, "annual_amount": 777, "key": added},
+    ]);
+    assert_eq!(chunk.fields()["entries"], expected);
+    for entry in expected.as_array().unwrap() {
+        assert!(o.stderr.contains(&entry.to_string()), "{entry} is not shown: {}", o.stderr);
+    }
+}
+
+/// A person reads the file before it is signed: what they read must be what is signed.
+#[test]
+fn story_16_7_a_file_that_reads_differently_from_what_would_be_signed_is_refused() {
+    let dir = temp();
+    let key = city_key_file(dir.path());
+    let terms = path(dir.path(), "terms.json");
+    let six = format!(r#""code":"{}","city":11,"total":"10000000000","schedule":[10000],"commitment":"{}","expiry_epoch":9"#, "01".repeat(32), "02".repeat(32));
+    let award = |text: String| {
+        std::fs::write(&terms, text).unwrap();
+        run(&["award", "--network", "localnet", "--no-policy-check", "--terms", &terms, "--key-file", &key])
+    };
+    for (extra, said) in [(r#""city":12"#, "\"city\" is given twice"), (r#""Total":"1""#, "\"Total\" is not one a terms file holds")] {
+        let o = award(format!("{{{six},{extra}}}"));
+        assert!(!o.ok && o.stdout.is_empty() && o.stderr.contains(said), "{extra}: {}", o.stderr);
+    }
+    // The two other keys `agc_pay award` writes are still taken.
+    let o = award(format!(r#"{{{six},"keys":["00"],"award_wire":"00"}}"#));
+    assert!(o.ok, "{}", o.stderr);
+
+    let csv = path(dir.path(), "d.csv");
+    let out_dir = path(dir.path(), "out");
+    for text in ["# kept\u{1b}[1A\u{1b}[2K\nrate,2,1\n", "rate,2,1\r# rate,2,9\n", "rate,2,1\t\n", "# \u{9b}2K\nrate,2,1\n"] {
+        std::fs::write(&csv, text).unwrap();
+        let o = run(&["term-seal", "--network", "localnet", "--boundary", "300", "--revision", "1", "--entries", &csv, "--out-dir", &out_dir, "--key-file", &key, "--no-policy-check"]);
+        assert!(!o.ok && o.stderr.contains("a control character") && !Path::new(&out_dir).exists(), "{text:?}: {}", o.stderr);
+    }
+    // A line ended the Windows way is an ordinary line.
+    std::fs::write(&csv, "rate,2,1\r\n").unwrap();
+    let o = run(&["term-seal", "--network", "localnet", "--boundary", "300", "--revision", "1", "--entries", &csv, "--out-dir", &out_dir, "--key-file", &key, "--no-policy-check"]);
+    assert!(o.ok, "{}", o.stderr);
+}
+
+/// A character that is not seen, or that turns the text around, makes a file show other than what it holds: none is taken, wherever it stands.
+#[test]
+fn story_16_7_invisible_and_direction_changing_characters_are_refused() {
+    use agc_node::authority_sign::{parse_award_terms, parse_decision};
+    let terms = format!(r#"{{"code":"{}","city":11,"total":"10000000000","schedule":[10000],"commitment":"{}","expiry_epoch":9}}"#, "01".repeat(32), "02".repeat(32));
+    let csv = "# a decision\nrate,2,1\nremove,5,1,idle for a term\n";
+    assert!(parse_award_terms(&terms).is_ok() && parse_decision(csv).is_ok());
+    let ranges = [
+        ('\u{00AD}', '\u{00AD}'), ('\u{061C}', '\u{061C}'), ('\u{180E}', '\u{180E}'), ('\u{200B}', '\u{200F}'), ('\u{2028}', '\u{202E}'),
+        ('\u{2060}', '\u{2069}'), ('\u{FEFF}', '\u{FEFF}'), ('\u{E0000}', '\u{E007F}'),
+    ];
+    for c in ranges.into_iter().flat_map(|(first, last)| first..=last) {
+        // In a comment, in a public reason and at the start of the file.
+        for text in [csv.replace("a decision", &format!("a {c}decision")), csv.replace("idle", &format!("id{c}le")), format!("{c}{csv}")] {
+            let refused = parse_decision(&text).err();
+            assert!(refused.as_deref().is_some_and(|e| e.contains("reading direction")), "U+{:04X} in the CSV: {refused:?}", u32::from(c));
+        }
+        for text in [format!("{c}{terms}"), terms.replace("\"city\"", &format!("\"ci{c}ty\"")), terms.replace("}", &format!(",\"keys\":\"{c}\"}}"))] {
+            let refused = parse_award_terms(&text).err();
+            assert!(refused.as_deref().is_some_and(|e| e.contains("reading direction")), "U+{:04X} in the terms: {refused:?}", u32::from(c));
+        }
+    }
+}

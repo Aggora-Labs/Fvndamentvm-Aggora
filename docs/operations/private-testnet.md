@@ -566,7 +566,9 @@ Every `pass` has its red control: on a node without the defence the same check t
 
 - **Run 1** had eight passes and four `invalid`. The faults were in the test, and the test was repaired. Attacks from four and five networks were too short for each network to have a second turn. The newcomer had to check 1,460 headers before its first block, which hid what was measured; it now starts 20 blocks behind. The control for replayed headers asked for more evidence than it needed.
 - **Run 2** had eleven passes and one `fail`. The newcomer's first block took 63.5 s, and the limit was 14.4 s. The node was right and the test was wrong: the newcomer was only dialled, so it was not a chosen peer and waited with the strangers. No part of the node was changed for these runs. The case now uses a newcomer that the operator pinned. A second reading uses the same newcomer, dialled and not pinned: it must be refused. If it is served at once, the case is `invalid`.
-- **Run 3**, only the case `serve-drain/seven-networks`: <!-- RUN 3: put the result here, and the record in testnet/results/story-27-5/run-3.json --> not run yet.
+- **Run 3**, only the case `serve-drain/seven-networks`, with its control runs: **pass**. The pinned newcomer had its first block 5.1 s after it connected (limit
+  15.4 s; 5.2 s with no attack). The same newcomer, dialled and not pinned, was refused once and had its block after 67.1 s. A place nobody read was free
+  again for a stranger after 76 s. Both control runs, on nodes without the defence, turned red. So each of the 12 cases has passed.
 
 What this does not show:
 
@@ -574,7 +576,7 @@ What this does not show:
 - How long an honest peer waits that this node did not dial, when attackers come from several networks. In those cases the honest peer was dialled. This has not been measured.
 - That these attacks are all there are, or that other numbers of attackers give the same result.
 
-Records: [run 1](../../testnet/results/story-27-5/run-1.json), [run 2](../../testnet/results/story-27-5/run-2.json).
+Records: [run 1](../../testnet/results/story-27-5/run-1.json), [run 2](../../testnet/results/story-27-5/run-2.json), [run 3](../../testnet/results/story-27-5/run-3.json).
 
 **Two legs that measure and do not judge (Story 20.22c) `[CANDIDATE]`.** Two more cases of the same command, same image and addresses. They print numbers, not a pass or a fail: a reading is `measured`, or `invalid` only when the setup did not hold what it claims. The result of each is pending its run on the server.
 
@@ -807,13 +809,24 @@ The port P2Pool polls is off on every node `up.sh` starts. To turn it on for one
 
 **Run on 1 January 2027, passed** (`testnet/results/story-26-8/ten_nodes-20270101.json`, one 12-thread server, fast mode): ten nodes up in 147 s, ten blocks in
 12 minutes, one hash at every height on all ten, 40 links, a killed node back after three missed blocks, nothing left at the end. **Awards were not run**: TestNet's
-city keys are still placeholders. Ten blocks say nothing about a long run. The tests (`testnet/scripts/test_story_26_8.py`, `test_testnet_rehearsal.py`) start no node.
+city keys are still placeholders. Ten blocks say nothing about a long run: that is [the long rehearsal](long-rehearsal.md). The tests (`testnet/scripts/test_story_26_8.py`, `test_testnet_rehearsal.py`) start no node.
 
-**The deep split, on LocalNet, run twice the same day; neither run is a pass.** 1,540 against 1,560 blocks; all five losing nodes said `stuck` both times, within 70 s.
+**The deep split, on LocalNet, run four times the same day; the fourth run passed.** 1,540 against 1,560 blocks; all five losing nodes said `stuck` every time, within 120 s.
 - First run (`deep_split-20270101-1.json`): a losing node, repaired as its own text said, took the losing blocks back from a companion still on them. The text now says
   to name peers in `force_sync_peers`.
 - Second run (`deep_split-20270101-2.json`), with that text followed: all five reached the winning tip, 154 to 160 s from stop to tip, stayed on it after a normal
   restart, and all ten nodes agreed. It then failed because the tool for the closing payment had not been built; the run now builds it.
+- Third run (`deep_split-20270101-3.json`): the payment was mined too, and the run failed on a counter of skipped block pushes. The blocks of this leg
+  come several in a second, far faster than a push ends. Such a leg is now judged on spaced blocks after the fast mining.
+- Fourth run (`deep_split-20270101-4.json`): every check passed. The losing nodes said `stuck` within 95 s, and all reached the winning tip with
+  `--repair-agc-state`.
+
+**A new node among pruned nodes, run three times on 1 January 2027; the third run passed** ([record](../../testnet/results/story-26-8/prune-20270101-3.json)).
+- First run: the fresh node took 1,740 blocks in 124 s and checked each one itself, but it announced every block on the way to all its peers. A change made the
+  same day should have stopped that and had no effect in a running node: the block push and the sync each had a sync gate of their own. They now share one.
+- Second run ([record](../../testnet/results/story-26-8/prune-20270101-2.json)): 1,738 of those announcements were held back. The run failed on two skipped pushes of its own making: it mined two blocks at once, 18 sends to nine
+  peers, and a node has 16 in flight at most. The two blocks are now spaced.
+- Third run: every check passed. The fresh node was at the tip in 128 s, and 17,410 hashes compared equal on the ten nodes.
 
 **The whole run in one command** (`testnet/scripts/testnet_rehearsal.py`), for a server nobody watches:
 

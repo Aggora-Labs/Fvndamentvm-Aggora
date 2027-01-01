@@ -11,6 +11,7 @@
 //   * a key file that starts above the next height (a node catching up);
 //   * a solver that fails after it has worked once in this run.
 // STOPS THE MINER (waiting cannot repair it):
+//   * a block that does not pay the coinbase output asked for, judged before any work on it, and again before it is submitted;
 //   * a wrong network: the node's merge-mining hash of its own template is not this miner's, or this build cannot read the template;
 //   * a node that does not serve the AGC methods (`unimplemented`) or does not allow them (`permission_denied`), or serves a template
 //     older than this miner reads. The same holds for the block the built-in template's seed is made from (`--monerod` left out, on
@@ -41,7 +42,7 @@ use tari_core::{
 };
 use tonic::{Code, Status};
 
-pub use crate::grpc::agc_blocks::{ProtoBlock, ProtoTemplate};
+pub use crate::grpc::agc_blocks::{ProtoBlock, ProtoCoinbase, ProtoTemplate};
 use crate::{
     miner_pow::{MoneroTemplate, built_in_seed_block},
     miner_solve::{Solver, Work, mine_pow_until},
@@ -277,8 +278,9 @@ pub trait TipSource: Send + 'static {
 pub trait MinerNode {
     type Tip: TipSource;
 
-    /// The template of the next block, paid to the miner's coinbase. `had_template`: see [`template_fault`].
-    fn template(&mut self, had_template: bool) -> impl Future<Output = Result<ProtoTemplate, Fault>>;
+    /// The template of the next block, and the coinbase output it was asked for, which the loop holds the block to. `had_template`: see
+    /// [`template_fault`].
+    fn template(&mut self, had_template: bool) -> impl Future<Output = Result<(ProtoTemplate, ProtoCoinbase), Fault>>;
     /// The parents' stamps of the block at `height` (only asked by a miner that restamps).
     fn parent_stamps(&mut self, height: u64, prev_hash: &[u8], count: usize) -> impl Future<Output = Result<Vec<u64>, String>>;
     fn submit(&mut self, block: ProtoBlock) -> impl Future<Output = Result<tari_rpc::AgcSubmitResponse, Status>>;
@@ -400,7 +402,7 @@ async fn mine_one<N: MinerNode>(
     let network = config.network;
     // The Monero side first: a slow daemon must not age the node's template.
     let mut monero = monerod.template().await?;
-    let answer = node.template(seen.template).await?;
+    let (answer, asked) = node.template(seen.template).await?;
     let retry = |e: String| Fault::Retry(Trouble::Node, e);
     let mut block = answer.block.ok_or_else(|| retry("the node sent a template with no block".into()))?;
     let (height, template_stamp, prev_hash) = block
@@ -425,6 +427,8 @@ async fn mine_one<N: MinerNode>(
     // Story 19.17a: the miner's own merge-mining hash of the UNEDITED template must be the node's, or the two disagree on the network.
     let own = crate::merge_mining_hash_of(&block, network).map_err(Fault::Fatal)?;
     check_template_hash(own, &answer.merge_mining_hash).map_err(Fault::Fatal)?;
+    // The node chose the block's contents. Before any work is spent: the reward goes where this miner asked, or the miner stops.
+    crate::check_template_coinbase(&block, network, &asked).map_err(Fault::Fatal)?;
     seen.template = true;
     // With no daemon to name a seed, the miner makes one from the height and, after the first 4,096 heights, a block.
     if monerod.is_built_in() {
@@ -521,6 +525,11 @@ async fn mine_one<N: MinerNode>(
     let mblock = pow.monero_block;
     let untaken = |e: String| Fault::Retry(Trouble::Submit, e);
     let mined = crate::with_pow_data(block, pow.pow_data).map_err(untaken)?;
+    // What goes out is what was checked and solved: it pays the same output, and its header is the one the work was done on.
+    crate::check_template_coinbase(&mined, network, &asked).map_err(Fault::Fatal)?;
+    if crate::merge_mining_hash_of(&mined, network).map_err(Fault::Fatal)? != mm_hash {
+        return Err(Fault::Fatal("the block to submit is not the block that was checked and solved".into()));
+    }
     // Story 14.9: the block's measured weight. Additive output only: nothing the node accepts changes.
     let measured = crate::measure_block(&mined).map_err(untaken)?;
     let accepted = node.submit(mined).await.map_err(|status| submit_fault(height, &status, config.fail_fast))?;

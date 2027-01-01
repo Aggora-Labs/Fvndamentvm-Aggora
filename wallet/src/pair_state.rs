@@ -31,6 +31,9 @@ pub const CONFIRM_DEPTH: u64 = 10;
 pub const LOOKBACK: u64 = 1_440;
 /// How many idle pairs (nothing found past the handshake's own payment) the payee keeps.
 pub const MAX_IDLE_PAIRS: usize = 10_000;
+/// The largest bound `rescan --max-payers` takes. An idle pair is 33 watched tags, about 4 KB of memory, and all pairs are written into the file's state again after
+/// each block that changes one, a few microseconds each. At this bound that is under 1 GB of memory and about a second a block [ESTIMATE].
+pub const MAX_IDLE_PAIRS_LIMIT: usize = 200_000;
 
 /// A transaction as the chain holds it, for this format.
 #[derive(Clone, Debug)]
@@ -385,6 +388,11 @@ impl PayeeSnapshot {
         self.imports.len()
     }
 
+    /// For a scan that reads the whole chain again: it counts afresh what it forgets.
+    pub fn clear_forgotten(&mut self) {
+        self.forgotten = 0;
+    }
+
     /// Whether an opening for `commitment` is recorded.
     pub fn has_import(&self, commitment: &Field) -> bool {
         let want = hex(commitment);
@@ -628,6 +636,12 @@ impl Payee {
             work: PayeeWork::default(),
             imports: HashMap::new(),
         }
+    }
+
+    /// The same payee with another bound on idle pairs, for one a wallet file kept. Nothing is forgotten until the next block is read.
+    pub fn with_max_idle(mut self, max_idle: usize) -> Payee {
+        self.max_idle = max_idle;
+        self
     }
 
     /// Also finds change committed to one of these keys (this wallet's award keys), not only to the address key (DW-2100).
