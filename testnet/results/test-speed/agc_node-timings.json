@@ -116,6 +116,7 @@
 "agc_peer_sync_gate_tests::story_20_5_replaying_the_next_header_gains_no_standing_when_one_block_behind": 0.04,
 "agc_peer_sync_gate_tests::story_20_5_standing_from_a_sync_expires": 0.0,
 "agc_peer_sync_gate_tests::the_zero_work_rule_is_checked_at_every_step": 0.0,
+"agc_peer_sync_handoff_tests::archive_search_poll::archive_search_poll_a_new_node_among_twelve_pruned_peers_syncs_from_an_idle_seed": 9.0,
 "agc_peer_sync_handoff_tests::claim_pinning_the_poll_handoff_bans_a_peer_that_claims_on_the_poll_only": 0.0,
 "agc_pinned::tests::story_20_16_a_malformed_entry_is_refused_by_name": 0.0,
 "agc_pinned::tests::story_20_16_connect_only_with_nothing_pinned_is_refused_by_name": 0.0,

@@ -33,6 +33,9 @@
 // **The bound** ([`dialled_grant_bound`], [`DIALLED_GRANT_BOUND`]): a peer this node dialed is granted within `DIALLED_PERIOD + d x (turn + WAITER_TTL) + WAITER_TTL`,
 // `d` dialed peers waiting and `turn` the longest hold of a grant, whatever the number of hostile identities. It holds because after `DIALLED_PERIOD` every grant
 // goes to the dialed waiters in order of arrival, and a dialed waiter's arrival is fixed while it keeps polling (nobody arriving later can pass it).
+// **One early turn:** a seed that this node dialled because every peer refused it the old blocks (`archive_search.rs`) has its fair turn at once, one for
+// each dial, so at most one a minute. Nothing a peer says or does gives it this, and the turn is held to every rule above. In the bound it is one more
+// grant that may come before a waiting peer.
 //
 // Node policy, never consensus, never `mechanisms.md` §2. `[CANDIDATE]`; nothing here clears I-9.
 use std::{
@@ -403,6 +406,8 @@ struct State {
     next_seq: u64,
     /// Consecutive grants that ended without moving the tip.
     no_progress_run: u32,
+    /// The seed whose fair turn comes at once, until it has had it.
+    early: Option<Vec<u8>>,
     /// The last turn a stranger of each address range took.
     stranger_turns: HashMap<PoolAddressGroup, Instant>,
 }
@@ -497,9 +502,23 @@ impl SyncGate {
         self.request_in(peer, class, class != Class::Inbound, None, now)
     }
 
+    /// `seed` is served first, once: this node has just dialled it because the peers that wait here refused us what we need. It still has to ask, and
+    /// until it does, or after it has gone, the others are served as before.
+    pub fn serve_next(&self, seed: &NodeId) {
+        self.state.lock().unwrap_or_else(|e| e.into_inner()).early = Some(seed.as_bytes().to_vec());
+    }
+
+    /// Takes back what [`serve_next`](Self::serve_next) gave `seed`, if it was not used.
+    pub fn serve_in_turn(&self, seed: &NodeId) {
+        let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        if s.early.as_deref() == Some(seed.as_bytes()) {
+            s.early = None;
+        }
+    }
+
     /// `peer` of `class` asks for the gate. `dialled`: this node dialed it, or `force_sync_peers` names it. `range`: an inbound stranger's address range.
     /// It is granted when the gate is free and `peer` is the best waiter, or by pre-emption (see the module comment); otherwise `Busy`, and the peer asks again next tick.
-    /// **The best waiter** is the oldest dialed waiter when its turn is fair (it has waited [`DIALLED_PERIOD`], or [`MAX_NO_PROGRESS_GRANTS`] grants in a row moved no
+    /// **The best waiter** is the seed of [`serve_next`](Self::serve_next) if it waits, else the oldest dialed waiter when its turn is fair (it has waited [`DIALLED_PERIOD`], or [`MAX_NO_PROGRESS_GRANTS`] grants in a row moved no
     /// tip), else the best class, and within a class the earliest arrival; a stranger whose range took a turn within [`STRANGER_RANGE_INTERVAL`] is not a candidate.
     pub fn request_in(self: &Arc<Self>, peer: &NodeId, class: Class, dialled: bool, range: Option<PoolAddressGroup>, now: Instant) -> Admit {
         let key = peer.as_bytes();
@@ -544,13 +563,14 @@ impl SyncGate {
             h.lease.cancel.notify_one();
         } else {
             // Story 20.10: the fair turn, then the class order by arrival.
-            let fair_key = s
+            let early_key = s.early.clone().filter(|k| s.waiters.get(k).is_some_and(|w| w.dialled));
+            let fair_key = early_key.or_else(|| s
                 .waiters
                 .iter()
                 .filter(|(_, w)| w.dialled)
                 .min_by_key(|(_, w)| w.seq)
                 .filter(|(_, w)| s.no_progress_run >= MAX_NO_PROGRESS_GRANTS || now.saturating_duration_since(w.first_seen) >= DIALLED_PERIOD)
-                .map(|(k, _)| k.clone());
+                .map(|(k, _)| k.clone()));
             fair = fair_key.is_some();
             let best = fair_key.or_else(|| {
                 s.waiters
@@ -570,6 +590,9 @@ impl SyncGate {
             }
         }
         s.waiters.remove(key);
+        if s.early.as_deref() == Some(key) {
+            s.early = None;
+        }
         if fair {
             // the fair turn spends the cap: the count starts again, so a proven peer is not shut out by a run that has already been answered
             s.no_progress_run = 0;
@@ -636,6 +659,48 @@ mod tests {
 
     fn gate() -> Arc<SyncGate> {
         SyncGate::new(Arc::new(ProvenLedger::new()))
+    }
+
+    /// Twelve peers that prune wait here, and each refuses at once when it has the gate. A seed is dialled because of it, and asks last of all at
+    /// every poll. The first poll that finds it waiting serves nobody before it, whether the twelve are proven or not, and none takes its turn away.
+    #[test]
+    fn the_seed_dialled_for_the_old_blocks_is_served_before_the_peers_that_refused() {
+        for proven in [0, 3, 12] {
+            let (g, t, seed) = (gate(), Instant::now(), node(100));
+            for i in 0..proven {
+                g.shared().proven.record(node(i).as_bytes());
+            }
+            // Each poll: everyone asks; whoever is served answers only after the others have asked. Returns who was served.
+            let poll = |n: u32, with_seed: bool| {
+                let now = t + POLL_INTERVAL * n;
+                let mut served = None;
+                for p in (0..12).map(node).chain(with_seed.then(|| seed.clone())) {
+                    if let Admit::Granted(ticket) = g.request_in(&p, g.class_of(&p, true), true, None, now) {
+                        assert!(served.is_none(), "the turn of {:?} was taken by {p}", served.map(|(p, _)| p));
+                        served = Some((p, ticket));
+                    }
+                }
+                served.map(|(p, _)| p)
+            };
+            assert!(poll(0, false).is_some_and(|p| p != seed));
+            g.serve_next(&seed);
+            assert!(poll(1, true).is_some_and(|p| p != seed), "{proven} proven: it has not asked yet, and the gate does not stand idle for it");
+            assert_eq!(poll(2, true), Some(seed.clone()), "{proven} proven");
+            // One turn only: then the others come before it again
+            assert!(poll(3, true).is_some_and(|p| p != seed), "{proven} proven: once for each dial");
+
+            // Its turn is not taken away, and what was not used can be taken back
+            g.serve_next(&seed);
+            let now = t + POLL_INTERVAL * 4;
+            let Admit::Granted(held) = g.request_in(&seed, g.class_of(&seed, true), true, None, now) else { panic!("served at once: it waits since poll 3") };
+            for p in (0..12).map(node) {
+                assert!(matches!(g.request_in(&p, g.class_of(&p, true), true, None, now), Admit::Busy), "{proven} proven: no pre-emption");
+            }
+            drop(held);
+            g.serve_next(&seed);
+            g.serve_in_turn(&seed);
+            assert!(poll(5, true).is_some_and(|p| p != seed), "{proven} proven: taken back");
+        }
     }
 
     #[test]
