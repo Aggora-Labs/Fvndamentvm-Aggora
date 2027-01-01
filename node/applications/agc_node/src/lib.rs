@@ -37,6 +37,7 @@ mod agc_peer_sync_gate_tests;
 #[cfg(test)]
 mod agc_peer_sync_handoff_tests;
 mod agc_sync_gate;
+mod other_chain;
 /// Story 20.20 (D-834): the doorway to the sync gate for the fuzz crate. The module exists only under the cargo feature `fuzzing`, which is off by default and named by no
 /// manifest outside `fuzz/` (`fuzz/tests/story_20_20.rs` checks it); it re-exports items that are already `pub`, so what the node accepts or refuses is the same.
 #[cfg(feature = "fuzzing")]
