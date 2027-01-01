@@ -111,6 +111,8 @@ class Stand(base.Stand):
     def inside(self, script, check=True, timeout=600):
         if "--probe" in script:
             return self.probe_line() + "\n"
+        if "--print-constants" in script:
+            return '{"AGC_COINBASE_MATURITY_LOCALNET":2}\n'
         count = int(re.search(r"--blocks (\d+)", script).group(1))
         return "".join(self.block() + "\n" for _ in range(count))
 
