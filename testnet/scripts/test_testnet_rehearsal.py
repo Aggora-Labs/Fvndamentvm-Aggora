@@ -259,10 +259,17 @@ class WhatTheRealCodeLeaves(unittest.TestCase):
 
 class DeepSplit(unittest.TestCase):
     def test_it_runs_on_localnet_and_passes_when_every_loser_says_stuck(self):
-        code, record, calls, _ = drive(["--deep-split", "--no-build"])
+        with mock.patch.object(R, "PAY_TOOL", Path(__file__)):
+            code, record, calls, _ = drive(["--deep-split", "--no-build"])
         self.assertEqual((code, record["verdict"]), (0, "passed"), record["checks"])
         self.assertIn("up.sh --nodes 10 --network localnet", calls)
         self.assertIn("agc_live.py partition-heal --past-cap --stuck-timeout 600", calls)
+
+    def test_without_the_payment_tool_of_its_last_check_it_starts_no_node(self):
+        with mock.patch.object(R, "PAY_TOOL", Path("/nowhere/agc_pay")):
+            code, record, calls, _ = drive(["--deep-split", "--no-build"])
+        self.assertEqual((code, verdicts(record)["start"]), (1, "failed"), record["checks"])
+        self.assertNotIn("up.sh", calls)
 
     def test_a_loser_that_does_not_say_stuck_fails_that_check_alone(self):
         code, record, _, _ = drive(["--deep-split"], how={"agc_live.py": {"stuck": 4}})

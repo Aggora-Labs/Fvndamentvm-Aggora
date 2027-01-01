@@ -63,6 +63,9 @@ def probe() -> dict:
             "busy": TH.busy_processes(procs, mine), "sessions": TH.tmux_sessions()}
 
 
+PAY_TOOL = REPO / "node" / "target" / "release" / "examples" / "agc_pay"
+
+
 def child_env() -> dict:
     """What every script of the run gets: the state directory and session this program itself reads. The import of two_host_session loads
     hostile_serve, which points both variables at a network of its own."""
@@ -328,7 +331,15 @@ def deep_split_leg(run: Run, build: bool) -> None:
             raise Skip("the split left no record")
         return judge(run.results["agc_live_2_6h"])
 
-    run.check("start", lambda: start(run, "localnet", build))
+    def start_with_the_payment_tool() -> str:
+        # The leg ends with a payment, half an hour after the start: without the tool it must not start.
+        if build:
+            run.env["AGC_CARGO_FLAGS"] = f"{run.env.get('AGC_CARGO_FLAGS', '')} --examples".strip()
+        elif not PAY_TOOL.exists():
+            raise Bad(f"{PAY_TOOL} is missing: run without --no-build")
+        return start(run, "localnet", build)
+
+    run.check("start", start_with_the_payment_tool)
     run.check("split_past_the_limit", split, needs=("start",))
     run.check("losers_say_stuck", lambda: from_leg(judge_stuck), needs=("start",))
     run.check("losers_recovered", lambda: from_leg(judge_recovered), needs=("split_past_the_limit",))

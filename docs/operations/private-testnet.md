@@ -748,8 +748,15 @@ The port P2Pool polls is off on every node `up.sh` starts. To turn it on for one
 
 ## 7o. Ten nodes on TestNet's own settings (Story 26.8) `[CANDIDATE]`
 
-**Partly run.** Three nodes, on one laptop: all reached `Listening` in 131 to 150 s, no connection left the machine, all took block 1, `down.sh` worked.
-Mining was in light mode then; **ten nodes and fast mode have not been run.** The tests (`testnet/scripts/test_story_26_8.py`, `test_testnet_rehearsal.py`) start no node.
+**Run on 1 January 2027, passed** (`testnet/results/story-26-8/ten_nodes-20270101.json`, one 12-thread server, fast mode): ten nodes up in 147 s, ten blocks in
+12 minutes, one hash at every height on all ten, 40 links, a killed node back after three missed blocks, nothing left at the end. **Awards were not run**: TestNet's
+city keys are still placeholders. Ten blocks say nothing about a long run. The tests (`testnet/scripts/test_story_26_8.py`, `test_testnet_rehearsal.py`) start no node.
+
+**The deep split, on LocalNet, run twice the same day; neither run is a pass.** 1,540 against 1,560 blocks; all five losing nodes said `stuck` both times, within 70 s.
+- First run (`deep_split-20270101-1.json`): a losing node, repaired as its own text said, took the losing blocks back from a companion still on them. The text now says
+  to name peers in `force_sync_peers`.
+- Second run (`deep_split-20270101-2.json`), with that text followed: all five reached the winning tip, 154 to 160 s from stop to tip, stayed on it after a normal
+  restart, and all ten nodes agreed. It then failed because the tool for the closing payment had not been built; the run now builds it.
 
 **The whole run in one command** (`testnet/scripts/testnet_rehearsal.py`), for a server nobody watches:
 
