@@ -102,7 +102,9 @@ fn the_tool_exits_0_from_genesis_and_from_a_named_snapshot() {
     write_chain(&tail, 6, 4..=6);
     let run = |args: &[&str]| Command::new(exe).args(args).output().unwrap();
     let text = |o: &std::process::Output| String::from_utf8_lossy(&o.stdout).to_string();
-    let figures = |t: &str| t.lines().filter(|l| !l.starts_with("anchor ") && !l.starts_with("snapshot_sha256")).collect::<Vec<_>>().join("\n");
+    // The limit lines are not figures: a run from a snapshot checks less than a genesis run.
+    let limits = ["anchor ", "snapshot_sha256", "checked ", "not_checked "];
+    let figures = |t: &str| t.lines().filter(|l| !limits.iter().any(|p| l.starts_with(p))).collect::<Vec<_>>().join("\n");
 
     let full = run(&["--network", "localnet", "--blocks", all.to_str().unwrap()]);
     assert_eq!(full.status.code(), Some(0), "{}", String::from_utf8_lossy(&full.stderr));
@@ -114,7 +116,7 @@ fn the_tool_exits_0_from_genesis_and_from_a_named_snapshot() {
 
     // The report says what a clean exit does and does not cover.
     assert!(full_text.contains("\nchecked no nullifier is spent twice in the blocks above the anchor\n"), "{full_text}");
-    assert!(full_text.contains("\nnot_checked whether a city's new coins stay within its entitlement\ncities "), "{full_text}");
+    assert!(full_text.contains("\nchecked no city minted more than it was entitled to, by the node's own city rules\ncities "), "{full_text}");
 
     let snap = root.join("snap.txt");
     let wrote = run(&["--network", "localnet", "--blocks", head.to_str().unwrap(), "--write-snapshot", snap.to_str().unwrap()]);
@@ -127,6 +129,7 @@ fn the_tool_exits_0_from_genesis_and_from_a_named_snapshot() {
     assert_eq!(resumed.status.code(), Some(0), "{}", String::from_utf8_lossy(&resumed.stderr));
     let resumed_text = text(&resumed);
     assert!(resumed_text.contains(&format!("anchor snapshot {sha} (next height 4)")), "{resumed_text}");
+    assert!(resumed_text.contains("\nnot_checked whether a city's new coins stay within its entitlement\ncities "), "{resumed_text}");
     assert_eq!(figures(&resumed_text), figures(&full_text), "from a snapshot at 3 the figures are the genesis run's");
 
     // A snapshot is never written over its own anchor (usage, and the file is untouched).
