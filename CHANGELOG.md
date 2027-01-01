@@ -7,6 +7,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 ## [Unreleased]
 
 ### Changed
+- Node: awards, cancellations and other signed items with a wrong Ed25519 signature no longer use up the budget for the slower signature check, so a flood of them does not make the node turn away honest items. One address range may also send only so many bad signatures a minute. No rule of the chain changes. `[CANDIDATE]`.
 - Wallet: when `submit` gets no answer from the node, it no longer says the payment was not offered. It says the node may have it, and what is safe to do from where the file is. No rule of the chain changes. `[CANDIDATE]`.
 - Wallet: when `submit` offers a payment that had been let go and the node does not refuse it, the wallet now warns that paying again from another coin could pay the recipient twice. No rule of the chain changes. `[CANDIDATE]`.
 - Genesis: the check for practice city keys also refuses a MainNet or TestNet table that holds any of LocalNet's published keys, and a freeze build is refused while `AGC_SKIP_PLONK` is set. The guide for the key sittings now checks the live stick on a second computer. No key, no table and no rule changes. `[CANDIDATE]`.

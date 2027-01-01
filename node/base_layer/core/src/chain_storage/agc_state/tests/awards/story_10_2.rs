@@ -578,3 +578,51 @@ fn story_1_24_a_capped_city_is_judged_and_read_at_its_own_frozen_amount_not_its_
     assert_eq!(cities.available(LOP, 301).unwrap(), decided + cities.state(LOP).unwrap().demurrage_in);
     assert_eq!(cities.available(LOP, 300).unwrap(), phase1_math::deposit_in(own, 300, 0).unwrap() + cities.state(LOP).unwrap().demurrage_in);
 }
+
+/// A seal, and a re-key's Foundation half, draw the full budget only if their Ed25519 halves pass: a true one is charged in full whatever follows it.
+#[test]
+fn a_seal_or_a_re_key_with_a_wrong_ed25519_half_draws_only_a_cheap_check() {
+    use crate::{
+        agc_service::{
+            item_lane::{ITEM_CHEAP_GLOBAL_BURST as CHEAP, ITEM_GLOBAL_BURST as FULL},
+            Origin,
+        },
+        chain_storage::foundation::rekey::{CityRekeyBatch, RekeyEntry},
+    };
+    let k = keys(1);
+    let _g = install(&k, 1);
+    let mut s = started(ModelCheck::default());
+    let genesis = crate::chain_storage::chain_binding::test_genesis();
+    let (seal, _) = decision(&k[0], 0, 3);
+    let mut batch = CityRekeyBatch {
+        not_after_epoch: 100,
+        reason_code: 1,
+        reason_text: b"a lost key".to_vec(),
+        entries: vec![RekeyEntry { city: 5, new_key: k[0].verifying_key().to_bytes(), revision: 1 }],
+        foundation_signatures: Vec::new(),
+        founder_signatures: Vec::new(),
+    };
+    batch.sign_foundation_as(&genesis, 0, &k[0].0);
+    let mut seal_ed = seal.clone();
+    seal_ed.signatures[0].1[3] ^= 1;
+    let mut seal_slh = seal;
+    seal_slh.signatures[0].1[100] ^= 1;
+    let mut batch_ed = batch.clone();
+    batch_ed.foundation_signatures[0].1[3] ^= 1;
+    let mut batch_slh = batch;
+    batch_slh.foundation_signatures[0].1[100] ^= 1;
+    let mut pool = lane_pool();
+    let from = Origin::Peer(b"stranger".to_vec());
+    let (mut full, mut cheap) = (FULL, CHEAP);
+    for (what, item, charged_full) in [
+        ("a seal, wrong Ed25519 half", seal_item(&seal_ed), 0),
+        ("a seal, junk SLH-DSA half", seal_item(&seal_slh), 1),
+        ("a re-key, wrong Ed25519 half", TermItem::Rekey(batch_ed), 0),
+        ("a re-key, junk SLH-DSA half", TermItem::Rekey(batch_slh), 1),
+    ] {
+        let e = pool.submit_term_from(&from, item, &mut s, 0).unwrap_err();
+        assert!(matches!(e, AgcMempoolError::ItemRefused(_)), "{what}: {e:?}");
+        (full, cheap) = (full - charged_full, cheap - 1);
+        assert_eq!(pool.lane().budget().checks_left(), (full, cheap), "{what}");
+    }
+}

@@ -94,6 +94,8 @@ use crate::{
         StreamSessions,
         SessionRefusal,
         StrangerProofs,
+        FREE_PUSH_WINDOW,
+        ITEM_BAD_SIGNATURES_PER_RANGE,
         STREAM_IDLE_LIMIT,
         DECODE_WEIGHT,
         FETCH_HIT_UNIT_BYTES,
@@ -277,6 +279,8 @@ pub struct AgcSyncRpcService {
     relay_slots: Arc<RelaySlots>,
     /// What strangers' payments with a bad proof may take of the junk budget, together and by address range.
     stranger_proofs: Arc<StrangerProofs>,
+    /// Items with a wrong signature, counted per address range ([`ITEM_BAD_SIGNATURES_PER_RANGE`]).
+    bad_item_signatures: Arc<FreePushes>,
     /// **Story 12.4:** the ban policy (the driver's own, so the junk defence and this service share one ledger). `None` for a driver that
     /// keeps none: nobody is banned or refused for a ban.
     bans: Option<Arc<BanPolicy>>,
@@ -358,6 +362,7 @@ impl AgcSyncRpcService {
             bans,
             relay_slots: Arc::new(RelaySlots::for_relay()),
             stranger_proofs: Arc::new(stranger_proofs()),
+            bad_item_signatures: Arc::new(FreePushes::with_limits(FREE_PUSH_WINDOW, ITEM_BAD_SIGNATURES_PER_RANGE)),
             response_budget: MAX_AGC_SYNC_RESPONSE_BYTES,
             relay_secret: rand::random(),
             announced: Arc::new(Mutex::new(FetchCache::default())),
@@ -1497,6 +1502,20 @@ impl AgcSyncRpcService {
         } else {
             None
         };
+        // A stranger's signed item takes a place of its address range before the model looks at it, and gives it back unless a signature was what failed.
+        let signed = matches!(kind, KIND_AWARD | KIND_CANCEL | KIND_FOUNDATION | KIND_TERM_SEAL | KIND_TERM_REKEY);
+        let range_place = match origin.range {
+            Some(range) if signed && !chosen && !self.stranger_proofs.has_history(&sender) => {
+                let Some(place) = self.bad_item_signatures.try_charge(range, self.now()) else {
+                    return Ok(Response::new(AgcRelayItemResponse {
+                        outcome: OUTCOME_BUSY,
+                        reason: "this node has had too many bad signatures from peers it does not know near you, so the item was not checked; offer it again shortly".to_string(),
+                    }));
+                };
+                Some((place, self.bad_item_signatures.clone()))
+            },
+            _ => None,
+        };
         let answer = task::spawn_blocking(move || {
             let _permit = permit;
             let answer = match kind {
@@ -1516,6 +1535,11 @@ impl AgcSyncRpcService {
             // settled here and not by the caller, whose call the peer can abandon
             if let Some((charge, proofs, sender)) = charge {
                 proofs.settle(&sender, charge, proof_outcome(&answer));
+            }
+            if let Some((place, ranges)) = range_place {
+                if !refused_for_a_signature(&answer) {
+                    ranges.refund(place);
+                }
             }
             answer
         })
@@ -1578,6 +1602,11 @@ fn proof_outcome(answer: &Result<(), PaymentSubmitError>) -> ProofOutcome {
         Err(PaymentSubmitError::Busy(_) | PaymentSubmitError::Banned(_)) => ProofOutcome::NotChecked,
         Err(PaymentSubmitError::Driver(_)) => ProofOutcome::Kept,
     }
+}
+
+/// Whether the model refused an item because a signature did not verify. Every such reason says "signature"; a stale or repeated item's does not.
+fn refused_for_a_signature(answer: &Result<(), PaymentSubmitError>) -> bool {
+    matches!(answer, Err(PaymentSubmitError::Refused(reason)) if reason.contains("signature"))
 }
 
 /// What a peer is told for a refused relayed item: for a payment (either shape), the reasons that say what this node's pool or chain holds become
@@ -1850,7 +1879,14 @@ mod story_20_12a_tests {
 
     use super::*;
     use crate::{
-        agc_service::junk_defence::{JunkProofDefence, GRADUATION_VALID},
+        agc_service::{
+            junk_defence::{JunkProofDefence, GRADUATION_VALID},
+            AgcMempoolError,
+        },
+        chain_storage::{
+            agc_state::AgcStateError,
+            foundation::{FoundationPaymentError, FoundationStoreError},
+        },
         base_node::sync::agc_sync::push_slots::{FREE_PUSHES_PER_RANGE, FREE_PUSH_WINDOW, MAX_CONCURRENT_PUSH_CALLS},
         base_node::sync::agc_sync::{MAX_CONCURRENT_RELAY_CALLS, MAX_RELAY_CALLS_PER_PEER},
         blocks::genesis_block::get_agc_genesis_block,
@@ -1890,6 +1926,9 @@ mod story_20_12a_tests {
 
     /// The first byte of a payment whose proof fails; any other payment is good.
     const BAD_PROOF: u8 = 1;
+    const BAD_CITY_SIGNATURE: u8 = 2;
+    const BAD_FOUNDATION_SIGNATURE: u8 = 3;
+    const STALE_ITEM: u8 = 4;
 
     impl Model {
         fn release(&self) {
@@ -1941,6 +1980,23 @@ mod story_20_12a_tests {
             defence.record(&sender, Ok(()), ms);
             defence.refund_verification(&sender, ms);
             Ok(())
+        }
+
+        /// The first byte says how the item is refused, in the words the pool's own errors print; any other item is admitted.
+        fn submit_item(&self, _: DrivenItemKind, wire: Vec<u8>, _: Vec<u8>) -> Result<(), PaymentSubmitError> {
+            let error = match wire[0] {
+                BAD_CITY_SIGNATURE => AgcMempoolError::ItemRefused(AgcStateError::Item {
+                    kind: "award",
+                    index: 0,
+                    reason: "the signature does not verify under the city's own key",
+                }),
+                BAD_FOUNDATION_SIGNATURE => AgcMempoolError::ItemRefused(AgcStateError::Foundation(FoundationStoreError::Payment(
+                    FoundationPaymentError::BadSignature { index: 0 },
+                ))),
+                STALE_ITEM => AgcMempoolError::ItemPending,
+                _ => return Ok(()),
+            };
+            Err(PaymentSubmitError::Refused(error.to_string()))
         }
 
         fn apply_genesis(&self) -> Result<DrivenBlock, DriverError> {
@@ -2010,6 +2066,32 @@ mod story_20_12a_tests {
 
     fn dialled(n: u8) -> SessionOrigin {
         SessionOrigin { dialled: true, range: Some(range(n)) }
+    }
+
+    async fn item(svc: &AgcSyncRpcService, who: u8, origin: SessionOrigin, first_byte: u8) -> u32 {
+        let request = AgcRelayItemRequest { kind: KIND_AWARD, wire: vec![first_byte] };
+        svc.relay_item_from(vec![who; 32], origin, request).await.unwrap().into_message().outcome
+    }
+
+    /// An address range has so many wrong signatures a minute, whatever node ids send them. A stale item is not counted, nor is a peer this node
+    /// chose, and the window ends.
+    #[tokio::test]
+    async fn an_address_range_is_held_to_its_wrong_signatures_and_nobody_else_is() {
+        let (svc, _model, now) = service();
+        for i in 0..200u8 {
+            assert_eq!(item(&svc, i, stranger(3), STALE_ITEM).await, OUTCOME_REFUSED);
+        }
+        assert_eq!(item(&svc, 1, stranger(3), 0).await, OUTCOME_ACCEPTED, "stale items cost a range nothing");
+        for i in 0..ITEM_BAD_SIGNATURES_PER_RANGE {
+            let byte = if i % 2 == 0 { BAD_CITY_SIGNATURE } else { BAD_FOUNDATION_SIGNATURE };
+            assert_eq!(item(&svc, i as u8, stranger(1), byte).await, OUTCOME_REFUSED, "{i}");
+        }
+        assert_eq!(item(&svc, 200, stranger(1), BAD_CITY_SIGNATURE).await, OUTCOME_BUSY, "a new identity of the range buys nothing");
+        assert_eq!(item(&svc, 201, stranger(1), 0).await, OUTCOME_BUSY);
+        assert_eq!(item(&svc, 202, stranger(2), 0).await, OUTCOME_ACCEPTED, "another range is untouched");
+        assert_eq!(item(&svc, 203, dialled(1), 0).await, OUTCOME_ACCEPTED, "a peer this node dialled is not counted");
+        *now.lock().unwrap() += FREE_PUSH_WINDOW;
+        assert_eq!(item(&svc, 204, stranger(1), 0).await, OUTCOME_ACCEPTED);
     }
 
     async fn push(svc: &AgcSyncRpcService, who: u8, origin: SessionOrigin, block: Vec<u8>) -> u32 {
