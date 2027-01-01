@@ -128,6 +128,7 @@ async fn a_peer_that_stalls_its_tip_answer_is_not_held_against_the_reaper() {
     let gate = crate::agc_sync_gate::SyncGate::new(Arc::new(tari_core::agc_service::ProvenLedger::new()));
     let (forced, reservations, clients) = (Default::default(), Default::default(), Default::default());
     let held = conn.clone_weak();
+    let chain_watch = Default::default();
     let poll = crate::agc_peer_sync::poll_one(
         conn,
         peer,
@@ -141,7 +142,7 @@ async fn a_peer_that_stalls_its_tip_answer_is_not_held_against_the_reaper() {
         None,
         &reservations,
         &clients,
-        &Default::default(),
+        &chain_watch,
         tari_common::configuration::Network::LocalNet,
     );
     tokio::pin!(poll);
