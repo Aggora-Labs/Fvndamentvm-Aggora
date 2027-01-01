@@ -720,8 +720,9 @@ struct LaneMarks {
     bodies_snap: u64,
     /// The time the phases that ended spent waiting for the peer.
     waited: std::time::Duration,
-    /// When the peer had sent all of the open round: from here on this node is at its own work.
-    peer_done: Option<tokio::time::Instant>,
+    /// The time of the open phase that went into this node's own work, and when the work it is at now began.
+    own: std::time::Duration,
+    own_since: Option<tokio::time::Instant>,
 }
 
 /// Where a sync is for the pace lanes: which lane it is in, the time it has spent in that lane over the whole sync, and the units it has earned there.
@@ -798,10 +799,16 @@ impl SyncLanes {
         self.changed.notify_one();
     }
 
+    fn waited_in_phase(m: &LaneMarks, now: tokio::time::Instant) -> std::time::Duration {
+        let own = m.own + m.own_since.map_or(std::time::Duration::ZERO, |s| now.saturating_duration_since(s));
+        m.phase_started.map_or(std::time::Duration::ZERO, |s| now.saturating_duration_since(s)).saturating_sub(own)
+    }
+
     fn close_phase(m: &mut LaneMarks, now: tokio::time::Instant, counter: u64) {
         if let Some(since) = m.phase_started {
             let spent = now.saturating_duration_since(since);
-            m.waited += m.peer_done.take().unwrap_or(now).saturating_duration_since(since);
+            m.waited += Self::waited_in_phase(m, now);
+            (m.own, m.own_since) = (std::time::Duration::ZERO, None);
             if m.in_bodies {
                 m.body_time += spent;
                 m.bodies_earned = m.bodies_earned.saturating_add(counter.saturating_sub(m.bodies_snap));
@@ -865,15 +872,23 @@ impl SyncLanes {
         self.seen.lock().unwrap_or_else(|e| e.into_inner()).repeated
     }
 
-    /// The peer has sent all of this round, and this node goes on to its own work: to weigh the branch and switch to it can take it minutes.
-    pub fn peer_is_done(&self) {
-        self.marks.lock().unwrap_or_else(|e| e.into_inner()).peer_done = Some(tokio::time::Instant::now());
+    /// This node has what it asked for and goes on to its own work, which is not time it waits for the peer: to check a full block takes it
+    /// seconds, and to weigh a branch and switch to it can take it minutes. It lasts until [`Self::own_work_ends`] or the next phase.
+    pub fn own_work_begins(&self) {
+        self.marks.lock().unwrap_or_else(|e| e.into_inner()).own_since.get_or_insert_with(tokio::time::Instant::now);
+    }
+
+    pub fn own_work_ends(&self) {
+        let mut m = self.marks.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(since) = m.own_since.take() {
+            m.own += since.elapsed();
+        }
     }
 
     /// The time this sync has waited for its peer, in both lanes and over all its rounds.
     pub fn waited(&self, now: tokio::time::Instant) -> std::time::Duration {
         let m = *self.marks.lock().unwrap_or_else(|e| e.into_inner());
-        m.waited + m.phase_started.map_or(std::time::Duration::ZERO, |s| m.peer_done.unwrap_or(now).saturating_duration_since(s))
+        m.waited + Self::waited_in_phase(&m, now)
     }
 
     pub fn begin_round(&self, progress: &AtomicU64) {
@@ -1387,7 +1402,10 @@ impl AgcSynchronizer {
                         let key = keys[(next - fork - 1) as usize];
                         lanes.credit_body(&key, std::mem::take(&mut pieces));
                         not_preempted(progress)?;
-                        match self.drive(move |d| d.apply_block_bytes(bytes)).await {
+                        lanes.own_work_begins();
+                        let taken = self.drive(move |d| d.apply_block_bytes(bytes)).await;
+                        lanes.own_work_ends();
+                        match taken {
                             Ok(b) => {
                                 expected = DrivenTip { height: b.height, hash: b.hash };
                                 applied += 1;
@@ -1452,7 +1470,7 @@ impl AgcSynchronizer {
                 }
                 // ⚠️ Peak memory is about twice the held branch (this copy for fork choice, the original for the reorg): two times
                 // `max_bytes` at most, plus our own replaced branch.
-                lanes.peer_is_done();
+                lanes.own_work_begins();
                 let held = branch.clone();
                 not_preempted(progress)?;
                 match self.drive(move |d| d.choose_fork_bytes(fork, held)).await {
