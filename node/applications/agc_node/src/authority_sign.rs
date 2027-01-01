@@ -372,10 +372,14 @@ pub struct DecisionFile {
     pub removals: Vec<TermRemoval>,
 }
 
-/// A character a person does not see, or one that changes the order the text around it is shown in (zero-width marks, direction overrides and
-/// isolates, the byte order mark).
+/// A character a person does not see, or one that changes the order the text around it is shown in (zero-width marks, soft hyphens, line and
+/// direction marks, tags, the byte order mark).
 fn unseen(c: char) -> bool {
-    matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}')
+    matches!(
+        c,
+        '\u{00AD}' | '\u{061C}' | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}' |
+            '\u{E0000}'..='\u{E007F}'
+    )
 }
 
 /// Parses the CSV: one entry a line (`#` comments and blank lines allowed): `rate,<city>,<annual amount>` (a roster city re-rated; a city past the

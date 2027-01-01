@@ -863,7 +863,10 @@ fn story_16_7_invisible_and_direction_changing_characters_are_refused() {
     let terms = format!(r#"{{"code":"{}","city":11,"total":"10000000000","schedule":[10000],"commitment":"{}","expiry_epoch":9}}"#, "01".repeat(32), "02".repeat(32));
     let csv = "# a decision\nrate,2,1\nremove,5,1,idle for a term\n";
     assert!(parse_award_terms(&terms).is_ok() && parse_decision(csv).is_ok());
-    let ranges = [('\u{200B}', '\u{200F}'), ('\u{202A}', '\u{202E}'), ('\u{2060}', '\u{2069}'), ('\u{FEFF}', '\u{FEFF}')];
+    let ranges = [
+        ('\u{00AD}', '\u{00AD}'), ('\u{061C}', '\u{061C}'), ('\u{180E}', '\u{180E}'), ('\u{200B}', '\u{200F}'), ('\u{2028}', '\u{202E}'),
+        ('\u{2060}', '\u{2069}'), ('\u{FEFF}', '\u{FEFF}'), ('\u{E0000}', '\u{E007F}'),
+    ];
     for c in ranges.into_iter().flat_map(|(first, last)| first..=last) {
         // In a comment, in a public reason and at the start of the file.
         for text in [csv.replace("a decision", &format!("a {c}decision")), csv.replace("idle", &format!("id{c}le")), format!("{c}{csv}")] {
