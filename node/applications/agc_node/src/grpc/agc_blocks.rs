@@ -100,6 +100,36 @@ pub fn merge_mining_hash_of(block: &tari_rpc::AgcBlock, network: tari_common::co
     <[u8; 32]>::try_from(hash.as_slice()).map_err(|_| format!("the merge-mining hash is {} bytes, not 32", hash.as_slice().len()))
 }
 
+/// **For the miner: whether `block` pays the coinbase output it asked for, and only that.** The node builds the block, so its word is not enough.
+/// The header's `body_root` is held to the body too: the proof of work covers the header alone, so a node that showed one body and kept a
+/// header committing to another could put the other one out, with the miner's proof of work.
+pub fn check_template_coinbase(
+    block: &tari_rpc::AgcBlock,
+    network: tari_common::configuration::Network,
+    asked: &tari_rpc::AgcCoinbaseOutput,
+) -> Result<(), String> {
+    let words = |c: &tari_rpc::AgcCoinbaseOutput| format!("pk {} tag {}", hex::encode(&c.pk), hex::encode(&c.tag_field));
+    let paid = block.body.as_ref().map_or(&[][..], |b| b.coinbase.as_slice());
+    if paid != std::slice::from_ref(asked) {
+        let got = match paid {
+            [] => "no coinbase output".to_string(),
+            outputs => outputs.iter().map(words).collect::<Vec<_>>().join(" and "),
+        };
+        return Err(format!("the node's block does not pay this miner: asked for {}, the block pays {got}", words(asked)));
+    }
+    let native = AgcBlock::try_from(block.clone()).map_err(|e| e.to_string())?;
+    native.check_body_root_for_network(network).map_err(|e| {
+        format!("the node's block shows the coinbase asked for ({}), but {e}: the proof of work could pay another key", words(asked))
+    })
+}
+
+/// The root of a message's body under `network`, for the miner's fake node: its file names no block type.
+#[cfg(test)]
+pub(crate) fn body_root_of(block: &tari_rpc::AgcBlock, network: tari_common::configuration::Network) -> Vec<u8> {
+    let native = AgcBlock::try_from(block.clone()).expect("a block");
+    native.body.body_root_for_network(network, native.header.version).expect("a body root").to_vec()
+}
+
 /// **For the miner: a template with its proof of work filled in.** `pow_data` is the Borsh-serialized `MoneroPowData` (the RandomXM
 /// algorithm's payload); the node verifies the RandomX proof and the merge-mining data itself.
 pub fn with_pow_data(block: tari_rpc::AgcBlock, pow_data: Vec<u8>) -> Result<tari_rpc::AgcBlock, String> {
