@@ -566,7 +566,9 @@ Every `pass` has its red control: on a node without the defence the same check t
 
 - **Run 1** had eight passes and four `invalid`. The faults were in the test, and the test was repaired. Attacks from four and five networks were too short for each network to have a second turn. The newcomer had to check 1,460 headers before its first block, which hid what was measured; it now starts 20 blocks behind. The control for replayed headers asked for more evidence than it needed.
 - **Run 2** had eleven passes and one `fail`. The newcomer's first block took 63.5 s, and the limit was 14.4 s. The node was right and the test was wrong: the newcomer was only dialled, so it was not a chosen peer and waited with the strangers. No part of the node was changed for these runs. The case now uses a newcomer that the operator pinned. A second reading uses the same newcomer, dialled and not pinned: it must be refused. If it is served at once, the case is `invalid`.
-- **Run 3**, only the case `serve-drain/seven-networks`: <!-- RUN 3: put the result here, and the record in testnet/results/story-27-5/run-3.json --> not run yet.
+- **Run 3**, only the case `serve-drain/seven-networks`, with its control runs: **pass**. The pinned newcomer had its first block 5.1 s after it connected (limit
+  15.4 s; 5.2 s with no attack). The same newcomer, dialled and not pinned, was refused once and had its block after 67.1 s. A place nobody read was free
+  again for a stranger after 76 s. Both control runs, on nodes without the defence, turned red. So each of the 12 cases has passed.
 
 What this does not show:
 
@@ -574,7 +576,7 @@ What this does not show:
 - How long an honest peer waits that this node did not dial, when attackers come from several networks. In those cases the honest peer was dialled. This has not been measured.
 - That these attacks are all there are, or that other numbers of attackers give the same result.
 
-Records: [run 1](../../testnet/results/story-27-5/run-1.json), [run 2](../../testnet/results/story-27-5/run-2.json).
+Records: [run 1](../../testnet/results/story-27-5/run-1.json), [run 2](../../testnet/results/story-27-5/run-2.json), [run 3](../../testnet/results/story-27-5/run-3.json).
 
 **The connection legs (Story 20.22b).** `listener-slow-one-address`, `listener-slow-fleet`, `listener-32`, `listener-500`, `identity-churn` and `serve-drain` are rows of the same table (`testnet/scripts/connection_legs.py`), all on the address network; run one with `--leg <name>` (10 to 25 minutes each). The `serve-drain` row was written before the places were shared out by network: its control, a stranger that must wait, may now be served at once and then reads `invalid`. Use the `serve-drain` leg of `serving_attacks.py`. The tried/new tables' simulated day is a Rust test, not a leg: `cd node && cargo test --release --no-default-features --features rpc -p tari_comms --lib -- --nocapture story_20_22b_`. Results: `testnet/results/story-20-22/connection-legs.md`.
 
