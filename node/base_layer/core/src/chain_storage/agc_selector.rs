@@ -1442,18 +1442,46 @@ pub(crate) fn status_kept_checked<V: PaymentCheck>(
     })
 }
 
-/// **Story 6.4: the header kept for `height`**, canonical and alone, from the whole block or from its pruned record, with the number of
-/// bytes the read cost. ⭐ Story 15.2: a pruned record holds no `pow_data`, so a header below the floor is `None` (the service answers `pruned below F`).
+/// How much of a kept block is read first for its header: more than a header with no or little proof-of-work data takes.
+pub(crate) const HEADER_FRONT_BYTES: usize = 4 * 1024;
+/// How much is read when that was not enough: the most proof-of-work data a header can carry (65,535 B) and its fixed fields.
+const HEADER_FRONT_MAX_BYTES: usize = 66 * 1024;
+
+/// The front of the block kept at `height`, long enough to hold its header, and the bytes read to get it; `None` if no whole block is kept. A
+/// header is about 130 B and its proof-of-work data; the block behind it may be 2^25 B, and this runs on the host thread.
+pub(crate) fn kept_header_front(blocks: &KeptBlockStore, height: u64) -> std::io::Result<Option<(Vec<u8>, u64)>> {
+    let Some(front) = blocks.get_front(height, HEADER_FRONT_BYTES)? else { return Ok(None) };
+    let cost = front.len() as u64;
+    if front.len() < HEADER_FRONT_BYTES || crate::agc_service::header_gate::header_bytes_of(&front).is_some() {
+        return Ok(Some((front, cost)));
+    }
+    Ok(blocks.get_front(height, HEADER_FRONT_MAX_BYTES)?.map(|longer| {
+        let cost = cost + longer.len() as u64;
+        (longer, cost)
+    }))
+}
+
+/// **Story 6.4: the header kept for `height`**, canonical and alone, from the whole block, with the number of bytes the read cost. Its hash is
+/// checked against the chain index, as [`kept_checked`] checks it. ⭐ Story 15.2: a pruned record holds no `pow_data`, so a header below the floor
+/// is `None` (the service answers `pruned below F`).
 pub(crate) fn kept_header_checked<V: PaymentCheck>(
     state: &AgcChainState<V>,
     blocks: &mut KeptBlockStore,
     height: u64,
 ) -> Result<Option<(Vec<u8>, u64)>, AgcStateError> {
-    let kept = kept_checked(state, blocks, height)?;
-    let cost = match &kept {
-        Kept::Full(b) => b.len() as u64,
-        Kept::Pruned(_) | Kept::Absent => return Ok(None),
+    let Some(record) = state.record(height)? else { return Ok(None) };
+    let (front, cost) = match kept_header_front(blocks, height) {
+        Ok(Some(read)) => read,
+        Ok(None) => return Ok(None),
+        Err(e) => {
+            log::warn!(target: "agc::host", "could not read the kept block at height {height}: {e}");
+            return Ok(None);
+        },
     };
+    let kept = Kept::Full(front);
+    if !state.hash_of_kept(&kept).is_some_and(|h| h.as_slice() == record.hash.as_slice()) {
+        return Ok(None);
+    }
     Ok(state.header_bytes_of_kept(&kept).map(|h| (h, cost)))
 }
 

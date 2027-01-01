@@ -1267,3 +1267,41 @@ fn story_21_8_the_host_hands_out_a_record_below_the_floor_only_when_it_prunes() 
     assert_eq!(on.status_kept_at(AT).unwrap(), DrivenKept::Pruned(prune_block_bytes(NET, &whole).unwrap()));
     assert_eq!(on.block_bytes_at(AT).unwrap(), None);
 }
+
+/// A header is served from the front of its kept file. The block behind it is not read, however large the file is, and a header longer than the
+/// first read is still read whole.
+#[test]
+fn a_header_read_takes_the_front_of_a_kept_block_and_not_the_whole_file() {
+    use crate::chain_storage::agc_selector::{kept_header_checked, kept_header_front, HEADER_FRONT_BYTES};
+    let dir = tempfile::tempdir().unwrap();
+    let mut r = Rig::over(fresh_state(ModelCheck::default()), KeptBlockStore::in_directory(dir.path()).unwrap(), false);
+    // A short chain of its own: every block costs a proof of work.
+    let blocks = extend(&mut fresh_state(ModelCheck::default()), 3, 10);
+    for b in &blocks {
+        r.apply(b);
+    }
+    let whole = blocks[2].to_bytes().unwrap();
+    let header = whole[..whole.len() - AgcBlock::decode_header(&whole).unwrap().1.len()].to_vec();
+    // Bytes after the block stand for a large body: only the header is checked by a header read.
+    let mut large = whole.clone();
+    large.resize(1 << 20, 0);
+    r.store.put(3, &large).unwrap();
+    let (served, cost) = kept_header_checked(&r.s, &mut r.store, 3).unwrap().expect("held");
+    assert_eq!(served, header);
+    assert_eq!(cost, HEADER_FRONT_BYTES as u64, "the front, not the file");
+    // A front that is not the chain's header serves nothing.
+    r.store.put(3, &blocks[1].to_bytes().unwrap()).unwrap();
+    assert_eq!(kept_header_checked(&r.s, &mut r.store, 3).unwrap(), None);
+    assert_eq!(kept_header_checked(&r.s, &mut r.store, 4).unwrap(), None, "above the tip");
+
+    // A header whose proof-of-work data does not fit the first read.
+    let mut long = blocks[2].clone();
+    long.header.pow.pow_data = tari_transaction_components::tari_proof_of_work::PowData::try_from(vec![7; 60_000]).unwrap();
+    let mut bytes = long.to_bytes().unwrap();
+    bytes.resize(1 << 20, 0);
+    r.store.put(3, &bytes).unwrap();
+    let (front, cost) = kept_header_front(&r.store, 3).unwrap().expect("held");
+    let (read, _) = AgcBlock::decode_header(&front).expect("the whole header was read");
+    assert_eq!(read.pow.pow_data.len(), 60_000);
+    assert!(cost < 100 * 1024, "{cost}");
+}
