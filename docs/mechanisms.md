@@ -481,7 +481,7 @@ table's meaning. ⛔ **No new arithmetic, and `k_table.bin` MUST NOT be touched.
 
 1. At the block where `height % AGC_BLOCKS_PER_EPOCH == 0` (§2; `EPOCH_BLOCKS` on mainnet): mint if due (§6.2), decay (§6.3), credit the epoch's cities
    (§6.4) — ⛔ **all inside that block's single atomic batch** (§5.2z).
-2. ⛔ **The whole effect MUST be undone on rewind**, correct across `MAX_REWIND_DEPTH` (720), with a before-image
+2. ⛔ **The whole effect MUST be undone on rewind**, correct across `MAX_REWIND_DEPTH` (1 440), with a before-image
    journal. ⛔ **A reorg MUST NOT double-credit any city.**
 3. ⛔ **Cost MUST be `O(FOUNDATION_SPILL_CITIES + 1)` = 301 writes per epoch, a number fixed in the design.**
    ✅ **I-10 holds: nobody can make 301 grow.** ⚠️ **This is the named, bounded exception to §4.2** — 301 writes is
@@ -574,7 +574,7 @@ table's meaning. ⛔ **No new arithmetic, and `k_table.bin` MUST NOT be touched.
 | **Mechanism 2** | ⛔ no — it moves value from holders to cities | — |
 | **Mechanism 3** | ⛔ no — it releases what Mechanism 1 mints | — |
 
-**From year 23: about 397 M AGC a year** (397.41 M) — 157.68 M miners (600 AGC × 262 800 blocks), up to 236.73 M cities, 3 M Foundation — **for as long as the genesis schedule holds, which is for ever unless the Foundation decides otherwise at a term boundary (D-208)**; the 236.73 M is the ceiling (`CITY_ACCRUAL_CEILING`, §2; 229.84 M under D-809, 289.1 M under D-806, 307.9 M before it), and `economy.md` §8 shows the default.
+**From year 23: about 397 M AGC a year** (397.41 M) — 157.68 M miners (300 AGC × 525 600 blocks), up to 236.73 M cities, 3 M Foundation — **for as long as the genesis schedule holds, which is for ever unless the Foundation decides otherwise at a term boundary (D-208)**; the 236.73 M is the ceiling (`CITY_ACCRUAL_CEILING`, §2; 229.84 M under D-809, 289.1 M under D-806, 307.9 M before it), and `economy.md` §8 shows the default.
 ⚠️ **Total issuance exceeds `MONEY_SUPPLY` by design**, because that constant bounds **the block-reward curve**, not
 AGC's total issuance. ⛔ **R-21's archived text ("two mechanisms create supply") is SUPERSEDED and reads unamended in
 `archive/eras/monero/` forever.**
