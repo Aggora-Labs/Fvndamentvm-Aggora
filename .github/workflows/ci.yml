@@ -140,6 +140,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # tari_core's tests walk all of node/, and a quick run that changes only another crate leaves them out. First, so it answers in seconds.
+      - name: No file under node/ names a module it must not reach
+        run: python3 toolchain/check_reachability.py && python3 toolchain/test_check_reachability.py
       - name: Read the pinned Rust toolchain version
         id: pins
         run: |
