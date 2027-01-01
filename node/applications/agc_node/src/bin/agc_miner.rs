@@ -419,9 +419,9 @@ impl MinerNode for GrpcNode {
 
     /// Read with the public notes, which carry each block's hash and, unlike the header read, answer for a height a pruning
     /// node no longer keeps whole.
-    async fn block_hash(&mut self, height: u64) -> Result<[u8; 32], String> {
+    async fn block_hash(&mut self, height: u64) -> Result<[u8; 32], Status> {
         let request = tari_rpc::AgcPublicNotesRequest { start_height: height, end_height: height.saturating_add(1) };
-        let answer = self.client.get_agc_public_notes(request).await.map_err(|e| format!("{} ({})", e.message(), e.code()))?;
+        let answer = self.client.get_agc_public_notes(request).await?;
         hash_in(&answer.into_inner(), height)
     }
 

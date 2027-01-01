@@ -35,7 +35,7 @@ struct Script {
     /// not applied.
     heights: VecDeque<u64>,
     /// What the node answers when asked for a block's hash, one a question; a question past these is refused.
-    hashes: VecDeque<Result<[u8; 32], String>>,
+    hashes: VecDeque<Result<[u8; 32], Status>>,
     /// `None`: that request is answered well.
     template: VecDeque<Option<Status>>,
     submit: VecDeque<Status>,
@@ -119,9 +119,9 @@ impl MinerNode for FakeNode {
         }
     }
 
-    async fn block_hash(&mut self, height: u64) -> Result<[u8; 32], String> {
+    async fn block_hash(&mut self, height: u64) -> Result<[u8; 32], Status> {
         self.asked.push(height);
-        self.script.hashes.pop_front().unwrap_or_else(|| Err("no such block".into()))
+        self.script.hashes.pop_front().unwrap_or_else(|| Err(Status::not_found("no such block")))
     }
 
     fn tip_source(&self) -> FakeTip {
@@ -362,12 +362,24 @@ async fn the_seeds_block_is_asked_for_once_and_again_after_a_rewind_below_it() {
     }
 }
 
+/// A busy node, or one that does not have the block yet, is waited for; nothing is mined on another seed meanwhile.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_node_that_does_not_give_the_seeds_block_stops_the_miner() {
-    let script = Script { heights: VecDeque::from([4_096]), hashes: VecDeque::from([Err("timed out".into())]), ..Script::default() };
+async fn a_node_too_busy_for_the_seeds_block_is_asked_again() {
+    let hashes = VecDeque::from([Err(Status::resource_exhausted("busy")), Err(Status::not_found("no such block")), Ok([7; 32])]);
+    let script = Script { heights: VecDeque::from([4_096; 3]), hashes, ..Script::default() };
+    let r = run(LoopConfig { network: Network::TestNet, ..config(1) }, script, canned_daemon(), None).await;
+    assert_eq!((r.result.clone(), r.asked, r.kept.len()), (Ok(()), vec![2_048; 3], 1), "{:?}", r.said);
+    assert_eq!(pow_data_of(&r.kept[0], 4_096).randomx_key(), seed(4_096, Some([7; 32])));
+}
+
+/// A node that does not allow the read will not allow it later: the miner stops, and mines nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_node_that_refuses_the_seeds_block_stops_the_miner() {
+    let hashes = VecDeque::from([Err(Status::permission_denied("not allowed"))]);
+    let script = Script { heights: VecDeque::from([4_096]), hashes, ..Script::default() };
     let r = run(LoopConfig { network: Network::TestNet, ..config(1) }, script, canned_daemon(), None).await;
     let e = r.result.clone().unwrap_err();
-    assert!(e.contains("block at height 2048") && e.contains("timed out") && e.contains("Not mining with another seed"), "{e}");
+    assert!(e.contains("block at height 2048") && e.contains("not allowed") && e.contains("no other seed is used"), "{e}");
     assert_eq!((r.asked, r.kept.len(), r.lines.len()), (vec![2_048], 0, 0));
 }
 
@@ -387,7 +399,7 @@ async fn the_hash_of_a_block_is_read_from_the_public_notes() {
     let tip = driver.tip().unwrap().unwrap();
     assert_eq!(hash_in(&ask(0).await.unwrap(), 0).unwrap().to_vec(), tip.hash.to_vec());
     let e = hash_in(&ask(2_048).await.unwrap(), 2_048).unwrap_err();
-    assert!(e.contains("no block at height 2048"), "{e}");
+    assert!(e.message().contains("no block at height 2048"), "{e}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

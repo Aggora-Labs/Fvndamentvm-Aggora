@@ -13,12 +13,11 @@
 // STOPS THE MINER (waiting cannot repair it):
 //   * a wrong network: the node's merge-mining hash of its own template is not this miner's, or this build cannot read the template;
 //   * a node that does not serve the AGC methods (`unimplemented`) or does not allow them (`permission_denied`), or serves a template
-//     older than this miner reads;
+//     older than this miner reads. The same holds for the block the built-in template's seed is made from (`--monerod` left out, on
+//     TestNet); a node that is only busy or does not have that block yet is waited for. Another seed is never used in its place;
 //   * a bad key: the node refuses the coinbase before it has ever served this run a template, or the key file has run out;
 //   * a bad Monero address (`get_block_template` error -4 or -12);
-//   * a refused argument: a stamp mode the chain would refuse, a solver that cannot start (`--fast` with too little memory);
-//   * without `--monerod` on TestNet, a node that does not give the block the built-in template's seed is made from: another
-//     seed is never used in its place.
+//   * a refused argument: a stamp mode the chain would refuse, a solver that cannot start (`--fast` with too little memory).
 // A NEW TIP drops the work in hand at once (the tip is asked every second while a solve runs).
 // `--fail-fast` (the test scripts) stops at the first failure of any kind and watches no tip, as before this story.
 //
@@ -284,15 +283,15 @@ pub trait MinerNode {
     fn parent_stamps(&mut self, height: u64, prev_hash: &[u8], count: usize) -> impl Future<Output = Result<Vec<u64>, String>>;
     fn submit(&mut self, block: ProtoBlock) -> impl Future<Output = Result<tari_rpc::AgcSubmitResponse, Status>>;
     /// The hash of the block at `height` on the node's chain (only asked for the built-in template's seed).
-    fn block_hash(&mut self, height: u64) -> impl Future<Output = Result<[u8; 32], String>>;
+    fn block_hash(&mut self, height: u64) -> impl Future<Output = Result<[u8; 32], Status>>;
     fn tip_source(&self) -> Self::Tip;
 }
 
 /// The hash of the block at `height` in a node's answer to a public-note read.
-pub fn hash_in(answer: &tari_rpc::AgcPublicNotesResponse, height: u64) -> Result<[u8; 32], String> {
+pub fn hash_in(answer: &tari_rpc::AgcPublicNotesResponse, height: u64) -> Result<[u8; 32], Status> {
     let found = answer.blocks.iter().find(|b| b.height == height);
-    let found = found.ok_or_else(|| format!("the node has no block at height {height} (its tip is {})", answer.tip_height))?;
-    <[u8; 32]>::try_from(found.hash.as_slice()).map_err(|_| format!("the node's hash is {} bytes, not 32", found.hash.len()))
+    let found = found.ok_or_else(|| Status::not_found(format!("the node has no block at height {height} (its tip is {})", answer.tip_height)))?;
+    <[u8; 32]>::try_from(found.hash.as_slice()).map_err(|_| Status::internal(format!("the node's hash is {} bytes, not 32", found.hash.len())))
 }
 
 /// What the loop is told.
@@ -439,10 +438,11 @@ async fn mine_one<N: MinerNode>(
                 Some((remembered, hash)) if remembered == at => hash,
                 _ => {
                     let hash = node.block_hash(at).await.map_err(|e| {
-                        Fault::Fatal(format!(
-                            "the seed of the block at height {height} is made from the block at height {at}, and the node did \
-                             not give it: {e}. Not mining with another seed."
-                        ))
+                        let what = format!(
+                            "the seed of the block at height {height} is made from the block at height {at}, the node did not \
+                             give it, and no other seed is used"
+                        );
+                        node_fault(&what, &e)
                     })?;
                     seen.seed_block = Some((at, hash));
                     hash
