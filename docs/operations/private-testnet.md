@@ -798,7 +798,7 @@ The port P2Pool polls is off on every node `up.sh` starts. To turn it on for one
 
 **Run on 1 January 2027, passed** (`testnet/results/story-26-8/ten_nodes-20270101.json`, one 12-thread server, fast mode): ten nodes up in 147 s, ten blocks in
 12 minutes, one hash at every height on all ten, 40 links, a killed node back after three missed blocks, nothing left at the end. **Awards were not run**: TestNet's
-city keys are still placeholders. Ten blocks say nothing about a long run. The tests (`testnet/scripts/test_story_26_8.py`, `test_testnet_rehearsal.py`) start no node.
+city keys are still placeholders. Ten blocks say nothing about a long run: that is [the long rehearsal](long-rehearsal.md). The tests (`testnet/scripts/test_story_26_8.py`, `test_testnet_rehearsal.py`) start no node.
 
 **The deep split, on LocalNet, run four times the same day; the fourth run passed.** 1,540 against 1,560 blocks; all five losing nodes said `stuck` every time, within 120 s.
 - First run (`deep_split-20270101-1.json`): a losing node, repaired as its own text said, took the losing blocks back from a companion still on them. The text now says
