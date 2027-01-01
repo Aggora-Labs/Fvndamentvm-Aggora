@@ -3176,3 +3176,364 @@ async fn block_relay_a_stalled_sync_holds_a_block_no_longer_than_its_bound() {
     assert!(run.elapsed > STEP * 3 + HELD_AT_MOST, "the sync was still running: {:?}", run.elapsed);
     assert_eq!((push.announced(), push.announced_after()), (vec![3], vec![STEP * 3 + HELD_AT_MOST]));
 }
+
+// ---- the chosen peers are asked whether they are on the chain this node follows ------------------------------------------------------
+
+use std::collections::HashSet;
+
+use tari_core::blocks::agc_block::AgcBlockHeader;
+
+use crate::{
+    agc_peer_sync::{decide, Decision},
+    alerts::{Tracker, ALERT_NO_WAY_BACK_BLOCKS, WAY_BACK_BLOCKS},
+    other_chain::{Answer, ChainWatch, Parting, ANSWER_LIMIT, ASK_AGAIN, ASK_EVERY_BLOCKS},
+};
+
+/// The blocks every chain below shares.
+const SHARED: u64 = 100;
+
+/// A chain of chained headers. The work of a block is its nonce, so the fake engine below can read it off any header.
+#[derive(Clone)]
+struct Chain {
+    /// By height.
+    headers: Vec<proto::core::AgcBlockHeader>,
+    hashes: Vec<FixedHash>,
+}
+
+fn id_of(header: &proto::core::AgcBlockHeader) -> FixedHash {
+    AgcBlockHeader::try_from(header.clone()).unwrap().mining_hash()
+}
+
+impl Chain {
+    fn genesis() -> Self {
+        let header = proto::core::AgcBlockHeader { nonce: 1, ..a_header(0) };
+        Self { hashes: vec![id_of(&header)], headers: vec![header] }
+    }
+
+    fn height(&self) -> u64 {
+        self.headers.len() as u64 - 1
+    }
+
+    fn work(&self, height: u64) -> u128 {
+        self.headers[..=height as usize].iter().map(|h| u128::from(h.nonce)).sum()
+    }
+
+    /// The first `keep` blocks of this chain and `blocks` more of `work` each. `tag` tells two branches apart.
+    fn branch(&self, keep: u64, blocks: u64, work: u64, tag: u64) -> Self {
+        let mut chain = Self { headers: self.headers[..=keep as usize].to_vec(), hashes: self.hashes[..=keep as usize].to_vec() };
+        for height in keep + 1..=keep + blocks {
+            let base = a_header(height);
+            chain.push(proto::core::AgcBlockHeader { prev_hash: chain.hashes.last().unwrap().to_vec(), nonce: work, timestamp: base.timestamp + tag, ..base });
+        }
+        chain
+    }
+
+    fn push(&mut self, header: proto::core::AgcBlockHeader) {
+        self.hashes.push(id_of(&header));
+        self.headers.push(header);
+    }
+}
+
+fn shared_chain() -> Chain {
+    Chain::genesis().branch(0, SHARED, 10, 0)
+}
+
+/// The cheap branch: longer than this node can go back, and lighter than [`honest_chain`].
+fn cheap_chain() -> Chain {
+    shared_chain().branch(SHARED, WAY_BACK_BLOCKS + 60, 1, 1)
+}
+
+fn honest_chain() -> Chain {
+    shared_chain().branch(SHARED, 300, 10, 2)
+}
+
+/// An engine over [`Chain`]: it checks that headers and blocks chain. No test here makes it switch.
+struct ChainDriver {
+    chain: Mutex<Chain>,
+}
+
+impl ChainDriver {
+    /// A node that has just started on `chain`.
+    fn started(chain: Chain) -> Arc<Self> {
+        Arc::new(Self { chain: Mutex::new(chain) })
+    }
+
+    fn height(&self) -> u64 {
+        self.chain.lock().unwrap().height()
+    }
+
+    fn taken(height: u64, hash: FixedHash) -> DrivenBlock {
+        DrivenBlock { height, hash, note_root: [0; 32], leaves_appended: 0, coinbase_amount: 0, width_penalty: 0, writes: 0 }
+    }
+
+    fn decoded(bytes: &[u8]) -> proto::core::AgcBlockHeader {
+        proto::core::AgcBlockHeader::from(&AgcBlock::decode_header(bytes).unwrap().0)
+    }
+}
+
+impl ChainModelDriver for ChainDriver {
+    fn tip(&self) -> Result<Option<DrivenTip>, DriverError> {
+        let chain = self.chain.lock().unwrap();
+        Ok(Some(DrivenTip { height: chain.height(), hash: *chain.hashes.last().unwrap() }))
+    }
+    fn tip_claim(&self) -> Result<Option<(DrivenTip, Option<u128>)>, DriverError> {
+        let tip = self.tip()?.unwrap();
+        Ok(Some((tip, self.work_at(tip.height)?)))
+    }
+    fn work_at(&self, height: u64) -> Result<Option<u128>, DriverError> {
+        let chain = self.chain.lock().unwrap();
+        Ok((height <= chain.height()).then(|| chain.work(height)))
+    }
+    fn hash_at(&self, height: u64) -> Result<Option<FixedHash>, DriverError> {
+        Ok(self.chain.lock().unwrap().hashes.get(height as usize).copied())
+    }
+    fn block_bytes_at(&self, height: u64) -> Result<Option<Vec<u8>>, DriverError> {
+        let header = self.chain.lock().unwrap().headers.get(height as usize).cloned();
+        Ok(header.map(|h| AgcBlock::try_from(a_block_under(h)).unwrap().to_bytes().unwrap()))
+    }
+    fn check_headers_bytes_from(&self, fork: u64, headers: Vec<Vec<u8>>, _: Option<Vec<u8>>) -> Result<(), DriverError> {
+        let chain = self.chain.lock().unwrap();
+        let mut parent = chain.hashes[fork as usize];
+        for (i, bytes) in headers.iter().enumerate() {
+            let header = Self::decoded(bytes);
+            let own_block = i == 0 && chain.hashes.get(fork as usize + 1) == Some(&id_of(&header));
+            if own_block || header.prev_hash != parent.to_vec() {
+                return Err(DriverError::Model("a header that does not belong here".into()));
+            }
+            parent = id_of(&header);
+        }
+        Ok(())
+    }
+    fn apply_genesis(&self) -> Result<DrivenBlock, DriverError> {
+        unreachable!()
+    }
+    fn apply_block_bytes(&self, bytes: Vec<u8>) -> Result<DrivenBlock, DriverError> {
+        let header = Self::decoded(&bytes);
+        let mut chain = self.chain.lock().unwrap();
+        if header.prev_hash != chain.hashes.last().unwrap().to_vec() {
+            return Err(DriverError::Model("a block that does not build on the tip".into()));
+        }
+        chain.push(header);
+        Ok(Self::taken(chain.height(), *chain.hashes.last().unwrap()))
+    }
+    fn choose_fork_bytes(&self, _: u64, _: Vec<Vec<u8>>) -> Result<DrivenForkChoice, DriverError> {
+        unreachable!()
+    }
+    fn reorg_or_restore_bytes(&self, _: u64, _: Vec<Vec<u8>>, _: Vec<Vec<u8>>) -> Result<DrivenReorg, DriverError> {
+        unreachable!()
+    }
+    fn build_template(&self, _: Vec<u8>, _: usize) -> Result<DrivenTemplate, DriverError> {
+        unreachable!()
+    }
+    fn health(&self) -> Result<DriverHealth, DriverError> {
+        unreachable!()
+    }
+}
+
+/// A peer that serves `chain`, each answer after `delay`, and writes down what it was asked.
+struct ChainPeer {
+    id: NodeId,
+    chain: Chain,
+    delay: Duration,
+    /// It never answers where its chain parts from ours.
+    mute: bool,
+    dialled: bool,
+    asked: Mutex<Vec<String>>,
+}
+
+impl ChainPeer {
+    fn new(id: u8, chain: &Chain) -> Self {
+        Self { id: node(id), chain: chain.clone(), delay: Duration::ZERO, mute: false, dialled: true, asked: Mutex::default() }
+    }
+
+    async fn answer(&self, asked: String) {
+        self.asked.lock().unwrap().push(asked);
+        time::sleep(self.delay).await;
+    }
+
+    fn asked(&self) -> Vec<String> {
+        self.asked.lock().unwrap().clone()
+    }
+
+    fn questions(&self) -> usize {
+        self.asked().iter().filter(|a| a.starts_with("split")).count()
+    }
+}
+
+#[async_trait::async_trait]
+impl AgcSyncPeer for ChainPeer {
+    async fn tip(&self) -> Result<Option<(u64, FixedHash)>, AgcSyncError> {
+        Ok(self.tip_claim().await?.map(|c| (c.height, c.hash)))
+    }
+    async fn tip_claim(&self) -> Result<Option<AgcTipClaim>, AgcSyncError> {
+        let height = self.chain.height();
+        Ok(Some(AgcTipClaim { height, hash: self.chain.hashes[height as usize], work: Some(self.chain.work(height)), pruned_below: None, floor_advertised: true }))
+    }
+    async fn find_split(&self, points: Vec<(u64, FixedHash)>) -> Result<Option<u64>, AgcSyncError> {
+        assert!(!points.is_empty() && points.len() <= 64 && points.windows(2).all(|w| w[0].0 > w[1].0), "a request no node refuses");
+        self.answer(format!("split {points:?}")).await;
+        if self.mute {
+            std::future::pending::<()>().await;
+        }
+        Ok(points.iter().find(|(h, hash)| self.chain.hashes.get(*h as usize) == Some(hash)).map(|(h, _)| *h))
+    }
+    async fn headers(&self, start: u64, count: u64) -> Result<Vec<proto::core::AgcBlockHeader>, AgcSyncError> {
+        self.answer(format!("headers {start} {count}")).await;
+        Ok((start..start + count).filter_map(|h| self.chain.headers.get(h as usize).cloned()).collect())
+    }
+    async fn blocks(&self, start: u64, count: u64) -> Result<Vec<proto::core::AgcBlock>, AgcSyncError> {
+        self.answer(format!("blocks {start} {count}")).await;
+        Ok((start..start + count).filter_map(|h| self.chain.headers.get(h as usize).cloned().map(a_block_under)).collect())
+    }
+    fn origin(&self) -> Option<Vec<u8>> {
+        Some(self.id.as_bytes().to_vec())
+    }
+}
+
+/// How one sync went, with the other peers polled beside it.
+struct Watched {
+    took: Duration,
+    height: u64,
+    /// The alert lines, each with the height the node had then.
+    lines: Vec<(u64, String)>,
+}
+
+/// A node on the shared blocks syncs from `server` in one turn. The `others` are polled every two seconds meanwhile, as `poll_one` does it.
+async fn sync_beside(server: &ChainPeer, others: &[&ChainPeer]) -> Watched {
+    let driver = ChainDriver::started(shared_chain());
+    let host: Arc<dyn ChainModelDriver> = driver.clone();
+    let (gate, bans) = (SyncGate::new(Arc::new(tari_core::agc_service::ProvenLedger::new())), BanPolicy::new());
+    let (synchronizer, watch, mut alerts) = (AgcSynchronizer::new(driver.clone()), ChainWatch::default(), Tracker::new());
+    let begun = time::Instant::now();
+    let (ours, theirs) = (driver.tip_claim().unwrap(), server.tip_claim().await.unwrap());
+    let Decision::Sync(ticket) = decide(&HashSet::new(), &server.id, true, &theirs, &ours, &gate, begun) else { panic!("the gate is free") };
+    let served = async {
+        let _turn = watch.turn(&server.id, &theirs);
+        sync_and_report(&server.id, server, theirs, &synchronizer, &ours, begun, Some(&bans), ticket.lease()).await;
+        begun.elapsed()
+    };
+    tokio::pin!(served);
+    let mut lines = Vec::new();
+    let mut tick = time::interval(Duration::from_secs(2));
+    loop {
+        tokio::select! {
+            took = &mut served => return Watched { took, height: driver.height(), lines },
+            _ = tick.tick() => {},
+        }
+        for peer in others {
+            let (ours, theirs) = (driver.tip_claim().unwrap(), peer.tip_claim().await.unwrap());
+            let decision = decide(&HashSet::new(), &peer.id, peer.dialled, &theirs, &ours, &gate, time::Instant::now());
+            assert!(!matches!(decision, Decision::Sync(_)), "the server holds the gate");
+            // Beside the sync, which must go on while a peer thinks about its answer.
+            let answer = tokio::select! {
+                took = &mut served => return Watched { took, height: driver.height(), lines },
+                answer = watch.ask(&peer.id, peer.dialled, false, *peer, &theirs, &ours, &host) => answer,
+            };
+            if let Some(parts) = answer.parts {
+                alerts.note_other_chain(begun.elapsed().as_secs(), peer.id.to_string(), false, parts.height, parts.exact);
+            }
+        }
+        let (now, tip) = (begun.elapsed().as_secs(), driver.tip().unwrap().unwrap());
+        alerts.observe_tip(now, Some((tip.height, tip.hash.to_string())), "healthy");
+        lines.extend(alerts.evaluate(now, now).into_iter().map(|line| (tip.height, line)));
+    }
+}
+
+/// The server takes its time, so that the others are polled often enough on the way.
+fn serving(chain: &Chain) -> ChainPeer {
+    ChainPeer { delay: Duration::from_secs(4), ..ChainPeer::new(1, chain) }
+}
+
+#[tokio::test(start_paused = true)]
+async fn other_chain_the_alert_comes_before_the_way_back_is_lost() {
+    let (cheap, honest) = (cheap_chain(), honest_chain());
+    assert!(honest.work(honest.height()) > cheap.work(cheap.height()));
+    let rival = ChainPeer::new(2, &honest);
+    let run = sync_beside(&serving(&cheap), &[&rival]).await;
+    assert_eq!(run.height, cheap.height(), "nothing is held back");
+    let heights: Vec<u64> = run.lines.iter().map(|(height, _)| height - SHARED).collect();
+    assert!(run.lines.len() == 2 && run.lines[0].1.starts_with("AGC_ALERT raise other_chain_claimed") && run.lines[1].1.starts_with("AGC_ALERT raise no_way_back_soon"), "{:?}", run.lines);
+    assert!(run.lines[0].1.contains(&format!("peer {} (dialled by this node) parts after block {SHARED},", rival.id)), "{:?}", run.lines);
+    assert!(heights[0] < 3 * ASK_EVERY_BLOCKS && heights[1] >= ALERT_NO_WAY_BACK_BLOCKS && heights[1] < WAY_BACK_BLOCKS, "{heights:?}");
+    let rounds = (run.height - SHARED) / ASK_EVERY_BLOCKS + 1;
+    assert!(rival.questions() as u64 <= 3 * rounds, "{} questions", rival.questions());
+}
+
+#[tokio::test(start_paused = true)]
+async fn other_chain_no_alert_where_there_is_nothing_to_say() {
+    let (cheap, honest) = (cheap_chain(), honest_chain());
+    let lighter = shared_chain().branch(SHARED, 300, 2, 3);
+    assert!(lighter.work(lighter.height()) < cheap.work(cheap.height()));
+    let long = shared_chain().branch(SHARED, 900, 10, 2);
+    let ahead = long.branch(long.height(), 5, 10, 2);
+    for (what, server, others) in [
+        ("an honest sync", &long, vec![ChainPeer::new(2, &ahead)]),
+        ("one single peer", &cheap, vec![]),
+        ("a lighter peer", &cheap, vec![ChainPeer::new(2, &lighter)]),
+        ("a silent peer", &cheap, vec![ChainPeer { mute: true, ..ChainPeer::new(2, &honest) }]),
+        ("a stranger", &cheap, vec![ChainPeer { dialled: false, ..ChainPeer::new(2, &honest) }]),
+    ] {
+        let run = sync_beside(&serving(server), &others.iter().collect::<Vec<_>>()).await;
+        assert_eq!(run.height, server.height(), "{what}");
+        assert!(run.lines.is_empty(), "{what}: {:?}", run.lines);
+        let asked = others.first().map_or(0, |peer| peer.questions());
+        assert_eq!(asked > 0, ["an honest sync", "a silent peer"].contains(&what), "{what}: {asked} questions");
+    }
+}
+
+/// The peer that serves gets the same requests, and the sync takes the same time, whatever the others answer or do not answer.
+#[tokio::test(start_paused = true)]
+async fn other_chain_the_sync_is_the_same_with_and_without_the_questions() {
+    let (cheap, honest) = (cheap_chain(), honest_chain());
+    let alone = serving(&cheap);
+    let undisturbed = sync_beside(&alone, &[]).await.took;
+    for mute in [false, true] {
+        let (server, rival) = (serving(&cheap), ChainPeer { mute, ..ChainPeer::new(2, &honest) });
+        let took = sync_beside(&server, &[&rival]).await.took;
+        assert!(rival.questions() > 0);
+        assert_eq!(server.asked(), alone.asked(), "mute: {mute}");
+        assert!(took.abs_diff(undisturbed) < Duration::from_millis(100), "mute: {mute}: {took:?} and {undisturbed:?}");
+    }
+}
+
+/// Polls `peer` every two seconds for `secs` beside a node that stands still on `chain`, and returns its answers that said something.
+async fn stand_still(chain: Chain, peer: &ChainPeer, secs: u64) -> Vec<Answer> {
+    let host: Arc<dyn ChainModelDriver> = ChainDriver::started(chain);
+    let (watch, mut said, ours) = (ChainWatch::default(), Vec::new(), host.tip_claim().unwrap());
+    let end = time::Instant::now() + Duration::from_secs(secs);
+    while time::Instant::now() < end {
+        let theirs = peer.tip_claim().await.unwrap();
+        let answer = watch.ask(&peer.id, peer.dialled, false, peer, &theirs, &ours, &host).await;
+        if answer != Answer::default() {
+            said.push(answer);
+        }
+        time::sleep(Duration::from_secs(2)).await;
+    }
+    said
+}
+
+#[tokio::test(start_paused = true)]
+async fn other_chain_a_node_that_stands_still_asks_again_only_while_it_is_told_of_another() {
+    let (secs, honest) = (2 * ASK_AGAIN.as_secs() + 60, honest_chain());
+    let on_it = ChainPeer::new(2, &honest);
+    assert!(stand_still(shared_chain().branch(SHARED, 0, 0, 0), &on_it, secs).await.is_empty());
+    assert_eq!(on_it.questions(), 1);
+
+    let apart = shared_chain().branch(SHARED, 200, 1, 1);
+    let parts = |height, exact| Answer { parts: Some(Parting { height, exact }), silent: false };
+    assert_eq!(stand_still(apart.clone(), &ChainPeer::new(2, &honest), secs).await, [parts(SHARED, true), parts(SHARED, true), parts(SHARED, true)]);
+
+    let (mute, begun) = (ChainPeer { mute: true, ..ChainPeer::new(2, &honest) }, time::Instant::now());
+    let said = stand_still(apart, &mute, secs).await;
+    assert!(said.len() == 3 && said.iter().all(|a| a.silent && a.parts.is_none()), "{said:?}");
+    assert!(begun.elapsed() <= Duration::from_secs(secs) + ANSWER_LIMIT + Duration::from_secs(2));
+}
+
+/// A chain that parts further back than this node can go is reported as at least that far.
+#[tokio::test(start_paused = true)]
+async fn other_chain_a_parting_out_of_reach_is_not_given_a_height() {
+    let heavy = Chain::genesis().branch(0, 300, 100, 2);
+    let said = stand_still(shared_chain().branch(SHARED, 2_000, 1, 1), &ChainPeer::new(2, &heavy), 2).await;
+    let [Answer { parts: Some(Parting { height, exact: false }), silent: false }] = said[..] else { panic!("{said:?}") };
+    assert!(SHARED + 2_000 - height > WAY_BACK_BLOCKS);
+}

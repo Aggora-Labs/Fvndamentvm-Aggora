@@ -102,6 +102,7 @@ df -h "$NODE_DIR"
 | `work_not_arriving`, `gate_held` | a peer has more work, or is holding your sync, and few blocks reach you | compare your tip; restart with another first contact |
 | `blocks_slow` | blocks have reached you far too slowly for about half an hour | compare your tip with a node you trust; if yours is behind, restart with another first contact |
 | `other_history` | a peer holds another chain that parts too deep to switch to | compare with nodes you trust; if yours is the odd one, [start over](#stop-start-and-start-over) |
+| `other_chain_claimed`, `no_way_back_soon` | a peer says your node is on a chain with less work. It may be wrong, but after 1,440 blocks your node cannot go back by itself | compare the block it names with a node you trust, then [these steps](operations/incident-runbook.md#25-a-peer-says-it-is-on-another-chain-with-more-work) |
 | `clock_wrong` | your clock, or many miners' clocks, are wrong | turn on time synchronisation |
 | `pruned_history` | the peers you asked no longer have the old blocks you need. Most nodes keep about one day of full blocks, so this can happen from the second day on, to a new node or one that was off for more than a day | wait a few minutes: your node calls its first contacts, one a minute, to find one that keeps every block. If the alert stays, put a node that keeps every block in `pinned_peers` and restart ([how](operations/eclipse-runbook.md)) |
 | `cannot_follow`, or health `stuck:` | your node is on a branch it will not leave by itself | [start over](#stop-start-and-start-over) |

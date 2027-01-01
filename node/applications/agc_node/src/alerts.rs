@@ -11,6 +11,9 @@
 // ⭐ `blocks_slow`: blocks arrive far too slowly over a long window, whatever the peers claim. It sees what `stale` and `work_not_arriving` cannot: whoever holds
 // every connection claims no more work and lets one block through just before `stale` would be raised.
 //
+// `other_chain_claimed` and `no_way_back_soon`: a peer this node chose says it is on another chain, and claims more work for it than the peer this node syncs from
+// (`other_chain.rs`). One alert in two levels: the second when few blocks are left before this node could no longer go back. Both repeat a claim that nobody has checked.
+//
 // - [`classify`] is PURE: signals in, the set of raised alerts out, with the suppression rules (`no_peers` and `cannot_follow` each suppress
 //   `stale`: a more specific cause is named instead; `pruned_history` does not, D-825, because a peer can cause it for free). `blocks_slow` says the least, so
 //   every alert that already explains a slow tip suppresses it. It reads no clock and no global.
@@ -102,6 +105,16 @@ pub const ALERT_GATE_RUN_GAP_SECS: u64 = 30;
 /// `other_history`: a peer whose proven chain parts from ours deeper than this node will follow counts for this long after it was last met (seconds).
 pub const ALERT_OTHER_HISTORY_SECS: u64 = 5 * AGC_TARGET_BLOCK_TIME;
 
+/// `other_chain_claimed`, `no_way_back_soon`: what a peer said of its chain counts for this long (seconds). Nothing ends it sooner, so a peer that changes its answer
+/// costs one line to raise and one to clear in that time, and not two at every question.
+pub const ALERT_OTHER_CHAIN_SECS: u64 = 10 * AGC_TARGET_BLOCK_TIME;
+
+/// The blocks a node can go back.
+pub const WAY_BACK_BLOCKS: u64 = tari_core::base_node::sync::agc_sync::MAX_AGC_SYNC_HEADERS;
+
+/// `no_way_back_soon`: this many blocks past the point where the chains part. A quarter of the way back is left, six hours of blocks at the target interval.
+pub const ALERT_NO_WAY_BACK_BLOCKS: u64 = WAY_BACK_BLOCKS / 4 * 3;
+
 /// The alerts. Declaration order is the order the route lists them in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Alert {
@@ -124,10 +137,14 @@ pub enum Alert {
     ClockWrong,
     /// Blocks arrive far too slowly over a long window, and no more specific alert says why.
     BlocksSlow,
+    /// A chosen peer says it is on another chain than the one this node follows, with more work. Not proven.
+    OtherChainClaimed,
+    /// The same, and this node is close to the last block from which it can go back.
+    NoWayBackSoon,
 }
 
 impl Alert {
-    pub const ALL: [Alert; 12] = [
+    pub const ALL: [Alert; 14] = [
         Alert::NoPeers,
         Alert::Stale,
         Alert::CannotFollow,
@@ -140,6 +157,8 @@ impl Alert {
         Alert::OtherHistory,
         Alert::ClockWrong,
         Alert::BlocksSlow,
+        Alert::OtherChainClaimed,
+        Alert::NoWayBackSoon,
     ];
 
     /// The stable name a scraper matches on (the log token and the route's `name`).
@@ -157,6 +176,8 @@ impl Alert {
             Alert::OtherHistory => "other_history",
             Alert::ClockWrong => "clock_wrong",
             Alert::BlocksSlow => "blocks_slow",
+            Alert::OtherChainClaimed => "other_chain_claimed",
+            Alert::NoWayBackSoon => "no_way_back_soon",
         }
     }
 }
@@ -230,6 +251,8 @@ pub struct Signals {
     pub last_other_history: Option<u64>,
     /// Story 27.9: what the arriving blocks say of this computer's clock, `None` while it looks right or too little has been seen.
     pub clock: Option<ClockError>,
+    /// The most blocks this node is past a point where a chosen peer says their chains part (`None`: no peer says so now).
+    pub past_parting: Option<u64>,
 }
 
 fn within(now: u64, at: Option<u64>, window: u64) -> bool {
@@ -297,6 +320,8 @@ pub fn classify(s: &Signals) -> Vec<Alert> {
         && !stale
         && !work_not_arriving
         && !gate_held;
+    // The first level stays beside the second, so the log never reads as if the trouble had passed. `cannot_follow` is the engine's own word for the same split.
+    let past_parting = s.past_parting.filter(|_| !cannot_follow);
     let mut out = Vec::new();
     for (alert, raised) in [
         (Alert::NoPeers, no_peers),
@@ -311,6 +336,8 @@ pub fn classify(s: &Signals) -> Vec<Alert> {
         (Alert::OtherHistory, other_history),
         (Alert::ClockWrong, s.clock.is_some()),
         (Alert::BlocksSlow, blocks_slow),
+        (Alert::OtherChainClaimed, past_parting.is_some()),
+        (Alert::NoWayBackSoon, past_parting.is_some_and(|past| past >= ALERT_NO_WAY_BACK_BLOCKS)),
     ] {
         if raised {
             out.push(alert);
@@ -333,6 +360,16 @@ pub struct AlertsReport {
     pub alerts: Vec<AlertView>,
     /// As `/get_agc_tip` writes it: `healthy`, `stuck: ..`, `poisoned: ..`, `unavailable: ..`; reported verbatim, never folded into an alert.
     pub health: String,
+}
+
+/// What a chosen peer last said of its chain.
+#[derive(Debug)]
+struct OtherChain {
+    at: u64,
+    named: bool,
+    /// The last block both chains have, or, if not `exact`, a block the peer already lacks.
+    height: u64,
+    exact: bool,
 }
 
 /// The observations and the raised set. Pure of the clock: every method is given the instant.
@@ -370,6 +407,8 @@ pub struct Tracker {
     gate_run_since: Option<u64>,
     last_other_history: Option<u64>,
     clock: ClockWatch,
+    /// By peer. Only peers this node dialled or its operator named are asked, and an entry goes after [`ALERT_OTHER_CHAIN_SECS`].
+    other_chains: BTreeMap<String, OtherChain>,
     raised: BTreeMap<Alert, (u64, String)>,
 }
 
@@ -408,6 +447,7 @@ impl Tracker {
             gate_run_since: None,
             last_other_history: None,
             clock: ClockWatch::default(),
+            other_chains: BTreeMap::new(),
             raised: BTreeMap::new(),
         }
     }
@@ -512,6 +552,21 @@ impl Tracker {
         self.last_other_history = Some(now);
     }
 
+    /// A chosen peer says its chain leaves ours at `height`, and claims more work for it than the peer this node syncs from.
+    pub fn note_other_chain(&mut self, now: u64, peer: String, named: bool, height: u64, exact: bool) {
+        self.other_chains.retain(|_, c| within(now, Some(c.at), ALERT_OTHER_CHAIN_SECS));
+        self.other_chains.insert(peer, OtherChain { at: now, named, height, exact });
+    }
+
+    /// The peers whose word still counts and how many blocks this node is past the parting: those the operator named first, then the longest way first.
+    fn partings(&self, now: u64) -> Vec<(&str, &OtherChain, u64)> {
+        let tip = self.tip.as_ref().map_or(0, |t| t.0);
+        let fresh = self.other_chains.iter().filter(|(_, c)| within(now, Some(c.at), ALERT_OTHER_CHAIN_SECS) && tip > c.height);
+        let mut all: Vec<_> = fresh.map(|(peer, c)| (peer.as_str(), c, tip - c.height)).collect();
+        all.sort_by_key(|(_, c, past)| (!c.named, std::cmp::Reverse(*past)));
+        all
+    }
+
     /// Story 27.9: a new tip block, its stamp, and whether this node's miner made it.
     pub fn observe_block(&mut self, now: u64, now_unix: u64, stamp: u64, own: bool) {
         self.clock.observe(now, now_unix, stamp, own);
@@ -567,6 +622,7 @@ impl Tracker {
             gate_run_since: self.gate_run_since,
             last_other_history: self.last_other_history,
             clock: self.clock.verdict(),
+            past_parting: self.partings(now).iter().map(|(_, _, past)| *past).max(),
             gained_in_run: self.gate_run_since.map_or(0, |since| {
                 let from = since.max(now.saturating_sub(ALERT_RATE_WINDOW_SECS));
                 self.gains.iter().filter(|(at, _)| *at >= from).map(|(_, n)| *n).sum()
@@ -609,7 +665,32 @@ impl Tracker {
                 ALERT_SLOW_WINDOW_BLOCKS.div_ceil(ALERT_RATE_DIVISOR)
             ),
             Alert::OtherHistory => "a peer holds a chain that parts from ours deeper than this node can follow: one of the two is not the network's. Compare the tip with a node you trust. If this node is on the wrong chain it stays there until you resync it from scratch".to_string(),
+            Alert::OtherChainClaimed => format!(
+                "{}. Nobody has proven this claim. Compare the block after the parting (/get_agc_hash_at?height=N) with a source you trust. If this node has the wrong one, stop it and start it with peers you trust in force_sync_peers",
+                self.partings_text(now, 0)
+            ),
+            Alert::NoWayBackSoon => format!(
+                "{}. Nobody has proven this claim, but after {WAY_BACK_BLOCKS} blocks this node cannot go back by itself. Compare the block after the parting (/get_agc_hash_at?height=N) with a source you trust NOW. If this node has the wrong one, stop it and start it with peers you trust in force_sync_peers",
+                self.partings_text(now, ALERT_NO_WAY_BACK_BLOCKS)
+            ),
         }
+    }
+
+    /// Who says so and how far this node is past each parting of at least `from` blocks. Three peers at most; the rest are counted.
+    fn partings_text(&self, now: u64, from: u64) -> String {
+        let all: Vec<_> = self.partings(now).into_iter().filter(|(_, _, past)| *past >= from).collect();
+        let mut text = "peers say they are on another chain, with more work than the peer this node syncs from claims: ".to_string();
+        for (i, (peer, c, past)) in all.iter().take(3).enumerate() {
+            let who = if c.named { "named by the operator" } else { "dialled by this node" };
+            let (parts, at_least) = if c.exact { ("parts after", "") } else { ("parts before", "at least ") };
+            let left = WAY_BACK_BLOCKS.saturating_sub(*past);
+            let sep = if i > 0 { "; " } else { "" };
+            text += &format!("{sep}peer {peer} ({who}) {parts} block {}, this node is {at_least}{past} blocks past it, {left} are left before it cannot go back", c.height);
+        }
+        if all.len() > 3 {
+            text += &format!("; and {} more", all.len() - 3);
+        }
+        text
     }
 
     /// Re-classify at `now` and return one line per TRANSITION (`AGC_ALERT raise <name> ...` / `AGC_ALERT clear <name>`); nothing for a steady state.
@@ -627,6 +708,10 @@ impl Tracker {
             } else if !on && was {
                 self.raised.remove(&alert);
                 lines.push(format!("AGC_ALERT clear {}", alert.name()));
+            } else if on && matches!(alert, Alert::OtherChainClaimed | Alert::NoWayBackSoon) {
+                // The blocks left are what the operator has to know, so the route shows them as they are now. No line in the log.
+                let detail = self.detail(alert, now);
+                self.raised.entry(alert).and_modify(|r| r.1 = detail);
             }
         }
         lines
@@ -688,6 +773,11 @@ impl Alerts {
         self.with(|t, now| t.note_other_history(now));
     }
 
+    /// A chosen peer says it is on another chain. A write only: nothing reads it back into a decision.
+    pub fn note_other_chain(&self, peer: String, named: bool, height: u64, exact: bool) {
+        self.with(|t, now| t.note_other_chain(now, peer, named, height, exact));
+    }
+
     /// Story 20.25: the poll saw a peer claim more work than ours. A write only: nothing reads it back into a decision.
     pub fn note_claim_more_work(&self) {
         self.with(|t, now| t.note_claim_more_work(now));
@@ -728,7 +818,9 @@ impl Alerts {
             t.evaluate(now, unix)
         });
         for line in lines {
-            if line.starts_with("AGC_ALERT raise") {
+            if line.starts_with("AGC_ALERT raise no_way_back_soon") {
+                error!(target: LOG_TARGET, "{line}");
+            } else if line.starts_with("AGC_ALERT raise") {
                 warn!(target: LOG_TARGET, "{line}");
             } else {
                 info!(target: LOG_TARGET, "{line}");
@@ -748,7 +840,9 @@ impl Alerts {
             t.evaluate(now, unix)
         });
         for line in lines {
-            if line.starts_with("AGC_ALERT raise") {
+            if line.starts_with("AGC_ALERT raise no_way_back_soon") {
+                error!(target: LOG_TARGET, "{line}");
+            } else if line.starts_with("AGC_ALERT raise") {
                 warn!(target: LOG_TARGET, "{line}");
             } else {
                 info!(target: LOG_TARGET, "{line}");
@@ -1090,7 +1184,7 @@ mod tests {
         let names: Vec<_> = Alert::ALL.iter().map(|a| a.name()).collect();
         assert_eq!(
             names,
-            ["no_peers", "stale", "cannot_follow", "pruned_history", "verifier_fault", "no_outbound", "range_concentrated", "work_not_arriving", "gate_held", "other_history", "clock_wrong", "blocks_slow"]
+            ["no_peers", "stale", "cannot_follow", "pruned_history", "verifier_fault", "no_outbound", "range_concentrated", "work_not_arriving", "gate_held", "other_history", "clock_wrong", "blocks_slow", "other_chain_claimed", "no_way_back_soon"]
         );
     }
 
@@ -1457,6 +1551,75 @@ mod tests {
         sampled(&mut t, 0, 3 * ALERT_SLOW_WINDOW_SECS, |secs| 5 + secs);
         assert_eq!(t.gains.len() as u64, ALERT_SLOW_WINDOW_SECS / SAMPLE_EVERY.as_secs());
         assert_eq!(t.gains.len(), 324);
+    }
+
+    /// A node with its tip at `height`, told of another chain by `peer`.
+    fn told(t: &mut Tracker, now: u64, peer: &str, named: bool, height: u64) {
+        t.note_other_chain(now, peer.into(), named, height, true);
+    }
+
+    fn at_height(t: &mut Tracker, now: u64, height: u64) -> Vec<String> {
+        t.observe_tip(now, Some((height, format!("h{height}"))), "healthy");
+        t.evaluate(now, now)
+    }
+
+    #[test]
+    fn alerts_other_chain_is_raised_in_two_levels_and_shows_the_blocks_left() {
+        let mut t = base(3);
+        told(&mut t, T0, "aaaa", false, 100);
+        let lines = at_height(&mut t, T0, 400);
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        for part in ["AGC_ALERT raise other_chain_claimed", "peer aaaa (dialled by this node)", "after block 100", "300 blocks past", "1140 are left", "Nobody has proven"] {
+            assert!(lines[0].contains(part), "{part}: {lines:?}");
+        }
+        assert!(at_height(&mut t, T0 + 5, 100 + ALERT_NO_WAY_BACK_BLOCKS - 1).is_empty());
+        assert!(t.report().alerts[0].detail.contains("361 are left"), "{:?}", t.report());
+        let lines = at_height(&mut t, T0 + 10, 100 + ALERT_NO_WAY_BACK_BLOCKS);
+        assert!(lines.len() == 1 && lines[0].starts_with("AGC_ALERT raise no_way_back_soon") && lines[0].contains("360 are left"), "{lines:?}");
+        assert_eq!(raised_at(&mut t, T0 + 10), [Alert::OtherChainClaimed, Alert::NoWayBackSoon]);
+    }
+
+    #[test]
+    fn alerts_other_chain_clears_when_nobody_says_so_or_the_node_has_gone_back() {
+        let mut t = base(3);
+        told(&mut t, T0, "aaaa", true, 100);
+        assert_eq!(at_height(&mut t, T0, 400).len(), 1);
+        assert!(at_height(&mut t, T0 + ALERT_OTHER_CHAIN_SECS, 401).is_empty());
+        assert_eq!(at_height(&mut t, T0 + ALERT_OTHER_CHAIN_SECS + 1, 402), ["AGC_ALERT clear other_chain_claimed"]);
+
+        let mut t = base(3);
+        told(&mut t, T0, "aaaa", true, 100);
+        assert_eq!(at_height(&mut t, T0, 400).len(), 1);
+        assert_eq!(at_height(&mut t, T0 + 5, 100), ["AGC_ALERT clear other_chain_claimed"]);
+    }
+
+    /// A peer that says so and takes it back at every question, and a second one that does the same in between, cost two lines and then two more.
+    #[test]
+    fn alerts_other_chain_costs_a_liar_few_lines() {
+        let mut t = base(3);
+        let mut lines = Vec::new();
+        for now in (T0..T0 + 600).step_by(20) {
+            told(&mut t, now, if now % 40 == 0 { "aaaa" } else { "bbbb" }, false, 100);
+            lines.extend(at_height(&mut t, now, 400));
+        }
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        for now in (T0 + 600..T0 + 1_300).step_by(5) {
+            lines.extend(at_height(&mut t, now, 400));
+        }
+        lines.retain(|line| line.contains("other_chain"));
+        assert_eq!(lines.len(), 2, "{lines:?}");
+    }
+
+    /// A liar with the deepest parting does not take the operator's own peer out of the text, and no crowd makes it long.
+    #[test]
+    fn alerts_other_chain_names_the_operators_peers_first() {
+        let mut t = base(3);
+        for liar in ["l1", "l2", "l3", "l4"] {
+            told(&mut t, T0, liar, false, 1);
+        }
+        told(&mut t, T0, "mine", true, 300);
+        let lines = at_height(&mut t, T0, 400);
+        assert!(lines[0].contains("claims: peer mine (named by the operator)") && lines[0].contains("and 2 more"), "{lines:?}");
     }
 
     /// The incident runbook is what an operator opens on `AGC_ALERT raise` (DW-2410): every alert has a row there, and no row names one that is gone.

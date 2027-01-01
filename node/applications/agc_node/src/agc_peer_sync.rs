@@ -73,6 +73,7 @@ use tari_utilities::ByteArray;
 use tokio::time;
 
 use crate::archive_search::{ArchiveSearch, Dialler, Saw};
+use crate::other_chain::ChainWatch;
 use crate::agc_sync_gate::{lane_behind, piece_pace, sync_ceiling, Admit, GateTicket, Lease, NothingNew, SyncGate, NOTHING_NEW_LIMIT, PACE_CHECK, ZERO_WORK_LIMIT};
 
 const LOG_TARGET: &str = "agc::peer_sync";
@@ -382,6 +383,7 @@ async fn run(
     let sync_gate = node_sync_gate();
     ask_named_peers_at_once(&forced, &sync_gate);
     let clients: SyncClients = Arc::new(Mutex::new(std::collections::HashMap::new()));
+    let chain_watch = Arc::new(ChainWatch::default());
     // Story 16.25: the node's ONE table of bytes peers have declared they will send in pieces, shared by every peer's poll so the node-wide budget holds.
     let reservations = Arc::new(PieceReservations::default());
     let mut connectivity = comms.connectivity();
@@ -444,14 +446,14 @@ async fn run(
             let outbound = conn.direction() == ConnectionDirection::Outbound;
             let is_pinned = pinned.contains(&peer);
             let (search, polled) = (search.clone(), peer.clone());
-            let (synchronizer, driver, sync_gate, forced, exempt, bans, reservations, clients, mut shutdown) =
-                (synchronizer.clone(), driver.clone(), sync_gate.clone(), forced.clone(), exempt.clone(), bans.clone(), reservations.clone(), clients.clone(), shutdown.clone());
+            let (synchronizer, driver, sync_gate, forced, exempt, bans, reservations, clients, chain_watch, mut shutdown) =
+                (synchronizer.clone(), driver.clone(), sync_gate.clone(), forced.clone(), exempt.clone(), bans.clone(), reservations.clone(), clients.clone(), chain_watch.clone(), shutdown.clone());
             tokio::spawn(async move {
                 let _guard = guard;
                 // Shutdown is raced against the poll, so a slow peer cannot hold the node's stop.
                 tokio::select! {
                     _ = &mut shutdown => {},
-                    saw = poll_one(conn, peer, outbound, is_pinned, &synchronizer, driver, &sync_gate, &forced, &exempt, bans.as_deref(), &reservations, &clients, network) => {
+                    saw = poll_one(conn, peer, outbound, is_pinned, &synchronizer, driver, &sync_gate, &forced, &exempt, bans.as_deref(), &reservations, &clients, &chain_watch, network) => {
                         search.lock().unwrap_or_else(|e| e.into_inner()).note(&polled, saw, time::Instant::now());
                     },
                 }
@@ -526,6 +528,7 @@ pub(crate) async fn poll_one(
     bans: Option<&BanPolicy>,
     reservations: &Arc<PieceReservations>,
     clients: &SyncClients,
+    chain_watch: &ChainWatch,
     network: tari_common::configuration::Network,
 ) -> Saw {
     let started = time::Instant::now();
@@ -588,7 +591,19 @@ pub(crate) async fn poll_one(
     let saw = if ahead && crate::archive_census::classify(&theirs) == crate::archive_census::Keeps::Full { Saw::Archive } else { Saw::NoArchive };
     // Story 20.10: an inbound stranger's range (read as Stories 18.9 and 20.3 read it; loopback has none), so strangers of one range share one turn.
     let (dialled_by_us, range) = dial_origin(outbound, pinned, conn.address(), exempt);
-    let gate = match decide_in(forced, &peer, dialled_by_us, range, &theirs, &ours, sync_gate, time::Instant::now()) {
+    let decision = decide_in(forced, &peer, dialled_by_us, range, &theirs, &ours, sync_gate, time::Instant::now());
+    // No turn for this peer now: a moment to ask it about the chain this node is on. For an alert only.
+    if !matches!(decision, Decision::Sync(_)) {
+        let named = pinned || forced.contains(&peer);
+        let answer = chain_watch.ask(&peer, dialled_by_us, named, &rpc, &theirs, &ours, &pool_driver).await;
+        if let Some(parts) = answer.parts {
+            crate::alerts::global().note_other_chain(peer.to_string(), named, parts.height, parts.exact);
+        }
+        if answer.silent {
+            clients.lock().unwrap_or_else(|e| e.into_inner()).remove(&peer);
+        }
+    }
+    let gate = match decision {
         Decision::Sync(gate) => gate,
         Decision::Skip(Verdict::NoClaim) => {
             debug!(target: LOG_TARGET, "peer {peer}: its tip differs from ours and it claims no work: not syncing from it");
@@ -610,7 +625,9 @@ pub(crate) async fn poll_one(
     // ⭐ Story 4.7 (DW-517): the poll takes a short gap through compact relay (announcements rebuilt from THIS node's pool, read as one snapshot through the
     // host: `DriverPool`) and a longer catch-up through method 4 (`COMPACT_POLL_MAX_BLOCKS`, the rule beside it). The synchronizer runs unchanged over it.
     let compact = CompactSyncPeer::new(Arc::new(rpc), Arc::new(DriverPool::new(pool_driver)), network);
+    let turn = chain_watch.turn(&peer, &theirs);
     let refused = sync_and_report(&peer, &compact, theirs, synchronizer, &ours, started, bans, gate.lease()).await;
+    drop(turn);
     drop(gate);
     if refused { Saw::Refused(ours.map(|(tip, _)| tip.hash)) } else { saw }
 }
