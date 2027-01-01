@@ -548,9 +548,13 @@ impl PaymentValidator {
             let next = std::sync::atomic::AtomicUsize::new(0);
             let first_bad = std::sync::atomic::AtomicUsize::new(usize::MAX);
             let proof_check = &self.proof_check;
+            // A big block takes longer to check than the chain-model watchdog waits, so each proof a worker finishes is a heartbeat of the thread that
+            // waits here. Never on a timer: a worker that hangs adds nothing and the watchdog still ends the node. Each job is taken once and the block's
+            // size bounds their number, so a block cannot keep the beats going for ever.
+            let heartbeat = crate::chain_storage::chain_model_watchdog::current();
             #[cfg(test)]
             let fail_spawn = self.knobs.fail_spawn;
-            let (jobs_ref, slots_ref, next_ref, bad_ref) = (&jobs, &slots, &next, &first_bad);
+            let (jobs_ref, slots_ref, next_ref, bad_ref, heartbeat_ref) = (&jobs, &slots, &next, &first_bad, &heartbeat);
             let started = std::thread::scope(|scope| {
                 let mut handles = Vec::new();
                 for w in 0..workers {
@@ -571,6 +575,9 @@ impl PaymentValidator {
                         if let Ok(mut slot) = slots_ref[i].lock() {
                             *slot = Some(r);
                         }
+                        if let Some(heartbeat) = heartbeat_ref {
+                            heartbeat.beat();
+                        }
                     });
                     if let Ok(h) = spawned {
                         handles.push(h);
@@ -588,6 +595,7 @@ impl PaymentValidator {
                     let r = verify_contained(&self.proof_check, job.shape, job.proof, &job.words);
                     let failed = r.is_err();
                     results[i] = Some(r);
+                    crate::chain_storage::chain_model_watchdog::beat();
                     if failed {
                         break;
                     }

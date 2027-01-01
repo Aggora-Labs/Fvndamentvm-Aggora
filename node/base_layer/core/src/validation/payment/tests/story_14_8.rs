@@ -279,6 +279,8 @@ fn a_standin_is_compiled_into_no_non_test_build() {
         let item = t.starts_with("StandIn")
             || t.starts_with("Faulting")
             || t.starts_with("Panicking")
+            || t.starts_with("Hanging")
+            || t.contains("fn hanging")
             || t.contains("fn panicking")
             || t.contains("fn with_forced_workers")
             || t.contains("fn with_failing_spawns")
