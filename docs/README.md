@@ -43,6 +43,8 @@ These documents grew with the project and contain dated notes. The text marked a
 | [`operations/mvp-acceptance.md`](operations/mvp-acceptance.md) | The end-to-end acceptance test, and what it does not prove |
 | [`operations/seed-operator.md`](operations/seed-operator.md) | Running a first-contact (seed) node, on one page |
 | [`operations/test-coins.md`](operations/test-coins.md) | Test coins on a public test network: asking, and running the tap |
+| [`operations/mine-a-block.md`](operations/mine-a-block.md) | Mining one block on a test network with the downloaded programs |
+| [`operations/pay.md`](operations/pay.md) | Paying from one wallet to another, and how long to wait |
 | [`operations/incident-runbook.md`](operations/incident-runbook.md) | What to do when something goes wrong |
 | [`operations/eclipse-runbook.md`](operations/eclipse-runbook.md) | Detecting and leaving an eclipse |
 | [`operations/merge-mining-beside-tari.md`](operations/merge-mining-beside-tari.md) | Mining AGC and Tari from one Monero coinbase |

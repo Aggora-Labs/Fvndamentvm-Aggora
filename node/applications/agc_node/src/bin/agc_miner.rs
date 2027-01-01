@@ -6,7 +6,8 @@
 // This is the miner that replaces them for AGC. For each block it:
 //
 //   1. asks a regtest `monerod` for a block template (`get_block_template`), when `--monerod` is given, or uses a canned Monero
-//      template otherwise;
+//      template otherwise (on TestNet under a RandomX seed that changes with the height, made with an earlier block's hash, which
+//      the node is asked for with `GetAgcPublicNotes`: `agc_node::miner_pow`);
 //   2. asks the AGC node for its template through `GetAgcBlockTemplate` (Story 2.6g) with this miner's coinbase output;
 //   3. takes the template's merge-mining hash and inserts it into the Monero coinbase as the merge-mining tag (one aux chain: the
 //      aux root is the hash itself), then builds the Monero proof-of-work data AGC verifies (`MoneroPowData`);
@@ -59,6 +60,7 @@ use agc_node::{
         TIP_POLL,
         TipSource,
         Trouble,
+        hash_in,
         mine_blocks,
         template_fault,
     },
@@ -106,7 +108,8 @@ struct Args {
     /// How many blocks to mine.
     #[clap(long, default_value_t = 1)]
     blocks: u32,
-    /// A regtest monerod's address, e.g. http://127.0.0.1:28101. Omitted: a canned Monero template is used and nothing is submitted.
+    /// A regtest monerod's address, e.g. http://127.0.0.1:28101. Omitted: a canned Monero template is used and nothing is submitted. On testnet
+    /// its RandomX seed changes every 4,096 blocks and is made from an earlier block, which the node is asked for.
     #[clap(long)]
     monerod: Option<String>,
     /// The Monero address the template pays (regtest; nothing is ever paid).
@@ -412,6 +415,14 @@ impl MinerNode for GrpcNode {
 
     async fn submit(&mut self, block: agc_node::miner_loop::ProtoBlock) -> Result<tari_rpc::AgcSubmitResponse, Status> {
         self.client.submit_agc_block(block).await.map(|r| r.into_inner())
+    }
+
+    /// Read with the public notes, which carry each block's hash and, unlike the header read, answer for a height a pruning
+    /// node no longer keeps whole.
+    async fn block_hash(&mut self, height: u64) -> Result<[u8; 32], Status> {
+        let request = tari_rpc::AgcPublicNotesRequest { start_height: height, end_height: height.saturating_add(1) };
+        let answer = self.client.get_agc_public_notes(request).await?;
+        hash_in(&answer.into_inner(), height)
     }
 
     fn tip_source(&self) -> GrpcTip {
