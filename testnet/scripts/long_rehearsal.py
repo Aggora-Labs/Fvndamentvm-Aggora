@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures as cf
+import fcntl
 import gzip
 import hashlib
 import json
@@ -44,7 +45,8 @@ import netcfg  # noqa: E402
 
 CFG = {"nodes": 10, "fewer_nodes": 5, "miner_node": 0, "join_node": 5, "plant_node": 9, "relay_port_offset": 3, "tick_s": 5, "sample_s": 60,
        "blocks": 1_000_000_000,      # the miner is stopped by the run, never by a count
-       "push_chunk": 200, "push_most": 4_000, "reread": 12, "read_chunk": 128}
+       "push_chunk": 200, "push_most": 4_000, "reread": 12, "read_chunk": 128,
+       "flag_margin_s": 60}          # the plan ends a stall; the flag's own end is for a tool that is gone, and must not come first
 HOUR, MINUTE = 3600, 60
 # Seconds from the start. The stalls are the length the limits ask for (test_long_rehearsal.py holds them to it).
 PLANS = {"long": {"stall": [6 * HOUR, 7 * HOUR], "push": 7.5 * HOUR, "windows": [[12 * HOUR, 16 * HOUR], [30 * HOUR, 34 * HOUR]]},
@@ -436,7 +438,7 @@ class World:
         """Do one thing of the plan; True when it is done. `lasts`: how long until the plan ends it."""
         name, net = action["name"], self.net
         if name == "stall_begin":
-            self.flag.write_text(json.dumps({"until": time.time() + lasts}))
+            self.flag.write_text(json.dumps({"until": time.time() + lasts + CFG["flag_margin_s"]}))
             agcnet.say(f"Monero stands still for {lasts / 60:.0f} minutes: the daemon answers, its height does not move")
         elif name == "stall_end":
             self.flag.unlink(missing_ok=True)
@@ -535,6 +537,8 @@ class World:
             out["chain"] = {"ok": True, "tip_height": agreed["tip_height"], "why": f"one hash at every height 0..{agreed['tip_height']} on {net.n} nodes"}
         except agcnet.Fail as e:
             out["chain"] = {"ok": False, "why": scrub(str(e))[:600]}
+        except Exception as e:  # noqa: BLE001 - a fault of the comparison itself is not a finding about the chains: they are not measured
+            agcnet.say(f"WARNING: the chains were not compared: {scrub(f'{type(e).__name__}: {e}')}")
         try:
             out["l5"] = LV.l5_agreement(nodes, lambda ns: agcnet.tips(net, list(ns)), self.foundation, self.counters)
         except Exception as e:  # noqa: BLE001 - counters that cannot be read are not measured
@@ -638,6 +642,22 @@ def results_dir() -> Path:
 
 def pointer() -> Path:
     return agcnet.RUN / "long" / "unfinished"
+
+
+def hold(folder: Path):
+    """A lock that lives as long as this process: two tools must never drive, or stop, one run. None: another holds it."""
+    f = open(folder / "lock", "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        return None
+    return f
+
+
+def restarted(records: list[dict], boot: float) -> bool:
+    """The clock since boot is behind the last record: the machine was started again, so the run's processes are gone."""
+    return any(r.get("boot", 0) > boot for r in records)
 
 
 def close(run: R.Run, world, folder: Path, ended: str, record_path: Path, header: dict) -> int:
@@ -767,6 +787,10 @@ def main(argv: list | None = None) -> int:
             print("long_rehearsal: there is no unfinished run", file=sys.stderr)
             return 2
         folder = Path(pointer().read_text().strip())
+        lock = hold(folder)
+        if not lock:
+            print("long_rehearsal: the run is still being driven by another process: end it first (kill -USR1 leaves the network up)", file=sys.stderr)
+            return 2
         records = J.read_samples(folder / "samples.jsonl") if (folder / "samples.jsonl").exists() else []
         meta = next((r for r in records if r.get("kind") == "meta"), None)
         record_path = a.record or results_dir() / f"{meta['form'] if meta else 'run'}-{folder.name}.json"
@@ -785,6 +809,7 @@ def main(argv: list | None = None) -> int:
             return 2
         folder = agcnet.RUN / "long" / stamp
         folder.mkdir(parents=True)
+        lock = hold(folder)
         pointer().write_text(str(folder) + "\n")
         meta = None
 
@@ -812,8 +837,8 @@ def main(argv: list | None = None) -> int:
                 return close(run, None, folder, str(e), record_path, header)
             run.results["base_port"] = net.cfg["base_port"]
             world = World(net, folder, records)
-            if a.stop:
-                return close(run, world, folder, "stopped with --stop", record_path, header)
+            if a.stop or restarted(records, boottime()):
+                return close(run, world, folder, "stopped with --stop" if a.stop else "the machine restarted during the run", record_path, header)
             log = Samples(folder / "samples.jsonl", world)
             log.append("event", {"name": "resume", "program": world.programs(), "settings": world.settings(), "limits": J.limits_sha()})
         else:
@@ -835,7 +860,8 @@ def main(argv: list | None = None) -> int:
     except BaseException as e:      # a fault of this tool, or a start that failed: nothing is left running
         ended = scrub(f"the run could not go on: {type(e).__name__}: {e}")[:800]
         agcnet.say(ended)
-    return close(run, world, folder, ended, record_path, header)
+    with lock:
+        return close(run, world, folder, ended, record_path, header)
 
 
 if __name__ == "__main__":

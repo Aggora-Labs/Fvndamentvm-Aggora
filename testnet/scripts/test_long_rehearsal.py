@@ -17,6 +17,7 @@ import signal
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -662,6 +663,54 @@ class Runner(unittest.TestCase):
         self.assertEqual(L.pick_threads(lambda n: 100.0 * n, 6, 12, 700, 950), (12, 1200.0))
         self.assertEqual(L.pick_threads(lambda n: 100.0 * n, 4, 6, 700, 950), (6, 600.0))
 
+    def test_one_run_is_driven_by_one_process(self):
+        with tempfile.TemporaryDirectory() as d:
+            first = L.hold(Path(d))
+            self.assertIsNotNone(first)
+            self.assertIsNone(L.hold(Path(d)))
+            first.close()
+            again = L.hold(Path(d))
+            self.assertIsNotNone(again)
+            again.close()
+
+    def test_a_restarted_machine_is_seen_before_a_resume_waits_for_its_clock(self):
+        records = [{"kind": "meta", "boot": 5000.0}, {"kind": "sample", "boot": 9000.0}]
+        self.assertTrue(L.restarted(records, 100.0))
+        self.assertFalse(L.restarted(records, 9100.0))
+
+    def test_the_flag_outlives_the_planned_end_of_a_stall(self):
+        with tempfile.TemporaryDirectory() as d, redirect_stdout(io.StringIO()):
+            world = L.World(None, Path(d))
+            world.act({"name": "stall_begin"}, None, 100.0)
+            until = json.loads(world.flag.read_text())["until"]
+            self.assertGreater(until - time.time(), 100 + L.CFG["tick_s"])
+            world.act({"name": "stall_end"}, None, 0.0)
+            self.assertFalse(world.flag.exists())
+
+    def test_each_plant_does_to_the_network_what_it_names(self):
+        net = mock.Mock(n=10)
+        net.pk = lambda i: f"pk{i}"
+        with tempfile.TemporaryDirectory() as d, redirect_stdout(io.StringIO()):
+            world = L.World(net, Path(d))
+            with mock.patch.object(L.agcnet, "kill_node") as kill:
+                world.act({"name": "plant"}, "stop-node", 0.0)
+            kill.assert_called_once_with(net, 9)
+            with mock.patch.object(L.agcnet, "node_cmds") as cmds, mock.patch.object(L.agcnet, "lift_bans") as lift:
+                world.act({"name": "plant"}, "split", 0.0)
+                banned = {c.args[1]: c.args[2] for c in cmds.call_args_list}
+                self.assertEqual(sorted(banned), list(range(10)))
+                self.assertEqual(banned[0], [f"ban-peer pk{j} {L.agcnet.BAN_SECONDS}" for j in (5, 6, 7, 8, 9)])
+                cmds.reset_mock()
+                world.act({"name": "plant_undo"}, "split", 0.0)
+                lift.assert_called_once_with(net)
+                dialled = {(c.args[1], c.args[2][0]) for c in cmds.call_args_list}
+                self.assertIn((0, "dial-peer pk9"), dialled)      # neighbours round the ring
+                self.assertNotIn((0, "dial-peer pk5"), dialled)   # five apart: no pinned pair
+            with mock.patch.object(world, "ident", return_value=(4242, "4242:1")), mock.patch.object(L.os, "kill") as sent:
+                world.act({"name": "plant"}, "stall-miner", 0.0)
+                world.act({"name": "plant_undo"}, "stall-miner", 0.0)
+                self.assertEqual([c.args for c in sent.call_args_list], [(4242, signal.SIGSTOP), (4242, signal.SIGCONT)])
+
     def test_a_planted_fault_is_for_the_short_form_only(self):
         for argv in (["--plant", "split"], ["--resume", "--short"], ["--stop", "--resume"]):
             with self.assertRaises(SystemExit), redirect_stdout(io.StringIO()), mock.patch.object(sys, "stderr", io.StringIO()):
@@ -696,6 +745,141 @@ class Runner(unittest.TestCase):
                 self.assertEqual(record["verdict"], J.FAILED if plant else J.PASSED)
                 self.assertEqual(record["samples"], "record.samples.jsonl.gz")
                 self.assertEqual(J.read_samples(folder / record["samples"]), records)
+
+
+def message(*fields):
+    """A protobuf message of (number, whole number or bytes), as the node answers."""
+    out = b""
+    for number, value in fields:
+        out += L.varint(number << 3) + L.varint(value) if isinstance(value, int) else L.varint(number << 3 | 2) + L.varint(len(value)) + value
+    return out
+
+
+class Outside:
+    """What `World` calls outside this process, answered from a made-up chain: tmux, the nodes' HTTP and gRPC, monerod, the miner and the clock."""
+
+    def __init__(self, folder):
+        self.wall, self.boot, self.started = 1_800_000_000.0, 5_000.0, 5_000.0
+        self.folder, self.solved, self.monero_height, self.seed, self.windows, self.signals = folder, 1, 100, "a" * 64, [], []
+        node = lambda i: {"window": f"node{i}", "grpc": 28101 + 10 * i, "http": f"http://127.0.0.1:{28102 + 10 * i}", "dir": str(folder / f"node{i}")}  # noqa: E731
+        self.net = mock.Mock(n=10, nodes=[node(i) for i in range(10)], session="s", monerod="http://127.0.0.1:28101", xmr_addr="4A",
+                             cfg={"base_port": 28100}, network="testnet")
+        self.net.pk = lambda i: f"{i:064x}"
+
+    def height(self):
+        return int((self.boot - self.started) / (FLOOR / 900)) + 1
+
+    def stamp(self, h):
+        return int(1_800_000_000 + (h - 1) * FLOOR / 900)
+
+    def sleep(self, s):
+        self.wall += s
+        self.boot += s
+        run = next((p for p in (self.folder / "long").glob("*") if p.is_dir()), None)
+        if run and self.height() > self.solved:
+            with open(run / "miner.err", "a") as f:
+                for h in range(self.solved, self.height()):
+                    f.write(f"height {h} solved: nonce 1, difficulty 60000 (target 60000), 60000 hashes in 66.7 s\n")
+            if not (run / "stall.json").exists():      # the relay lets no block through while the flag stands
+                self.monero_height += self.height() - self.solved
+            self.solved = self.height()
+
+    def tmux(self, net, *args, check=True):
+        if args[0] == "new-window":
+            self.windows.append(args[args.index("-n") + 1])
+        return f"{os.getpid()}\n" if args[0] == "display-message" else ""
+
+    def rpc(self, url, method, params, timeout=30.0):
+        if method == "generateblocks":
+            self.monero_height += params["amount_of_blocks"]
+            self.seed = "b" * 64 if self.monero_height >= 2113 else self.seed
+            return {"result": {}}
+        return {"result": {"height": self.monero_height, "seed_hash": self.seed}}
+
+    def grpc(self, addr, method, fields, tries=4):
+        values = dict(fields)
+        if method == "GetAgcCityCounters":
+            return message((3, 2), (4, 500), (6, message((1, b"0"), (2, b"0"))), (6, message((1, b"0"), (2, b"0"))))
+        heights = range(values[1], min(values[2], self.height() + 1))
+        if method == "GetAgcHeaderRange":
+            head = lambda h: (1).to_bytes(2, "little") + h.to_bytes(8, "little") + bytes(32) + self.stamp(h).to_bytes(8, "little") + bytes(105)  # noqa: E731
+            return message(*[(4, head(h)) for h in heights])
+        coinbase = lambda h: message((2, bytes(31) + b"\x01"), (4, (h - 6).to_bytes(32, "big")))  # noqa: E731
+        return message(*[(4, message((1, h), *([(7, coinbase(h))] if h > 6 else []))) for h in heights])
+
+
+class TheWholeCommand(unittest.TestCase):
+    """`main` itself, short form, with only the outside stubbed: the glue a real run would be the first to execute."""
+
+    def run_main(self, argv, outside, folder):
+        node_logs = folder / "node0" / "testnet" / "log" / "base_node"
+        node_logs.mkdir(parents=True, exist_ok=True)
+        (node_logs / "base_layer.log").write_text("all is well\n")
+
+        def up(run, nodes, build):
+            run.results["base_port"] = 28100
+            return outside.net
+
+        tip = lambda net, i: {"height": outside.height(), "hash": f"h{outside.height()}"}  # noqa: E731
+        machine = {"cores": 12, "mem_total_gb": 16.5, "mem_available_mb": 12_000, "disk_free_gb": 30, "load1": 0.0, "busy": [], "sessions": []}
+        patches = [
+            mock.patch.object(L.agcnet, "RUN", folder), mock.patch.object(L.R, "probe", return_value=machine), mock.patch.object(L, "start_network", up),
+            mock.patch.object(L.agcnet, "tmux", outside.tmux), mock.patch.object(L.agcnet, "rpc", outside.rpc), mock.patch.object(L, "grpc", outside.grpc),
+            mock.patch.object(L.agcnet, "tip", tip), mock.patch.object(L.agcnet, "tips", lambda net, ns=None: {i: tip(net, i) for i in range(10)}),
+            mock.patch.object(L.agcnet, "header", lambda net, i, h: {"hash": f"{h:064d}"}),
+            mock.patch.object(L.agcnet, "require_agreement"), mock.patch.object(L.agcnet, "chain_agreement", return_value={"tip_height": 150}),
+            mock.patch.object(L.agcnet, "http_get_agc", lambda url, **k: {"digest": "f" * 64, "tip_height": outside.height()}),
+            mock.patch.object(L.agcnet, "miner_json", lambda *a: {"height": outside.height() + 1, "target_difficulty": FLOOR}),
+            mock.patch.object(L.agcnet, "choose_solver", return_value=["--threads", "4", "--fast"]), mock.patch.object(L, "measured", return_value=900.0),
+            mock.patch.object(L.agcnet, "port_listening", lambda port: "relay" in outside.windows and "miner" not in outside.windows),
+            mock.patch.object(L.agcnet, "shield_cleanup"), mock.patch.object(L, "identity", lambda pid, program: pid and f"{pid}:7"),
+            # the pane's process is this test's own: a signal the runner sends it is noted and never delivered
+            mock.patch.object(L.os, "kill", lambda pid, sig: outside.signals.append(sig)),
+            mock.patch.object(L.DC, "read", return_value={"since": 1, "counts": {"mempool.no_permit": 0}}),
+            mock.patch.object(L.LV, "node_constants", return_value={"BLOCKS_PER_EPOCH": 1440}),
+            mock.patch.object(L.World, "now", lambda world: (outside.wall, outside.boot)),
+            mock.patch.object(L.World, "sleep", lambda world, s: outside.sleep(s)), mock.patch.object(L.time, "sleep"),
+            mock.patch.object(L.os, "fsync"), mock.patch.object(L.R.Run, "must", lambda run, argv, timeout: ""),
+            mock.patch.object(L.R, "left_over", return_value=[]), mock.patch.object(L.signal, "signal"),
+        ]
+        for p in patches:
+            p.start()
+        try:
+            with redirect_stdout(io.StringIO()) as out:
+                return L.main(argv), out.getvalue()
+        finally:
+            mock.patch.stopall()
+
+    def test_a_short_run_from_the_command_to_the_record(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d)
+            record = folder / "record.json"
+            outside = Outside(folder)
+            code, said = self.run_main(["--short", "--record", str(record)], outside, folder)
+            data = json.loads(record.read_text())
+            self.assertIn("report", data, data["ended"])
+            report = data["report"]
+            self.assertEqual((code, data["verdict"], data["ended"]), (0, J.PASSED, "complete"), said)
+            # nobody joins here, so the difficulty never leaves the floor
+            self.assertEqual(report["not_measured"], ["above_floor_block_time", "window_1", "city_award"], J.text_of(report))
+            self.assertIn("A WINDOW IS OPEN", said)
+            self.assertIn("--miner-index 1", said)
+            self.assertEqual(outside.windows, ["relay", "miner"])
+            self.assertIn(signal.SIGTERM, outside.signals)      # the miner and the relay are told to end
+            self.assertIn(signal.SIGCONT, outside.signals)      # a miner that a planted fault stopped would never take it
+            self.assertFalse((folder / "long" / "unfinished").exists())
+
+    def test_a_run_that_cannot_start_still_ends_clean_with_a_record(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d)
+            record = folder / "record.json"
+            outside = Outside(folder)
+            outside.tmux = lambda net, *a, **k: ""      # no window has a process
+            code, said = self.run_main(["--short", "--record", str(record)], outside, folder)
+            data = json.loads(record.read_text())
+            self.assertEqual((code, data["verdict"]), (3, J.NOT_MEASURED), said)
+            self.assertIn("could not go on", data["ended"])
+            self.assertFalse((folder / "long" / "unfinished").exists())
 
 
 class Readings(unittest.TestCase):
