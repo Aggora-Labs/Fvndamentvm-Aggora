@@ -359,13 +359,13 @@ impl TipSource for GrpcTip {
 impl MinerNode for GrpcNode {
     type Tip = GrpcTip;
 
-    async fn template(&mut self, had_template: bool) -> Result<agc_node::miner_loop::ProtoTemplate, Fault> {
+    async fn template(&mut self, had_template: bool) -> Result<(agc_node::miner_loop::ProtoTemplate, agc_node::ProtoCoinbase), Fault> {
         let Some(keys) = &self.keys else {
             return self
                 .client
                 .get_agc_block_template(self.paid.clone())
                 .await
-                .map(|r| r.into_inner())
+                .map(|r| (r.into_inner(), self.paid.clone()))
                 .map_err(|e| template_fault(&e, had_template));
         };
         // `keyed_template` speaks in words; what the node refused and how high the chain is are kept beside it.
@@ -394,10 +394,11 @@ impl MinerNode for GrpcNode {
         let ask = move |cb: agc_node::ProtoCoinbase| {
             let mut c = ask_node.clone();
             async move {
-                let a = c.get_agc_block_template(cb).await.map_err(|e| format!("template: {}", keep(e)))?.into_inner();
+                let a = c.get_agc_block_template(cb.clone()).await.map_err(|e| format!("template: {}", keep(e)))?.into_inner();
                 let h = a.block.as_ref().and_then(|b| b.header.as_ref()).map(|h| h.height).ok_or("the node sent a template with no block or no header")?;
                 height_ref.store(h, std::sync::atomic::Ordering::Relaxed);
-                Ok::<(u64, _), String>((h, a))
+                // The key asked with goes back with the answer: on another height it is asked again, with that height's key.
+                Ok::<(u64, _), String>((h, (a, cb)))
             }
         };
         match keyed_template(keys, tip, ask).await {

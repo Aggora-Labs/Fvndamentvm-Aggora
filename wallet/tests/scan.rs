@@ -505,8 +505,66 @@ fn dw_2262_undone_blocks_after_a_forgotten_pair_say_that_a_rescan_finds_it() {
         assert_eq!(rep.pairs_forgotten, 0, "this scan forgot nobody");
     }
     // The sentence said when a pair is forgotten no longer promises that a scan from the start could never find it.
-    let said = wallet::words::pairs_forgotten(3);
+    let said = wallet::words::pairs_forgotten(3, wallet::pair_state::MAX_IDLE_PAIRS);
     assert!(said.contains("while the chain is the same") && said.contains("agc-wallet rescan"), "{said}");
+}
+
+/// A receiver with more one-time payers than the wallet keeps misses the later payment of one it forgot. A scan from the start with a larger bound finds it,
+/// and the bound stays with the wallet file.
+#[test]
+fn a_rescan_with_more_payers_finds_the_later_payment_of_a_forgotten_one() {
+    let mut f = fixture("max-payers");
+    assert_eq!(f.store.max_payers(), wallet::pair_state::MAX_IDLE_PAIRS);
+    f.store.set_max_payers(2).unwrap();
+    let pk = f.me.address().pk;
+    // Three people pay once, the first of them the least.
+    let mut a = Mock::default();
+    let mut keys = Vec::new();
+    for value in [10u64, 20, 30] {
+        let hs = handshake(f.me.pair_address()).unwrap();
+        let main = seal_recipient(&mut f.h, &hs.pair_key, 0, &pk, value + LIFT, &rseed(), 0).unwrap();
+        let change = seal_change_nobody_holds(&mut f.h, &pk, 0, &rseed(), 0).unwrap();
+        a.push("A", vec![sealed(main, Some(&hs.trailer)), sealed(change, None)]);
+        keys.push(hs.pair_key);
+    }
+    let rep = sync(&mut f.store, &f.key, &mut a, &mut f.h).unwrap();
+    assert_eq!(rep.pairs_forgotten, 1);
+    let said = rep.messages();
+    assert!(said.iter().any(|m| m.contains("at most 2 of them") && m.contains("agc-wallet rescan --node HOST:PORT --max-payers N")), "{said:?}");
+    // The one forgotten pays again: a repeat, with no handshake.
+    let repeat = seal_recipient(&mut f.h, &keys[0], 1, &pk, 40 + LIFT, &rseed(), 0).unwrap();
+    let change = seal_change_nobody_holds(&mut f.h, &pk, 0, &rseed(), 0).unwrap();
+    a.push("A", vec![sealed(repeat, None), sealed(change, None)]);
+    let rep = sync(&mut f.store, &f.key, &mut a, &mut f.h).unwrap();
+    assert!(rep.found.is_empty(), "the repeat of a forgotten payer is missed");
+
+    f.store.set_max_payers(3).unwrap();
+    drop(f.store);
+    let mut store = Store::open(&f.path, "pw").unwrap();
+    assert_eq!(store.max_payers(), 3, "the bound stays with the file");
+    store.rescan(0).unwrap();
+    let rep = sync(&mut store, &f.key, &mut a, &mut f.h).unwrap();
+    assert!(rep.found.iter().any(|n| n.amount == 40 + LIFT), "{:?}", rep.found);
+    assert_eq!((rep.pairs_forgotten, store.notes().unwrap().len()), (0, 4));
+    assert_eq!(store.payee(f.me.pair_keys().clone()).unwrap().forgotten_pairs(), 0, "counted afresh");
+}
+
+/// A file that names no bound, as every file from before the option, opens with the default, and the command refuses a bound outside its range.
+#[test]
+fn the_payer_limit_defaults_and_is_held_to_its_range() {
+    let f = fixture("max-payers-default");
+    drop(f.store);
+    let mut store = Store::open(&f.path, "pw").unwrap();
+    assert_eq!(store.max_payers(), wallet::pair_state::MAX_IDLE_PAIRS);
+    store.set_max_payers(wallet::pair_state::MAX_IDLE_PAIRS_LIMIT).unwrap();
+    store.set_max_payers(wallet::pair_state::MAX_IDLE_PAIRS).unwrap();
+    drop(store);
+    assert_eq!(Store::open(&f.path, "pw").unwrap().max_payers(), wallet::pair_state::MAX_IDLE_PAIRS);
+    for bad in ["9999", "200001", "many"] {
+        let o = std::process::Command::new(env!("CARGO_BIN_EXE_agc-wallet")).args(["rescan", "--node", "127.0.0.1:1", "--max-payers", bad]).output().unwrap();
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert!(!o.status.success() && err.contains(&wallet::words::max_payers_range()), "{bad}: {err}");
+    }
 }
 
 #[test]

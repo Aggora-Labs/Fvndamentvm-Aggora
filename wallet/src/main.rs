@@ -12,7 +12,7 @@
 //! agc-wallet check-receipt FILE --node HOST:PORT [--second-node HOST:PORT]   (Story 21.26b: needs no wallet; checks a receipt on a node YOU choose and says whose word the block stands on)
 //! agc-wallet [--wallet FILE] [--passphrase-stdin] city show [--node HOST:PORT] | search TEXT | set INDEX [--node HOST:PORT] | set NAME [COUNTRY] [--node HOST:PORT]
 //! agc-wallet [--wallet FILE] [--passphrase-stdin] scan --node HOST:PORT [--network main|test|local] [--scan-bucket BLOCKS] [--counts]   (Story 3.7: look for your coins, keep your own note tree; Story 22.15: --counts prints what the scan read)
-//! agc-wallet [--wallet FILE] [--passphrase-stdin] rescan --node HOST:PORT [--from H] [--network main|test|local] [--scan-bucket BLOCKS] [--counts]   (Story 18.4: forget what was scanned and scan again; keeps the seed, award keys and outbox)
+//! agc-wallet [--wallet FILE] [--passphrase-stdin] rescan --node HOST:PORT [--from H] [--max-payers N] [--network main|test|local] [--scan-bucket BLOCKS] [--counts]   (Story 18.4: forget what was scanned and scan again; keeps the seed, award keys and outbox. `--max-payers`: keep more one-time payers, in this and later scans)
 //! agc-wallet [--wallet FILE] [--passphrase-stdin] send --to ADDRESS --amount N --node HOST:PORT [--city INDEX] [--epoch N] [--network main|test|local] [--despite-node-claim] [--prefer-age-zero] [--publish-my-city] [--scan-bucket BLOCKS]
 //! agc-wallet [--wallet FILE] [--passphrase-stdin] send --details-stdin --node HOST:PORT [...]   (Story 22.14: `to`, `amount` and `city` come from standard input, after the passphrase, one `KEY VALUE` line each)
 //! agc-wallet [--wallet FILE] [--passphrase-stdin] submit FILE --node HOST:PORT   (Story 3.7: offer a payment kept in the outbox again; asks the node first; Story 22.14: asks the passphrase, the file is sealed)
@@ -249,6 +249,7 @@ fn run() -> Result<(), String> {
     let mut assume_yes = false;
     let mut from: Option<u64> = None;
     let mut count: Option<u64> = None;
+    let mut max_payers: Option<usize> = None;
     // Story 22.15: the opening `import-note` takes (`--amount` is shared with `send`), and `--counts` for `scan` and `rescan`.
     let (mut commitment, mut rseed, mut stamp): (Option<String>, Option<String>, Option<String>) = (None, None, None);
     let mut counts = false;
@@ -363,6 +364,13 @@ fn run() -> Result<(), String> {
                 }
                 from = Some(args.first().ok_or("--from needs a block height")?.parse().map_err(|_| "--from needs a block height (a whole number)")?);
             },
+            "--max-payers" => {
+                if max_payers.is_some() {
+                    return Err("--max-payers given twice".into());
+                }
+                let range = wallet::pair_state::MAX_IDLE_PAIRS..=wallet::pair_state::MAX_IDLE_PAIRS_LIMIT;
+                max_payers = Some(args.first().and_then(|v| v.parse::<usize>().ok()).filter(|n| range.contains(n)).ok_or_else(wallet::words::max_payers_range)?);
+            },
             // ⭐ Story 22.12: how many one-time coinbase keys `coinbase-keys` writes.
             "--count" => {
                 if count.is_some() {
@@ -397,7 +405,7 @@ fn run() -> Result<(), String> {
             _ if matches!(cmd.as_deref(), Some("city" | "submit" | "abandon" | "receipt" | "check-receipt" | "checkpoint")) => rest.push(a.clone()),
             _ => return Err(format!("unknown argument {a:?}; commands: create, restore, list, address, city, send, scan, rescan, import-note, submit, status, abandon, sent, receipt, check-receipt, compare-archive, award-pk, foundation-pk, coinbase-keys, checkpoint, sweep")),
         }
-        if matches!(a.as_str(), "--wallet" | "--epoch" | "--network" | "--to" | "--amount" | "--city" | "--c" | "--commitment" | "--rseed" | "--stamp" | "--node" | "--second-node" | "--from" | "--count" | "--scan-bucket" | "--node-cert-sha256" | "--node-auth-file") {
+        if matches!(a.as_str(), "--wallet" | "--epoch" | "--network" | "--to" | "--amount" | "--city" | "--c" | "--commitment" | "--rseed" | "--stamp" | "--node" | "--second-node" | "--from" | "--max-payers" | "--count" | "--scan-bucket" | "--node-cert-sha256" | "--node-auth-file") {
             args.remove(0);
         }
     }
@@ -434,6 +442,12 @@ fn run() -> Result<(), String> {
     }
     if from.is_some() && !matches!(cmd.as_deref(), Some("rescan" | "coinbase-keys")) {
         return Err("--from applies only to rescan and coinbase-keys".into());
+    }
+    if max_payers.is_some() && cmd.as_deref() != Some("rescan") {
+        return Err("--max-payers applies only to rescan".into());
+    }
+    if max_payers.is_some() && from.is_some_and(|f| f > 1) {
+        return Err(wallet::words::MAX_PAYERS_NEEDS_THE_START.into());
     }
     if count.is_some() && cmd.as_deref() != Some("coinbase-keys") {
         return Err("--count applies only to coinbase-keys".into());
@@ -491,7 +505,7 @@ fn run() -> Result<(), String> {
         Some("city") => city_cmd(&mut io, &path, &rest, node.as_deref(), allow_plaintext),
         Some("send") => send(&mut io, &path, to, amount, city_override, epoch, network, node.as_deref(), allow_plaintext, despite_node_claim, prefer_age_zero, publish_my_city, details_stdin, bucket, assume_yes),
         Some("scan") => scan_cmd(&mut io, &path, node.as_deref(), second_node.as_deref(), allow_plaintext, network, bucket, counts),
-        Some("rescan") => rescan_cmd(&mut io, &path, node.as_deref(), from, allow_plaintext, network, bucket, counts),
+        Some("rescan") => rescan_cmd(&mut io, &path, node.as_deref(), from, max_payers, allow_plaintext, network, bucket, counts),
         Some("import-note") => import_note(&mut io, &path, network, commitment.as_deref(), amount.as_deref(), rseed.as_deref(), stamp.as_deref()),
         Some("submit") => submit_cmd(&mut io, &path, &rest[0], node.as_deref(), allow_plaintext),
         Some("abandon") => abandon_cmd(&mut io, &path, &rest),
@@ -505,7 +519,7 @@ fn run() -> Result<(), String> {
         Some("coinbase-keys") => coinbase_keys(&mut io, &path, network, from, count),
         Some("sweep") => sweep(&mut io, &path, epoch, network, node.as_deref(), allow_plaintext, despite_node_claim, bucket, assume_yes),
         Some("checkpoint") => checkpoint_cmd(&mut io, &path, network, &rest),
-        _ => Err("usage: agc-wallet [--wallet FILE] [--passphrase-stdin] create | restore | list [--diagnostic] [--all] [--epoch N] [--network main|test|local] | address | city show [--node HOST:PORT]|search TEXT|set INDEX|NAME [COUNTRY] [--node HOST:PORT] | scan --node HOST:PORT [--scan-bucket BLOCKS] [--counts] | rescan --node HOST:PORT [--from H] [--scan-bucket BLOCKS] [--counts] | import-note --commitment HEX --amount N --rseed HEX --stamp E [--network main|test|local] | send --to ADDRESS --amount N --node HOST:PORT [--city INDEX] [--despite-node-claim] [--prefer-age-zero] [--publish-my-city] [--scan-bucket BLOCKS] [--yes] | send --details-stdin --node HOST:PORT (to, amount and city from standard input after the passphrase; an argument stays visible to other users while the command runs) | submit FILE --node HOST:PORT | status --node HOST:PORT [--second-node HOST:PORT] | abandon FILE | sent | receipt PAYMENT | check-receipt FILE --node HOST:PORT [--second-node HOST:PORT] | compare-archive --node HOST:PORT --second-node HOST:PORT | award-pk --c HEX | award-pk --details-stdin | foundation-pk | coinbase-keys --from H --count N [--network main|test|local] | checkpoint add FILE | checkpoint show | checkpoint clear --yes | sweep --node HOST:PORT [--epoch N] [--despite-node-claim] [--scan-bucket BLOCKS] [--yes]. send and sweep show what they will pay before they prove it; at a terminal they then wait for a typed yes, which --yes gives".into()),
+        _ => Err("usage: agc-wallet [--wallet FILE] [--passphrase-stdin] create | restore | list [--diagnostic] [--all] [--epoch N] [--network main|test|local] | address | city show [--node HOST:PORT]|search TEXT|set INDEX|NAME [COUNTRY] [--node HOST:PORT] | scan --node HOST:PORT [--scan-bucket BLOCKS] [--counts] | rescan --node HOST:PORT [--from H] [--max-payers N] [--scan-bucket BLOCKS] [--counts] | import-note --commitment HEX --amount N --rseed HEX --stamp E [--network main|test|local] | send --to ADDRESS --amount N --node HOST:PORT [--city INDEX] [--despite-node-claim] [--prefer-age-zero] [--publish-my-city] [--scan-bucket BLOCKS] [--yes] | send --details-stdin --node HOST:PORT (to, amount and city from standard input after the passphrase; an argument stays visible to other users while the command runs) | submit FILE --node HOST:PORT | status --node HOST:PORT [--second-node HOST:PORT] | abandon FILE | sent | receipt PAYMENT | check-receipt FILE --node HOST:PORT [--second-node HOST:PORT] | compare-archive --node HOST:PORT --second-node HOST:PORT | award-pk --c HEX | award-pk --details-stdin | foundation-pk | coinbase-keys --from H --count N [--network main|test|local] | checkpoint add FILE | checkpoint show | checkpoint clear --yes | sweep --node HOST:PORT [--epoch N] [--despite-node-claim] [--scan-bucket BLOCKS] [--yes]. send and sweep show what they will pay before they prove it; at a terminal they then wait for a typed yes, which --yes gives".into()),
     }
 }
 
@@ -545,7 +559,9 @@ fn address_cmd(io: &mut Io, path: &PathBuf, network: Network) -> Result<(), Stri
     if *keys.address() != store.address().map_err(|e| e.to_string())? {
         return Err("The address in this wallet file is not the one its seed gives. Nothing was changed; restore from your seed into a new file.".into());
     }
-    println!("{}\nNetwork: {} (this wallet file is for that network only)", keys.pair_address().to_text(network), wallet::keys::network_name(network));
+    let address = keys.pair_address().to_text(network);
+    println!("{address}\nNetwork: {} (this wallet file is for that network only)", wallet::keys::network_name(network));
+    println!("{}", wallet::words::fingerprint_lines(&address));
     Ok(())
 }
 
@@ -740,6 +756,7 @@ fn create(io: &mut Io, path: &PathBuf, network: Network) -> Result<(), String> {
     mkdir(path)?;
     let store = Store::create(path, pass.as_str(), Kdf::DEFAULT, &entropy, network, keys.address(), confirmed).map_err(|e| e.to_string())?;
     println!("\nWallet created at {}.\nYour address: {} ({}; this wallet file is for that network only: pass --network {} with later commands)", store.path().display(), keys.pair_address().to_text(network), wallet::keys::network_name(network), wallet::keys::network_flag(network));
+    println!("{}", wallet::words::fingerprint_lines(&keys.pair_address().to_text(network)));
     println!("No city chosen yet. Coins you hold still lose value each month; until you choose, the wallet will ask you which city to send it to when you spend.");
     Ok(())
 }
@@ -760,6 +777,7 @@ fn restore(io: &mut Io, path: &PathBuf, network: Network) -> Result<(), String> 
     // A phrase the user just typed from their backup is, by definition, backed up.
     let store = Store::create(path, pass.as_str(), Kdf::DEFAULT, &entropy, network, keys.address(), true).map_err(|e| e.to_string())?;
     println!("Wallet restored at {}.\nYour address: {} ({}; this wallet file is for that network only: pass --network {} with later commands)", store.path().display(), keys.pair_address().to_text(network), wallet::keys::network_name(network), wallet::keys::network_flag(network));
+    println!("{}", wallet::words::fingerprint_lines(&keys.pair_address().to_text(network)));
     println!("To look for your coins on the chain, run: agc-wallet scan --node HOST:PORT. Until then this wallet lists nothing.");
     // Story 21.19: what comes back from the seed, what does not, and whose word the spent coins are.
     println!("{}", wallet::words::WHAT_A_RESTORE_BRINGS_BACK);
@@ -1062,7 +1080,8 @@ fn scan_cmd(io: &mut Io, path: &PathBuf, node: Option<&str>, second: Option<&str
 /// them, the spend marks those blocks showed (Story 21.19: the scan learns them again) and every "superseded" mark, then scans the user's node again. ⛔ Never
 /// touched: the seed, the award keys, the default city, the FIRM spent marks of a wallet file from before Story 21.19, the outbox and the archive. The node's
 /// address is judged before anything is forgotten.
-fn rescan_cmd(io: &mut Io, path: &PathBuf, node: Option<&str>, from: Option<u64>, allow_plaintext: bool, network: Network, bucket: u64, counts: bool) -> Result<(), String> {
+#[allow(clippy::too_many_arguments)]
+fn rescan_cmd(io: &mut Io, path: &PathBuf, node: Option<&str>, from: Option<u64>, max_payers: Option<usize>, allow_plaintext: bool, network: Network, bucket: u64, counts: bool) -> Result<(), String> {
     let node = node.ok_or("rescan needs --node HOST:PORT")?;
     wallet::grpc::GrpcTransport::new_with(node, allow_plaintext).map_err(transport_text)?;
     let mut store = unlock_for(io, path, network)?;
@@ -1082,6 +1101,11 @@ fn rescan_cmd(io: &mut Io, path: &PathBuf, node: Option<&str>, from: Option<u64>
     let local = store.local_key().map_err(|e| wallet::words::rescan_not_started(&e.to_string()))?;
     let payments = wallet::inclusion::PaymentWatch::load(store.path(), &[], Some(&local)).map_err(|e| wallet::words::rescan_not_started(&e))?;
     let counted = wallet::inclusion::counted(&store, &payments);
+    // Saved before anything is forgotten: a scan that stops halfway is finished by `scan`, which must keep to the same bound.
+    if let Some(max) = max_payers {
+        store.set_max_payers(max).map_err(|e| wallet::words::rescan_not_started(&e.to_string()))?;
+        println!("{}", wallet::words::max_payers_set(max));
+    }
     let dropped = store.rescan(from.unwrap_or(0)).map_err(|e| e.to_string())?;
     println!(
         "Forgot what was scanned from block {} up ({} note(s)){}. Kept: your seed, your award keys, your outbox and archive.",
@@ -1383,7 +1407,7 @@ fn send(
         println!("{}", wallet::grpc::scan_bucket_line(bucket));
     }
     let outbox = wallet::route::outbox_dir(path);
-    let shown = wallet::words::short_address(&recipient.to_text(network));
+    let shown = wallet::words::recipient_shown(&recipient.to_text(network));
     let confirm = Confirm { io: std::cell::RefCell::new(io), roster: &roster, to: shown, assume_yes };
     let one = Confirmed { confirm: &confirm, prover: wallet::route::DefaultProver(wallet::plonk::prover::Circuit::One) };
     let two = Confirmed { confirm: &confirm, prover: wallet::route::DefaultProver(wallet::plonk::prover::Circuit::Two) };
@@ -1668,7 +1692,8 @@ fn sweep(io: &mut Io, path: &PathBuf, epoch: Option<u32>, network: Network, node
         println!("{}", wallet::grpc::scan_bucket_line(bucket));
     }
     let outbox = wallet::route::outbox_dir(path);
-    let confirm = Confirm { io: std::cell::RefCell::new(io), roster: &roster, to: "your own address (a sweep)".into(), assume_yes };
+    let shown = wallet::words::own_address_shown(&keys.pair_address().to_text(network));
+    let confirm = Confirm { io: std::cell::RefCell::new(io), roster: &roster, to: shown, assume_yes };
     let prover = Confirmed { confirm: &confirm, prover: wallet::route::DefaultProver(wallet::plonk::prover::Circuit::One) };
     // ⭐ Story 22.8: the node is asked ONCE, before the scan; its answer gives the cities the draw never takes, and judges the city drawn.
     let term = fetch_term(node, allow_plaintext);

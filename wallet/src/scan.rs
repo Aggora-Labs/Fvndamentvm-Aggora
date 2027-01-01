@@ -440,10 +440,12 @@ pub struct ScanReport {
     /// ⭐ Story 24.7b (D-901 items 3 and 4): this scan met a payment of this wallet's own that this wallet file has no record of (the file is older than a payment, or
     /// another copy of it is in use), so it discarded the payment keys it kept for paying: the next payment to each person is a first payment again.
     pub pairs_discarded: bool,
-    /// ⭐ Story 24.7b: how many idle pairs THIS scan forgot over the bound (`pair_state::MAX_IDLE_PAIRS`), not the file's running total; 0 means none. A later payment under
-    /// a forgotten pair is not found by a scan, and a `rescan` does not find it either while the chain is the same: it reads the same blocks in the same order under the same
-    /// bound.
+    /// ⭐ Story 24.7b: how many idle pairs THIS scan forgot over the bound ([`ScanReport::max_payers`]), not the file's running total; 0 means none. A later payment under
+    /// a forgotten pair is not found by a scan, and a plain `rescan` does not find it either while the chain is the same: it reads the same blocks in the same order under
+    /// the same bound. `rescan --max-payers` does, with a bound large enough.
     pub pairs_forgotten: u64,
+    /// The bound on idle pairs this scan kept to ([`Store::max_payers`]).
+    pub max_payers: usize,
     /// DW-2262: blocks were undone in this scan and the file had forgotten pairs before it: how many (the running total); 0 means none. What pushed them out may have been in
     /// the undone blocks, and only a scan from the start brings them back.
     pub forgotten_before_undone_blocks: u64,
@@ -539,10 +541,10 @@ impl ScanReport {
             m.push(crate::words::PAIRS_DISCARDED.into());
         }
         if self.pairs_forgotten > 0 {
-            m.push(crate::words::pairs_forgotten(self.pairs_forgotten));
+            m.push(crate::words::pairs_forgotten(self.pairs_forgotten, self.max_payers));
         }
         if self.forgotten_before_undone_blocks > 0 {
-            m.push(crate::words::pairs_forgotten_before_undone_blocks(self.forgotten_before_undone_blocks));
+            m.push(crate::words::pairs_forgotten_before_undone_blocks(self.forgotten_before_undone_blocks, self.max_payers));
         }
         // Story 21.31: the founder checkpoint's sentences (`founder.rs`).
         m.extend(self.founder.iter().cloned());
@@ -1219,6 +1221,7 @@ fn sync_into<S: ChainSource>(
     let mut pairs = PairScan::load(store, key)?;
     // The file keeps a running total; the report says what THIS scan forgot.
     let forgotten_before = pairs.payee.forgotten_pairs();
+    report.max_payers = store.max_payers();
     for _ in 0..MAX_RESTARTS {
         let tip = source.tip()?;
         // Story 21.18: before anything is rolled back or read on this tip's word.
