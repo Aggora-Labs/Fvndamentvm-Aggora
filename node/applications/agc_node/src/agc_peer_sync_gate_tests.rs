@@ -2413,11 +2413,11 @@ mod story_20_19 {
         let claim = Some(AgcTipClaim { height: 10, hash: FixedHash::from([2; 32]), work: Some(500), pruned_below: None, floor_advertised: true });
         let none: HashSet<NodeId> = HashSet::new();
         // control: an unpinned inbound peer has the range, and so the penalty
-        let (dialled, range) = dial_origin(false, false, &a);
+        let (dialled, range) = dial_origin(false, false, &a, &[]);
         assert!(!dialled && range.is_some());
         assert_eq!(gate.class_of_in(&stranger, dialled, range, t), Class::Penalised);
         // pinned: dialled, no range, the class a dialled peer has, and a grant at its first ask
-        let (dialled, range) = dial_origin(false, true, &a);
+        let (dialled, range) = dial_origin(false, true, &a, &[]);
         assert!(dialled && range.is_none());
         assert_eq!(gate.class_of_in(&pinned, dialled, range, t), Class::Dialed);
         assert!(matches!(decide_in(&none, &pinned, dialled, range, &claim, &ours, &gate, t), Decision::Sync(_)));

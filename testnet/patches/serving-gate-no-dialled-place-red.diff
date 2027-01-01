@@ -1,0 +1,13 @@
+--- a/node/applications/agc_node/src/agc_peer_sync.rs
++++ b/node/applications/agc_node/src/agc_peer_sync.rs
+@@ -452,7 +452,9 @@ pub(crate) fn dial_origin(
+     pinned: bool,
+     address: &tari_comms::multiaddr::Multiaddr,
+ ) -> (bool, Option<tari_comms::connection_manager::PoolAddressGroup>) {
+-    let dialled = outbound || pinned;
++    // RED CONTROL: a peer this node dialled, or was told to trust, waits as a stranger does.
++    let _ = (outbound, pinned);
++    let dialled = false;
+     (dialled, stranger_range(dialled, address))
+ }
+ 

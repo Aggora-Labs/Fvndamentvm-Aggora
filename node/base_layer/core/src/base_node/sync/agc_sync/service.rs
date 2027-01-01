@@ -772,8 +772,8 @@ impl AgcSyncService for AgcSyncRpcService {
         let clock = self.clock.clone();
         let idle = self.stream_idle_limit;
         task::spawn(async move {
-            // Story 12.3 (`map-network.md` G11): a header is read out of its whole block, so the READ is metered, as the block streams'
-            // is: the stream stops after the header whose block crossed the budget, and the requester asks again from where it stopped.
+            // Story 12.3 (`map-network.md` G11): a header is read out of a kept block, so the READ is metered, as the block streams'
+            // is: the stream stops after the header whose read crossed the budget, and the requester asks again from where it stopped.
             let mut pace = StreamPace::new(tx.max_capacity()).of(&session.session);
             let mut session = Some(session);
             let mut read: u64 = 0;

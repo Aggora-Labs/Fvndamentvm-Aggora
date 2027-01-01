@@ -1,0 +1,12 @@
+--- a/node/base_layer/core/src/base_node/sync/agc_sync/service.rs
++++ b/node/base_layer/core/src/base_node/sync/agc_sync/service.rs
+@@ -487,6 +487,9 @@ impl AgcSyncRpcService {
+         if self.is_banned(request_peer) {
+             return Err(RpcStatus::forbidden("this peer is banned for a while"));
+         }
++        // RED CONTROL: a peer this node chose is served as any other.
++        let _ = chosen;
++        let chosen = false;
+         let session = self
+             .sessions
+             .try_open_within(request_peer, source.filter(|_| !chosen), self.serving.open_places(), Instant::now())

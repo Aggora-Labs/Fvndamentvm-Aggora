@@ -1,0 +1,16 @@
+--- a/node/base_layer/core/src/base_node/sync/agc_sync/push_slots.rs
++++ b/node/base_layer/core/src/base_node/sync/agc_sync/push_slots.rs
+@@ -1125,11 +1125,8 @@ impl ServingBudget {
+     /// two addresses can fill the six. The price: with six places in use, a network that holds one is told to retry later. A budget that keeps nothing
+     /// for chosen peers splits nothing.
+     pub fn open_places(&self) -> usize {
+-        if self.reserved_streams == 0 {
+-            usize::MAX
+-        } else {
+-            self.max_streams.saturating_sub(self.reserved_streams) / 2
+-        }
++        // RED CONTROL: one network may take every place open to strangers.
++        usize::MAX
+     }
+ 
+     /// Counts a refusal made inside a stream (the bucket emptied mid-stream) for the log line.

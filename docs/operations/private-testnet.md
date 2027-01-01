@@ -528,9 +528,57 @@ python3 testnet/scripts/attack_matrix.py --leg stream-pin
 python3 testnet/scripts/attack_matrix.py --summary
 ```
 
-The stream, configured and pinned legs run on the address network of §7c; the five serving legs (push squat, tip flood, junk pieces, header replay, gate chain) run on three loopback processes and are marked `loopback: address limits exempt`. What each shows and does not show: `testnet/results/story-20-22/RESULTS.md`.
+The stream, configured and pinned legs run on the address network of §7c. The five serving legs of this table (push squat, tip flood, junk pieces, header replay, gate chain) run on three loopback processes and are marked `loopback: address limits exempt`: a loopback address belongs to no network, so these rows say nothing of a limit kept by address or by network. The same attacks from real addresses have a command of their own, next. What each row shows and does not show: `testnet/results/story-20-22/RESULTS.md`.
 
-**The connection legs (Story 20.22b).** `listener-slow-one-address`, `listener-slow-fleet`, `listener-32`, `listener-500`, `identity-churn` and `serve-drain` are rows of the same table (`testnet/scripts/connection_legs.py`), all on the address network; run one with `--leg <name>` (10 to 25 minutes each). The tried/new tables' simulated day is a Rust test, not a leg: `cd node && cargo test --release --no-default-features --features rpc -p tari_comms --lib -- --nocapture story_20_22b_`. Results: `testnet/results/story-20-22/connection-legs.md`.
+**The serving attacks from real addresses.** `testnet/scripts/serving_attacks.py` is one unattended command for a server (8 threads, 16 GB of memory, 20 GB of disk free). The results are at the end of this part.
+
+```sh
+docker build -t agc-l0:1 - < testnet/Dockerfile.l0              # once: the image
+python3 testnet/scripts/serving_attacks.py --plan               # the runs and an estimate of each leg's time; starts nothing
+python3 testnet/scripts/serving_attacks.py                      # builds, asks the machine, runs every leg, writes one record
+python3 testnet/scripts/serving_attacks.py --no-build --leg tip-flood
+python3 testnet/scripts/serving_attacks.py --leg serve-drain/seven-networks      # one case, with its controls
+```
+
+- One container holds all hostile addresses, in one network (an IPv4 /16) or in several. The target must be seen to hold a connection from each of them.
+- A leg reads `pass`, `fail`, `invalid` or `not run`. An attack that did not arm, a limit that was never reached, or an honest peer that never connected reads `invalid`, not `pass`.
+- Each check has a red control: the same attack on a node built with that one defence removed (`testnet/patches/serving-*-red.diff`; `serving_builds.py --list` names them). The patches go on a scratch checkout, never on the tree. If the check does not turn red there, the leg is `invalid`.
+- The legs: push squat (a network's budget of pushes that add nothing), tip flood and gate chain (one turn for each network, and the honest block in time), junk pieces (also how long one identity may hold a block open), header replay (one turn for each network, and no standing for headers alone), serve drain (the places for serving a sync: by network, for a peer the node chose, and freed when nobody reads).
+- It does not show that the slot kept for a chosen peer's pushes works: the next poll brings the honest block anyway.
+- It starts nothing on a busy or small machine. First it asks docker if one container reaches another from a second address, and if the machine reaches a container (`--check-machine` asks only that, with builds already made). If not, every leg reads `not run` with the reason. It never needs a container to reach the machine, nor a signal between two processes inside a container.
+- The record goes to `testnet/results/serving-attacks/`, without home paths or the user's name. The builds and logs stay under `~/scratch-tmp/agc-addr/serving`; everything else is removed.
+- **Which peers a node has chosen.** A node keeps 4 of its 16 places for serving a sync for peers it chose: those its operator named (`pinned_peers`, `force_sync_peers`), those it dialled that are in its table of tried addresses (it once checked the address itself, or it knew it at its last start), and those that brought it a block. A peer that is only dialled is not one of them. This is on purpose: a node learns addresses from other peers, so an attacker could get itself dialled.
+
+**Results of the serving attacks, 1 January 2027 `[CANDIDATE]`.** Two runs on one server with 12 threads and 16 GB of memory. There are 12 cases: each attack from one network, and from several or in a second form.
+
+| Case | What is limited | Run 1 | Run 2 |
+|---|---|---|---|
+| push squat, one network and four | 96 pushes that add nothing, for each network in a minute | pass, pass | pass, pass |
+| tip flood, one network and five | one turn at syncing for each network in a minute; the honest block within 85 s | pass, invalid | pass, pass (17 s) |
+| junk pieces, one network and four | the same, within 111 s; one identity holds a block open for at most 42 s | pass, pass | pass, pass (39 s; held 36 s) |
+| gate chain, one network and four | the same, within 111 s | pass, invalid | pass, pass (21 s) |
+| header replay, one network | one turn for each network in a minute | pass | pass |
+| header replay, standing | replayed headers alone buy no session | invalid | pass |
+| serve drain, one network | 6 of the 12 places open to strangers | pass | pass |
+| serve drain, seven networks | a chosen newcomer is served while the 12 places are taken; a place nobody reads is free after 60 s | invalid | fail |
+
+Every `pass` has its red control: on a node without the defence the same check turned red.
+
+- **Run 1** had eight passes and four `invalid`. The faults were in the test, and the test was repaired. Attacks from four and five networks were too short for each network to have a second turn. The newcomer had to check 1,460 headers before its first block, which hid what was measured; it now starts 20 blocks behind. The control for replayed headers asked for more evidence than it needed.
+- **Run 2** had eleven passes and one `fail`. The newcomer's first block took 63.5 s, and the limit was 14.4 s. The node was right and the test was wrong: the newcomer was only dialled, so it was not a chosen peer and waited with the strangers. No part of the node was changed for these runs. The case now uses a newcomer that the operator pinned. A second reading uses the same newcomer, dialled and not pinned: it must be refused. If it is served at once, the case is `invalid`.
+- **Run 3**, only the case `serve-drain/seven-networks`, with its control runs: **pass**. The pinned newcomer had its first block 5.1 s after it connected (limit
+  15.4 s; 5.2 s with no attack). The same newcomer, dialled and not pinned, was refused once and had its block after 67.1 s. A place nobody read was free
+  again for a stranger after 76 s. Both control runs, on nodes without the defence, turned red. So each of the 12 cases has passed.
+
+What this does not show:
+
+- Anything about real networks. It is one machine, LocalNet, and addresses made by docker: no delay, no loss, no other operators.
+- How long an honest peer waits that this node did not dial, when attackers come from several networks. In those cases the honest peer was dialled. This has not been measured.
+- That these attacks are all there are, or that other numbers of attackers give the same result.
+
+Records: [run 1](../../testnet/results/story-27-5/run-1.json), [run 2](../../testnet/results/story-27-5/run-2.json), [run 3](../../testnet/results/story-27-5/run-3.json).
+
+**The connection legs (Story 20.22b).** `listener-slow-one-address`, `listener-slow-fleet`, `listener-32`, `listener-500`, `identity-churn` and `serve-drain` are rows of the same table (`testnet/scripts/connection_legs.py`), all on the address network; run one with `--leg <name>` (10 to 25 minutes each). The `serve-drain` row was written before the places were shared out by network: its control, a stranger that must wait, may now be served at once and then reads `invalid`. Use the `serve-drain` leg of `serving_attacks.py`. The tried/new tables' simulated day is a Rust test, not a leg: `cd node && cargo test --release --no-default-features --features rpc -p tari_comms --lib -- --nocapture story_20_22b_`. Results: `testnet/results/story-20-22/connection-legs.md`.
 
 **A newcomer joins while strangers hold the inbound places (Story 27.4).** `testnet/scripts/newcomer_join.py`, on the address network of §7c: three first contacts are the whole honest network, and a fresh node names them in `seeds.toml`. Three runs, a fresh network each: no attackers; attackers from three /16s on all three contacts (one /16 may hold a quarter of a node's 500 inbound places, so a quarter stays free); attackers from four /16s on one contact, which is then full, while the newcomer has to reach the tip through the other two. The time on the full one is recorded and not judged. The bound (700 s with the node's present waits) is printed and written to the result file before each run; `--plan` prints it and starts nothing. A run in which the attackers held nothing, or fewer places than planned, reads `NOT RUN`, not `pass`. A node over 400 inbound places closes connections of the largest sources at each pool refresh, so the script replaces an attacker container that lost places: the attacker redials. **The attackers hold inbound places only** (their request sessions are closed after 60 idle seconds): sync stream places and handshake slots are not held, so a `pass` says nothing of them ([`design.md`](../design.md), item 8 of the eclipse statement, on what a drained serving budget does). Run once on 2026-12-25, all nodes on one machine: the newcomer reached the tip in 7.86 s with no attackers, 9.15 s with three attacking networks (375 of 500 places held on each contact) and 8.75 s with four on one contact. That contact held 495 of its 500 places, not all of them, and still admitted the newcomer; a second newcomer that named it alone reached the tip in 27 s. Build as above, then `python3 testnet/scripts/newcomer_join.py` (about 7 GB of free memory and 20 to 50 minutes, both estimates); result in `testnet/results/story-27-4/`.
 

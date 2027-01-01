@@ -810,7 +810,18 @@ class MvpLegTests(unittest.TestCase):
             value, owed = L.true_value_of(123_456_789_012, age)
             self.assertEqual(value + owed, 123_456_789_012)
 
+    def _own_run_folder(self):
+        """The replay writes its events file into the network's run folder, which only a started network makes. A test has none (a fresh clone
+        has no `testnet/run/`) and must not write into a real one, so it brings its own."""
+        import tempfile
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        patch = mock.patch.object(L.A, "RUN", Path(d))
+        patch.start()
+        self.addCleanup(patch.stop)
+
     def test_the_replay_refuses_a_refusal_at_a_boundary_and_the_model_has_teeth(self):
+        self._own_run_folder()
         r = L.Replay(10, 3)
         with self.assertRaises(L.Fail):
             r.refuse(30, "sync x 161")
@@ -833,6 +844,7 @@ class MvpLegTests(unittest.TestCase):
     def test_the_model_replay_drops_a_tombstone_once_its_expiry_has_passed(self):
         """Story 17.2, DW-982: the node drops a tombstone when `epoch > expiry` (Story 9.6), so an award that expires and is pruned in epoch
         expiry + 1 leaves NO row: the replay's `pruned` list must not count it (it did, and the young-city-cap leg expected 7 rows where the node held 6)."""
+        self._own_run_folder()
         r = L.Replay(10, 3)
         r.add("at 11 award 5 1000000000 6 8011 a1 10000")          # registered in epoch 1, expires after epoch 6
         r.add("at 71 award 5 1000000000 12 8011 c1 10000")         # a touch of the city in epoch 7 prunes a1

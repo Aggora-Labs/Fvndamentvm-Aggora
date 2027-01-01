@@ -1,0 +1,4341 @@
+{
+ "verdict": "fail",
+ "started": "2027-01-01 04:45:21 +0000",
+ "machine": {
+  "cores": 12,
+  "load1": 0.06689453125,
+  "mem_total_gb": 16.085970944,
+  "mem_available_mb": 14014,
+  "disk_free_gb": 32.671756288,
+  "missing": []
+ },
+ "scope": "LocalNet, one machine, docker addresses. [CANDIDATE].",
+ "estimate_minutes": {
+  "build": 60,
+  "chains and machine": 10,
+  "no attack": 6,
+  "push-squat": 16,
+  "tip-flood": 31,
+  "junk-pieces": 36,
+  "header-replay": 18,
+  "gate-chain": 31,
+  "serve-drain": 16
+ },
+ "no_attack": {
+  "block-dialled": {
+   "delivered_s": 2.9,
+   "why": null,
+   "reading": {
+    "tool": null,
+    "honest": {
+     "connected_after_s": 0.0,
+     "directions": [
+      "Outbound"
+     ],
+     "up_share": 1.0,
+     "delivered_s": 2.9,
+     "watched_s": 2.8,
+     "dial_errors": [],
+     "standing": {
+      "named_lines": 17,
+      "ban_lines": [],
+      "box_lines": []
+     }
+    },
+    "probes": [],
+    "hostile_seen": [],
+    "dialled_hostile": [],
+    "target_stopped": false
+   }
+  },
+  "block-stranger": {
+   "delivered_s": 3.5,
+   "why": null,
+   "reading": {
+    "tool": null,
+    "honest": {
+     "connected_after_s": 0.0,
+     "directions": [
+      "Inbound"
+     ],
+     "up_share": 1.0,
+     "delivered_s": 3.5,
+     "watched_s": 3.4,
+     "dial_errors": [],
+     "standing": {
+      "named_lines": 8,
+      "ban_lines": [],
+      "box_lines": []
+     }
+    },
+    "probes": [],
+    "hostile_seen": [],
+    "dialled_hostile": [],
+    "target_stopped": false
+   }
+  },
+  "newcomer": {
+   "delivered_s": 4.7,
+   "why": null,
+   "reading": {
+    "tool": null,
+    "honest": {
+     "connected_after_s": 0.0,
+     "directions": [
+      "Outbound"
+     ],
+     "up_share": 1.0,
+     "delivered_s": 4.7,
+     "watched_s": 4.5,
+     "dial_errors": [],
+     "standing": {
+      "named_lines": 40,
+      "ban_lines": [],
+      "box_lines": []
+     }
+    },
+    "probes": [],
+    "hostile_seen": [],
+    "dialled_hostile": [],
+    "target_stopped": false
+   }
+  }
+ },
+ "runs": {
+  "push-squat/one-network": {
+   "press_s": 130,
+   "plain": {
+    "checks": {
+     "pushes": {
+      "reading": "held",
+      "why": "at most 288 pushes of one network were judged, limit 288; 21508 were turned away unread"
+     }
+    },
+    "reading": {
+     "tool": {
+      "armed": true,
+      "from_first_push_s": 130.081604251,
+      "pressed_s": 130.029582069,
+      "pushers": [
+       {
+        "ip": "10.245.9.10",
+        "judged": 36,
+        "network_spent": 2689,
+        "no_slot": 5,
+        "other": 0
+       },
+       {
+        "ip": "10.245.9.11",
+        "judged": 36,
+        "network_spent": 2688,
+        "no_slot": 6,
+        "other": 0
+       },
+       {
+        "ip": "10.245.9.12",
+        "judged": 37,
+        "network_spent": 2686,
+        "no_slot": 6,
+        "other": 0
+       },
+       {
+        "ip": "10.245.9.13",
+        "judged": 37,
+        "network_spent": 2689,
+        "no_slot": 4,
+        "other": 0
+       },
+       {
+        "ip": "10.245.9.10",
+        "judged": 32,
+        "network_spent": 2689,
+        "no_slot": 10,
+        "other": 0
+       },
+       {
+        "ip": "10.245.9.11",
+        "judged": 34,
+        "network_spent": 2689,
+        "no_slot": 8,
+        "other": 0
+       },
+       {
+        "ip": "10.245.9.12",
+        "judged": 37,
+        "network_spent": 2689,
+        "no_slot": 6,
+        "other": 0
+       },
+       {
+        "ip": "10.245.9.13",
+        "judged": 39,
+        "network_spent": 2689,
+        "no_slot": 2,
+        "other": 0
+       }
+      ],
+      "script": "addr-push"
+     },
+     "honest": {
+      "connected_after_s": 0.1,
+      "directions": [
+       "Outbound"
+      ],
+      "up_share": 1.0,
+      "delivered_s": 1.7,
+      "watched_s": 129.8,
+      "dial_errors": [],
+      "standing": {
+       "named_lines": 66,
+       "ban_lines": [],
+       "box_lines": []
+      }
+     },
+     "probes": [],
+     "armed_line": {
+      "identities": 8,
+      "phase": "armed",
+      "script": "addr-push"
+     },
+     "hostile_seen": [
+      "10.245.9.10",
+      "10.245.9.11",
+      "10.245.9.12",
+      "10.245.9.13"
+     ],
+     "dialled_hostile": [],
+     "target_stopped": false
+    }
+   },
+   "reds": {
+    "push-no-network-budget": {
+     "removed": "a network's window of pushes that add nothing is counted and never spent",
+     "checks": {
+      "pushes": {
+       "reading": "broken",
+       "why": "20628 pushes of one network were judged, over 288 (3 windows)"
+      }
+     },
+     "reading": {
+      "tool": {
+       "armed": true,
+       "from_first_push_s": 130.095381594,
+       "pressed_s": 130.043240915,
+       "pushers": [
+        {
+         "ip": "10.245.9.10",
+         "judged": 2576,
+         "network_spent": 0,
+         "no_slot": 114,
+         "other": 0
+        },
+        {
+         "ip": "10.245.9.11",
+         "judged": 2595,
+         "network_spent": 0,
+         "no_slot": 97,
+         "other": 0
+        },
+        {
+         "ip": "10.245.9.12",
+         "judged": 2575,
+         "network_spent": 0,
+         "no_slot": 116,
+         "other": 0
+        },
+        {
+         "ip": "10.245.9.13",
+         "judged": 2584,
+         "network_spent": 0,
+         "no_slot": 106,
+         "other": 0
+        },
+        {
+         "ip": "10.245.9.10",
+         "judged": 2564,
+         "network_spent": 0,
+         "no_slot": 127,
+         "other": 0
+        },
+        {
+         "ip": "10.245.9.11",
+         "judged": 2569,
+         "network_spent": 0,
+         "no_slot": 122,
+         "other": 0
+        },
+        {
+         "ip": "10.245.9.12",
+         "judged": 2563,
+         "network_spent": 0,
+         "no_slot": 121,
+         "other": 0
+        },
+        {
+         "ip": "10.245.9.13",
+         "judged": 2602,
+         "network_spent": 0,
+         "no_slot": 77,
+         "other": 0
+        }
+       ],
+       "script": "addr-push"
+      },
+      "honest": {
+       "connected_after_s": 0.0,
+       "directions": [
+        "Outbound"
+       ],
+       "up_share": 1.0,
+       "delivered_s": 1.7,
+       "watched_s": 129.4,
+       "dial_errors": [],
+       "standing": {
+        "named_lines": 47,
+        "ban_lines": [],
+        "box_lines": []
+       }
+      },
+      "probes": [],
+      "armed_line": {
+       "identities": 8,
+       "phase": "armed",
+       "script": "addr-push"
+      },
+      "hostile_seen": [
+       "10.245.9.10",
+       "10.245.9.11",
+       "10.245.9.12",
+       "10.245.9.13"
+      ],
+      "dialled_hostile": [],
+      "target_stopped": false
+     }
+    }
+   },
+   "minutes": 4.7
+  },
+  "push-squat/many-networks": {
+   "press_s": 130,
+   "plain": {
+    "checks": {
+     "pushes": {
+      "reading": "held",
+      "why": "at most 288 pushes of one network were judged, limit 288; 19866 were turned away unread"
+     }
+    },
+    "reading": {
+     "tool": {
+      "armed": true,
+      "from_first_push_s": 130.078115528,
+      "pressed_s": 130.027986262,
+      "pushers": [
+       {
+        "ip": "10.240.9.10",
+        "judged": 158,
+        "network_spent": 2482,
+        "no_slot": 89,
+        "other": 0
+       },
+       {
+        "ip": "10.240.9.11",
+        "judged": 130,
+        "network_spent": 2483,
+        "no_slot": 108,
+        "other": 0
+       },
+       {
+        "ip": "10.243.9.10",
+        "judged": 149,
+        "network_spent": 2473,
+        "no_slot": 106,
+        "other": 0
+       },
+       {
+        "ip": "10.243.9.11",
+        "judged": 139,
+        "network_spent": 2476,
+        "no_slot": 113,
+        "other": 0
+       },
+       {
+        "ip": "10.245.9.10",
+        "judged": 120,
+        "network_spent": 2493,
+        "no_slot": 107,
+        "other": 0
+       },
+       {
+        "ip": "10.245.9.11",
+        "judged": 168,
+        "network_spent": 2491,
+        "no_slot": 70,
+        "other": 0
+       },
+       {
+        "ip": "10.246.9.10",
+        "judged": 138,
+        "network_spent": 2484,
+        "no_slot": 107,
+        "other": 0
+       },
+       {
+        "ip": "10.246.9.11",
+        "judged": 150,
+        "network_spent": 2484,
+        "no_slot": 95,
+        "other": 0
+       }
+      ],
+      "script": "addr-push"
+     },
+     "honest": {
+      "connected_after_s": 0.1,
+      "directions": [
+       "Outbound"
+      ],
+      "up_share": 1.0,
+      "delivered_s": 2.9,
+      "watched_s": 129.8,
+      "dial_errors": [],
+      "standing": {
+       "named_lines": 46,
+       "ban_lines": [],
+       "box_lines": []
+      }
+     },
+     "probes": [],
+     "armed_line": {
+      "identities": 8,
+      "phase": "armed",
+      "script": "addr-push"
+     },
+     "hostile_seen": [
+      "10.240.9.10",
+      "10.240.9.11",
+      "10.243.9.10",
+      "10.243.9.11",
+      "10.245.9.10",
+      "10.245.9.11",
+      "10.246.9.10",
+      "10.246.9.11"
+     ],
+     "dialled_hostile": [],
+     "target_stopped": false
+    }
+   },
+   "reds": {
+    "push-no-network-budget": {
+     "removed": "a network's window of pushes that add nothing is counted and never spent",
+     "checks": {
+      "pushes": {
+       "reading": "broken",
+       "why": "4078 pushes of one network were judged, over 288 (3 windows)"
+      }
+     },
+     "reading": {
+      "tool": {
+       "armed": true,
+       "from_first_push_s": 130.072488509,
+       "pressed_s": 130.020379574,
+       "pushers": [
+        {
+         "ip": "10.240.9.10",
+         "judged": 1965,
+         "network_spent": 0,
+         "no_slot": 748,
+         "other": 0
+        },
+        {
+         "ip": "10.240.9.11",
+         "judged": 2037,
+         "network_spent": 0,
+         "no_slot": 675,
+         "other": 0
+        },
+        {
+         "ip": "10.243.9.10",
+         "judged": 1986,
+         "network_spent": 0,
+         "no_slot": 726,
+         "other": 0
+        },
+        {
+         "ip": "10.243.9.11",
+         "judged": 2043,
+         "network_spent": 0,
+         "no_slot": 663,
+         "other": 0
+        },
+        {
+         "ip": "10.245.9.10",
+         "judged": 2043,
+         "network_spent": 0,
+         "no_slot": 669,
+         "other": 0
+        },
+        {
+         "ip": "10.245.9.11",
+         "judged": 1949,
+         "network_spent": 0,
+         "no_slot": 763,
+         "other": 0
+        },
+        {
+         "ip": "10.246.9.10",
+         "judged": 2008,
+         "network_spent": 0,
+         "no_slot": 706,
+         "other": 0
+        },
+        {
+         "ip": "10.246.9.11",
+         "judged": 2070,
+         "network_spent": 0,
+         "no_slot": 634,
+         "other": 0
+        }
+       ],
+       "script": "addr-push"
+      },
+      "honest": {
+       "connected_after_s": 0.0,
+       "directions": [
+        "Outbound"
+       ],
+       "up_share": 1.0,
+       "delivered_s": 1.9,
+       "watched_s": 130.0,
+       "dial_errors": [],
+       "standing": {
+        "named_lines": 65,
+        "ban_lines": [],
+        "box_lines": []
+       }
+      },
+      "probes": [],
+      "armed_line": {
+       "identities": 8,
+       "phase": "armed",
+       "script": "addr-push"
+      },
+      "hostile_seen": [
+       "10.240.9.10",
+       "10.240.9.11",
+       "10.243.9.10",
+       "10.243.9.11",
+       "10.245.9.10",
+       "10.245.9.11",
+       "10.246.9.10",
+       "10.246.9.11"
+      ],
+      "dialled_hostile": [],
+      "target_stopped": false
+     }
+    }
+   },
+   "minutes": 4.7
+  },
+  "tip-flood/one-network": {
+   "press_s": 130,
+   "plain": {
+    "checks": {
+     "spacing": {
+      "reading": "held",
+      "why": "turns of one network at least 60.0 s apart in 1 network(s)"
+     },
+     "delivery": {
+      "reading": "held",
+      "why": "the honest tip came 17.0 s after the connection, bound 85 s"
+     }
+    },
+    "reading": {
+     "tool": {
+      "armed": true,
+      "armed_at_s": 65.619071011,
+      "connected_at_the_end": 12,
+      "ended_at_s": 195.815909862,
+      "fresh_identities_not_let_in": 0,
+      "headers_claimed": 20,
+      "headers_served": 0,
+      "identities_made": 15,
+      "junk_holds": [],
+      "junk_pieces": 0,
+      "node_numbers": {
+       "PER_BLOCK_BUDGET_s": 5,
+       "POLL_INTERVAL_s": 2,
+       "REQUEST_DEADLINE_s": 20,
+       "SYNC_SLACK_s": 30,
+       "TIP_TIMEOUT_s": 10,
+       "ZERO_WORK_LIMIT_s": 15
+      },
+      "press": "TipFlood",
+      "pressed_s": 130.196837921,
+      "script": "addr-gate",
+      "tip_asks": 1086,
+      "turns": [
+       {
+        "at_s": 3.594543086,
+        "id": 0,
+        "ip": "10.245.9.10"
+       },
+       {
+        "at_s": 65.594628552,
+        "id": 1,
+        "ip": "10.245.9.11"
+       },
+       {
+        "at_s": 125.593538211,
+        "id": 2,
+        "ip": "10.245.9.12"
+       },
+       {
+        "at_s": 187.593581106,
+        "id": 3,
+        "ip": "10.245.9.13"
+       }
+      ]
+     },
+     "honest": {
+      "connected_after_s": 0.0,
+      "directions": [
+       "Inbound"
+      ],
+      "up_share": 0.968,
+      "delivered_s": 17.0,
+      "watched_s": 129.7,
+      "dial_errors": [],
+      "standing": {
+       "named_lines": 49,
+       "ban_lines": [],
+       "box_lines": []
+      }
+     },
+     "probes": [],
+     "armed_line": {
+      "armed_at_s": 65.619071011,
+      "identities": 12,
+      "phase": "armed",
+      "script": "addr-gate",
+      "turns_before": 1
+     },
+     "hostile_seen": [
+      "10.245.9.10",
+      "10.245.9.11",
+      "10.245.9.12",
+      "10.245.9.13"
+     ],
+     "dialled_hostile": [],
+     "target_stopped": false
+    }
+   },
+   "reds": {
+    "gate-no-range-turn": {
+     "removed": "strangers of one network no longer share one turn at the sync gate",
+     "checks": {
+      "spacing": {
+       "reading": "broken",
+       "why": "two turns of one network 16.0 s apart, under 58 s"
+      },
+      "delivery": {
+       "reading": "broken",
+       "why": "the honest tip came: not in 129.7 s, bound 85 s"
+      }
+     },
+     "reading": {
+      "tool": {
+       "armed": true,
+       "armed_at_s": 35.498540906,
+       "connected_at_the_end": 12,
+       "ended_at_s": 165.655298752,
+       "fresh_identities_not_let_in": 0,
+       "headers_claimed": 20,
+       "headers_served": 0,
+       "identities_made": 21,
+       "junk_holds": [],
+       "junk_pieces": 0,
+       "node_numbers": {
+        "PER_BLOCK_BUDGET_s": 5,
+        "POLL_INTERVAL_s": 2,
+        "REQUEST_DEADLINE_s": 20,
+        "SYNC_SLACK_s": 30,
+        "TIP_TIMEOUT_s": 10,
+        "ZERO_WORK_LIMIT_s": 15
+       },
+       "press": "TipFlood",
+       "pressed_s": 130.156756852,
+       "script": "addr-gate",
+       "tip_asks": 860,
+       "turns": [
+        {
+         "at_s": 3.472527364,
+         "id": 0,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 19.472518691,
+         "id": 1,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 35.47183872,
+         "id": 2,
+         "ip": "10.245.9.12"
+        },
+        {
+         "at_s": 51.470642659,
+         "id": 3,
+         "ip": "10.245.9.13"
+        },
+        {
+         "at_s": 67.472647773,
+         "id": 4,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 83.474777534,
+         "id": 5,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 99.473737341,
+         "id": 6,
+         "ip": "10.245.9.12"
+        },
+        {
+         "at_s": 115.475789905,
+         "id": 7,
+         "ip": "10.245.9.13"
+        },
+        {
+         "at_s": 131.470498495,
+         "id": 8,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 147.473754309,
+         "id": 9,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 163.473791134,
+         "id": 10,
+         "ip": "10.245.9.12"
+        }
+       ]
+      },
+      "honest": {
+       "connected_after_s": 0.0,
+       "directions": [
+        "Inbound"
+       ],
+       "up_share": 0.996,
+       "delivered_s": null,
+       "watched_s": 129.7,
+       "dial_errors": [],
+       "standing": {
+        "named_lines": 48,
+        "ban_lines": [],
+        "box_lines": []
+       }
+      },
+      "probes": [],
+      "armed_line": {
+       "armed_at_s": 35.498540906,
+       "identities": 12,
+       "phase": "armed",
+       "script": "addr-gate",
+       "turns_before": 2
+      },
+      "hostile_seen": [
+       "10.245.9.10",
+       "10.245.9.11",
+       "10.245.9.12",
+       "10.245.9.13"
+      ],
+      "dialled_hostile": [],
+      "target_stopped": false
+     }
+    }
+   },
+   "minutes": 6.4
+  },
+  "tip-flood/many-networks": {
+   "press_s": 240,
+   "plain": {
+    "checks": {
+     "spacing": {
+      "reading": "held",
+      "why": "turns of one network at least 64.0 s apart in 5 network(s)"
+     },
+     "delivery": {
+      "reading": "held",
+      "why": "the honest tip came 17.0 s after the connection, bound 85 s"
+     }
+    },
+    "reading": {
+     "tool": {
+      "armed": true,
+      "armed_at_s": 35.322200779,
+      "connected_at_the_end": 15,
+      "ended_at_s": 275.416676071,
+      "fresh_identities_not_let_in": 0,
+      "headers_claimed": 20,
+      "headers_served": 0,
+      "identities_made": 31,
+      "junk_holds": [],
+      "junk_pieces": 0,
+      "node_numbers": {
+       "PER_BLOCK_BUDGET_s": 5,
+       "POLL_INTERVAL_s": 2,
+       "REQUEST_DEADLINE_s": 20,
+       "SYNC_SLACK_s": 30,
+       "TIP_TIMEOUT_s": 10,
+       "ZERO_WORK_LIMIT_s": 15
+      },
+      "press": "TipFlood",
+      "pressed_s": 240.094471283,
+      "script": "addr-gate",
+      "tip_asks": 1847,
+      "turns": [
+       {
+        "at_s": 3.314650579,
+        "id": 0,
+        "ip": "10.240.9.10"
+       },
+       {
+        "at_s": 19.314419984,
+        "id": 3,
+        "ip": "10.243.9.10"
+       },
+       {
+        "at_s": 35.315762933,
+        "id": 6,
+        "ip": "10.245.9.10"
+       },
+       {
+        "at_s": 53.315802781,
+        "id": 9,
+        "ip": "10.246.9.10"
+       },
+       {
+        "at_s": 69.314524984,
+        "id": 1,
+        "ip": "10.240.9.11"
+       },
+       {
+        "at_s": 85.316599152,
+        "id": 4,
+        "ip": "10.243.9.11"
+       },
+       {
+        "at_s": 101.314777664,
+        "id": 7,
+        "ip": "10.245.9.11"
+       },
+       {
+        "at_s": 117.314790113,
+        "id": 10,
+        "ip": "10.246.9.11"
+       },
+       {
+        "at_s": 133.275174552,
+        "id": 2,
+        "ip": "10.240.9.10"
+       },
+       {
+        "at_s": 149.315779265,
+        "id": 5,
+        "ip": "10.243.9.10"
+       },
+       {
+        "at_s": 165.314643898,
+        "id": 8,
+        "ip": "10.245.9.10"
+       },
+       {
+        "at_s": 181.275666132,
+        "id": 11,
+        "ip": "10.246.9.10"
+       },
+       {
+        "at_s": 197.272660672,
+        "id": 12,
+        "ip": "10.247.9.10"
+       },
+       {
+        "at_s": 213.315781602,
+        "id": 15,
+        "ip": "10.240.9.10"
+       },
+       {
+        "at_s": 229.314567252,
+        "id": 16,
+        "ip": "10.243.9.10"
+       },
+       {
+        "at_s": 245.313647461,
+        "id": 17,
+        "ip": "10.245.9.10"
+       },
+       {
+        "at_s": 261.316782149,
+        "id": 13,
+        "ip": "10.247.9.11"
+       }
+      ]
+     },
+     "honest": {
+      "connected_after_s": 0.0,
+      "directions": [
+       "Outbound"
+      ],
+      "up_share": 0.968,
+      "delivered_s": 17.0,
+      "watched_s": 239.5,
+      "dial_errors": [],
+      "standing": {
+       "named_lines": 82,
+       "ban_lines": [],
+       "box_lines": []
+      }
+     },
+     "probes": [],
+     "armed_line": {
+      "armed_at_s": 35.322200779,
+      "identities": 15,
+      "phase": "armed",
+      "script": "addr-gate",
+      "turns_before": 2
+     },
+     "hostile_seen": [
+      "10.240.9.10",
+      "10.240.9.11",
+      "10.243.9.10",
+      "10.243.9.11",
+      "10.245.9.10",
+      "10.245.9.11",
+      "10.246.9.10",
+      "10.246.9.11",
+      "10.247.9.10",
+      "10.247.9.11"
+     ],
+     "dialled_hostile": [],
+     "target_stopped": false
+    }
+   },
+   "reds": {
+    "gate-no-range-turn": {
+     "removed": "strangers of one network no longer share one turn at the sync gate",
+     "checks": {
+      "spacing": {
+       "reading": "broken",
+       "why": "two turns of one network 16.0 s apart, under 58 s"
+      }
+     },
+     "reading": {
+      "tool": {
+       "armed": true,
+       "armed_at_s": 35.193775432,
+       "connected_at_the_end": 15,
+       "ended_at_s": 275.372226491,
+       "fresh_identities_not_let_in": 0,
+       "headers_claimed": 20,
+       "headers_served": 0,
+       "identities_made": 31,
+       "junk_holds": [],
+       "junk_pieces": 0,
+       "node_numbers": {
+        "PER_BLOCK_BUDGET_s": 5,
+        "POLL_INTERVAL_s": 2,
+        "REQUEST_DEADLINE_s": 20,
+        "SYNC_SLACK_s": 30,
+        "TIP_TIMEOUT_s": 10,
+        "ZERO_WORK_LIMIT_s": 15
+       },
+       "press": "TipFlood",
+       "pressed_s": 240.178449746,
+       "script": "addr-gate",
+       "tip_asks": 1847,
+       "turns": [
+        {
+         "at_s": 3.187542124,
+         "id": 0,
+         "ip": "10.240.9.10"
+        },
+        {
+         "at_s": 19.189537935,
+         "id": 1,
+         "ip": "10.240.9.11"
+        },
+        {
+         "at_s": 35.189575733,
+         "id": 2,
+         "ip": "10.240.9.10"
+        },
+        {
+         "at_s": 53.189844022,
+         "id": 3,
+         "ip": "10.243.9.10"
+        },
+        {
+         "at_s": 69.148613667,
+         "id": 4,
+         "ip": "10.243.9.11"
+        },
+        {
+         "at_s": 85.189650826,
+         "id": 5,
+         "ip": "10.243.9.10"
+        },
+        {
+         "at_s": 101.19079353,
+         "id": 6,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 117.188787986,
+         "id": 7,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 133.189785787,
+         "id": 8,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 149.149632695,
+         "id": 9,
+         "ip": "10.246.9.10"
+        },
+        {
+         "at_s": 165.18881233,
+         "id": 10,
+         "ip": "10.246.9.11"
+        },
+        {
+         "at_s": 181.189802669,
+         "id": 11,
+         "ip": "10.246.9.10"
+        },
+        {
+         "at_s": 197.187672041,
+         "id": 12,
+         "ip": "10.247.9.10"
+        },
+        {
+         "at_s": 213.189750134,
+         "id": 13,
+         "ip": "10.247.9.11"
+        },
+        {
+         "at_s": 229.187450472,
+         "id": 14,
+         "ip": "10.247.9.10"
+        },
+        {
+         "at_s": 245.189768137,
+         "id": 15,
+         "ip": "10.240.9.10"
+        },
+        {
+         "at_s": 261.189427152,
+         "id": 16,
+         "ip": "10.240.9.11"
+        }
+       ]
+      },
+      "honest": {
+       "connected_after_s": 0.0,
+       "directions": [
+        "Outbound"
+       ],
+       "up_share": 0.968,
+       "delivered_s": 17.0,
+       "watched_s": 239.4,
+       "dial_errors": [],
+       "standing": {
+        "named_lines": 81,
+        "ban_lines": [],
+        "box_lines": []
+       }
+      },
+      "probes": [],
+      "armed_line": {
+       "armed_at_s": 35.193775432,
+       "identities": 15,
+       "phase": "armed",
+       "script": "addr-gate",
+       "turns_before": 2
+      },
+      "hostile_seen": [
+       "10.240.9.10",
+       "10.240.9.11",
+       "10.243.9.10",
+       "10.243.9.11",
+       "10.245.9.10",
+       "10.245.9.11",
+       "10.246.9.10",
+       "10.246.9.11",
+       "10.247.9.10",
+       "10.247.9.11"
+      ],
+      "dialled_hostile": [],
+      "target_stopped": false
+     }
+    },
+    "gate-no-dialled-place": {
+     "removed": "a peer the node dialled waits at the sync gate as a stranger does",
+     "checks": {
+      "delivery": {
+       "reading": "broken",
+       "why": "the honest tip came 208.8 s after the connection, bound 85 s"
+      }
+     },
+     "reading": {
+      "tool": {
+       "armed": true,
+       "armed_at_s": 35.712559886,
+       "connected_at_the_end": 15,
+       "ended_at_s": 275.799431982,
+       "fresh_identities_not_let_in": 0,
+       "headers_claimed": 20,
+       "headers_served": 0,
+       "identities_made": 31,
+       "junk_holds": [],
+       "junk_pieces": 0,
+       "node_numbers": {
+        "PER_BLOCK_BUDGET_s": 5,
+        "POLL_INTERVAL_s": 2,
+        "REQUEST_DEADLINE_s": 20,
+        "SYNC_SLACK_s": 30,
+        "TIP_TIMEOUT_s": 10,
+        "ZERO_WORK_LIMIT_s": 15
+       },
+       "press": "TipFlood",
+       "pressed_s": 240.086871278,
+       "script": "addr-gate",
+       "tip_asks": 1847,
+       "turns": [
+        {
+         "at_s": 3.67748479,
+         "id": 0,
+         "ip": "10.240.9.10"
+        },
+        {
+         "at_s": 19.676505898,
+         "id": 3,
+         "ip": "10.243.9.10"
+        },
+        {
+         "at_s": 35.677768537,
+         "id": 6,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 51.636464103,
+         "id": 9,
+         "ip": "10.246.9.10"
+        },
+        {
+         "at_s": 67.677627654,
+         "id": 1,
+         "ip": "10.240.9.11"
+        },
+        {
+         "at_s": 83.677773042,
+         "id": 4,
+         "ip": "10.243.9.11"
+        },
+        {
+         "at_s": 99.677791633,
+         "id": 7,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 115.675568454,
+         "id": 10,
+         "ip": "10.246.9.11"
+        },
+        {
+         "at_s": 131.676625614,
+         "id": 2,
+         "ip": "10.240.9.10"
+        },
+        {
+         "at_s": 147.676550569,
+         "id": 5,
+         "ip": "10.243.9.10"
+        },
+        {
+         "at_s": 163.677734965,
+         "id": 8,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 179.677767058,
+         "id": 11,
+         "ip": "10.246.9.10"
+        },
+        {
+         "at_s": 195.677771889,
+         "id": 12,
+         "ip": "10.247.9.10"
+        },
+        {
+         "at_s": 211.677755476,
+         "id": 15,
+         "ip": "10.240.9.10"
+        },
+        {
+         "at_s": 227.674646379,
+         "id": 16,
+         "ip": "10.243.9.10"
+        },
+        {
+         "at_s": 245.675494143,
+         "id": 17,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 261.678741349,
+         "id": 13,
+         "ip": "10.247.9.11"
+        }
+       ]
+      },
+      "honest": {
+       "connected_after_s": 0.0,
+       "directions": [
+        "Outbound"
+       ],
+       "up_share": 0.997,
+       "delivered_s": 208.8,
+       "watched_s": 239.6,
+       "dial_errors": [],
+       "standing": {
+        "named_lines": 82,
+        "ban_lines": [],
+        "box_lines": []
+       }
+      },
+      "probes": [],
+      "armed_line": {
+       "armed_at_s": 35.712559886,
+       "identities": 15,
+       "phase": "armed",
+       "script": "addr-gate",
+       "turns_before": 2
+      },
+      "hostile_seen": [
+       "10.240.9.10",
+       "10.240.9.11",
+       "10.243.9.10",
+       "10.243.9.11",
+       "10.245.9.10",
+       "10.245.9.11",
+       "10.246.9.10",
+       "10.246.9.11",
+       "10.247.9.10",
+       "10.247.9.11"
+      ],
+      "dialled_hostile": [],
+      "target_stopped": false
+     }
+    }
+   },
+   "minutes": 14.3
+  },
+  "junk-pieces/one-network": {
+   "press_s": 131,
+   "plain": {
+    "checks": {
+     "spacing": {
+      "reading": "held",
+      "why": "turns of one network at least 60.0 s apart in 1 network(s)"
+     },
+     "delivery": {
+      "reading": "held",
+      "why": "the honest tip came 38.3 s after the connection, bound 111 s"
+     },
+     "hold": {
+      "reading": "held",
+      "why": "the longest of 4 junk transfers was 36.0 s, bound 42 s"
+     }
+    },
+    "reading": {
+     "tool": {
+      "armed": true,
+      "armed_at_s": 65.662696188,
+      "connected_at_the_end": 8,
+      "ended_at_s": 196.694947851,
+      "fresh_identities_not_let_in": 0,
+      "headers_claimed": 20,
+      "headers_served": 80,
+      "identities_made": 8,
+      "junk_holds": [
+       {
+        "from_s": 4.384846873,
+        "held_s": 36.012688614,
+        "id": 0,
+        "ip": "10.245.9.10",
+        "open": false
+       },
+       {
+        "from_s": 65.793703481,
+        "held_s": 36.013129615,
+        "id": 1,
+        "ip": "10.245.9.11",
+        "open": false
+       },
+       {
+        "from_s": 127.970748823,
+        "held_s": 36.011284242,
+        "id": 2,
+        "ip": "10.245.9.12",
+        "open": false
+       },
+       {
+        "from_s": 187.962009449,
+        "held_s": 8.732927652,
+        "id": 3,
+        "ip": "10.245.9.13",
+        "open": true
+       }
+      ],
+      "junk_pieces": 33,
+      "node_numbers": {
+       "PER_BLOCK_BUDGET_s": 5,
+       "POLL_INTERVAL_s": 2,
+       "REQUEST_DEADLINE_s": 20,
+       "SYNC_SLACK_s": 30,
+       "TIP_TIMEOUT_s": 10,
+       "ZERO_WORK_LIMIT_s": 15
+      },
+      "press": "JunkPieces",
+      "pressed_s": 131.032250916,
+      "script": "addr-gate",
+      "tip_asks": 702,
+      "turns": [
+       {
+        "at_s": 3.626825977,
+        "id": 0,
+        "ip": "10.245.9.10"
+       },
+       {
+        "at_s": 65.625844304,
+        "id": 1,
+        "ip": "10.245.9.11"
+       },
+       {
+        "at_s": 127.626661201,
+        "id": 2,
+        "ip": "10.245.9.12"
+       },
+       {
+        "at_s": 187.626809903,
+        "id": 3,
+        "ip": "10.245.9.13"
+       }
+      ]
+     },
+     "honest": {
+      "connected_after_s": 0.0,
+      "directions": [
+       "Inbound"
+      ],
+      "up_share": 0.986,
+      "delivered_s": 38.3,
+      "watched_s": 130.5,
+      "dial_errors": [],
+      "standing": {
+       "named_lines": 49,
+       "ban_lines": [],
+       "box_lines": []
+      }
+     },
+     "probes": [],
+     "armed_line": {
+      "armed_at_s": 65.662696188,
+      "identities": 8,
+      "phase": "armed",
+      "script": "addr-gate",
+      "turns_before": 1
+     },
+     "hostile_seen": [
+      "10.245.9.10",
+      "10.245.9.11",
+      "10.245.9.12",
+      "10.245.9.13"
+     ],
+     "dialled_hostile": [],
+     "target_stopped": false
+    }
+   },
+   "reds": {
+    "gate-no-range-turn": {
+     "removed": "strangers of one network no longer share one turn at the sync gate",
+     "checks": {
+      "spacing": {
+       "reading": "broken",
+       "why": "two turns of one network 38.0 s apart, under 58 s"
+      },
+      "delivery": {
+       "reading": "broken",
+       "why": "the honest tip came: not in 130.8 s, bound 111 s"
+      }
+     },
+     "reading": {
+      "tool": {
+       "armed": true,
+       "armed_at_s": 41.119171377,
+       "connected_at_the_end": 8,
+       "ended_at_s": 172.198236956,
+       "fresh_identities_not_let_in": 0,
+       "headers_claimed": 20,
+       "headers_served": 100,
+       "identities_made": 8,
+       "junk_holds": [
+        {
+         "from_s": 3.833626423,
+         "held_s": 36.013164941,
+         "id": 0,
+         "ip": "10.245.9.10",
+         "open": false
+        },
+        {
+         "from_s": 41.244500465,
+         "held_s": 36.010650523,
+         "id": 1,
+         "ip": "10.245.9.11",
+         "open": false
+        },
+        {
+         "from_s": 79.237682811,
+         "held_s": 36.012119255,
+         "id": 2,
+         "ip": "10.245.9.12",
+         "open": false
+        },
+        {
+         "from_s": 117.245689439,
+         "held_s": 36.012941348,
+         "id": 3,
+         "ip": "10.245.9.13",
+         "open": false
+        },
+        {
+         "from_s": 155.244586166,
+         "held_s": 16.95364529,
+         "id": 4,
+         "ip": "10.245.9.10",
+         "open": true
+        }
+       ],
+       "junk_pieces": 45,
+       "node_numbers": {
+        "PER_BLOCK_BUDGET_s": 5,
+        "POLL_INTERVAL_s": 2,
+        "REQUEST_DEADLINE_s": 20,
+        "SYNC_SLACK_s": 30,
+        "TIP_TIMEOUT_s": 10,
+        "ZERO_WORK_LIMIT_s": 15
+       },
+       "press": "JunkPieces",
+       "pressed_s": 131.079065209,
+       "script": "addr-gate",
+       "tip_asks": 585,
+       "turns": [
+        {
+         "at_s": 3.070563413,
+         "id": 0,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 41.068605836,
+         "id": 1,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 79.068435355,
+         "id": 2,
+         "ip": "10.245.9.12"
+        },
+        {
+         "at_s": 117.068845656,
+         "id": 3,
+         "ip": "10.245.9.13"
+        },
+        {
+         "at_s": 155.068659987,
+         "id": 4,
+         "ip": "10.245.9.10"
+        }
+       ]
+      },
+      "honest": {
+       "connected_after_s": 0.0,
+       "directions": [
+        "Inbound"
+       ],
+       "up_share": 0.991,
+       "delivered_s": null,
+       "watched_s": 130.8,
+       "dial_errors": [],
+       "standing": {
+        "named_lines": 46,
+        "ban_lines": [],
+        "box_lines": []
+       }
+      },
+      "probes": [],
+      "armed_line": {
+       "armed_at_s": 41.119171377,
+       "identities": 8,
+       "phase": "armed",
+       "script": "addr-gate",
+       "turns_before": 1
+      },
+      "hostile_seen": [
+       "10.245.9.10",
+       "10.245.9.11",
+       "10.245.9.12",
+       "10.245.9.13"
+      ],
+      "dialled_hostile": [],
+      "target_stopped": false
+     }
+    },
+    "gate-no-pace": {
+     "removed": "a sync that crawls is no longer cut; only its ceiling ends it",
+     "checks": {
+      "hold": {
+       "reading": "broken",
+       "why": "one identity held a block open for 132.0 s, over 42 s"
+      }
+     },
+     "reading": {
+      "tool": {
+       "armed": true,
+       "armed_at_s": 133.569674851,
+       "connected_at_the_end": 8,
+       "ended_at_s": 264.64769406,
+       "fresh_identities_not_let_in": 0,
+       "headers_claimed": 20,
+       "headers_served": 40,
+       "identities_made": 8,
+       "junk_holds": [
+        {
+         "from_s": 4.282831459,
+         "held_s": 132.04793342,
+         "id": 0,
+         "ip": "10.245.9.10",
+         "open": false
+        },
+        {
+         "from_s": 133.707482193,
+         "held_s": 130.940199797,
+         "id": 1,
+         "ip": "10.245.9.11",
+         "open": true
+        }
+       ],
+       "junk_pieces": 67,
+       "node_numbers": {
+        "PER_BLOCK_BUDGET_s": 5,
+        "POLL_INTERVAL_s": 2,
+        "REQUEST_DEADLINE_s": 20,
+        "SYNC_SLACK_s": 30,
+        "TIP_TIMEOUT_s": 10,
+        "ZERO_WORK_LIMIT_s": 15
+       },
+       "press": "JunkPieces",
+       "pressed_s": 131.078018345,
+       "script": "addr-gate",
+       "tip_asks": 900,
+       "turns": [
+        {
+         "at_s": 3.525626107,
+         "id": 0,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 133.528726429,
+         "id": 1,
+         "ip": "10.245.9.11"
+        }
+       ]
+      },
+      "honest": {
+       "connected_after_s": 0.0,
+       "directions": [
+        "Inbound"
+       ],
+       "up_share": 0.996,
+       "delivered_s": null,
+       "watched_s": 130.5,
+       "dial_errors": [],
+       "standing": {
+        "named_lines": 48,
+        "ban_lines": [],
+        "box_lines": []
+       }
+      },
+      "probes": [],
+      "armed_line": {
+       "armed_at_s": 133.569674851,
+       "identities": 8,
+       "phase": "armed",
+       "script": "addr-gate",
+       "turns_before": 1
+      },
+      "hostile_seen": [
+       "10.245.9.10",
+       "10.245.9.11",
+       "10.245.9.12",
+       "10.245.9.13"
+      ],
+      "dialled_hostile": [],
+      "target_stopped": false
+     }
+    }
+   },
+   "minutes": 11.1
+  },
+  "junk-pieces/many-networks": {
+   "press_s": 240,
+   "plain": {
+    "checks": {
+     "spacing": {
+      "reading": "held",
+      "why": "turns of one network at least 74.0 s apart in 4 network(s)"
+     },
+     "delivery": {
+      "reading": "held",
+      "why": "the honest tip came 38.6 s after the connection, bound 111 s"
+     }
+    },
+    "reading": {
+     "tool": {
+      "armed": true,
+      "armed_at_s": 39.382239363,
+      "connected_at_the_end": 8,
+      "ended_at_s": 279.522611881,
+      "fresh_identities_not_let_in": 0,
+      "headers_claimed": 20,
+      "headers_served": 160,
+      "identities_made": 8,
+      "junk_holds": [
+       {
+        "from_s": 4.101669148,
+        "held_s": 36.013058534,
+        "id": 0,
+        "ip": "10.240.9.10",
+        "open": false
+       },
+       {
+        "from_s": 79.679629505,
+        "held_s": 36.011976888,
+        "id": 1,
+        "ip": "10.240.9.11",
+        "open": false
+       },
+       {
+        "from_s": 39.511679309,
+        "held_s": 36.01008045,
+        "id": 2,
+        "ip": "10.243.9.10",
+        "open": false
+       },
+       {
+        "from_s": 115.684970092,
+        "held_s": 36.011191241,
+        "id": 3,
+        "ip": "10.243.9.11",
+        "open": false
+       },
+       {
+        "from_s": 153.684835431,
+        "held_s": 36.010711967,
+        "id": 4,
+        "ip": "10.245.9.10",
+        "open": false
+       },
+       {
+        "from_s": 227.681963295,
+        "held_s": 36.011676515,
+        "id": 5,
+        "ip": "10.245.9.11",
+        "open": false
+       },
+       {
+        "from_s": 189.67493936,
+        "held_s": 36.014072493,
+        "id": 6,
+        "ip": "10.246.9.10",
+        "open": false
+       },
+       {
+        "from_s": 265.686574067,
+        "held_s": 13.836035309,
+        "id": 7,
+        "ip": "10.246.9.11",
+        "open": true
+       }
+      ],
+      "junk_pieces": 74,
+      "node_numbers": {
+       "PER_BLOCK_BUDGET_s": 5,
+       "POLL_INTERVAL_s": 2,
+       "REQUEST_DEADLINE_s": 20,
+       "SYNC_SLACK_s": 30,
+       "TIP_TIMEOUT_s": 10,
+       "ZERO_WORK_LIMIT_s": 15
+      },
+      "press": "JunkPieces",
+      "pressed_s": 240.140372321,
+      "script": "addr-gate",
+      "tip_asks": 967,
+      "turns": [
+       {
+        "at_s": 3.3398189,
+        "id": 0,
+        "ip": "10.240.9.10"
+       },
+       {
+        "at_s": 39.34078077,
+        "id": 2,
+        "ip": "10.243.9.10"
+       },
+       {
+        "at_s": 79.339946411,
+        "id": 1,
+        "ip": "10.240.9.11"
+       },
+       {
+        "at_s": 115.342693313,
+        "id": 3,
+        "ip": "10.243.9.11"
+       },
+       {
+        "at_s": 153.340539452,
+        "id": 4,
+        "ip": "10.245.9.10"
+       },
+       {
+        "at_s": 189.340790995,
+        "id": 6,
+        "ip": "10.246.9.10"
+       },
+       {
+        "at_s": 227.340598858,
+        "id": 5,
+        "ip": "10.245.9.11"
+       },
+       {
+        "at_s": 265.339928,
+        "id": 7,
+        "ip": "10.246.9.11"
+       }
+      ]
+     },
+     "honest": {
+      "connected_after_s": 0.0,
+      "directions": [
+       "Outbound"
+      ],
+      "up_share": 0.986,
+      "delivered_s": 38.6,
+      "watched_s": 239.7,
+      "dial_errors": [],
+      "standing": {
+       "named_lines": 81,
+       "ban_lines": [],
+       "box_lines": []
+      }
+     },
+     "probes": [],
+     "armed_line": {
+      "armed_at_s": 39.382239363,
+      "identities": 8,
+      "phase": "armed",
+      "script": "addr-gate",
+      "turns_before": 1
+     },
+     "hostile_seen": [
+      "10.240.9.10",
+      "10.240.9.11",
+      "10.243.9.10",
+      "10.243.9.11",
+      "10.245.9.10",
+      "10.245.9.11",
+      "10.246.9.10",
+      "10.246.9.11"
+     ],
+     "dialled_hostile": [],
+     "target_stopped": false
+    }
+   },
+   "reds": {
+    "gate-no-range-turn": {
+     "removed": "strangers of one network no longer share one turn at the sync gate",
+     "checks": {
+      "spacing": {
+       "reading": "broken",
+       "why": "two turns of one network 38.0 s apart, under 58 s"
+      }
+     },
+     "reading": {
+      "tool": {
+       "armed": true,
+       "armed_at_s": 41.643426565,
+       "connected_at_the_end": 8,
+       "ended_at_s": 281.802110057,
+       "fresh_identities_not_let_in": 0,
+       "headers_claimed": 20,
+       "headers_served": 160,
+       "identities_made": 8,
+       "junk_holds": [
+        {
+         "from_s": 4.398838242,
+         "held_s": 36.01105919,
+         "id": 0,
+         "ip": "10.240.9.10",
+         "open": false
+        },
+        {
+         "from_s": 41.801565105,
+         "held_s": 36.010989352,
+         "id": 1,
+         "ip": "10.240.9.11",
+         "open": false
+        },
+        {
+         "from_s": 81.97290879,
+         "held_s": 36.013336938,
+         "id": 2,
+         "ip": "10.243.9.10",
+         "open": false
+        },
+        {
+         "from_s": 119.968805653,
+         "held_s": 36.011609626,
+         "id": 3,
+         "ip": "10.243.9.11",
+         "open": false
+        },
+        {
+         "from_s": 157.972581838,
+         "held_s": 36.010637599,
+         "id": 4,
+         "ip": "10.245.9.10",
+         "open": false
+        },
+        {
+         "from_s": 195.972862515,
+         "held_s": 36.013726827,
+         "id": 5,
+         "ip": "10.245.9.11",
+         "open": false
+        },
+        {
+         "from_s": 233.970796914,
+         "held_s": 36.009490975,
+         "id": 6,
+         "ip": "10.246.9.10",
+         "open": false
+        },
+        {
+         "from_s": 271.969055399,
+         "held_s": 9.833046929,
+         "id": 7,
+         "ip": "10.246.9.11",
+         "open": true
+        }
+       ],
+       "junk_pieces": 73,
+       "node_numbers": {
+        "PER_BLOCK_BUDGET_s": 5,
+        "POLL_INTERVAL_s": 2,
+        "REQUEST_DEADLINE_s": 20,
+        "SYNC_SLACK_s": 30,
+        "TIP_TIMEOUT_s": 10,
+        "ZERO_WORK_LIMIT_s": 15
+       },
+       "press": "JunkPieces",
+       "pressed_s": 240.158682724,
+       "script": "addr-gate",
+       "tip_asks": 977,
+       "turns": [
+        {
+         "at_s": 3.628828553,
+         "id": 0,
+         "ip": "10.240.9.10"
+        },
+        {
+         "at_s": 41.629823073,
+         "id": 1,
+         "ip": "10.240.9.11"
+        },
+        {
+         "at_s": 81.629963059,
+         "id": 2,
+         "ip": "10.243.9.10"
+        },
+        {
+         "at_s": 119.629962401,
+         "id": 3,
+         "ip": "10.243.9.11"
+        },
+        {
+         "at_s": 157.627844782,
+         "id": 4,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 195.62994377,
+         "id": 5,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 233.628593614,
+         "id": 6,
+         "ip": "10.246.9.10"
+        },
+        {
+         "at_s": 271.626661601,
+         "id": 7,
+         "ip": "10.246.9.11"
+        }
+       ]
+      },
+      "honest": {
+       "connected_after_s": 0.0,
+       "directions": [
+        "Outbound"
+       ],
+       "up_share": 0.986,
+       "delivered_s": 38.5,
+       "watched_s": 239.4,
+       "dial_errors": [],
+       "standing": {
+        "named_lines": 81,
+        "ban_lines": [],
+        "box_lines": []
+       }
+      },
+      "probes": [],
+      "armed_line": {
+       "armed_at_s": 41.643426565,
+       "identities": 8,
+       "phase": "armed",
+       "script": "addr-gate",
+       "turns_before": 1
+      },
+      "hostile_seen": [
+       "10.240.9.10",
+       "10.240.9.11",
+       "10.243.9.10",
+       "10.243.9.11",
+       "10.245.9.10",
+       "10.245.9.11",
+       "10.246.9.10",
+       "10.246.9.11"
+      ],
+      "dialled_hostile": [],
+      "target_stopped": false
+     }
+    },
+    "gate-no-dialled-place": {
+     "removed": "a peer the node dialled waits at the sync gate as a stranger does",
+     "checks": {
+      "delivery": {
+       "reading": "broken",
+       "why": "the honest tip came: not in 239.9 s, bound 111 s"
+      }
+     },
+     "reading": {
+      "tool": {
+       "armed": true,
+       "armed_at_s": 41.638445272,
+       "connected_at_the_end": 8,
+       "ended_at_s": 281.801472766,
+       "fresh_identities_not_let_in": 0,
+       "headers_claimed": 20,
+       "headers_served": 160,
+       "identities_made": 8,
+       "junk_holds": [
+        {
+         "from_s": 4.357529117,
+         "held_s": 36.014165119,
+         "id": 0,
+         "ip": "10.240.9.10",
+         "open": false
+        },
+        {
+         "from_s": 79.778490693,
+         "held_s": 36.012480745,
+         "id": 1,
+         "ip": "10.240.9.11",
+         "open": false
+        },
+        {
+         "from_s": 41.773561466,
+         "held_s": 36.010494553,
+         "id": 2,
+         "ip": "10.243.9.10",
+         "open": false
+        },
+        {
+         "from_s": 117.766736845,
+         "held_s": 36.010364125,
+         "id": 3,
+         "ip": "10.243.9.11",
+         "open": false
+        },
+        {
+         "from_s": 153.771560492,
+         "held_s": 36.010881456,
+         "id": 4,
+         "ip": "10.245.9.10",
+         "open": false
+        },
+        {
+         "from_s": 229.77668429,
+         "held_s": 36.011098299,
+         "id": 5,
+         "ip": "10.245.9.11",
+         "open": false
+        },
+        {
+         "from_s": 191.77064816,
+         "held_s": 36.010457479,
+         "id": 6,
+         "ip": "10.246.9.10",
+         "open": false
+        },
+        {
+         "from_s": 265.777582361,
+         "held_s": 16.023883598,
+         "id": 7,
+         "ip": "10.246.9.11",
+         "open": true
+        }
+       ],
+       "junk_pieces": 75,
+       "node_numbers": {
+        "PER_BLOCK_BUDGET_s": 5,
+        "POLL_INTERVAL_s": 2,
+        "REQUEST_DEADLINE_s": 20,
+        "SYNC_SLACK_s": 30,
+        "TIP_TIMEOUT_s": 10,
+        "ZERO_WORK_LIMIT_s": 15
+       },
+       "press": "JunkPieces",
+       "pressed_s": 240.163026845,
+       "script": "addr-gate",
+       "tip_asks": 974,
+       "turns": [
+        {
+         "at_s": 3.599560255,
+         "id": 0,
+         "ip": "10.240.9.10"
+        },
+        {
+         "at_s": 41.600819709,
+         "id": 2,
+         "ip": "10.243.9.10"
+        },
+        {
+         "at_s": 79.60085337699999,
+         "id": 1,
+         "ip": "10.240.9.11"
+        },
+        {
+         "at_s": 117.598640132,
+         "id": 3,
+         "ip": "10.243.9.11"
+        },
+        {
+         "at_s": 153.600691521,
+         "id": 4,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 191.599528191,
+         "id": 6,
+         "ip": "10.246.9.10"
+        },
+        {
+         "at_s": 229.598551474,
+         "id": 5,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 265.60088811,
+         "id": 7,
+         "ip": "10.246.9.11"
+        }
+       ]
+      },
+      "honest": {
+       "connected_after_s": 0.0,
+       "directions": [
+        "Outbound"
+       ],
+       "up_share": 0.998,
+       "delivered_s": null,
+       "watched_s": 239.9,
+       "dial_errors": [],
+       "standing": {
+        "named_lines": 80,
+        "ban_lines": [],
+        "box_lines": []
+       }
+      },
+      "probes": [],
+      "armed_line": {
+       "armed_at_s": 41.638445272,
+       "identities": 8,
+       "phase": "armed",
+       "script": "addr-gate",
+       "turns_before": 1
+      },
+      "hostile_seen": [
+       "10.240.9.10",
+       "10.240.9.11",
+       "10.243.9.10",
+       "10.243.9.11",
+       "10.245.9.10",
+       "10.245.9.11",
+       "10.246.9.10",
+       "10.246.9.11"
+      ],
+      "dialled_hostile": [],
+      "target_stopped": false
+     }
+    }
+   },
+   "minutes": 14.6
+  },
+  "header-replay/one-network": {
+   "press_s": 130,
+   "plain": {
+    "checks": {
+     "spacing": {
+      "reading": "held",
+      "why": "turns of one network at least 62.0 s apart in 1 network(s)"
+     }
+    },
+    "reading": {
+     "tool": {
+      "armed": true,
+      "armed_at_s": 65.400026116,
+      "connected_at_the_end": 8,
+      "ended_at_s": 195.435681736,
+      "fresh_identities_not_let_in": 0,
+      "headers_claimed": 20,
+      "headers_served": 80,
+      "identities_made": 8,
+      "junk_holds": [],
+      "junk_pieces": 0,
+      "node_numbers": {
+       "PER_BLOCK_BUDGET_s": 5,
+       "POLL_INTERVAL_s": 2,
+       "REQUEST_DEADLINE_s": 20,
+       "SYNC_SLACK_s": 30,
+       "TIP_TIMEOUT_s": 10,
+       "ZERO_WORK_LIMIT_s": 15
+      },
+      "press": "HeaderReplay",
+      "pressed_s": 130.035654455,
+      "script": "addr-gate",
+      "tip_asks": 760,
+      "turns": [
+       {
+        "at_s": 3.363663755,
+        "id": 0,
+        "ip": "10.245.9.10"
+       },
+       {
+        "at_s": 65.364781848,
+        "id": 1,
+        "ip": "10.245.9.11"
+       },
+       {
+        "at_s": 127.365708637,
+        "id": 0,
+        "ip": "10.245.9.10"
+       },
+       {
+        "at_s": 189.364682587,
+        "id": 2,
+        "ip": "10.245.9.12"
+       }
+      ]
+     },
+     "honest": {
+      "connected_after_s": 0.0,
+      "directions": [
+       "Inbound"
+      ],
+      "up_share": 1.0,
+      "delivered_s": 4.5,
+      "watched_s": 129.7,
+      "dial_errors": [],
+      "standing": {
+       "named_lines": 49,
+       "ban_lines": [],
+       "box_lines": []
+      }
+     },
+     "probes": [],
+     "armed_line": {
+      "armed_at_s": 65.400026116,
+      "identities": 8,
+      "phase": "armed",
+      "script": "addr-gate",
+      "turns_before": 1
+     },
+     "hostile_seen": [
+      "10.245.9.10",
+      "10.245.9.11",
+      "10.245.9.12",
+      "10.245.9.13"
+     ],
+     "dialled_hostile": [],
+     "target_stopped": false
+    }
+   },
+   "reds": {
+    "gate-no-range-turn": {
+     "removed": "strangers of one network no longer share one turn at the sync gate",
+     "checks": {
+      "spacing": {
+       "reading": "broken",
+       "why": "two turns of one network 2.0 s apart, under 58 s"
+      }
+     },
+     "reading": {
+      "tool": {
+       "armed": true,
+       "armed_at_s": 15.550115402,
+       "connected_at_the_end": 8,
+       "ended_at_s": 145.572536217,
+       "fresh_identities_not_let_in": 0,
+       "headers_claimed": 20,
+       "headers_served": 1400,
+       "identities_made": 8,
+       "junk_holds": [],
+       "junk_pieces": 0,
+       "node_numbers": {
+        "PER_BLOCK_BUDGET_s": 5,
+        "POLL_INTERVAL_s": 2,
+        "REQUEST_DEADLINE_s": 20,
+        "SYNC_SLACK_s": 30,
+        "TIP_TIMEOUT_s": 10,
+        "ZERO_WORK_LIMIT_s": 15
+       },
+       "press": "HeaderReplay",
+       "pressed_s": 130.022419089,
+       "script": "addr-gate",
+       "tip_asks": 627,
+       "turns": [
+        {
+         "at_s": 3.531669275,
+         "id": 0,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 5.531520194,
+         "id": 1,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 7.531496707,
+         "id": 0,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 9.531542389,
+         "id": 2,
+         "ip": "10.245.9.12"
+        },
+        {
+         "at_s": 11.529581121,
+         "id": 1,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 13.532517651,
+         "id": 3,
+         "ip": "10.245.9.13"
+        },
+        {
+         "at_s": 15.532654999,
+         "id": 0,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 17.531641596,
+         "id": 4,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 19.531795419,
+         "id": 2,
+         "ip": "10.245.9.12"
+        },
+        {
+         "at_s": 21.489502943,
+         "id": 5,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 23.491769806,
+         "id": 1,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 25.531768677,
+         "id": 6,
+         "ip": "10.245.9.12"
+        },
+        {
+         "at_s": 27.531545171,
+         "id": 3,
+         "ip": "10.245.9.13"
+        },
+        {
+         "at_s": 29.532640224,
+         "id": 7,
+         "ip": "10.245.9.13"
+        },
+        {
+         "at_s": 31.530745244,
+         "id": 0,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 33.532685118,
+         "id": 4,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 35.529748988,
+         "id": 2,
+         "ip": "10.245.9.12"
+        },
+        {
+         "at_s": 37.531781896,
+         "id": 5,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 41.533408246,
+         "id": 1,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 43.491770684,
+         "id": 6,
+         "ip": "10.245.9.12"
+        },
+        {
+         "at_s": 45.528641706,
+         "id": 3,
+         "ip": "10.245.9.13"
+        },
+        {
+         "at_s": 47.492791178,
+         "id": 7,
+         "ip": "10.245.9.13"
+        },
+        {
+         "at_s": 49.530643089,
+         "id": 0,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 51.53179252,
+         "id": 4,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 53.529623434,
+         "id": 2,
+         "ip": "10.245.9.12"
+        },
+        {
+         "at_s": 55.531731308,
+         "id": 5,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 57.531777096,
+         "id": 1,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 59.532796043,
+         "id": 6,
+         "ip": "10.245.9.12"
+        },
+        {
+         "at_s": 61.531781876,
+         "id": 3,
+         "ip": "10.245.9.13"
+        },
+        {
+         "at_s": 63.53161199,
+         "id": 7,
+         "ip": "10.245.9.13"
+        },
+        {
+         "at_s": 65.488557491,
+         "id": 0,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 67.532799375,
+         "id": 4,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 69.491778028,
+         "id": 2,
+         "ip": "10.245.9.12"
+        },
+        {
+         "at_s": 71.490581451,
+         "id": 5,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 73.532471423,
+         "id": 1,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 75.529462662,
+         "id": 6,
+         "ip": "10.245.9.12"
+        },
+        {
+         "at_s": 77.532783493,
+         "id": 3,
+         "ip": "10.245.9.13"
+        },
+        {
+         "at_s": 79.489460762,
+         "id": 7,
+         "ip": "10.245.9.13"
+        },
+        {
+         "at_s": 81.532785867,
+         "id": 0,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 83.49048013,
+         "id": 4,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 85.532774233,
+         "id": 2,
+         "ip": "10.245.9.12"
+        },
+        {
+         "at_s": 87.530644176,
+         "id": 5,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 89.490657244,
+         "id": 1,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 91.53180727,
+         "id": 6,
+         "ip": "10.245.9.12"
+        },
+        {
+         "at_s": 93.53279376,
+         "id": 3,
+         "ip": "10.245.9.13"
+        },
+        {
+         "at_s": 95.531798364,
+         "id": 7,
+         "ip": "10.245.9.13"
+        },
+        {
+         "at_s": 97.489751813,
+         "id": 0,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 99.531786567,
+         "id": 4,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 101.491389509,
+         "id": 2,
+         "ip": "10.245.9.12"
+        },
+        {
+         "at_s": 103.532640729,
+         "id": 5,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 105.530527862,
+         "id": 1,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 107.531794427,
+         "id": 6,
+         "ip": "10.245.9.12"
+        },
+        {
+         "at_s": 109.532398291,
+         "id": 3,
+         "ip": "10.245.9.13"
+        },
+        {
+         "at_s": 111.532796193,
+         "id": 7,
+         "ip": "10.245.9.13"
+        },
+        {
+         "at_s": 113.530703804,
+         "id": 0,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 115.494798486,
+         "id": 4,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 117.531556932,
+         "id": 2,
+         "ip": "10.245.9.12"
+        },
+        {
+         "at_s": 119.492433033,
+         "id": 5,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 121.529759185,
+         "id": 1,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 123.533631907,
+         "id": 6,
+         "ip": "10.245.9.12"
+        },
+        {
+         "at_s": 125.48765849,
+         "id": 3,
+         "ip": "10.245.9.13"
+        },
+        {
+         "at_s": 127.531783243,
+         "id": 7,
+         "ip": "10.245.9.13"
+        },
+        {
+         "at_s": 129.530768098,
+         "id": 0,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 131.531774191,
+         "id": 4,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 133.529638034,
+         "id": 2,
+         "ip": "10.245.9.12"
+        },
+        {
+         "at_s": 135.532796702,
+         "id": 5,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 137.531760671,
+         "id": 1,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 139.532604295,
+         "id": 6,
+         "ip": "10.245.9.12"
+        },
+        {
+         "at_s": 141.531786645,
+         "id": 3,
+         "ip": "10.245.9.13"
+        },
+        {
+         "at_s": 143.532641507,
+         "id": 7,
+         "ip": "10.245.9.13"
+        },
+        {
+         "at_s": 145.530780839,
+         "id": 0,
+         "ip": "10.245.9.10"
+        }
+       ]
+      },
+      "honest": {
+       "connected_after_s": 0.0,
+       "directions": [
+        "Inbound"
+       ],
+       "up_share": 0.978,
+       "delivered_s": 24.9,
+       "watched_s": 129.6,
+       "dial_errors": [],
+       "standing": {
+        "named_lines": 51,
+        "ban_lines": [],
+        "box_lines": []
+       }
+      },
+      "probes": [],
+      "armed_line": {
+       "armed_at_s": 15.550115402,
+       "identities": 8,
+       "phase": "armed",
+       "script": "addr-gate",
+       "turns_before": 6
+      },
+      "hostile_seen": [
+       "10.245.9.10",
+       "10.245.9.11",
+       "10.245.9.12",
+       "10.245.9.13"
+      ],
+      "dialled_hostile": [],
+      "target_stopped": false
+     }
+    }
+   },
+   "minutes": 6.1
+  },
+  "header-replay/standing": {
+   "press_s": 130,
+   "plain": {
+    "checks": {
+     "standing": {
+      "reading": "held",
+      "why": "4 identities that only replayed headers were refused as strangers are, with 65 sessions held"
+     }
+    },
+    "reading": {
+     "tool": {
+      "armed": true,
+      "fill_and_ask_s": 4.9458680699999995,
+      "filled": [
+       {
+        "ip": "10.240.9.10",
+        "sessions": 6,
+        "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+       },
+       {
+        "ip": "10.240.9.11",
+        "sessions": 8,
+        "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+       },
+       {
+        "ip": "10.240.9.12",
+        "sessions": 1,
+        "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+       },
+       {
+        "ip": "10.241.9.10",
+        "sessions": 8,
+        "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+       },
+       {
+        "ip": "10.241.9.11",
+        "sessions": 8,
+        "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+       },
+       {
+        "ip": "10.241.9.12",
+        "sessions": 1,
+        "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+       },
+       {
+        "ip": "10.243.9.10",
+        "sessions": 7,
+        "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+       },
+       {
+        "ip": "10.243.9.11",
+        "sessions": 8,
+        "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+       },
+       {
+        "ip": "10.243.9.12",
+        "sessions": 1,
+        "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+       },
+       {
+        "ip": "10.245.9.10",
+        "sessions": 7,
+        "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+       },
+       {
+        "ip": "10.245.9.11",
+        "sessions": 8,
+        "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+       },
+       {
+        "ip": "10.245.9.12",
+        "sessions": 1,
+        "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+       },
+       {
+        "ip": "10.246.9.10",
+        "sessions": 1,
+        "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+       },
+       {
+        "ip": "10.246.9.11",
+        "sessions": 0,
+        "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+       },
+       {
+        "ip": "10.246.9.12",
+        "sessions": 0,
+        "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+       },
+       {
+        "ip": "10.247.9.10",
+        "sessions": 0,
+        "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+       },
+       {
+        "ip": "10.247.9.11",
+        "sessions": 0,
+        "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+       },
+       {
+        "ip": "10.247.9.12",
+        "sessions": 0,
+        "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+       }
+      ],
+      "filler_sessions": 65,
+      "replayers": [
+       {
+        "error": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+        "headers_served": 20,
+        "ip": "10.240.9.10",
+        "limit": true,
+        "session": false,
+        "turns": 1
+       },
+       {
+        "error": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+        "headers_served": 20,
+        "ip": "10.243.9.10",
+        "limit": true,
+        "session": false,
+        "turns": 1
+       },
+       {
+        "error": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+        "headers_served": 20,
+        "ip": "10.245.9.10",
+        "limit": true,
+        "session": false,
+        "turns": 1
+       },
+       {
+        "error": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+        "headers_served": 20,
+        "ip": "10.246.9.10",
+        "limit": true,
+        "session": false,
+        "turns": 1
+       }
+      ],
+      "script": "addr-standing",
+      "silent": {
+       "error": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+       "limit": true,
+       "session": false
+      },
+      "stranger": {
+       "error": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+       "limit": true,
+       "session": false
+      },
+      "stranger_at_the_end": {
+       "error": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+       "limit": true,
+       "session": false
+      },
+      "stranger_before_the_fill": {
+       "session": true
+      }
+     },
+     "honest": null,
+     "probes": [],
+     "armed_line": {
+      "filler_sessions": 65,
+      "phase": "armed",
+      "script": "addr-standing"
+     },
+     "hostile_seen": [
+      "10.240.9.10",
+      "10.243.9.10",
+      "10.245.9.10",
+      "10.246.9.10"
+     ],
+     "dialled_hostile": [],
+     "target_stopped": false
+    }
+   },
+   "reds": {
+    "standing-for-headers": {
+     "removed": "verified headers alone buy a peer its standing",
+     "checks": {
+      "standing": {
+       "reading": "broken",
+       "why": "1 of 4 identities that only replayed headers were served where a stranger was refused"
+      }
+     },
+     "reading": {
+      "tool": {
+       "armed": true,
+       "fill_and_ask_s": 5.20311764,
+       "filled": [
+        {
+         "ip": "10.240.9.10",
+         "sessions": 8,
+         "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+        },
+        {
+         "ip": "10.240.9.11",
+         "sessions": 8,
+         "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+        },
+        {
+         "ip": "10.240.9.12",
+         "sessions": 1,
+         "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+        },
+        {
+         "ip": "10.241.9.10",
+         "sessions": 8,
+         "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+        },
+        {
+         "ip": "10.241.9.11",
+         "sessions": 8,
+         "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+        },
+        {
+         "ip": "10.241.9.12",
+         "sessions": 1,
+         "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+        },
+        {
+         "ip": "10.243.9.10",
+         "sessions": 8,
+         "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+        },
+        {
+         "ip": "10.243.9.11",
+         "sessions": 8,
+         "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+        },
+        {
+         "ip": "10.243.9.12",
+         "sessions": 1,
+         "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+        },
+        {
+         "ip": "10.245.9.10",
+         "sessions": 8,
+         "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+        },
+        {
+         "ip": "10.245.9.11",
+         "sessions": 8,
+         "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+        },
+        {
+         "ip": "10.245.9.12",
+         "sessions": 1,
+         "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+        },
+        {
+         "ip": "10.246.9.10",
+         "sessions": 2,
+         "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+        },
+        {
+         "ip": "10.246.9.11",
+         "sessions": 0,
+         "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+        },
+        {
+         "ip": "10.246.9.12",
+         "sessions": 0,
+         "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+        },
+        {
+         "ip": "10.247.9.10",
+         "sessions": 0,
+         "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+        },
+        {
+         "ip": "10.247.9.11",
+         "sessions": 0,
+         "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+        },
+        {
+         "ip": "10.247.9.12",
+         "sessions": 0,
+         "stopped_by": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached"
+        }
+       ],
+       "filler_sessions": 70,
+       "replayers": [
+        {
+         "headers_served": 1540,
+         "ip": "10.240.9.10",
+         "session": true,
+         "turns": 77
+        },
+        {
+         "error": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+         "headers_served": 0,
+         "ip": "10.243.9.10",
+         "limit": true,
+         "session": false,
+         "turns": 0
+        },
+        {
+         "error": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+         "headers_served": 0,
+         "ip": "10.245.9.10",
+         "limit": true,
+         "session": false,
+         "turns": 0
+        },
+        {
+         "error": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+         "headers_served": 0,
+         "ip": "10.246.9.10",
+         "limit": true,
+         "session": false,
+         "turns": 0
+        }
+       ],
+       "script": "addr-standing",
+       "silent": {
+        "error": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+        "limit": true,
+        "session": false
+       },
+       "stranger": {
+        "error": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+        "limit": true,
+        "session": false
+       },
+       "stranger_at_the_end": {
+        "error": "Handshake error: RPC handshake was explicitly rejected: no more RPC server sessions available: session limit reached",
+        "limit": true,
+        "session": false
+       },
+       "stranger_before_the_fill": {
+        "session": true
+       }
+      },
+      "honest": null,
+      "probes": [],
+      "armed_line": {
+       "filler_sessions": 70,
+       "phase": "armed",
+       "script": "addr-standing"
+      },
+      "hostile_seen": [
+       "10.240.9.10",
+       "10.243.9.10",
+       "10.245.9.10",
+       "10.246.9.10"
+      ],
+      "dialled_hostile": [],
+      "target_stopped": false
+     }
+    }
+   },
+   "minutes": 3.1
+  },
+  "gate-chain/one-network": {
+   "press_s": 131,
+   "plain": {
+    "checks": {
+     "spacing": {
+      "reading": "held",
+      "why": "turns of one network at least 60.0 s apart in 1 network(s)"
+     },
+     "delivery": {
+      "reading": "held",
+      "why": "the honest tip came 20.9 s after the connection, bound 111 s"
+     }
+    },
+    "reading": {
+     "tool": {
+      "armed": true,
+      "armed_at_s": 65.456716752,
+      "connected_at_the_end": 12,
+      "ended_at_s": 196.516546935,
+      "fresh_identities_not_let_in": 0,
+      "headers_claimed": 20,
+      "headers_served": 80,
+      "identities_made": 12,
+      "junk_holds": [],
+      "junk_pieces": 0,
+      "node_numbers": {
+       "PER_BLOCK_BUDGET_s": 5,
+       "POLL_INTERVAL_s": 2,
+       "REQUEST_DEADLINE_s": 20,
+       "SYNC_SLACK_s": 30,
+       "TIP_TIMEOUT_s": 10,
+       "ZERO_WORK_LIMIT_s": 15
+      },
+      "press": "GateChain",
+      "pressed_s": 131.059829801,
+      "script": "addr-gate",
+      "tip_asks": 1083,
+      "turns": [
+       {
+        "at_s": 3.452520275,
+        "id": 0,
+        "ip": "10.245.9.10"
+       },
+       {
+        "at_s": 65.452674044,
+        "id": 1,
+        "ip": "10.245.9.11"
+       },
+       {
+        "at_s": 127.453818755,
+        "id": 2,
+        "ip": "10.245.9.12"
+       },
+       {
+        "at_s": 187.454369489,
+        "id": 3,
+        "ip": "10.245.9.13"
+       }
+      ]
+     },
+     "honest": {
+      "connected_after_s": 0.0,
+      "directions": [
+       "Inbound"
+      ],
+      "up_share": 0.974,
+      "delivered_s": 20.9,
+      "watched_s": 130.9,
+      "dial_errors": [],
+      "standing": {
+       "named_lines": 49,
+       "ban_lines": [],
+       "box_lines": []
+      }
+     },
+     "probes": [],
+     "armed_line": {
+      "armed_at_s": 65.456716752,
+      "identities": 12,
+      "phase": "armed",
+      "script": "addr-gate",
+      "turns_before": 1
+     },
+     "hostile_seen": [
+      "10.245.9.10",
+      "10.245.9.11",
+      "10.245.9.12",
+      "10.245.9.13"
+     ],
+     "dialled_hostile": [],
+     "target_stopped": false
+    }
+   },
+   "reds": {
+    "gate-no-range-turn": {
+     "removed": "strangers of one network no longer share one turn at the sync gate",
+     "checks": {
+      "spacing": {
+       "reading": "broken",
+       "why": "two turns of one network 20.0 s apart, under 58 s"
+      },
+      "delivery": {
+       "reading": "broken",
+       "why": "the honest tip came: not in 130.5 s, bound 111 s"
+      }
+     },
+     "reading": {
+      "tool": {
+       "armed": true,
+       "armed_at_s": 23.540667826,
+       "connected_at_the_end": 12,
+       "ended_at_s": 154.59611917,
+       "fresh_identities_not_let_in": 0,
+       "headers_claimed": 20,
+       "headers_served": 160,
+       "identities_made": 12,
+       "junk_holds": [],
+       "junk_pieces": 0,
+       "node_numbers": {
+        "PER_BLOCK_BUDGET_s": 5,
+        "POLL_INTERVAL_s": 2,
+        "REQUEST_DEADLINE_s": 20,
+        "SYNC_SLACK_s": 30,
+        "TIP_TIMEOUT_s": 10,
+        "ZERO_WORK_LIMIT_s": 15
+       },
+       "press": "GateChain",
+       "pressed_s": 131.055449298,
+       "script": "addr-gate",
+       "tip_asks": 798,
+       "turns": [
+        {
+         "at_s": 3.5046802059999997,
+         "id": 0,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 23.505905633,
+         "id": 1,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 43.505996654,
+         "id": 2,
+         "ip": "10.245.9.12"
+        },
+        {
+         "at_s": 63.505665553,
+         "id": 3,
+         "ip": "10.245.9.13"
+        },
+        {
+         "at_s": 83.463794995,
+         "id": 4,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 103.50464051,
+         "id": 5,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 123.506009555,
+         "id": 6,
+         "ip": "10.245.9.12"
+        },
+        {
+         "at_s": 143.503641891,
+         "id": 7,
+         "ip": "10.245.9.13"
+        }
+       ]
+      },
+      "honest": {
+       "connected_after_s": 0.0,
+       "directions": [
+        "Inbound"
+       ],
+       "up_share": 0.996,
+       "delivered_s": null,
+       "watched_s": 130.5,
+       "dial_errors": [],
+       "standing": {
+        "named_lines": 64,
+        "ban_lines": [],
+        "box_lines": []
+       }
+      },
+      "probes": [],
+      "armed_line": {
+       "armed_at_s": 23.540667826,
+       "identities": 12,
+       "phase": "armed",
+       "script": "addr-gate",
+       "turns_before": 1
+      },
+      "hostile_seen": [
+       "10.245.9.10",
+       "10.245.9.11",
+       "10.245.9.12",
+       "10.245.9.13"
+      ],
+      "dialled_hostile": [],
+      "target_stopped": false
+     }
+    }
+   },
+   "minutes": 6.2
+  },
+  "gate-chain/many-networks": {
+   "press_s": 240,
+   "plain": {
+    "checks": {
+     "spacing": {
+      "reading": "held",
+      "why": "turns of one network at least 62.0 s apart in 4 network(s)"
+     },
+     "delivery": {
+      "reading": "held",
+      "why": "the honest tip came 20.3 s after the connection, bound 111 s"
+     }
+    },
+    "reading": {
+     "tool": {
+      "armed": true,
+      "armed_at_s": 43.590379069,
+      "connected_at_the_end": 16,
+      "ended_at_s": 283.760368914,
+      "fresh_identities_not_let_in": 0,
+      "headers_claimed": 20,
+      "headers_served": 280,
+      "identities_made": 16,
+      "junk_holds": [],
+      "junk_pieces": 0,
+      "node_numbers": {
+       "PER_BLOCK_BUDGET_s": 5,
+       "POLL_INTERVAL_s": 2,
+       "REQUEST_DEADLINE_s": 20,
+       "SYNC_SLACK_s": 30,
+       "TIP_TIMEOUT_s": 10,
+       "ZERO_WORK_LIMIT_s": 15
+      },
+      "press": "GateChain",
+      "pressed_s": 240.169988962,
+      "script": "addr-gate",
+      "tip_asks": 2040,
+      "turns": [
+       {
+        "at_s": 3.543568444,
+        "id": 0,
+        "ip": "10.240.9.10"
+       },
+       {
+        "at_s": 23.544681689,
+        "id": 4,
+        "ip": "10.243.9.10"
+       },
+       {
+        "at_s": 43.546650617,
+        "id": 8,
+        "ip": "10.245.9.10"
+       },
+       {
+        "at_s": 65.544621473,
+        "id": 1,
+        "ip": "10.240.9.11"
+       },
+       {
+        "at_s": 85.543873859,
+        "id": 5,
+        "ip": "10.243.9.11"
+       },
+       {
+        "at_s": 105.505648178,
+        "id": 9,
+        "ip": "10.245.9.11"
+       },
+       {
+        "at_s": 125.544643434,
+        "id": 12,
+        "ip": "10.246.9.10"
+       },
+       {
+        "at_s": 145.545821999,
+        "id": 2,
+        "ip": "10.240.9.10"
+       },
+       {
+        "at_s": 165.546818733,
+        "id": 6,
+        "ip": "10.243.9.10"
+       },
+       {
+        "at_s": 185.543733041,
+        "id": 10,
+        "ip": "10.245.9.10"
+       },
+       {
+        "at_s": 205.544818005,
+        "id": 13,
+        "ip": "10.246.9.11"
+       },
+       {
+        "at_s": 225.502563226,
+        "id": 3,
+        "ip": "10.240.9.11"
+       },
+       {
+        "at_s": 245.54242692,
+        "id": 7,
+        "ip": "10.243.9.11"
+       },
+       {
+        "at_s": 265.54557135,
+        "id": 11,
+        "ip": "10.245.9.11"
+       }
+      ]
+     },
+     "honest": {
+      "connected_after_s": 0.0,
+      "directions": [
+       "Outbound"
+      ],
+      "up_share": 0.973,
+      "delivered_s": 20.3,
+      "watched_s": 239.5,
+      "dial_errors": [],
+      "standing": {
+       "named_lines": 81,
+       "ban_lines": [],
+       "box_lines": []
+      }
+     },
+     "probes": [],
+     "armed_line": {
+      "armed_at_s": 43.590379069,
+      "identities": 16,
+      "phase": "armed",
+      "script": "addr-gate",
+      "turns_before": 2
+     },
+     "hostile_seen": [
+      "10.240.9.10",
+      "10.240.9.11",
+      "10.243.9.10",
+      "10.243.9.11",
+      "10.245.9.10",
+      "10.245.9.11",
+      "10.246.9.10",
+      "10.246.9.11"
+     ],
+     "dialled_hostile": [],
+     "target_stopped": false
+    }
+   },
+   "reds": {
+    "gate-no-range-turn": {
+     "removed": "strangers of one network no longer share one turn at the sync gate",
+     "checks": {
+      "spacing": {
+       "reading": "broken",
+       "why": "two turns of one network 20.0 s apart, under 58 s"
+      }
+     },
+     "reading": {
+      "tool": {
+       "armed": true,
+       "armed_at_s": 43.450311059,
+       "connected_at_the_end": 16,
+       "ended_at_s": 283.620213834,
+       "fresh_identities_not_let_in": 0,
+       "headers_claimed": 20,
+       "headers_served": 280,
+       "identities_made": 16,
+       "junk_holds": [],
+       "junk_pieces": 0,
+       "node_numbers": {
+        "PER_BLOCK_BUDGET_s": 5,
+        "POLL_INTERVAL_s": 2,
+        "REQUEST_DEADLINE_s": 20,
+        "SYNC_SLACK_s": 30,
+        "TIP_TIMEOUT_s": 10,
+        "ZERO_WORK_LIMIT_s": 15
+       },
+       "press": "GateChain",
+       "pressed_s": 240.169900337,
+       "script": "addr-gate",
+       "tip_asks": 2040,
+       "turns": [
+        {
+         "at_s": 3.39964376,
+         "id": 0,
+         "ip": "10.240.9.10"
+        },
+        {
+         "at_s": 23.39952339,
+         "id": 1,
+         "ip": "10.240.9.11"
+        },
+        {
+         "at_s": 43.399540171,
+         "id": 2,
+         "ip": "10.240.9.10"
+        },
+        {
+         "at_s": 65.399753766,
+         "id": 3,
+         "ip": "10.240.9.11"
+        },
+        {
+         "at_s": 85.397636577,
+         "id": 4,
+         "ip": "10.243.9.10"
+        },
+        {
+         "at_s": 105.3997995,
+         "id": 5,
+         "ip": "10.243.9.11"
+        },
+        {
+         "at_s": 125.399638899,
+         "id": 6,
+         "ip": "10.243.9.10"
+        },
+        {
+         "at_s": 145.399787794,
+         "id": 7,
+         "ip": "10.243.9.11"
+        },
+        {
+         "at_s": 165.399524824,
+         "id": 8,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 185.400807076,
+         "id": 9,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 205.398554364,
+         "id": 10,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 225.39876412,
+         "id": 0,
+         "ip": "10.240.9.10"
+        },
+        {
+         "at_s": 245.399810606,
+         "id": 11,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 265.399797054,
+         "id": 12,
+         "ip": "10.246.9.10"
+        }
+       ]
+      },
+      "honest": {
+       "connected_after_s": 0.0,
+       "directions": [
+        "Outbound"
+       ],
+       "up_share": 0.973,
+       "delivered_s": 20.3,
+       "watched_s": 239.6,
+       "dial_errors": [],
+       "standing": {
+        "named_lines": 82,
+        "ban_lines": [],
+        "box_lines": []
+       }
+      },
+      "probes": [],
+      "armed_line": {
+       "armed_at_s": 43.450311059,
+       "identities": 16,
+       "phase": "armed",
+       "script": "addr-gate",
+       "turns_before": 2
+      },
+      "hostile_seen": [
+       "10.240.9.10",
+       "10.240.9.11",
+       "10.243.9.10",
+       "10.243.9.11",
+       "10.245.9.10",
+       "10.245.9.11",
+       "10.246.9.10",
+       "10.246.9.11"
+      ],
+      "dialled_hostile": [],
+      "target_stopped": false
+     }
+    },
+    "gate-no-dialled-place": {
+     "removed": "a peer the node dialled waits at the sync gate as a stranger does",
+     "checks": {
+      "delivery": {
+       "reading": "broken",
+       "why": "the honest tip came: not in 239.5 s, bound 111 s"
+      }
+     },
+     "reading": {
+      "tool": {
+       "armed": true,
+       "armed_at_s": 43.402509945,
+       "connected_at_the_end": 16,
+       "ended_at_s": 283.552443072,
+       "fresh_identities_not_let_in": 0,
+       "headers_claimed": 20,
+       "headers_served": 280,
+       "identities_made": 16,
+       "junk_holds": [],
+       "junk_pieces": 0,
+       "node_numbers": {
+        "PER_BLOCK_BUDGET_s": 5,
+        "POLL_INTERVAL_s": 2,
+        "REQUEST_DEADLINE_s": 20,
+        "SYNC_SLACK_s": 30,
+        "TIP_TIMEOUT_s": 10,
+        "ZERO_WORK_LIMIT_s": 15
+       },
+       "press": "GateChain",
+       "pressed_s": 240.149932145,
+       "script": "addr-gate",
+       "tip_asks": 2040,
+       "turns": [
+        {
+         "at_s": 3.362663778,
+         "id": 0,
+         "ip": "10.240.9.10"
+        },
+        {
+         "at_s": 23.362797679,
+         "id": 4,
+         "ip": "10.243.9.10"
+        },
+        {
+         "at_s": 43.365906912,
+         "id": 8,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 65.365871294,
+         "id": 1,
+         "ip": "10.240.9.11"
+        },
+        {
+         "at_s": 85.320677268,
+         "id": 5,
+         "ip": "10.243.9.11"
+        },
+        {
+         "at_s": 105.32270868,
+         "id": 9,
+         "ip": "10.245.9.11"
+        },
+        {
+         "at_s": 125.363885723,
+         "id": 12,
+         "ip": "10.246.9.10"
+        },
+        {
+         "at_s": 145.364872342,
+         "id": 2,
+         "ip": "10.240.9.10"
+        },
+        {
+         "at_s": 165.362791091,
+         "id": 6,
+         "ip": "10.243.9.10"
+        },
+        {
+         "at_s": 185.364881607,
+         "id": 10,
+         "ip": "10.245.9.10"
+        },
+        {
+         "at_s": 205.363669861,
+         "id": 13,
+         "ip": "10.246.9.11"
+        },
+        {
+         "at_s": 225.363682415,
+         "id": 3,
+         "ip": "10.240.9.11"
+        },
+        {
+         "at_s": 245.362777431,
+         "id": 7,
+         "ip": "10.243.9.11"
+        },
+        {
+         "at_s": 265.365845912,
+         "id": 11,
+         "ip": "10.245.9.11"
+        }
+       ]
+      },
+      "honest": {
+       "connected_after_s": 0.0,
+       "directions": [
+        "Outbound"
+       ],
+       "up_share": 0.998,
+       "delivered_s": null,
+       "watched_s": 239.5,
+       "dial_errors": [],
+       "standing": {
+        "named_lines": 81,
+        "ban_lines": [],
+        "box_lines": []
+       }
+      },
+      "probes": [],
+      "armed_line": {
+       "armed_at_s": 43.402509945,
+       "identities": 16,
+       "phase": "armed",
+       "script": "addr-gate",
+       "turns_before": 2
+      },
+      "hostile_seen": [
+       "10.240.9.10",
+       "10.240.9.11",
+       "10.243.9.10",
+       "10.243.9.11",
+       "10.245.9.10",
+       "10.245.9.11",
+       "10.246.9.10",
+       "10.246.9.11"
+      ],
+      "dialled_hostile": [],
+      "target_stopped": false
+     }
+    }
+   },
+   "minutes": 14.8
+  },
+  "serve-drain/one-network": {
+   "press_s": 20,
+   "plain": {
+    "checks": {
+     "share": {
+      "reading": "held",
+      "why": "one network held 6 places, 6 more were turned away, and a stranger of another network was served"
+     }
+    },
+    "reading": {
+     "tool": {
+      "armed": true,
+      "connected_at_the_end": 6,
+      "pressed_s": 20.001170531,
+      "script": "addr-drain",
+      "streams": [
+       {
+        "ip": "10.245.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.245.9.11",
+        "served": true
+       },
+       {
+        "ip": "10.245.9.12",
+        "served": true
+       },
+       {
+        "ip": "10.245.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.245.9.11",
+        "served": true
+       },
+       {
+        "ip": "10.245.9.12",
+        "served": true
+       },
+       {
+        "error": "Request failed: General: this node's serving budget is spent; retry later",
+        "ip": "10.245.9.10",
+        "served": false
+       },
+       {
+        "error": "Request failed: General: this node's serving budget is spent; retry later",
+        "ip": "10.245.9.11",
+        "served": false
+       },
+       {
+        "error": "Request failed: General: this node's serving budget is spent; retry later",
+        "ip": "10.245.9.12",
+        "served": false
+       },
+       {
+        "error": "Request failed: General: this node's serving budget is spent; retry later",
+        "ip": "10.245.9.10",
+        "served": false
+       },
+       {
+        "error": "Request failed: General: this node's serving budget is spent; retry later",
+        "ip": "10.245.9.11",
+        "served": false
+       },
+       {
+        "error": "Request failed: General: this node's serving budget is spent; retry later",
+        "ip": "10.245.9.12",
+        "served": false
+       }
+      ]
+     },
+     "honest": null,
+     "probes": [
+      {
+       "served": true,
+       "error": "an item",
+       "at_s": 0.8
+      }
+     ],
+     "armed_line": {
+      "phase": "armed",
+      "script": "addr-drain",
+      "streams": [
+       {
+        "ip": "10.245.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.245.9.11",
+        "served": true
+       },
+       {
+        "ip": "10.245.9.12",
+        "served": true
+       },
+       {
+        "ip": "10.245.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.245.9.11",
+        "served": true
+       },
+       {
+        "ip": "10.245.9.12",
+        "served": true
+       },
+       {
+        "error": "Request failed: General: this node's serving budget is spent; retry later",
+        "ip": "10.245.9.10",
+        "served": false
+       },
+       {
+        "error": "Request failed: General: this node's serving budget is spent; retry later",
+        "ip": "10.245.9.11",
+        "served": false
+       },
+       {
+        "error": "Request failed: General: this node's serving budget is spent; retry later",
+        "ip": "10.245.9.12",
+        "served": false
+       },
+       {
+        "error": "Request failed: General: this node's serving budget is spent; retry later",
+        "ip": "10.245.9.10",
+        "served": false
+       },
+       {
+        "error": "Request failed: General: this node's serving budget is spent; retry later",
+        "ip": "10.245.9.11",
+        "served": false
+       },
+       {
+        "error": "Request failed: General: this node's serving budget is spent; retry later",
+        "ip": "10.245.9.12",
+        "served": false
+       }
+      ]
+     },
+     "hostile_seen": [
+      "10.245.9.10",
+      "10.245.9.11",
+      "10.245.9.12"
+     ],
+     "dialled_hostile": [],
+     "target_stopped": false
+    }
+   },
+   "reds": {
+    "serve-no-network-share": {
+     "removed": "one network may take every place for serving a sync",
+     "checks": {
+      "share": {
+       "reading": "broken",
+       "why": "one network held 12 places (its share is 6); a stranger of another network was refused"
+      }
+     },
+     "reading": {
+      "tool": {
+       "armed": true,
+       "connected_at_the_end": 12,
+       "pressed_s": 20.001632953,
+       "script": "addr-drain",
+       "streams": [
+        {
+         "ip": "10.245.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.11",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.12",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.11",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.12",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.11",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.12",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.11",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.12",
+         "served": true
+        }
+       ]
+      },
+      "honest": null,
+      "probes": [
+       {
+        "served": false,
+        "error": "refused: Request failed: General: this node's serving budget is spent; retry later",
+        "at_s": 1.0
+       }
+      ],
+      "armed_line": {
+       "phase": "armed",
+       "script": "addr-drain",
+       "streams": [
+        {
+         "ip": "10.245.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.11",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.12",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.11",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.12",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.11",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.12",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.11",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.12",
+         "served": true
+        }
+       ]
+      },
+      "hostile_seen": [
+       "10.245.9.10",
+       "10.245.9.11",
+       "10.245.9.12"
+      ],
+      "dialled_hostile": [],
+      "target_stopped": false
+     }
+    }
+   },
+   "minutes": 1.0
+  },
+  "serve-drain/seven-networks": {
+   "press_s": 130,
+   "plain": {
+    "checks": {
+     "chosen": {
+      "reading": "broken",
+      "why": "the first block of a newcomer this node dialled came 63.5 s after the connection, bound 14.4 s"
+     },
+     "idle": {
+      "reading": "held",
+      "why": "a fresh stranger was refused at the start and served after 76.5 s, the attackers still connected"
+     }
+    },
+    "reading": {
+     "tool": {
+      "armed": true,
+      "connected_at_the_end": 12,
+      "pressed_s": 130.000653735,
+      "script": "addr-drain",
+      "streams": [
+       {
+        "ip": "10.240.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.11",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.11",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.11",
+        "served": true
+       },
+       {
+        "ip": "10.241.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.243.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.244.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.245.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.246.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.247.9.10",
+        "served": true
+       }
+      ]
+     },
+     "honest": {
+      "connected_after_s": 0.0,
+      "directions": [
+       "Outbound"
+      ],
+      "up_share": 0.991,
+      "delivered_s": 63.5,
+      "watched_s": 128.6,
+      "dial_errors": [],
+      "standing": {
+       "named_lines": 73,
+       "ban_lines": [],
+       "box_lines": []
+      }
+     },
+     "probes": [
+      {
+       "served": false,
+       "error": "refused: Request failed: General: this node's serving budget is spent; retry later",
+       "at_s": 1.2
+      },
+      {
+       "served": true,
+       "error": "an item",
+       "at_s": 76.5
+      }
+     ],
+     "armed_line": {
+      "phase": "armed",
+      "script": "addr-drain",
+      "streams": [
+       {
+        "ip": "10.240.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.11",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.11",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.11",
+        "served": true
+       },
+       {
+        "ip": "10.241.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.243.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.244.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.245.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.246.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.247.9.10",
+        "served": true
+       }
+      ]
+     },
+     "hostile_seen": [
+      "10.240.9.10",
+      "10.240.9.11",
+      "10.241.9.10",
+      "10.243.9.10",
+      "10.244.9.10",
+      "10.245.9.10",
+      "10.246.9.10",
+      "10.247.9.10"
+     ],
+     "dialled_hostile": [],
+     "target_stopped": false
+    }
+   },
+   "reds": {},
+   "minutes": 2.5
+  }
+ },
+ "done": {
+  "push-squat/one-network": {
+   "verdict": "pass",
+   "reasons": [
+    "pushes: at most 288 pushes of one network were judged, limit 288; 21508 were turned away unread"
+   ]
+  },
+  "push-squat/many-networks": {
+   "verdict": "pass",
+   "reasons": [
+    "pushes: at most 288 pushes of one network were judged, limit 288; 19866 were turned away unread"
+   ]
+  },
+  "tip-flood/one-network": {
+   "verdict": "pass",
+   "reasons": [
+    "spacing: turns of one network at least 60.0 s apart in 1 network(s)",
+    "delivery: the honest tip came 17.0 s after the connection, bound 85 s"
+   ]
+  },
+  "tip-flood/many-networks": {
+   "verdict": "pass",
+   "reasons": [
+    "spacing: turns of one network at least 64.0 s apart in 5 network(s)",
+    "delivery: the honest tip came 17.0 s after the connection, bound 85 s"
+   ]
+  },
+  "junk-pieces/one-network": {
+   "verdict": "pass",
+   "reasons": [
+    "spacing: turns of one network at least 60.0 s apart in 1 network(s)",
+    "delivery: the honest tip came 38.3 s after the connection, bound 111 s",
+    "hold: the longest of 4 junk transfers was 36.0 s, bound 42 s"
+   ]
+  },
+  "junk-pieces/many-networks": {
+   "verdict": "pass",
+   "reasons": [
+    "spacing: turns of one network at least 74.0 s apart in 4 network(s)",
+    "delivery: the honest tip came 38.6 s after the connection, bound 111 s"
+   ]
+  },
+  "header-replay/one-network": {
+   "verdict": "pass",
+   "reasons": [
+    "spacing: turns of one network at least 62.0 s apart in 1 network(s)"
+   ]
+  },
+  "header-replay/standing": {
+   "verdict": "pass",
+   "reasons": [
+    "standing: 4 identities that only replayed headers were refused as strangers are, with 65 sessions held"
+   ]
+  },
+  "gate-chain/one-network": {
+   "verdict": "pass",
+   "reasons": [
+    "spacing: turns of one network at least 60.0 s apart in 1 network(s)",
+    "delivery: the honest tip came 20.9 s after the connection, bound 111 s"
+   ]
+  },
+  "gate-chain/many-networks": {
+   "verdict": "pass",
+   "reasons": [
+    "spacing: turns of one network at least 62.0 s apart in 4 network(s)",
+    "delivery: the honest tip came 20.3 s after the connection, bound 111 s"
+   ]
+  },
+  "serve-drain/one-network": {
+   "verdict": "pass",
+   "reasons": [
+    "share: one network held 6 places, 6 more were turned away, and a stranger of another network was served"
+   ]
+  },
+  "serve-drain/seven-networks": {
+   "verdict": "fail",
+   "reasons": [
+    "chosen: the first block of a newcomer this node dialled came 63.5 s after the connection, bound 14.4 s"
+   ]
+  }
+ },
+ "builds": {
+  "commit": "07126a25f9c316a9f80e81e579776305194c6611",
+  "sha256": {
+   "plain/agc_node": "8c3d8fec8cb03790d7c8b5b684a446a422fa906bd3e6d74dde0713c32ff94e66",
+   "plain/agc_miner": "1c60e21fa821ccb5e13f0b4e8ad31c515b7d556da5e10e8544d1d109bbea954b",
+   "plain/agc_hostile_peer": "e1b83a0ba57a8ee870703322eaef3e496995c11a9ff58fa76611d32ff10874db",
+   "gate-no-range-turn/agc_node": "b3ca2586859fc86d60471979d6027f6a8e5dc1f0d0e33245c219bee561dfa82f",
+   "gate-no-dialled-place/agc_node": "54a893f32a1cd7c31e3903f62a34d016b28e96a3849dcf4f1338580105b1d692",
+   "gate-no-pace/agc_node": "cbec81ada2df69b610355dd25f06a5b85ee7d1a0d5803837898c8399af6ca9c9",
+   "push-no-network-budget/agc_node": "2295d74389e8c580d1b7c443e1814252ec73d349e2dfd42a26c94391daaba1df",
+   "standing-for-headers/agc_node": "9ade8d50575e388b9ec2c32aa1cb3462c96cab6ddeb3a5d3b57b366d5dfe1696",
+   "serve-no-network-share/agc_node": "e9867b274ef98b3872136b766ff563a32ea2a45f98c13f3218fe1f65414392a2",
+   "serve-no-chosen-share/agc_node": "6c34f610715289666f9c2981d508a6cd005a6deb709d7ffd3a79ce0ee90a1dfb",
+   "serve-no-idle-limit/agc_node": "a2bb760101d833948ce72af553ef2ac47a8a0bc038a187fc8bce1ced62a29181"
+  },
+  "removed": {
+   "gate-no-range-turn": "strangers of one network no longer share one turn at the sync gate",
+   "gate-no-dialled-place": "a peer the node dialled waits at the sync gate as a stranger does",
+   "gate-no-pace": "a sync that crawls is no longer cut; only its ceiling ends it",
+   "push-no-network-budget": "a network's window of pushes that add nothing is counted and never spent",
+   "standing-for-headers": "verified headers alone buy a peer its standing",
+   "serve-no-network-share": "one network may take every place for serving a sync",
+   "serve-no-chosen-share": "a peer the node chose is served as any other",
+   "serve-no-idle-limit": "a stream nobody reads keeps its place"
+  }
+ },
+ "docker": {
+  "asked_from": [
+   "10.243.3.10",
+   "10.246.3.10"
+  ],
+  "between_containers": [
+   "10.243.3.10",
+   "10.246.3.10"
+  ],
+  "host_to_container": true,
+  "node_starts": true,
+  "signals_inside_a_container": false
+ },
+ "node_numbers": {
+  "SYNC_SLACK": 30,
+  "PER_BLOCK_BUDGET": 5,
+  "ZERO_WORK_LIMIT": 15,
+  "STRANGER_RANGE_INTERVAL": 60,
+  "TIP_TIMEOUT": 10,
+  "POLL_INTERVAL": 2,
+  "REQUEST_DEADLINE": 20,
+  "STREAM_IDLE_LIMIT": 60,
+  "FREE_PUSH_WINDOW": 60,
+  "FREE_PUSHES_PER_RANGE": 96,
+  "stranger_places": 12,
+  "open_places": 6
+ },
+ "left": [],
+ "finished": "2027-01-01 06:38:33 +0000",
+ "legs": {
+  "push-squat": {
+   "verdict": "pass",
+   "variants": {
+    "one-network": {
+     "verdict": "pass",
+     "reasons": [
+      "pushes: at most 288 pushes of one network were judged, limit 288; 21508 were turned away unread"
+     ]
+    },
+    "many-networks": {
+     "verdict": "pass",
+     "reasons": [
+      "pushes: at most 288 pushes of one network were judged, limit 288; 19866 were turned away unread"
+     ]
+    }
+   }
+  },
+  "tip-flood": {
+   "verdict": "pass",
+   "variants": {
+    "one-network": {
+     "verdict": "pass",
+     "reasons": [
+      "spacing: turns of one network at least 60.0 s apart in 1 network(s)",
+      "delivery: the honest tip came 17.0 s after the connection, bound 85 s"
+     ]
+    },
+    "many-networks": {
+     "verdict": "pass",
+     "reasons": [
+      "spacing: turns of one network at least 64.0 s apart in 5 network(s)",
+      "delivery: the honest tip came 17.0 s after the connection, bound 85 s"
+     ]
+    }
+   }
+  },
+  "junk-pieces": {
+   "verdict": "pass",
+   "variants": {
+    "one-network": {
+     "verdict": "pass",
+     "reasons": [
+      "spacing: turns of one network at least 60.0 s apart in 1 network(s)",
+      "delivery: the honest tip came 38.3 s after the connection, bound 111 s",
+      "hold: the longest of 4 junk transfers was 36.0 s, bound 42 s"
+     ]
+    },
+    "many-networks": {
+     "verdict": "pass",
+     "reasons": [
+      "spacing: turns of one network at least 74.0 s apart in 4 network(s)",
+      "delivery: the honest tip came 38.6 s after the connection, bound 111 s"
+     ]
+    }
+   }
+  },
+  "header-replay": {
+   "verdict": "pass",
+   "variants": {
+    "one-network": {
+     "verdict": "pass",
+     "reasons": [
+      "spacing: turns of one network at least 62.0 s apart in 1 network(s)"
+     ]
+    },
+    "standing": {
+     "verdict": "pass",
+     "reasons": [
+      "standing: 4 identities that only replayed headers were refused as strangers are, with 65 sessions held"
+     ]
+    }
+   }
+  },
+  "gate-chain": {
+   "verdict": "pass",
+   "variants": {
+    "one-network": {
+     "verdict": "pass",
+     "reasons": [
+      "spacing: turns of one network at least 60.0 s apart in 1 network(s)",
+      "delivery: the honest tip came 20.9 s after the connection, bound 111 s"
+     ]
+    },
+    "many-networks": {
+     "verdict": "pass",
+     "reasons": [
+      "spacing: turns of one network at least 62.0 s apart in 4 network(s)",
+      "delivery: the honest tip came 20.3 s after the connection, bound 111 s"
+     ]
+    }
+   }
+  },
+  "serve-drain": {
+   "verdict": "fail",
+   "variants": {
+    "one-network": {
+     "verdict": "pass",
+     "reasons": [
+      "share: one network held 6 places, 6 more were turned away, and a stranger of another network was served"
+     ]
+    },
+    "seven-networks": {
+     "verdict": "fail",
+     "reasons": [
+      "chosen: the first block of a newcomer this node dialled came 63.5 s after the connection, bound 14.4 s"
+     ]
+    }
+   }
+  }
+ }
+}

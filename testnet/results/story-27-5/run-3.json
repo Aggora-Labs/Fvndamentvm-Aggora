@@ -1,0 +1,780 @@
+{
+ "verdict": "pass",
+ "started": "2027-01-01 10:31:34 +0000",
+ "machine": {
+  "cores": 12,
+  "load1": 0.74560546875,
+  "mem_total_gb": 16.085970944,
+  "mem_available_mb": 14029,
+  "disk_free_gb": 31.703334912,
+  "missing": []
+ },
+ "scope": "LocalNet, one machine, docker addresses. [CANDIDATE].",
+ "estimate_minutes": {
+  "build": 60,
+  "chains and machine": 10,
+  "no attack": 6,
+  "serve-drain/seven-networks": 12
+ },
+ "no_attack": {
+  "newcomer": {
+   "delivered_s": 5.2,
+   "why": null,
+   "reading": {
+    "tool": null,
+    "honest": {
+     "connected_after_s": 2.1,
+     "directions": [
+      "Outbound"
+     ],
+     "up_share": 1.0,
+     "delivered_s": 5.2,
+     "watched_s": 5.1,
+     "dial_errors": [],
+     "connected_at_s": 2.1,
+     "standing": {
+      "named_lines": 44,
+      "ban_lines": [],
+      "box_lines": []
+     },
+     "refusals": 0
+    },
+    "probes": [],
+    "pinned": true,
+    "hostile_seen": [],
+    "dialled_hostile": [],
+    "target_stopped": false
+   }
+  }
+ },
+ "runs": {
+  "serve-drain/seven-networks": {
+   "press_s": 130,
+   "plain": {
+    "checks": {
+     "chosen": {
+      "reading": "held",
+      "why": "the first block of a newcomer pinned at the target came 5.1 s after the connection, bound 15.4 s; refused 0 time(s) for want of a place"
+     },
+     "idle": {
+      "reading": "held",
+      "why": "a fresh stranger was refused at the start and served after 76.4 s, the attackers still connected"
+     }
+    },
+    "reading": {
+     "tool": {
+      "armed": true,
+      "connected_at_the_end": 12,
+      "pressed_s": 130.000657554,
+      "script": "addr-drain",
+      "streams": [
+       {
+        "ip": "10.240.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.11",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.11",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.11",
+        "served": true
+       },
+       {
+        "ip": "10.241.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.243.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.244.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.245.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.246.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.247.9.10",
+        "served": true
+       }
+      ]
+     },
+     "honest": {
+      "connected_after_s": 2.1,
+      "directions": [
+       "Outbound"
+      ],
+      "up_share": 1.0,
+      "delivered_s": 5.1,
+      "watched_s": 126.5,
+      "dial_errors": [],
+      "connected_at_s": 3.2,
+      "standing": {
+       "named_lines": 67,
+       "ban_lines": [],
+       "box_lines": []
+      },
+      "refusals": 0
+     },
+     "probes": [
+      {
+       "served": false,
+       "error": "refused: Request failed: General: this node's serving budget is spent; retry later",
+       "at_s": 1.1
+      },
+      {
+       "served": true,
+       "error": "an item",
+       "at_s": 76.4
+      }
+     ],
+     "pinned": true,
+     "armed_line": {
+      "phase": "armed",
+      "script": "addr-drain",
+      "streams": [
+       {
+        "ip": "10.240.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.11",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.11",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.11",
+        "served": true
+       },
+       {
+        "ip": "10.241.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.243.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.244.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.245.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.246.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.247.9.10",
+        "served": true
+       }
+      ]
+     },
+     "hostile_seen": [
+      "10.240.9.10",
+      "10.240.9.11",
+      "10.241.9.10",
+      "10.243.9.10",
+      "10.244.9.10",
+      "10.245.9.10",
+      "10.246.9.10",
+      "10.247.9.10"
+     ],
+     "dialled_hostile": [],
+     "target_stopped": false
+    }
+   },
+   "reds": {
+    "serve-no-chosen-share": {
+     "removed": "a peer the node chose is served as any other",
+     "checks": {
+      "chosen": {
+       "reading": "broken",
+       "why": "the first block of a newcomer pinned at the target came 67.3 s after the connection, bound 15.4 s; refused 1 time(s) for want of a place"
+      }
+     },
+     "reading": {
+      "tool": {
+       "armed": true,
+       "connected_at_the_end": 12,
+       "pressed_s": 130.001600792,
+       "script": "addr-drain",
+       "streams": [
+        {
+         "ip": "10.240.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.240.9.11",
+         "served": true
+        },
+        {
+         "ip": "10.240.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.240.9.11",
+         "served": true
+        },
+        {
+         "ip": "10.240.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.240.9.11",
+         "served": true
+        },
+        {
+         "ip": "10.241.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.243.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.244.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.246.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.247.9.10",
+         "served": true
+        }
+       ]
+      },
+      "honest": {
+       "connected_after_s": 2.1,
+       "directions": [
+        "Outbound"
+       ],
+       "up_share": 1.0,
+       "delivered_s": 67.3,
+       "watched_s": 126.7,
+       "dial_errors": [],
+       "connected_at_s": 3.1,
+       "standing": {
+        "named_lines": 69,
+        "ban_lines": [],
+        "box_lines": []
+       },
+       "refusals": 1
+      },
+      "probes": [
+       {
+        "served": false,
+        "error": "refused: Request failed: General: this node's serving budget is spent; retry later",
+        "at_s": 1.0
+       },
+       {
+        "served": true,
+        "error": "an item",
+        "at_s": 76.5
+       }
+      ],
+      "pinned": true,
+      "armed_line": {
+       "phase": "armed",
+       "script": "addr-drain",
+       "streams": [
+        {
+         "ip": "10.240.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.240.9.11",
+         "served": true
+        },
+        {
+         "ip": "10.240.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.240.9.11",
+         "served": true
+        },
+        {
+         "ip": "10.240.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.240.9.11",
+         "served": true
+        },
+        {
+         "ip": "10.241.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.243.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.244.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.246.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.247.9.10",
+         "served": true
+        }
+       ]
+      },
+      "hostile_seen": [
+       "10.240.9.10",
+       "10.240.9.11",
+       "10.241.9.10",
+       "10.243.9.10",
+       "10.244.9.10",
+       "10.245.9.10",
+       "10.246.9.10",
+       "10.247.9.10"
+      ],
+      "dialled_hostile": [],
+      "target_stopped": false
+     }
+    },
+    "serve-no-idle-limit": {
+     "removed": "a stream nobody reads keeps its place",
+     "checks": {
+      "idle": {
+       "reading": "broken",
+       "why": "a fresh stranger was still refused after 76.5 s, over the idle limit of 60 s"
+      }
+     },
+     "reading": {
+      "tool": {
+       "armed": true,
+       "connected_at_the_end": 12,
+       "pressed_s": 130.001581331,
+       "script": "addr-drain",
+       "streams": [
+        {
+         "ip": "10.240.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.240.9.11",
+         "served": true
+        },
+        {
+         "ip": "10.240.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.240.9.11",
+         "served": true
+        },
+        {
+         "ip": "10.240.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.240.9.11",
+         "served": true
+        },
+        {
+         "ip": "10.241.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.243.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.244.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.246.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.247.9.10",
+         "served": true
+        }
+       ]
+      },
+      "honest": {
+       "connected_after_s": 2.2,
+       "directions": [
+        "Outbound"
+       ],
+       "up_share": 1.0,
+       "delivered_s": 5.2,
+       "watched_s": 126.4,
+       "dial_errors": [],
+       "connected_at_s": 3.4,
+       "standing": {
+        "named_lines": 67,
+        "ban_lines": [],
+        "box_lines": []
+       },
+       "refusals": 0
+      },
+      "probes": [
+       {
+        "served": false,
+        "error": "refused: Request failed: General: this node's serving budget is spent; retry later",
+        "at_s": 1.2
+       },
+       {
+        "served": false,
+        "error": "refused: Request failed: General: this node's serving budget is spent; retry later",
+        "at_s": 76.5
+       }
+      ],
+      "pinned": true,
+      "armed_line": {
+       "phase": "armed",
+       "script": "addr-drain",
+       "streams": [
+        {
+         "ip": "10.240.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.240.9.11",
+         "served": true
+        },
+        {
+         "ip": "10.240.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.240.9.11",
+         "served": true
+        },
+        {
+         "ip": "10.240.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.240.9.11",
+         "served": true
+        },
+        {
+         "ip": "10.241.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.243.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.244.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.245.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.246.9.10",
+         "served": true
+        },
+        {
+         "ip": "10.247.9.10",
+         "served": true
+        }
+       ]
+      },
+      "hostile_seen": [
+       "10.240.9.10",
+       "10.240.9.11",
+       "10.241.9.10",
+       "10.243.9.10",
+       "10.244.9.10",
+       "10.245.9.10",
+       "10.246.9.10",
+       "10.247.9.10"
+      ],
+      "dialled_hostile": [],
+      "target_stopped": false
+     }
+    }
+   },
+   "second": {
+    "checks": {
+     "not_chosen": {
+      "reading": "held",
+      "why": "the first block of a newcomer dialled and not pinned at the target came 67.1 s after the connection, bound 15.4 s; refused 1 time(s) for want of a place"
+     }
+    },
+    "reading": {
+     "tool": {
+      "armed": true,
+      "connected_at_the_end": 12,
+      "pressed_s": 130.001685576,
+      "script": "addr-drain",
+      "streams": [
+       {
+        "ip": "10.240.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.11",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.11",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.11",
+        "served": true
+       },
+       {
+        "ip": "10.241.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.243.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.244.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.245.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.246.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.247.9.10",
+        "served": true
+       }
+      ]
+     },
+     "honest": {
+      "connected_after_s": 2.2,
+      "directions": [
+       "Outbound"
+      ],
+      "up_share": 0.992,
+      "delivered_s": 67.1,
+      "watched_s": 126.5,
+      "dial_errors": [],
+      "connected_at_s": 3.3,
+      "standing": {
+       "named_lines": 73,
+       "ban_lines": [],
+       "box_lines": []
+      },
+      "refusals": 1
+     },
+     "probes": [
+      {
+       "served": false,
+       "error": "refused: Request failed: General: this node's serving budget is spent; retry later",
+       "at_s": 1.1
+      },
+      {
+       "served": true,
+       "error": "an item",
+       "at_s": 76.5
+      }
+     ],
+     "pinned": false,
+     "armed_line": {
+      "phase": "armed",
+      "script": "addr-drain",
+      "streams": [
+       {
+        "ip": "10.240.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.11",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.11",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.240.9.11",
+        "served": true
+       },
+       {
+        "ip": "10.241.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.243.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.244.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.245.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.246.9.10",
+        "served": true
+       },
+       {
+        "ip": "10.247.9.10",
+        "served": true
+       }
+      ]
+     },
+     "hostile_seen": [
+      "10.240.9.10",
+      "10.240.9.11",
+      "10.241.9.10",
+      "10.243.9.10",
+      "10.244.9.10",
+      "10.245.9.10",
+      "10.246.9.10",
+      "10.247.9.10"
+     ],
+     "dialled_hostile": [],
+     "target_stopped": false
+    }
+   },
+   "minutes": 10.0
+  }
+ },
+ "done": {
+  "serve-drain/seven-networks": {
+   "verdict": "pass",
+   "reasons": [
+    "chosen: the first block of a newcomer pinned at the target came 5.1 s after the connection, bound 15.4 s; refused 0 time(s) for want of a place",
+    "idle: a fresh stranger was refused at the start and served after 76.4 s, the attackers still connected",
+    "not_chosen: the first block of a newcomer dialled and not pinned at the target came 67.1 s after the connection, bound 15.4 s; refused 1 time(s) for want of a place"
+   ]
+  }
+ },
+ "builds": {
+  "commit": "4232aa18371036379ba42abbc07866aaf0db97fa",
+  "sha256": {
+   "plain/agc_node": "310822226855bfb733a2b6bccbd7836623e9cddfeec35597578f80ca7f2a9deb",
+   "plain/agc_miner": "6ad0c6dc14a5207d7c5672bb49c33b936ff378ee8e3fbb3c6b9f8ffd299fcd25",
+   "plain/agc_hostile_peer": "776b308dcbe925f4aa4eaf82751b754d9744ecfc12b34eaeecbaebeafb8d35a0",
+   "serve-no-chosen-share/agc_node": "e22ff4a1022b30210e136e282639504e700672b0d5c5b7ffa9c880314959adb5",
+   "serve-no-idle-limit/agc_node": "5f50be1e0dc23901ce5fe68168c75de8e7a5c17b832e478c51d612626872a2fc"
+  },
+  "removed": {
+   "serve-no-chosen-share": "a peer the node chose is served as any other",
+   "serve-no-idle-limit": "a stream nobody reads keeps its place"
+  }
+ },
+ "docker": {
+  "asked_from": [
+   "10.243.3.10",
+   "10.246.3.10"
+  ],
+  "between_containers": [
+   "10.243.3.10",
+   "10.246.3.10"
+  ],
+  "host_to_container": true,
+  "node_starts": true,
+  "signals_inside_a_container": false
+ },
+ "node_numbers": {
+  "SYNC_SLACK": 30,
+  "PER_BLOCK_BUDGET": 5,
+  "ZERO_WORK_LIMIT": 15,
+  "STRANGER_RANGE_INTERVAL": 60,
+  "TIP_TIMEOUT": 10,
+  "POLL_INTERVAL": 2,
+  "REQUEST_DEADLINE": 20,
+  "STREAM_IDLE_LIMIT": 60,
+  "FREE_PUSH_WINDOW": 60,
+  "FREE_PUSHES_PER_RANGE": 96,
+  "stranger_places": 12,
+  "open_places": 6
+ },
+ "left": [],
+ "finished": "2027-01-01 10:55:05 +0000",
+ "legs": {
+  "serve-drain": {
+   "verdict": "pass",
+   "variants": {
+    "seven-networks": {
+     "verdict": "pass",
+     "reasons": [
+      "chosen: the first block of a newcomer pinned at the target came 5.1 s after the connection, bound 15.4 s; refused 0 time(s) for want of a place",
+      "idle: a fresh stranger was refused at the start and served after 76.4 s, the attackers still connected",
+      "not_chosen: the first block of a newcomer dialled and not pinned at the target came 67.1 s after the connection, bound 15.4 s; refused 1 time(s) for want of a place"
+     ]
+    }
+   }
+  }
+ }
+}
