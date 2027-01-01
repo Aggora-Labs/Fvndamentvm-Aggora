@@ -103,7 +103,7 @@ df -h "$NODE_DIR"
 | `blocks_slow` | blocks have reached you far too slowly for about half an hour | compare your tip with a node you trust; if yours is behind, restart with another first contact |
 | `other_history` | a peer holds another chain that parts too deep to switch to | compare with nodes you trust; if yours is the odd one, [start over](#stop-start-and-start-over) |
 | `clock_wrong` | your clock, or many miners' clocks, are wrong | turn on time synchronisation |
-| `pruned_history` | no peer still has the old blocks you need | add a first contact that keeps every block |
+| `pruned_history` | no peer still has the old blocks you need | put a node that keeps every block in `pinned_peers` and restart ([how](operations/eclipse-runbook.md)). A home node keeps only about the last day of blocks in full, so a new node, or one that was off for longer, needs such a peer |
 | `cannot_follow`, or health `stuck:` | your node is on a branch it will not leave by itself | [start over](#stop-start-and-start-over) |
 | health `poisoned:`, or the node has ended | its stored chain is damaged, or the disk is full | read the end of `$NODE_DIR/node.out`, free disk space, [start over](#stop-start-and-start-over) |
 | `verifier_fault` | your program cannot check proofs | build again; do not rely on this node until it is gone |
@@ -130,7 +130,7 @@ while kill -0 "$(cat "$NODE_DIR/node.pid")" 2>/dev/null; do sleep 1; done
 rm -rf "$NODE_DIR/$NETWORK/data"
 ```
 
-**Update:** stop the node, run `git pull` in the clone, then in its `node` folder the `cargo build` and `cp` lines of step 2, and start it. After a testnet reset the node tells you what to move aside: see [after a testnet reset](getting-started.md#after-a-testnet-reset).
+**Update:** stop the node, run `git pull` in the clone, then in its `node` folder the `cargo build` and `cp` lines of step 2, and start it. After a testnet reset the node tells you what to move aside: see [after a testnet reset](getting-started.md#after-a-testnet-reset). To keep the old program and be able to return to it, use [upgrade a node, and go back](upgrade-and-go-back.md).
 
 ## What this page does not cover
 

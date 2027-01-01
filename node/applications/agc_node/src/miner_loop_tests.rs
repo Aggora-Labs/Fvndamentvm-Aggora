@@ -8,8 +8,12 @@ use std::{
     sync::{Mutex, atomic::AtomicUsize},
 };
 
-use tari_core::chain_storage::{agc_selector::ChainModelHost, chain_model_driver::ChainModelDriver};
+use tari_core::{
+    chain_storage::{agc_selector::ChainModelHost, chain_model_driver::ChainModelDriver},
+    proof_of_work::monero_rx::{CoinbasePrefixMode, MoneroPowData},
+};
 use tari_storage::lmdb_store::LMDBConfig;
+use tari_transaction_components::tari_proof_of_work::Difficulty;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpListener,
@@ -27,6 +31,11 @@ const MS: Duration = Duration::from_millis(1);
 /// What the fake node does to one request, before it lets the real handler answer.
 #[derive(Default)]
 struct Script {
+    /// Heights to serve templates as, one a template. Such a block is at a height the real chain is not at, so it is kept,
+    /// not applied.
+    heights: VecDeque<u64>,
+    /// What the node answers when asked for a block's hash, one a question; a question past these is refused.
+    hashes: VecDeque<Result<[u8; 32], Status>>,
     /// `None`: that request is answered well.
     template: VecDeque<Option<Status>>,
     submit: VecDeque<Status>,
@@ -44,6 +53,12 @@ struct FakeNode {
     /// The target of the template in hand.
     target: u64,
     submitted_at: Vec<Instant>,
+    /// The blocks of scripted heights, as they were submitted.
+    kept: Vec<ProtoBlock>,
+    /// The scripted height of the template in hand.
+    scripted: Option<u64>,
+    /// The heights a block's hash was asked for.
+    asked: Vec<u64>,
 }
 
 struct FakeTip(Option<Vec<u8>>);
@@ -76,6 +91,12 @@ impl MinerNode for FakeNode {
             answer.target_difficulty = target;
         }
         self.target = answer.target_difficulty;
+        self.scripted = self.script.heights.pop_front();
+        if let Some(height) = self.scripted {
+            let block = answer.block.as_mut().expect("block");
+            block.header.as_mut().expect("header").height = height;
+            answer.merge_mining_hash = crate::merge_mining_hash_of(block, Network::TestNet).unwrap().to_vec();
+        }
         if self.script.wrong_network {
             answer.merge_mining_hash = vec![7; 32];
         }
@@ -88,10 +109,19 @@ impl MinerNode for FakeNode {
 
     async fn submit(&mut self, block: ProtoBlock) -> Result<tari_rpc::AgcSubmitResponse, Status> {
         self.submitted_at.push(Instant::now());
+        if let Some(height) = self.scripted {
+            self.kept.push(block);
+            return Ok(tari_rpc::AgcSubmitResponse { height, ..Default::default() });
+        }
         match self.script.submit.pop_front() {
             Some(status) => Err(status),
             None => submit(Some(self.driver.clone()), block).await,
         }
+    }
+
+    async fn block_hash(&mut self, height: u64) -> Result<[u8; 32], Status> {
+        self.asked.push(height);
+        self.script.hashes.pop_front().unwrap_or_else(|| Err(Status::not_found("no such block")))
     }
 
     fn tip_source(&self) -> FakeTip {
@@ -108,6 +138,8 @@ struct Run {
     events: Vec<String>,
     submitted_at: Vec<Instant>,
     templates: usize,
+    kept: Vec<ProtoBlock>,
+    asked: Vec<u64>,
 }
 
 impl Run {
@@ -146,7 +178,7 @@ async fn run(config: LoopConfig, script: Script, monerod: Monerod, solver: Optio
     )
     .unwrap();
     ChainModelDriver::apply_genesis(&host).unwrap();
-    let mut node = FakeNode { driver: Arc::new(host), script, templates: 0, target: 0, submitted_at: Vec::new() };
+    let mut node = FakeNode { driver: Arc::new(host), script, templates: 0, target: 0, submitted_at: Vec::new(), kept: Vec::new(), scripted: None, asked: Vec::new() };
     let (mut lines, said, events) = (Vec::new(), Mutex::new(Vec::new()), Mutex::new(Vec::new()));
     let result = tokio::time::timeout(
         Duration::from_secs(120),
@@ -174,6 +206,8 @@ async fn run(config: LoopConfig, script: Script, monerod: Monerod, solver: Optio
         said: said.into_inner().unwrap(),
         events: events.into_inner().unwrap(),
         submitted_at: node.submitted_at,
+        kept: node.kept,
+        asked: node.asked,
         templates: node.templates,
     }
 }
@@ -275,6 +309,97 @@ async fn story_25_10_a_block_built_on_an_old_tip_is_replaced_at_once() {
     let r = run(config(1), script, canned_daemon(), None).await;
     assert_eq!((r.result.clone(), r.lines.len(), r.templates), (Ok(()), 1, 2), "{:?}", r.said);
     assert_eq!(r.count("does not answer") + r.count("refused the block"), 0, "an ordinary race is no fault: {:?}", r.said);
+}
+
+/// The proof-of-work data of a kept block at `height`.
+fn pow_data_of(block: &ProtoBlock, height: u64) -> MoneroPowData {
+    let bytes = &block.header.as_ref().unwrap().pow.as_ref().unwrap().pow_data;
+    let rules = BaseNodeConsensusManager::builder(Network::TestNet).build().unwrap();
+    MoneroPowData::deserialize_with_mode(&mut bytes.as_slice(), CoinbasePrefixMode::for_height(&rules, height)).unwrap()
+}
+
+/// The seed of the built-in template at `height` on TestNet, where the node gave `block_hash`.
+fn seed(height: u64, block_hash: Option<[u8; 32]>) -> Vec<u8> {
+    crate::miner_pow::built_in_seed(Network::TestNet, height, block_hash).to_vec()
+}
+
+/// One run of the miner over an edge where the built-in template's seed changes: each block is solved under the seed of its
+/// own height, so the solver's memory is built again in between.
+#[tokio::test(flavor = "multi_thread")]
+async fn one_run_mines_over_a_change_of_the_built_in_seed() {
+    let edge = crate::miner_pow::BUILT_IN_SEED_BLOCKS;
+    let script = Script {
+        heights: VecDeque::from([edge - 1, edge]),
+        targets: VecDeque::from([20, 20]),
+        hashes: VecDeque::from([Ok([7; 32])]),
+        ..Script::default()
+    };
+    let mut solver = Solver::new(SolveMode::Light, 1).unwrap();
+    let r = run(LoopConfig { network: Network::TestNet, ..config(2) }, script, canned_daemon(), Some(&mut solver)).await;
+    assert_eq!((r.result.clone(), r.kept.len()), (Ok(()), 2), "{:?}", r.said);
+    assert_eq!(r.asked, [2_048], "only the block after the edge needs a block's hash");
+    for (height, block_hash, block) in [(edge - 1, None, &r.kept[0]), (edge, Some([7; 32]), &r.kept[1])] {
+        let data = pow_data_of(block, height);
+        assert_eq!(data.randomx_key(), seed(height, block_hash), "height {height}");
+        // A solver that had not built its memory again would have solved under the other seed.
+        let hash = Solver::new(SolveMode::Light, 1).unwrap().hash_of(&data).unwrap();
+        assert!(Difficulty::little_endian_difficulty(&hash).unwrap().as_u64() >= 20, "height {height}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_seeds_block_is_asked_for_once_and_again_after_a_rewind_below_it() {
+    let (first, second) = ([1; 32], [2; 32]);
+    // 3,000 is a rewind that leaves block 2,048 below the next block; 2,048 is one that does not.
+    let heights = [4_096, 4_097, 3_000, 4_096, 2_048, 4_096];
+    let script = Script { heights: heights.into(), hashes: VecDeque::from([Ok(first), Ok(second)]), ..Script::default() };
+    let r = run(LoopConfig { network: Network::TestNet, ..config(6) }, script, canned_daemon(), None).await;
+    assert_eq!((r.result.clone(), r.kept.len()), (Ok(()), 6), "{:?}", r.said);
+    assert_eq!(r.asked, [2_048, 2_048]);
+    let want = [Some(first), Some(first), None, Some(first), None, Some(second)];
+    for ((height, block_hash), block) in heights.into_iter().zip(want).zip(&r.kept) {
+        assert_eq!(pow_data_of(block, height).randomx_key(), seed(height, block_hash), "height {height}");
+    }
+}
+
+/// A busy node, or one that does not have the block yet, is waited for; nothing is mined on another seed meanwhile.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_node_too_busy_for_the_seeds_block_is_asked_again() {
+    let hashes = VecDeque::from([Err(Status::resource_exhausted("busy")), Err(Status::not_found("no such block")), Ok([7; 32])]);
+    let script = Script { heights: VecDeque::from([4_096; 3]), hashes, ..Script::default() };
+    let r = run(LoopConfig { network: Network::TestNet, ..config(1) }, script, canned_daemon(), None).await;
+    assert_eq!((r.result.clone(), r.asked, r.kept.len()), (Ok(()), vec![2_048; 3], 1), "{:?}", r.said);
+    assert_eq!(pow_data_of(&r.kept[0], 4_096).randomx_key(), seed(4_096, Some([7; 32])));
+}
+
+/// A node that does not allow the read will not allow it later: the miner stops, and mines nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_node_that_refuses_the_seeds_block_stops_the_miner() {
+    let hashes = VecDeque::from([Err(Status::permission_denied("not allowed"))]);
+    let script = Script { heights: VecDeque::from([4_096]), hashes, ..Script::default() };
+    let r = run(LoopConfig { network: Network::TestNet, ..config(1) }, script, canned_daemon(), None).await;
+    let e = r.result.clone().unwrap_err();
+    assert!(e.contains("block at height 2048") && e.contains("not allowed") && e.contains("no other seed is used"), "{e}");
+    assert_eq!((r.asked, r.kept.len(), r.lines.len()), (vec![2_048], 0, 0));
+}
+
+/// The node's real public-note read names the chain's block at a height, and says so where it has none.
+#[tokio::test]
+async fn the_hash_of_a_block_is_read_from_the_public_notes() {
+    let rules = BaseNodeConsensusManager::builder(NET).build().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let factory = tari_core::proof_of_work::randomx_factory::RandomXFactory::default();
+    let host = ChainModelHost::start(NET, rules, dir.path(), LMDBConfig::default(), factory).unwrap();
+    ChainModelDriver::apply_genesis(&host).unwrap();
+    let driver: Arc<dyn ChainModelDriver> = Arc::new(host);
+    let ask = |height| {
+        let request = tari_rpc::AgcPublicNotesRequest { start_height: height, end_height: height + 1 };
+        crate::grpc::agc_public_notes::respond(Some(driver.clone()), request)
+    };
+    let tip = driver.tip().unwrap().unwrap();
+    assert_eq!(hash_in(&ask(0).await.unwrap(), 0).unwrap().to_vec(), tip.hash.to_vec());
+    let e = hash_in(&ask(2_048).await.unwrap(), 2_048).unwrap_err();
+    assert!(e.message().contains("no block at height 2048"), "{e}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
