@@ -80,6 +80,32 @@ def poisson_below(k: int, mean: float) -> float:
     return min(1.0, math.fsum(math.exp(-mean + j * math.log(mean) - math.lgamma(j + 1)) for j in range(k)))
 
 
+def binomial_at_most(k: int, n: int, p: float) -> float:
+    """P(at most k of n blocks) for a miner that finds each block with chance p."""
+    if p >= 1:
+        return float(k >= n)
+    return min(1.0, math.fsum(math.exp(math.lgamma(n + 1) - math.lgamma(j + 1) - math.lgamma(n - j + 1) + j * math.log(p) + (n - j) * math.log1p(-p))
+                              for j in range(k + 1)))
+
+
+def share_at_most(k: int, n: int, sure: float) -> float:
+    """The largest share of the hash rate that finding only k of n blocks leaves likely: above it, so few blocks come with a chance under 1 - sure."""
+    low, high = 0.0, 1.0
+    for _ in range(50):
+        mid = (low + high) / 2
+        low, high = (mid, high) if binomial_at_most(k, n, mid) > 1 - sure else (low, mid)
+    return high
+
+
+def strong_by_chance(n: int, server_hps: float, hold_hps: float, times: float, sure: float) -> float:
+    """P(n blocks read as surely `times` the rate that holds the floor) when the whole rate only just holds it, so that a difficulty on the floor is right."""
+    line = server_hps / (times * hold_hps)
+    most = -1
+    while most + 1 < n and binomial_at_most(most + 1, n, line) <= 1 - sure:
+        most += 1
+    return binomial_at_most(most, n, server_hps / hold_hps) if most >= 0 else 0.0
+
+
 # --------------------------------------------------------------------------------------------------------------
 # the run, as the checks see it
 # --------------------------------------------------------------------------------------------------------------
@@ -323,8 +349,17 @@ def window(x: Seen, k: int) -> dict:
     base = statistics.median(before) if before else x.floor
     peak = max((x.targets[h] for h in inside if h in x.targets), default=0)
     if not (peak > x.floor and peak >= base * (1 + x.limits["rise_share"])):
-        return answer(NOT_MEASURED, f"not exercised: {came}, and the difficulty did not rise (highest {peak}, before {base:.0f}, floor {x.floor}). "
-                                    "The difficulty was NOT exercised at TestNet settings")
+        flat = f"{came}, and the difficulty did not rise (highest {peak}, before {base:.0f}, floor {x.floor})"
+        hold, times, sure = x.floor / x.block_time, x.limits["window_strong_times"], x.limits["window_share_sure"]
+        enough = min(known, sum(1 for h in inside if h in x.targets)) >= x.limits["window_min_blocks"]      # targets that were not read prove nothing
+        # a miner this strong must lift a working difficulty: the rate is the low end of what the server's few blocks allow
+        if rate and enough and peak <= x.floor:
+            lowest = rate / share_at_most(known - len(others), known, sure)
+            if lowest >= times * hold:
+                return answer(FAILED, f"{flat}: it never passed the floor, although all miners made at least {lowest:.0f} H/s and {hold:.0f} H/s holds it",
+                              strong_by_chance(known, rate, hold, times, sure))
+        return answer(NOT_MEASURED, f"not exercised: {flat}; the {known} blocks do not show what would fail the run (it is not surely {times * hold:.0f} H/s "
+                                    f"in all over {x.limits['window_min_blocks']} blocks or more). The difficulty was NOT exercised at TestNet settings")
     down = max(x.floor, base * (1 + x.limits["back_share"]))
     need = x.limits["fall_back_blocks"]
     after = [x.targets[h] for h in sorted(x.blocks) if x.blocks[h] > b and h in x.targets][:need]

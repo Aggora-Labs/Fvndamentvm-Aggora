@@ -386,6 +386,25 @@ class EachLimitCanFail(Verdicts):
         self.assert_verdict(healthy(), "window_1", J.NOT_MEASURED, "did not rise", rise_share=1.0)
         self.assert_verdict([r for r in healthy() if r.get("name") != "window_close"], "window_1", J.NOT_MEASURED, "ended before")
 
+    def test_a_strong_second_miner_and_a_difficulty_that_stays_on_the_floor_is_a_failure(self):
+        class Stuck(FakeWorld):
+            def target(self):
+                return FLOOR
+
+        records, _ = simulate(world=Stuck(joiner_hps=2000))
+        c = self.assert_verdict(records, "window_1", J.FAILED, "never passed the floor")
+        self.assertLess(c["false_alarm"], 0.01)
+        self.assertEqual(judge(records)["verdict"], J.FAILED)
+        self.assert_verdict(records, "window_1", J.NOT_MEASURED, "not exercised", window_min_blocks=10_000)
+
+    def test_a_second_miner_not_surely_strong_enough_is_not_exercised(self):
+        class Stuck(FakeWorld):
+            def target(self):
+                return FLOOR
+
+        records, _ = simulate(world=Stuck(joiner_hps=600))      # 1,500 H/s in all: at the line, and the low end of what the blocks say is under it
+        self.assert_verdict(records, "window_1", J.NOT_MEASURED, "not surely 1500 H/s in all")
+
     def test_the_miners_rate(self):
         records, _ = simulate(world=FakeWorld(server_hps=650))
         self.assert_verdict(records, "miner_rate", J.FAILED, "650 H/s")
@@ -568,6 +587,8 @@ class Limits(unittest.TestCase):
             mean = FLOOR / x["miner_min_hps"]
             self.assertLessEqual(x["min_hours"] * 3600 / mean * math.exp(-x["block_gap_s"] / mean), 0.01, form)
             self.assertLessEqual(J.poisson_below(x["stall_min_blocks"], x["stall_s"] / mean), 0.01, form)
+            self.assertLessEqual(J.strong_by_chance(x["window_min_blocks"], x["miner_min_hps"], FLOOR / BLOCK, x["window_strong_times"],
+                                                    x["window_share_sure"]), 0.01, form)
 
     def test_the_chances_are_the_exponential_law(self):
         self.assertAlmostEqual(J.erlang_over(1, 2.0), math.exp(-2.0))

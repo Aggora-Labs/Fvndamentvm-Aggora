@@ -90,6 +90,7 @@ says how often, for the smallest sample the limit is judged on. A mean over more
 | `floor_block_time` | mean within 10 % of 60,000 / hash rate, over 700 blocks or more | within 35 %, over 60 | On the floor every block costs the same work. | 0.8 % at 700 blocks; 0.7 % at 60 |
 | `above_floor_block_time` | mean 54 to 66 s over 12 h above the floor | 42 to 78 s over 100 min | The target is 60 s. Only one long stretch counts: single slow blocks would be picked out otherwise. | 0.7 %; 0.3 % |
 | `window_1`, `window_2` | difficulty rose above the floor, and was down again 135 blocks after | 90 blocks | One and a half difficulty windows of 90 blocks. | at most 0.3 %; 0.7 % [ESTIMATE, from a model] |
+| the same windows | not `failed` unless all miners surely made 1,500 H/s or more, over 135 blocks, and the difficulty never passed the floor | over 30 blocks | 1,500 H/s is 1.5 times what holds the floor. "Surely" is the low end, at 99 %, of what the server's share of the blocks allows. | under 0.000001 %; 0.0001 % |
 | `miner_rate` | at least 700 H/s | same | Below that, blocks are too slow to fill the run. | not by chance |
 | `block_gap` | no 30 min without a block | 20 min | The miner stopped, or nobody took its block. | under 0.001 %; 0.01 % |
 | `monero_stall` | Monero still for 1 h, AGC makes 20 blocks, Monero moves within 10 min after | 20 min, 3 blocks | AGC must go on when Monero does not. | 0.006 %; 0.009 % |
@@ -114,8 +115,8 @@ Its purpose is to show that the script and the judge work.
 - **Above the floor for 12 hours will most likely be `not measured`.** One miner near the floor leaves the difficulty on the floor. It rises while a
   second miner is in, and the windows are 4 hours.
 - **No second miner: both windows say `not exercised`.** Then the difficulty was not tried at TestNet's settings, and the record says so.
-- A second miner that is too slow to lift the difficulty also reads `not exercised`. A difficulty that never follows the hash rate would therefore not
-  fail this run. Read the window's line in the record.
+- A difficulty that never passes the floor **fails** the run if the second miner was surely strong enough (the row above). A weaker second miner reads
+  `not exercised`, so read the window's line in the record.
 
 ## What it does not show
 
