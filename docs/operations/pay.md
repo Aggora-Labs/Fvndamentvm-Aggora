@@ -61,6 +61,8 @@ bin/agc-wallet city set 6 --network test
 bin/agc-wallet send --to ADDRESS --amount 1000000000 --node 127.0.0.1:18142 --network test
 ```
 
+The wallet first shows the recipient (the two ends of the address), the amount, the fee, the `owed`, the city and your change, and waits. Compare both ends of the address with the one you were given, then type `yes`. Anything else stops there: nothing is proved or sent. The `sweep` of step 3 asks the same way.
+
 The wallet says how much fee it paid and how much is `owed` to the city, and then `answer: accepted. It holds the payment, pending a block.` **Accepted is not arrived.** The node only holds the payment.
 
 If it says the node did not answer, the payment is kept in a file. Do not run `send` again: run `status` (below), or `submit` that file.

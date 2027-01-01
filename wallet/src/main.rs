@@ -74,13 +74,15 @@
 //! is asked for on the terminal without echo. It is never taken from an argument or the environment.
 //! Presentation is deliberately minimal and replaceable (spec: "keep presentation minimal").
 use rand::seq::SliceRandom;
-use std::io::{BufRead, Write};
+use std::io::{BufRead, IsTerminal, Write};
 use std::path::PathBuf;
 use agc_constants::Network;
 use wallet::city::{self, Roster};
 use wallet::hash::Hasher;
 use wallet::hash::Field;
 use wallet::keys::Keys;
+use wallet::plonk::prover::{Figures, PlonkProof, PlonkProve, Witness};
+use wallet::send::SendError;
 use wallet::store::{Kdf, Store, StoreError};
 use wallet::submit;
 use wallet::view;
@@ -157,6 +159,42 @@ impl Io {
     }
 }
 
+/// The user's yes, between a payment's figures and its proof (wallet-ux 6.2). One value answers for the provers of both circuits.
+struct Confirm<'a> {
+    io: std::cell::RefCell<&'a mut Io>,
+    roster: &'a Roster,
+    /// Whom the payment pays, as it is shown.
+    to: String,
+    /// `--yes`.
+    assume_yes: bool,
+}
+
+/// A shipped prover that is reached only through [`Confirm`].
+struct Confirmed<'a> {
+    confirm: &'a Confirm<'a>,
+    prover: wallet::route::DefaultProver,
+}
+
+impl PlonkProve for Confirmed<'_> {
+    fn approve(&self, figures: &Figures) -> Result<(), SendError> {
+        let c = self.confirm;
+        let cities: Vec<String> = figures.published.iter().map(|(city, _)| c.roster.get(*city).map(|x| x.describe()).unwrap_or_else(|_| format!("index {city}"))).collect();
+        println!("{}", wallet::words::before_proving(&c.to, figures, &cities));
+        // A question only where a person can answer it: with anything but a terminal on standard input, scripts go on as they did.
+        if c.assume_yes || !std::io::stdin().is_terminal() {
+            return Ok(());
+        }
+        match c.io.borrow_mut().ask(wallet::words::ASK_BEFORE_PROVING) {
+            Ok(a) if a.trim() == "yes" => Ok(()),
+            _ => Err(SendError::NotConfirmed),
+        }
+    }
+
+    fn prove(&self, witness: &Witness) -> Result<PlonkProof, SendError> {
+        self.prover.prove(witness)
+    }
+}
+
 fn default_path() -> PathBuf {
     // The XDG spec: an empty value is treated as unset, never as the current directory.
     let base = std::env::var_os("XDG_DATA_HOME")
@@ -199,6 +237,7 @@ fn run() -> Result<(), String> {
     let mut despite_node_claim = false;
     let (mut prefer_age_zero, mut publish_my_city) = (false, false);
     let mut details_stdin = false;
+    let mut assume_yes = false;
     let mut from: Option<u64> = None;
     let mut count: Option<u64> = None;
     // Story 22.15: the opening `import-note` takes (`--amount` is shared with `send`), and `--counts` for `scan` and `rescan`.
@@ -245,6 +284,13 @@ fn run() -> Result<(), String> {
                     return Err(format!("{a} given twice"));
                 }
                 *slot = Some(args.first().ok_or(need)?.clone());
+            }
+            // `checkpoint clear --yes` reads its own.
+            "--yes" if cmd.as_deref() != Some("checkpoint") => {
+                if assume_yes {
+                    return Err("--yes given twice".into());
+                }
+                assume_yes = true;
             }
             "--counts" => {
                 if counts {
@@ -371,6 +417,9 @@ fn run() -> Result<(), String> {
     if (prefer_age_zero || publish_my_city) && cmd.as_deref() != Some("send") {
         return Err("--prefer-age-zero and --publish-my-city apply only to send".into());
     }
+    if assume_yes && !matches!(cmd.as_deref(), Some("send" | "sweep")) {
+        return Err("--yes applies only to send and sweep".into());
+    }
     if despite_node_claim && !matches!(cmd.as_deref(), Some("send" | "sweep")) {
         return Err("--despite-node-claim applies only to send and sweep".into());
     }
@@ -431,7 +480,7 @@ fn run() -> Result<(), String> {
         Some("list") => list(&mut io, &path, diagnostic, all, epoch, network),
         Some("address") => address_cmd(&mut io, &path, network),
         Some("city") => city_cmd(&mut io, &path, &rest, node.as_deref(), allow_plaintext),
-        Some("send") => send(&mut io, &path, to, amount, city_override, epoch, network, node.as_deref(), allow_plaintext, despite_node_claim, prefer_age_zero, publish_my_city, details_stdin, bucket),
+        Some("send") => send(&mut io, &path, to, amount, city_override, epoch, network, node.as_deref(), allow_plaintext, despite_node_claim, prefer_age_zero, publish_my_city, details_stdin, bucket, assume_yes),
         Some("scan") => scan_cmd(&mut io, &path, node.as_deref(), second_node.as_deref(), allow_plaintext, network, bucket, counts),
         Some("rescan") => rescan_cmd(&mut io, &path, node.as_deref(), from, allow_plaintext, network, bucket, counts),
         Some("import-note") => import_note(&mut io, &path, network, commitment.as_deref(), amount.as_deref(), rseed.as_deref(), stamp.as_deref()),
@@ -445,9 +494,9 @@ fn run() -> Result<(), String> {
         Some("award-pk") => award_pk(&mut io, &path, award_c, network, details_stdin),
         Some("foundation-pk") => foundation_pk(&mut io, &path, network),
         Some("coinbase-keys") => coinbase_keys(&mut io, &path, network, from, count),
-        Some("sweep") => sweep(&mut io, &path, epoch, network, node.as_deref(), allow_plaintext, despite_node_claim, bucket),
+        Some("sweep") => sweep(&mut io, &path, epoch, network, node.as_deref(), allow_plaintext, despite_node_claim, bucket, assume_yes),
         Some("checkpoint") => checkpoint_cmd(&mut io, &path, network, &rest),
-        _ => Err("usage: agc-wallet [--wallet FILE] [--passphrase-stdin] create | restore | list [--diagnostic] [--all] [--epoch N] [--network main|test|local] | address | city show [--node HOST:PORT]|search TEXT|set INDEX|NAME [COUNTRY] [--node HOST:PORT] | scan --node HOST:PORT [--scan-bucket BLOCKS] [--counts] | rescan --node HOST:PORT [--from H] [--scan-bucket BLOCKS] [--counts] | import-note --commitment HEX --amount N --rseed HEX --stamp E [--network main|test|local] | send --to ADDRESS --amount N --node HOST:PORT [--city INDEX] [--despite-node-claim] [--prefer-age-zero] [--publish-my-city] [--scan-bucket BLOCKS] | send --details-stdin --node HOST:PORT (to, amount and city from standard input after the passphrase; an argument stays visible to other users while the command runs) | submit FILE --node HOST:PORT | status --node HOST:PORT [--second-node HOST:PORT] | abandon FILE | sent | receipt PAYMENT | check-receipt FILE --node HOST:PORT [--second-node HOST:PORT] | compare-archive --node HOST:PORT --second-node HOST:PORT | award-pk --c HEX | award-pk --details-stdin | foundation-pk | coinbase-keys --from H --count N [--network main|test|local] | checkpoint add FILE | checkpoint show | checkpoint clear --yes | sweep --node HOST:PORT [--epoch N] [--despite-node-claim] [--scan-bucket BLOCKS]".into()),
+        _ => Err("usage: agc-wallet [--wallet FILE] [--passphrase-stdin] create | restore | list [--diagnostic] [--all] [--epoch N] [--network main|test|local] | address | city show [--node HOST:PORT]|search TEXT|set INDEX|NAME [COUNTRY] [--node HOST:PORT] | scan --node HOST:PORT [--scan-bucket BLOCKS] [--counts] | rescan --node HOST:PORT [--from H] [--scan-bucket BLOCKS] [--counts] | import-note --commitment HEX --amount N --rseed HEX --stamp E [--network main|test|local] | send --to ADDRESS --amount N --node HOST:PORT [--city INDEX] [--despite-node-claim] [--prefer-age-zero] [--publish-my-city] [--scan-bucket BLOCKS] [--yes] | send --details-stdin --node HOST:PORT (to, amount and city from standard input after the passphrase; an argument stays visible to other users while the command runs) | submit FILE --node HOST:PORT | status --node HOST:PORT [--second-node HOST:PORT] | abandon FILE | sent | receipt PAYMENT | check-receipt FILE --node HOST:PORT [--second-node HOST:PORT] | compare-archive --node HOST:PORT --second-node HOST:PORT | award-pk --c HEX | award-pk --details-stdin | foundation-pk | coinbase-keys --from H --count N [--network main|test|local] | checkpoint add FILE | checkpoint show | checkpoint clear --yes | sweep --node HOST:PORT [--epoch N] [--despite-node-claim] [--scan-bucket BLOCKS] [--yes]. send and sweep show what they will pay before they prove it; at a terminal they then wait for a typed yes, which --yes gives".into()),
     }
 }
 
@@ -1270,6 +1319,7 @@ fn send(
     publish_my_city: bool,
     details_stdin: bool,
     bucket: u64,
+    assume_yes: bool,
 ) -> Result<(), String> {
     // ⭐ Story 22.14: with `--details-stdin` the passphrase is read first and the details follow it on standard input; the arguments are not used.
     let mut early: Option<Store> = None;
@@ -1324,7 +1374,10 @@ fn send(
         println!("{}", wallet::grpc::scan_bucket_line(bucket));
     }
     let outbox = wallet::route::outbox_dir(path);
-    let (one, two) = (wallet::route::DefaultProver(wallet::plonk::prover::Circuit::One), wallet::route::DefaultProver(wallet::plonk::prover::Circuit::Two));
+    let shown = wallet::words::short_address(&recipient.to_text(network));
+    let confirm = Confirm { io: std::cell::RefCell::new(io), roster: &roster, to: shown, assume_yes };
+    let one = Confirmed { confirm: &confirm, prover: wallet::route::DefaultProver(wallet::plonk::prover::Circuit::One) };
+    let two = Confirmed { confirm: &confirm, prover: wallet::route::DefaultProver(wallet::plonk::prover::Circuit::Two) };
     // The payment's epoch is the epoch of the block it will land in (the one after the tip the scan reaches); `--epoch` overrides it.
     let req = wallet::route::SendRequest { recipient, amount, city: plan.chosen.city, network, epoch, settings };
     let sent = wallet::route::send_through_node(&mut store, &mut h, &keys, node, &transport, &req, &outbox, &one, &two);
@@ -1580,7 +1633,8 @@ fn award_pk(io: &mut Io, path: &PathBuf, c: Option<String>, network: Network, de
 /// builds the sweep from the wallet's own path, writes it to the outbox and offers it, as `send` does, and prints the plan it ACTUALLY built (from the post-scan
 /// state); without a node it prints a provisional plan from what the wallet already holds, and stops. Story 21.5 (DW-953): the city it draws gets the
 /// same term check as `send`'s, before anything is proved.
-fn sweep(io: &mut Io, path: &PathBuf, epoch: Option<u32>, network: Network, node: Option<&str>, allow_plaintext: bool, despite_node_claim: bool, bucket: u64) -> Result<(), String> {
+#[allow(clippy::too_many_arguments)]
+fn sweep(io: &mut Io, path: &PathBuf, epoch: Option<u32>, network: Network, node: Option<&str>, allow_plaintext: bool, despite_node_claim: bool, bucket: u64, assume_yes: bool) -> Result<(), String> {
     let mut store = unlock_for(io, path, network)?;
     refuse_other_genesis(&store, path, node)?;
     let mut h = Hasher::new().map_err(|e| e.to_string())?;
@@ -1605,7 +1659,8 @@ fn sweep(io: &mut Io, path: &PathBuf, epoch: Option<u32>, network: Network, node
         println!("{}", wallet::grpc::scan_bucket_line(bucket));
     }
     let outbox = wallet::route::outbox_dir(path);
-    let prover = wallet::route::DefaultProver(wallet::plonk::prover::Circuit::One);
+    let confirm = Confirm { io: std::cell::RefCell::new(io), roster: &roster, to: "your own address (a sweep)".into(), assume_yes };
+    let prover = Confirmed { confirm: &confirm, prover: wallet::route::DefaultProver(wallet::plonk::prover::Circuit::One) };
     // ⭐ Story 22.8: the node is asked ONCE, before the scan; its answer gives the cities the draw never takes, and judges the city drawn.
     let term = fetch_term(node, allow_plaintext);
     let removed = removed_by(&term);

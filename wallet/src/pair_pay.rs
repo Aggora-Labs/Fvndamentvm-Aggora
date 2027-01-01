@@ -22,7 +22,7 @@ use crate::keys::{Address, Keys};
 use crate::note::Note;
 use crate::pair::{open_change, seal_change, seal_change_nobody_holds, PairAddress, PairOutput, CT_LEN, RECIPIENT_TAG_LEN, TRAILER_LEN};
 use crate::pair_state::{PairTx, Payee, Payer};
-use crate::plonk_prover::{PlonkProve, Witness};
+use crate::plonk_prover::{Figures, PlonkProve, Witness};
 use crate::send::{
     fee_for_size, fresh_rseed, owed_for, root_through, select_note_with, BuiltPayment, CityDraw, Membership, Paid, PaymentRequest, SelectPolicy, Selection, SendError, SpendSettings,
     MAX_AGE, ROSTER_SIZE, TREE_DEPTH,
@@ -830,6 +830,7 @@ pub fn spend_one_with(
     };
     let words = stmt.words().map_err(|e| SendError::SelfCheck(e.to_string()))?;
     let w = stmt.witness(sk, &pair_input(note, &m, sel.age)?, &made.openings).map_err(|e| SendError::SelfCheck(e.to_string()))?;
+    prover.approve(&Figures { amount: v, fee: sel.fee, change, published: vec![(u32::from(city16), sel.owed)] })?;
     let proved = prover.prove(&w)?;
     proved_words(&proved, &words)?;
     let wire = stmt.wire(&proved.proof).map_err(|e| SendError::SelfCheck(e.to_string()))?;
@@ -1195,6 +1196,7 @@ pub fn spend_two_with(
     let words = stmt.words().map_err(|e| SendError::SelfCheck(e.to_string()))?;
     let inputs = [pair_input(na, &ma, age_a)?, pair_input(nb, &mb, age_b)?];
     let w = stmt.witness(sk, &inputs, &made.openings).map_err(|e| SendError::SelfCheck(e.to_string()))?;
+    prover.approve(&Figures { amount: v, fee, change, published: vec![(u32::from(stmt.city_a), owed_a), (u32::from(stmt.city_b), owed_b)] })?;
     let proved = prover.prove(&w)?;
     proved_words(&proved, &words)?;
     let wire = stmt.wire(&proved.proof).map_err(|e| SendError::SelfCheck(e.to_string()))?;
