@@ -703,13 +703,18 @@ mod archive_search_poll {
         tokio::time::sleep(Duration::from_secs(1)).await;
         assert!(!is_connected(&node, &seed_id).await, "the control: nothing holds this connection, and the pool has no place");
 
+        // The first refusal and the dial take a poll each, and the seed is asked at the first or second poll after that, when its connection has settled: about
+        // 10 s, and 2 s more if the pool closed it twice. Without the early turn it waits for twelve others, 2 s each; without the second dial, a minute.
+        const LIMIT: Duration = Duration::from_secs(25);
         let sync = crate::agc_peer_sync::spawn(ours.clone(), node.clone(), stop.to_signal(), vec![], Network::LocalNet);
         let started = Instant::now();
         let mut connected_at = None;
         while ours.tip().unwrap() != whole.tip().unwrap() {
-            assert!(started.elapsed() < Duration::from_secs(90), "still at {:?}; seed connected at {connected_at:?}", ours.tip().unwrap());
+            assert!(started.elapsed() < LIMIT, "still at {:?}; seed connected at {connected_at:?}", ours.tip().unwrap());
             match (is_connected(&node, &seed_id).await, connected_at) {
                 (true, None) => connected_at = Some(started.elapsed()),
+                // The pool was faster than the handle: it is dialled again
+                (false, Some(at)) if started.elapsed() < at + Duration::from_secs(1) => connected_at = None,
                 (false, Some(at)) => panic!("the seed's connection, up at {at:?}, was closed at {:?} before the sync", started.elapsed()),
                 _ => {},
             }
