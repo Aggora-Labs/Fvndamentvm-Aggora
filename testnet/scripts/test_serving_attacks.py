@@ -48,8 +48,8 @@ def good(key: str) -> dict:
         places = N["open_places"] if v["variant"] == "one-network" else N["stranger_places"]
         tool["streams"] = [{"ip": ip, "served": True} if i < places else {"ip": ip, **WANT_OF_PLACE} for i, ip in enumerate(v["sources"])]
     probes = [] if v["donor"] else [{"at_s": 1.0, "served": True}] if v["variant"] == "one-network" else [{"at_s": 1.0, **WANT_OF_PLACE}, {"at_s": 80.0, "served": True}]
-    honest = {"connected_after_s": 1.0, "directions": [v["honest"]], "up_share": 1.0, "delivered_s": 9.0, "watched_s": 9.0, "standing": {}}
-    return {"tool": tool, "hostile_seen": sorted(set(v["sources"])), "dialled_hostile": [], "probes": probes, "honest": honest if v["honest"] else None}
+    honest = {"connected_after_s": 1.0, "directions": [v["honest"]], "up_share": 1.0, "delivered_s": 9.0, "watched_s": 9.0, "standing": {}, "connected_at_s": 6.0, "refusals": 0}
+    return {"pinned": True, "tool": tool, "hostile_seen": sorted(set(v["sources"])), "dialled_hostile": [], "probes": probes, "honest": honest if v["honest"] else None}
 
 
 def undefended(key: str, check: str) -> dict:
@@ -72,7 +72,18 @@ def undefended(key: str, check: str) -> dict:
     elif check == "idle":
         o["probes"][1] = {"at_s": 80.0, **WANT_OF_PLACE}
     else:      # delivery, chosen
-        o["honest"].update(delivered_s=None, watched_s=200.0)
+        o["honest"].update(delivered_s=None, watched_s=200.0, refusals=2)
+    return o
+
+
+DRAIN = "serve-drain/seven-networks"
+
+
+def not_pinned(**honest) -> dict:
+    """The second reading as the node should give it: dialled, not pinned, refused, and served only when the idle limit freed a place."""
+    o = good(DRAIN)
+    o["pinned"] = False
+    o["honest"].update({"delivered_s": 63.5, "watched_s": 63.5, "refusals": 2, **honest})
     return o
 
 
@@ -188,6 +199,75 @@ class Judges(unittest.TestCase):
                 self.assertGreater(S.press_seconds(v, N), N["STREAM_IDLE_LIMIT"] + S.CFG["late_probe_after_s"] + 30)
 
 
+class TheChosenNewcomer(unittest.TestCase):
+    def test_a_pinned_newcomer_served_late_or_never_breaks_the_reserve(self):
+        self.assertEqual(read(good(DRAIN), DRAIN, "chosen"), S.HELD)
+        for late in (63.5, None):
+            o = good(DRAIN)
+            o["honest"].update(delivered_s=late, watched_s=100.0)
+            self.assertEqual(read(o, DRAIN, "chosen"), S.BROKEN)
+
+    def test_a_newcomer_only_dialled_must_be_refused_for_want_of_a_place(self):
+        self.assertEqual(read(not_pinned(), DRAIN, "not_chosen"), S.HELD)
+        self.assertEqual(read(not_pinned(delivered_s=None), DRAIN, "not_chosen"), S.HELD)
+        self.assertEqual(read(not_pinned(delivered_s=5.0), DRAIN, "not_chosen"), S.BROKEN, "it was served at once: the reserve made no difference")
+        self.assertEqual(read(not_pinned(refusals=0), DRAIN, "not_chosen"), S.UNREAD, "late, but never refused")
+
+    def test_each_reading_needs_its_own_kind_of_newcomer_while_the_places_are_full(self):
+        self.assertEqual(read(not_pinned(), DRAIN, "chosen"), S.UNREAD)
+        self.assertEqual(read(undefended(DRAIN, "chosen"), DRAIN, "not_chosen"), S.UNREAD)
+        for check, o in (("chosen", undefended(DRAIN, "chosen")), ("not_chosen", not_pinned())):
+            o["honest"]["connected_at_s"] = 50.0
+            self.assertEqual(read(o, DRAIN, check), S.UNREAD, "the idle limit frees the places before the bound")
+            o["honest"].update(connected_at_s=6.0)
+            o["probes"][0] = {"at_s": 1.0, "served": True}
+            self.assertEqual(read(o, DRAIN, check), S.UNREAD)
+
+    def test_the_case_passes_only_with_the_second_reading(self):
+        v = variant(DRAIN)
+        main, reds = ({c: {"reading": w, "why": "x"} for c in v["checks"]} for w in (S.HELD, S.BROKEN))
+        reds = {p: {c: reds[c] for c in cs} for p, cs in v["reds"].items()}
+        for word, want in ((S.HELD, S.PASS), (S.BROKEN, S.INVALID), (S.UNREAD, S.INVALID)):
+            self.assertEqual(S.judge_variant(v, main, [], reds, {"not_chosen": {"reading": word, "why": "x"}})["verdict"], want)
+        self.assertEqual(S.judge_variant(v, main, [], reds, None)["verdict"], S.NOT_RUN)
+
+    def test_the_newcomer_starts_after_the_attack_is_armed_and_only_a_pinned_one_is_named_at_the_target(self):
+        for v, pinned in ((variant(DRAIN), True), (variant(DRAIN), False), (None, True)):
+            events = []
+
+            def launch(node, console, extra=(), look=None):
+                events.append((node["name"], list(extra)))
+                return mock.Mock()
+
+            def command(*_a):
+                events.append(("attack", []))
+                raise S.AN.Fail("far enough")
+
+            def new_node(index, chain, binary=None):
+                return {"name": {S.CFG["honest"]: "newcomer", S.CFG["target"]: "target"}[index], "pk": f"key{index}", "v4": f"10.0.0.{index}"}
+
+            with tempfile.TemporaryDirectory() as d, mock.patch.multiple(
+                    S, launch=launch, new_node=new_node, log_refusals=mock.Mock(), teardown=mock.Mock(), running=mock.Mock(return_value=True),
+                    tool_command=command, height=mock.Mock(return_value=0)), \
+                    mock.patch.object(S.AN, "ensure_network"), mock.patch.object(S.AN, "container_labels", return_value="1"), \
+                    mock.patch.object(S.M, "log_since", return_value=""), mock.patch.object(S.AN, "ss_of", side_effect=S.AN.Fail("far enough")):
+                S.one_run("x", v, "Outbound", True, Path(d), Path(d), N, Path(d), pinned)
+            names = [e[0] for e in events]
+            self.assertEqual(names, ["target", "attack"] if v else ["target", "newcomer"])
+            want = ["-p", f'base_node.pinned_peers=["key2::/ip4/10.0.0.2/tcp/{AN.PORTS["p2p"]}"]'] if pinned else []
+            self.assertEqual(events[0][1], want)
+
+    def test_the_newcomers_log_is_opened_to_refusals(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = Path(d) / "localnet" / "config" / "base_node" / "log4rs.yml"
+            cfg.parent.mkdir(parents=True)
+            cfg.write_text((B.REPO / "node" / "applications" / "agc_node" / "log4rs_sample.yml").read_text())
+            S.log_refusals({"dir": d})
+            self.assertIn("\n  agc:\n    level: debug\n", cfg.read_text())
+            with self.assertRaises(S.AN.Fail):
+                S.log_refusals({"dir": d})
+
+
 class Verdicts(unittest.TestCase):
     V = variant("junk-pieces/one-network")
 
@@ -280,15 +360,17 @@ class Table(unittest.TestCase):
         self.assertEqual(S.dialled_hostile(conns, {"10.245.9.10", "10.245.9.11", "10.242.0.12"}), ["10.245.9.10", "10.245.9.11"])
 
 
-def stand_in(blind: str = "", broken: str = ""):
-    """A runner that answers as the node would: `broken` is a check the plain node fails, `blind` a patch that changes nothing."""
+def stand_in(blind: str = "", broken: str = "", unpinned: dict | None = None):
+    """A runner that answers as the node would: `broken` is a check the plain node fails, `blind` a patch that changes nothing, `unpinned` the second reading."""
     calls = []
 
-    def runner(name, v, way, newcomer, chains, node, numbers, logs):
+    def runner(name, v, way, newcomer, chains, node, numbers, logs, pinned=True):
         calls.append(name)
         if v is None:
             return {"honest": {"connected_after_s": 1.0, "directions": [way], "up_share": 1.0, "delivered_s": 4.0, "watched_s": 4.0}}
         key, program = f"{v['leg']}/{v['variant']}", node.parent.name
+        if not pinned:
+            return unpinned or not_pinned()
         if program == "plain":
             return undefended(key, broken) if broken in v["checks"] else good(key)
         if program == blind:
@@ -314,7 +396,17 @@ class WholeRun(unittest.TestCase):
     def test_all_legs_pass_only_with_all_reds(self):
         legs, calls = self.go(S.LEGS)
         self.assertEqual({x["verdict"] for x in legs.values()}, {S.PASS}, legs)
-        self.assertEqual(len(calls), len(S.CONTROLS) + sum(1 + len(v["reds"]) for v in S.VARIANTS))
+        self.assertEqual(len(calls), len(S.CONTROLS) + sum(S.runs_of(v) for v in S.VARIANTS))
+
+    def test_one_case_can_be_run_alone_with_its_controls(self):
+        legs, calls = self.go([DRAIN])
+        self.assertEqual({k: list(x["variants"]) for k, x in legs.items()}, {"serve-drain": ["seven-networks"]})
+        self.assertEqual(legs["serve-drain"]["verdict"], S.PASS)
+        self.assertEqual(calls, ["newcomer"] + [f"serve-drain-seven-networks-{x}" for x in ("plain", "plain-not-pinned", "serve-no-chosen-share", "serve-no-idle-limit")])
+
+    def test_a_dialled_newcomer_served_at_once_makes_the_case_invalid(self):
+        legs, _ = self.go([DRAIN], unpinned=not_pinned(delivered_s=5.0, refusals=0))
+        self.assertEqual(legs["serve-drain"]["verdict"], S.INVALID)
 
     def test_a_patch_that_changes_nothing_makes_its_legs_invalid(self):
         for patch in B.REDS:

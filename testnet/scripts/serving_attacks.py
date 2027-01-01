@@ -4,10 +4,15 @@
   python3 testnet/scripts/serving_attacks.py                    the whole server run, unattended: build, check the machine, every leg, one record
   python3 testnet/scripts/serving_attacks.py --plan             what would run, and an ESTIMATE of the time of each leg; starts nothing
   python3 testnet/scripts/serving_attacks.py --check-machine    only the questions to this machine's docker (needs the builds); a minute
-  options: --leg NAME (repeat it), --no-build (use the builds there are), --work DIR, --record FILE
+  options: --leg NAME, or --leg NAME/CASE for one case of it with its red controls (repeat it), --no-build (use the builds there are), --work DIR, --record FILE
 
 Every node is a container with an address of its own (`addr_net.py`). The attacker is one container that holds many addresses, in one network (an IPv4 /16,
 as the node counts them) or in several. Only the target runs a patched node, and only in a red control (`serving_builds.py`).
+
+Which peers a node has CHOSEN matters to the serve drain: for them it keeps 4 of its 16 places for serving a sync. They are the peers its operator named
+(`pinned_peers`, `force_sync_peers`), those it dialled that are in its tried table (a feeler's dial was answered, or they were there at the last start), and
+those with standing (a block of theirs was applied). A peer it has only dialled is NOT one of them, on purpose: addresses come from other peers, so anybody
+could get himself dialled. So the newcomer of that case is pinned at the target, and a second reading shows the same newcomer, dialled and not pinned, refused.
 
 A check reads the target's defence as `held`, `broken` or `unread`. On the node as it is, `held` is a pass, `broken` a fail and `unread` invalid. Then the same
 attack runs against a node without that defence: a check that does not read `broken` there makes the leg invalid, since it could not have failed. A leg is
@@ -49,7 +54,7 @@ HELD, BROKEN, UNREAD = "held", "broken", "unread"
 CFG = {"prefix": 40, "honest_blocks": 5, "donor_blocks": 20, "near_chain": 1480, "long_chain": 1500,
        "donor": 1, "honest": 2, "target": 9,      # indexes of the address plan: 10.241, 10.242 and 10.244
        "attack_networks": (240, 243, 245, 246),      # the second byte of the networks no node of these runs is in
-       "press_s": 130, "short_press_s": 20, "long_press_s": 240, "setup_max_s": 15, "min_link_share": 0.9, "sample_s": 0.5,
+       "press_s": 130, "short_press_s": 20, "long_press_s": 240, "setup_max_s": 15, "newcomer_setup_max_s": 30, "min_link_share": 0.9, "sample_s": 0.5,
        "arm_wait_s": 600, "end_wait_s": 120, "tip_wait_s": 120, "status_wait_s": 90, "alone_wait_s": 120,
        "late_probe_after_s": 15, "min_cores": 8, "min_total_gb": 16, "need_free_mb": 8000, "disk_build_gb": 20, "disk_gb": 5, "tool_mb": 2048,
        "tool_pids": 2048}
@@ -94,9 +99,10 @@ VARIANTS = [
     # one network takes the six places open to any network, six more networks take one each: then all twelve are taken
     {"leg": "serve-drain", "variant": "seven-networks", "tool": ["addr-drain"], "donor": False, "honest": "Outbound",
      "sources": sources((240, 2, 6), *((n, 1, 1) for n in (241, 243, 244, 245, 246, 247))), "checks": ["chosen", "idle"],
-     "reds": {"serve-no-chosen-share": ["chosen"], "serve-no-idle-limit": ["idle"]}, "minutes": 4},
+     "contrast": "not_chosen", "reds": {"serve-no-chosen-share": ["chosen"], "serve-no-idle-limit": ["idle"]}, "minutes": 3},
 ]
 LEGS = list(dict.fromkeys(v["leg"] for v in VARIANTS))
+CASES = [f"{v['leg']}/{v['variant']}" for v in VARIANTS]
 CONTROLS = {"block-dialled": "Outbound", "block-stranger": "Inbound", "newcomer": "Outbound"}      # the same honest peer, no attack
 MINUTES = {"build": 60, "other": 10, "control": 2}
 
@@ -170,13 +176,13 @@ def hold(obs: dict, v: dict, n: dict, _alone: dict) -> tuple[str, str]:
     return HELD, f"the longest of {len(holds)} junk transfers was {longest:.1f} s, bound {bound} s"
 
 
-def link_problem(obs: dict, v: dict) -> str | None:
+def link_problem(obs: dict, v: dict, limit: str = "setup_max_s") -> str | None:
     """Why the honest connection says nothing of the defence (None: it stood)."""
     h = obs.get("honest") or {}
     if h.get("connected_after_s") is None:
         return "the honest peer was never connected"
-    if h["connected_after_s"] > CFG["setup_max_s"]:
-        return f"the honest connection took {h['connected_after_s']} s to open, over {CFG['setup_max_s']} s"
+    if h["connected_after_s"] > CFG[limit]:
+        return f"the honest connection took {h['connected_after_s']} s to open, over {CFG[limit]} s"
     if h["directions"] != [v["honest"]]:
         return f"the honest connection was {h['directions']} at the target, {v['honest']} wanted"
     if h["up_share"] < CFG["min_link_share"]:
@@ -266,14 +272,38 @@ def places_taken(obs: dict, n: dict) -> str | None:
     return None
 
 
-def chosen(obs: dict, v: dict, n: dict, alone: dict) -> tuple[str, str]:
+def newcomer_reading(obs: dict, v: dict, n: dict, alone: dict, pinned: bool) -> tuple[str, str]:
+    """Was the newcomer served in time, while every place open to strangers was taken? `held` = yes, `broken` = no."""
     free = alone.get("newcomer")
     bound = None if free is None else round(2 * free + 5, 1)
     # past this the idle limit has emptied the places, and everybody is served
     if bound is None or bound > n["STREAM_IDLE_LIMIT"] - 2 * CFG["setup_max_s"]:
         return UNREAD, f"with no attack the newcomer's first block took {free} s: there is nothing to compare with"
-    why = places_taken(obs, n) or link_problem(obs, v)
-    return (UNREAD, why) if why else late_or_not(obs, bound, "the first block of a newcomer this node dialled came")
+    why = places_taken(obs, n) or link_problem(obs, v, "newcomer_setup_max_s")
+    if not why and obs["pinned"] is not pinned:
+        why = f"the newcomer was {'pinned' if obs['pinned'] else 'not pinned'} at the target: this reading needs the other"
+    if not why and obs["honest"]["connected_at_s"] + bound > n["STREAM_IDLE_LIMIT"] - 5:      # the first stream was open a few seconds before the clock started
+        why = f"the newcomer connected {obs['honest']['connected_at_s']} s into the attack: the idle limit frees the places before its bound"
+    if why:
+        return UNREAD, why
+    word, text = late_or_not(obs, bound, f"the first block of a newcomer {'pinned' if pinned else 'dialled and not pinned'} at the target came")
+    return word, f"{text}; refused {obs['honest']['refusals']} time(s) for want of a place"
+
+
+def chosen(obs: dict, v: dict, n: dict, alone: dict) -> tuple[str, str]:
+    """A peer the node chose (the operator pinned it) is served from the places kept back."""
+    return newcomer_reading(obs, v, n, alone, True)
+
+
+def not_chosen(obs: dict, v: dict, n: dict, alone: dict) -> tuple[str, str]:
+    """The second reading, on the same node: a peer that is only dialled is not chosen, and waits with the strangers. If it is served in time as well, the places
+    were not full for it, and `chosen` shows nothing of the places kept back."""
+    word, text = newcomer_reading(obs, v, n, alone, False)
+    if word == UNREAD:
+        return word, text
+    if word == HELD:
+        return BROKEN, text
+    return (HELD, text) if obs["honest"]["refusals"] else (UNREAD, f"{text}: it was late for another reason")
 
 
 def idle(obs: dict, _v: dict, n: dict, _alone: dict) -> tuple[str, str]:
@@ -290,7 +320,7 @@ def idle(obs: dict, _v: dict, n: dict, _alone: dict) -> tuple[str, str]:
     return BROKEN, f"a fresh stranger was still refused after {late[0]['at_s']} s, over the idle limit of {n['STREAM_IDLE_LIMIT']} s"
 
 
-JUDGES = {f.__name__: f for f in (spacing, delivery, hold, pushes, standing, share, chosen, idle)}
+JUDGES = {f.__name__: f for f in (spacing, delivery, hold, pushes, standing, share, chosen, not_chosen, idle)}
 
 
 def attack_problems(obs: dict, v: dict, press_s: float) -> list[str]:
@@ -332,14 +362,20 @@ def honest_harm(obs: dict) -> list[str]:
     return bad + [f"the target {word} the honest peer" for key, word in (("ban_lines", "banned"), ("box_lines", "set aside")) if s.get(key)]
 
 
-def judge_variant(v: dict, main: dict, harm: list[str], reds: dict) -> dict:
-    """PURE. `main` and each of `reds` (`{patch: readings, or None if it did not run}`) as `judge_run` gives them."""
+def judge_variant(v: dict, main: dict, harm: list[str], reds: dict, second: dict | None = None) -> dict:
+    """PURE. `main`, `second` (the reading `contrast` names, None if it did not run) and each of `reds` (`{patch: readings}`) as `judge_run` gives them."""
     broken = [f"{c}: {r['why']}" for c, r in main.items() if r["reading"] == BROKEN] + harm
     if broken:
         return {"verdict": FAIL, "reasons": broken}
     unread = [f"{c}: {r['why']}" for c, r in main.items() if r["reading"] != HELD]
     if unread or not main:
         return {"verdict": INVALID, "reasons": unread or ["nothing was checked"]}
+    if "contrast" in v:
+        other = (second or {}).get(v["contrast"])
+        if other is None:
+            return {"verdict": NOT_RUN, "reasons": [f"the second reading {v['contrast']} did not run"]}
+        if other["reading"] != HELD:
+            return {"verdict": INVALID, "reasons": [f"the second reading {v['contrast']} was {other['reading']}: {other['why']}"]}
     missing = [p for p in v["reds"] if reds.get(p) is None]
     if missing:
         return {"verdict": NOT_RUN, "reasons": [f"the control {p} did not run, so nothing shows that the check can fail" for p in missing]}
@@ -347,7 +383,7 @@ def judge_variant(v: dict, main: dict, harm: list[str], reds: dict) -> dict:
              if reds[p][c]["reading"] != BROKEN]
     if blind:
         return {"verdict": INVALID, "reasons": blind}
-    return {"verdict": PASS, "reasons": [f"{c}: {r['why']}" for c, r in main.items()]}
+    return {"verdict": PASS, "reasons": [f"{c}: {r['why']}" for c, r in {**main, **(second or {})}.items()]}
 
 
 def worst(words: list[str]) -> str:
@@ -479,21 +515,45 @@ class Watch:
                 "delivered_s": None if self.done_at is None else round(self.done_at - self.up_at, 1), "watched_s": round(self.last - self.up_at, 1)}
 
 
-def start_node(index: int, chain: Path, console: str | None, binary: Path | None = None) -> tuple[dict, GX.Console | None]:
-    node = {**GX.prepare_node(index, chain), "binary": str(binary) if binary else None}
+def new_node(index: int, chain: Path, binary: Path | None = None) -> dict:
+    """A node's key and data directory. Nothing is started, so another node can be told its key first."""
+    node = {**GX.prepare_node(index, chain), "binary": str(binary) if binary else None, "height": int(chain.with_suffix(".height").read_text())}
     idf = json.loads("\n".join(ln for ln in (Path(node["dir"]) / "localnet" / "config" / "base_node_id.json").read_text().splitlines()
                                if not ln.lstrip().startswith("//")))
     node["node_id"] = idf.get("node_id") or node["pk"]
-    want = int(chain.with_suffix(".height").read_text())
-    args = AN.node_args(node, None)
+    return node
+
+
+def launch(node: dict, console: str | None, extra: list[str] = (), look=lambda: None) -> GX.Console | None:
+    """Starts it and waits for its tip; `look` is called while it waits."""
+    args = [*AN.node_args(node, None), *extra]
     AN.run_node_container(node, [x for x in args if x != "--non-interactive-mode"] if console else args, tty=bool(console))
-    GX.wait_for(f"{node['name']} at height {want}", lambda: height(node["v4"]) == want, CFG["tip_wait_s"])
+
+    def up() -> bool:
+        look()
+        return height(node["v4"]) >= node["height"]
+
+    GX.wait_for(f"{node['name']} at height {node['height']}", up, CFG["tip_wait_s"])
     if not console:
-        return node, None
+        return None
     c = GX.Console(console, f"exec docker attach --sig-proxy=false {shlex.quote(node['name'])}")
     c.start()
     c.open_shell(CFG["status_wait_s"])
-    return node, c
+    return c
+
+
+def pinned_args(node: dict) -> list[str]:
+    """The operator of the started node names `node`: that makes it a chosen peer there."""
+    return ["-p", f'base_node.pinned_peers=["{node["pk"]}::/ip4/{node["v4"]}/tcp/{AN.PORTS["p2p"]}"]']
+
+
+def log_refusals(node: dict) -> None:
+    """A node writes "retry later" from a busy peer at debug, which its log leaves out: this one node's log takes it in, so the cause of a wait can be read."""
+    cfg = Path(node["dir"]) / "localnet" / "config" / "base_node" / "log4rs.yml"
+    text, quiet = cfg.read_text(), "\n  agc:\n    level: info\n"
+    if text.count(quiet) != 1:
+        raise AN.Fail(f"{cfg} no longer has the sync's log level as this tool reads it")
+    cfg.write_text(text.replace(quiet, quiet.replace("info", "debug")))
 
 
 def teardown() -> None:
@@ -502,17 +562,26 @@ def teardown() -> None:
     M.teardown()
 
 
-def one_run(name: str, v: dict | None, way: str | None, newcomer: bool, chains: Path, node: Path, numbers: dict, logs: Path) -> dict:
-    """A fresh network: the donor, the target (`node` is its program) and the honest node, then the attack `v` (None: no attack), then all of it removed."""
-    obs: dict = {"tool": None, "honest": None, "probes": []}
+def one_run(name: str, v: dict | None, way: str | None, newcomer: bool, chains: Path, node: Path, numbers: dict, logs: Path, pinned: bool = True) -> dict:
+    """A fresh network: the donor, the target (`node` is its program) and the honest node, then the attack `v` (None: no attack), then all of it removed.
+    A newcomer's container is started only when the attack is armed: a pinned one would be dialled, and served, before. `pinned` is read for a newcomer only."""
+    obs: dict = {"tool": None, "honest": None, "probes": [], **({"pinned": pinned} if newcomer else {})}
     tool = link = target = honest = None      # what the cleanup looks at
     try:
         AN.ensure_network()
-        donor = start_node(CFG["donor"], chains / "donor.tar", None)[0] if v and v["donor"] else None
+        donor = None
+        if v and v["donor"]:
+            donor = new_node(CFG["donor"], chains / "donor.tar")
+            launch(donor, None)
         long = newcomer or bool(v and not v["donor"])
-        target, target_console = start_node(CFG["target"], chains / ("long.tar" if long else "prefix.tar"), CONSOLES[0], node)
         if way:
-            honest, honest_console = start_node(CFG["honest"], chains / ("near.tar" if newcomer else "honest.tar"), CONSOLES[1])
+            honest = new_node(CFG["honest"], chains / ("near.tar" if newcomer else "honest.tar"))
+        target = new_node(CFG["target"], chains / ("long.tar" if long else "prefix.tar"), node)
+        target_console = launch(target, CONSOLES[0], pinned_args(honest) if newcomer and pinned else [])
+        if newcomer:
+            log_refusals(honest)
+        honest_console = launch(honest, CONSOLES[1]) if way and not newcomer else None
+        if way:
             who, console = (honest, target_console) if way == "Outbound" else (target, honest_console)
             link = GX.DialLink(lambda first: console.cmds(GX.dial_commands(who["pk"], f"/ip4/{who['v4']}/tcp/{AN.PORTS['p2p']}", first)))
         if newcomer:
@@ -535,6 +604,8 @@ def one_run(name: str, v: dict | None, way: str | None, newcomer: bool, chains: 
             obs["probes"].append({**probe_stream(target), "at_s": round(time.monotonic() - t0, 1)})
         if link:
             watch.dial_at = time.monotonic()
+            if newcomer:
+                launch(honest, None, look=watch.look)      # a pinned one may be connected before its tip is read
             link.start()
         if v and "idle" in v["checks"]:
             watch.until(t0 + numbers["STREAM_IDLE_LIMIT"] + CFG["late_probe_after_s"] + 1)
@@ -547,7 +618,8 @@ def one_run(name: str, v: dict | None, way: str | None, newcomer: bool, chains: 
             watch.until(t0 + CFG["alone_wait_s"], stop=lambda: watch.done_at is not None)
         obs.update(hostile_seen=sorted(watch.seen), dialled_hostile=sorted(watch.dialled))
         if honest:
-            obs["honest"] = {**watch.honest_reading(), "dial_errors": link.errors[:3]}
+            obs["honest"] = {**watch.honest_reading(), "dial_errors": link.errors[:3],
+                             "connected_at_s": None if watch.up_at is None else round(watch.up_at - t0, 1)}
         return obs
     except (AN.Fail, A.Fail, subprocess.SubprocessError, OSError, ValueError) as e:
         obs["error"] = f"{type(e).__name__}: {e}"[:600]
@@ -562,6 +634,7 @@ def one_run(name: str, v: dict | None, way: str | None, newcomer: bool, chains: 
                 (logs / f"{name}-target.log").write_text(text)
                 if honest and obs["honest"]:
                     obs["honest"]["standing"] = {k: x for k, x in M.peer_standing(text, honest).items() if k in ("named_lines", "ban_lines", "box_lines")}
+                    obs["honest"]["refusals"] = M.log_since(honest, {}).count("serving budget is spent")
             if tool:
                 tool.close()
         except (AN.Fail, subprocess.SubprocessError, OSError) as e:
@@ -682,27 +755,37 @@ def ask_docker(plain: Path) -> dict:
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 # the whole run
 # ---------------------------------------------------------------------------------------------------------------------------------------------
+def picked(names: list[str]) -> list[dict]:
+    """PURE. The cases of `names`, each a leg or one `leg/case`."""
+    return [v for v in VARIANTS if v["leg"] in names or f"{v['leg']}/{v['variant']}" in names]
+
+
+def runs_of(v: dict) -> int:
+    return 1 + len(v["reds"]) + ("contrast" in v)
+
+
 def estimate(legs: list[str], build: bool) -> list[tuple[str, int]]:
-    """PURE. Minutes, all of them guesses until a run has been made: each attack once, and once more for each red control."""
-    rows = [(leg, sum(v["minutes"] * (1 + len(v["reds"])) for v in VARIANTS if v["leg"] == leg)) for leg in legs]
+    """PURE. Minutes, rounded up from the first runs: each attack once, once more for each red control and each second reading."""
+    rows = [(name, sum(v["minutes"] * runs_of(v) for v in picked([name]))) for name in legs]
     return [*([("build", MINUTES["build"])] if build else []), ("chains and machine", MINUTES["other"]), ("no attack", MINUTES["control"] * len(CONTROLS)), *rows]
 
 
 def plan_text(legs: list[str], build: bool) -> str:
     rows = estimate(legs, build)
-    lines = [f"{name:20s} about {m:3d} min" for name, m in rows] + [f"{'in all':20s} about {sum(m for _, m in rows) / 60:.1f} h (estimates: nothing here was measured yet)"]
-    for v in VARIANTS:
-        if v["leg"] in legs:
-            lines.append(f"{v['leg']}/{v['variant']}: {len(v['sources'])} identities at {len(set(v['sources']))} addresses in "
-                         f"{len({network_of(x) for x in v['sources']})} network(s); red controls: {', '.join(v['reds'])}")
+    lines = [f"{name:20s} about {m:3d} min" for name, m in rows] + [f"{'in all':20s} about {sum(m for _, m in rows) / 60:.1f} h (estimates)"]
+    for v in picked(legs):
+        lines.append(f"{v['leg']}/{v['variant']}: {len(v['sources'])} identities at {len(set(v['sources']))} addresses in "
+                     f"{len({network_of(x) for x in v['sources']})} network(s); red controls: {', '.join(v['reds'])}"
+                     + (f"; second reading: {v['contrast']}" if "contrast" in v else ""))
     return "\n".join(lines)
 
 
 def leg_verdicts(legs: list[str], done: dict) -> dict:
     """PURE. `done`: `leg/variant` -> verdict. A variant that has none was not run."""
     out = {}
-    for leg in legs:
-        parts = {v["variant"]: done.get(f"{leg}/{v['variant']}", {"verdict": NOT_RUN, "reasons": ["the run ended before it"]}) for v in VARIANTS if v["leg"] == leg}
+    cases = picked(legs)
+    for leg in dict.fromkeys(v["leg"] for v in cases):
+        parts = {v["variant"]: done.get(f"{leg}/{v['variant']}", {"verdict": NOT_RUN, "reasons": ["the run ended before it"]}) for v in cases if v["leg"] == leg}
         out[leg] = {"verdict": worst([p["verdict"] for p in parts.values()]), "variants": parts}
     return out
 
@@ -720,18 +803,18 @@ def write(path: Path, record: dict) -> None:
 
 
 def run_legs(legs: list[str], builds: Path, work: Path, record: dict, save, runner=one_run) -> None:
-    """The honest peer alone, then each variant on the node as it is, then its red controls, if there is a pass to test."""
+    """The honest peer alone, then each variant on the node as it is, then its second reading and its red controls, if there is a pass to test."""
     numbers, logs = node_numbers(), work / "logs"
     shutil.rmtree(logs, ignore_errors=True)
     logs.mkdir(parents=True)
     record["node_numbers"], chains = numbers, work / "chains"
-    wanted = [v for v in VARIANTS if v["leg"] in legs]
+    wanted = picked(legs)
     need = {"newcomer" if not v["donor"] else "block-dialled" if v["honest"] == "Outbound" else "block-stranger" for v in wanted if v["honest"]}
     alone = {}
     for name in (c for c in CONTROLS if c in need):
         AN.say(f"no attack: {name}")
         obs = runner(name, None, CONTROLS[name], name == "newcomer", chains, builds / "plain" / "agc_node", numbers, logs)
-        why = link_problem(obs, {"honest": CONTROLS[name]})
+        why = link_problem(obs, {"honest": CONTROLS[name]}, "newcomer_setup_max_s" if name == "newcomer" else "setup_max_s")
         alone[name] = None if why else obs["honest"]["delivered_s"]
         record["no_attack"][name] = {"delivered_s": alone[name], "why": why or obs.get("error"), "reading": obs}
         save()
@@ -739,9 +822,10 @@ def run_legs(legs: list[str], builds: Path, work: Path, record: dict, save, runn
         key, press_s = f"{v['leg']}/{v['variant']}", press_seconds(v, numbers)
         newcomer, t0 = bool(v["honest"]) and not v["donor"], time.monotonic()
 
-        def attack(program: str, checks: list[str]) -> tuple[dict, dict]:
-            AN.say(f"{key} on the node {program}")
-            obs = runner(f"{v['leg']}-{v['variant']}-{program}", v, v["honest"], newcomer, chains, builds / program / "agc_node", numbers, logs)
+        def attack(program: str, checks: list[str], pinned: bool = True) -> tuple[dict, dict]:
+            AN.say(f"{key} on the node {program}{'' if pinned else ', the newcomer not pinned'}")
+            obs = runner(f"{v['leg']}-{v['variant']}-{program}{'' if pinned else '-not-pinned'}", v, v["honest"], newcomer, chains, builds / program / "agc_node", numbers,
+                         logs, pinned)
             return obs, judge_run(obs, v, checks, press_s, numbers, alone)
 
         obs, main = attack("plain", v["checks"])
@@ -749,12 +833,18 @@ def run_legs(legs: list[str], builds: Path, work: Path, record: dict, save, runn
         harm = honest_harm(obs)
         save()
         reds: dict = {}
+        second = None
         if not harm and all(r["reading"] == HELD for r in main.values()):
+            if "contrast" in v:
+                second_obs, second = attack("plain", [v["contrast"]], pinned=False)
+                row["second"] = {"checks": second, "reading": second_obs}
+                harm += honest_harm(second_obs)
+                save()
             for patch, checks in v["reds"].items():
                 red_obs, reds[patch] = attack(patch, checks)
                 row["reds"][patch] = {"removed": B.REDS[patch], "checks": reds[patch], "reading": red_obs}
                 save()
-        record["done"][key] = verdict = judge_variant(v, main, harm, reds)
+        record["done"][key] = verdict = judge_variant(v, main, harm, reds, second)
         row["minutes"] = round((time.monotonic() - t0) / 60, 1)
         AN.say(f"{key}: {verdict['verdict']}: {'; '.join(verdict['reasons'])[:400]}")
         save()
@@ -762,7 +852,7 @@ def run_legs(legs: list[str], builds: Path, work: Path, record: dict, save, runn
 
 def main(argv: list | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--leg", action="append", choices=LEGS)
+    ap.add_argument("--leg", action="append", choices=[*LEGS, *CASES], metavar="LEG[/CASE]")
     ap.add_argument("--plan", action="store_true")
     ap.add_argument("--check-machine", action="store_true")
     ap.add_argument("--no-build", action="store_true")
@@ -774,7 +864,7 @@ def main(argv: list | None = None) -> int:
         print(plan_text(legs, build))
         return 0
     path = a.record or REPO / "testnet" / "results" / "serving-attacks" / f"{time.strftime('%Y%m%dT%H%M%S')}.json"
-    builds, work = a.work / "builds", a.work
+    builds, work, patches = a.work / "builds", a.work, [p for p in B.REDS if any(p in v["reds"] for v in picked(legs))]
     machine = probe_machine(work)
     record = {"verdict": NOT_RUN, "started": time.strftime("%F %T %z"), "machine": {k: x for k, x in machine.items() if k not in ("busy", "sessions")},
               "scope": "LocalNet, one machine, docker addresses. [CANDIDATE].", "estimate_minutes": dict(estimate(legs, build)), "no_attack": {}, "runs": {}, "done": {}}
@@ -784,7 +874,7 @@ def main(argv: list | None = None) -> int:
         AN.safe_run_dir()
         AN.safe_run_dir(work)
         if not why and not build:
-            why = B.problems(builds, list(B.REDS))
+            why = B.problems(builds, patches)
         if not why and build and B.dirty():
             why = ["the tree has changes that are not committed: the builds are of the commit"]
     except (AN.Fail, B.Fail) as e:
@@ -809,7 +899,7 @@ def main(argv: list | None = None) -> int:
     code = 1
     try:
         if build:
-            B.build_all(builds, AN.say)
+            B.build_all(builds, AN.say, patches)      # only what these cases need
         record["builds"] = json.loads((builds / "builds.json").read_text())
         record["docker"] = ask_docker(builds / "plain")
         stop = network_questions(record["docker"])
