@@ -894,3 +894,194 @@ fn a_chain_with_foundation_payments_term_fees_and_releases_still_repairs() {
             .unwrap_or_else(|e| panic!("repair to {target}: {e}"));
     }
 }
+
+// ================================================================================================================================
+// City mints from blocks alone (`SupplyAudit::check_city_mints`)
+// ================================================================================================================================
+
+use crate::chain_storage::agc_state::audit::SupplyAudit;
+
+/// A node at height 12, in epoch 1, that holds the test key for `CITY`: its blocks so far, and the epoch's cap of `CITY` as they leave it.
+fn capped_node(dir: &std::path::Path) -> (AgcChainState<ModelCheck>, Vec<AgcBlock>, u128) {
+    let mut s = reopen(dir);
+    s.apply_genesis().unwrap();
+    let blocks = extend(&mut s, 12, 10);
+    arm(&mut s);
+    relax_first_release(&mut s);
+    let cap = s.cities().unwrap().state(CITY).unwrap().epoch_cap;
+    assert!(cap > 4 * award_fee(), "not vacuous: {cap}");
+    (s, blocks, cap)
+}
+
+fn apply(s: &mut AgcChainState<ModelCheck>, blocks: &mut Vec<AgcBlock>, b: AgcBlock) {
+    s.apply_block(&b).expect("a valid block");
+    blocks.push(b);
+}
+
+/// The tool's audit from genesis with the mint check on, holding the same test key and release wait as the node that built the chain.
+fn mint_audit() -> SupplyAudit {
+    let mut audit = SupplyAudit::from_genesis(NET);
+    audit.check_city_mints().expect("from the genesis");
+    let replay = audit.mints.as_mut().unwrap();
+    replay.engines.city_keys = CityKeys::with_set_for_test(signer().1.clone());
+    replay.engines.awards.set_first_release_depth(0);
+    audit
+}
+
+fn fold_all(audit: &mut SupplyAudit, blocks: &[AgcBlock]) -> Result<(), AuditError> {
+    blocks.iter().try_for_each(|b| audit.step(b).map(|_| ()))
+}
+
+/// What `CITY` is entitled to in `epoch`, from its frozen rate.
+fn entitled(epoch: u32) -> u128 {
+    let rate = crate::chain_storage::city_counters::Roster::frozen().unwrap().get(CITY).unwrap().genesis_rate();
+    phase1_math::entitlement(rate, &phase1_math::TermSchedule::empty(), epoch, 0).unwrap()
+}
+
+/// An honest chain (payments, a Foundation payment, an award, its sync, releases in two epochs, a cancellation and a term decision) passes,
+/// and the replayed city rows are the node's to the unit. Nothing on the node is edited.
+#[test]
+fn the_audit_passes_an_honest_chain_and_holds_the_nodes_own_city_rows() {
+    let keys = fp::keys(1);
+    let _guard = fp::install(&keys, 1);
+    let dir = tempfile::tempdir().unwrap();
+    let (mut s, mut blocks, cap) = capped_node(dir.path());
+    let root = root_now(&s);
+    let b = build(&mut s, Build::new(vec![owing(1, root, CITY, 1_000), owing(2, root, 3, 2_000)], 30));
+    apply(&mut s, &mut blocks, b);
+    let p = fp::pay(0, 4_000 * COIN as u64, b"a guide", &fp::one(&keys[0]));
+    let b = fp::build_fp(&mut s, std::slice::from_ref(&p), 31);
+    apply(&mut s, &mut blocks, b);
+    let (award, k, c) = chained_award(&mut s, 21, cap / 2, &signer().0, 6);
+    let cancel = cancel_of(&award, &signer().0);
+    let b = build(&mut s, Build::new(Vec::new(), 32).with_items(vec![award], vec![]));
+    apply(&mut s, &mut blocks, b);
+    let payee = crate::chain_storage::poseidon2::from_u64(0x9a9a);
+    let sync = signed_sync(&crate::chain_storage::chain_binding::test_genesis(), c, &k[1], payee);
+    let b = stage_block(&mut s, vec![sync], 33, false);
+    apply(&mut s, &mut blocks, b);
+    let b = stage_block(&mut s, vec![StageAction::Release { c, k_i: k[2], bps: 2500 }], 34, false);
+    apply(&mut s, &mut blocks, b);
+    for seed in 35..38 {
+        let b = build(&mut s, Build::new(Vec::new(), seed));
+        apply(&mut s, &mut blocks, b);
+    }
+    assert_eq!(phase1_math::epoch_at_height_in(blocks.len() as u64, s.blocks_per_epoch()), 2);
+    let b = stage_block(&mut s, vec![StageAction::Release { c, k_i: k[3], bps: 5000 }], 38, false);
+    apply(&mut s, &mut blocks, b);
+    let b = build(&mut s, Build::new(Vec::new(), 39).with_items(vec![], vec![cancel]));
+    apply(&mut s, &mut blocks, b);
+    let (seal, chunks) = term_decision(&keys[0], 700);
+    let b = term_block(&mut s, vec![TermItem::Seal(seal)], 40);
+    apply(&mut s, &mut blocks, b);
+    let items = chunks.into_iter().take(phase1_math::TERM_CHUNKS_PER_BLOCK).map(TermItem::Chunk).collect();
+    let b = term_block(&mut s, items, 41);
+    apply(&mut s, &mut blocks, b);
+
+    let mut audit = mint_audit();
+    fold_all(&mut audit, &blocks).expect("an honest chain");
+    let replayed = &audit.mints.as_ref().unwrap().engines.cities;
+    for city in [CITY, 3] {
+        assert_eq!(replayed.state(city).unwrap(), s.cities().unwrap().state(city).unwrap(), "city {city}");
+    }
+    let row = replayed.state(CITY).unwrap();
+    assert!(row.minted > 0 && row.outflow - row.minted == 1_000, "it minted, after drawing what it collected: {row:?}");
+    let text = audit.report().unwrap().render();
+    assert!(text.contains("\nchecked no city minted more than it was entitled to"), "{text}");
+    assert!(!text.contains("\nnot_checked "), "{text}");
+
+    // The network's own keys did not sign these items: the audit does not take them on trust.
+    let mut frozen = SupplyAudit::from_genesis(NET);
+    frozen.check_city_mints().unwrap();
+    let err = fold_all(&mut frozen, &blocks).expect_err("a test key's award");
+    assert!(matches!(err, AuditError::CityMint { height: 15, city: CITY, minted: 0, .. }), "{err}");
+
+    // From a snapshot the city rows are not there, so the check cannot start and the report says so.
+    let mut head = SupplyAudit::from_genesis(NET);
+    fold_all(&mut head, &blocks[..16]).unwrap();
+    let mut resumed = SupplyAudit::from_anchor(&head.anchor_snapshot(), "x").unwrap();
+    assert!(resumed.check_city_mints().is_err());
+    fold_all(&mut resumed, &blocks[16..]).unwrap();
+    assert!(resumed.report().unwrap().render().contains("\nnot_checked whether a city's new coins stay within its entitlement\n"));
+}
+
+/// An award one unit over the cap, accepted by a node whose row was damaged, is refused at its block; one at the exact cap passes.
+#[test]
+fn the_audit_refuses_an_award_one_unit_over_what_the_blocks_allow() {
+    for over in [0u128, 1] {
+        let dir = tempfile::tempdir().unwrap();
+        let (s, mut blocks, cap) = capped_node(dir.path());
+        drop(s);
+        let mut s = edit_row(dir.path(), &[(64, 500 * COIN)]);
+        arm(&mut s);
+        let (award, ..) = chained_award(&mut s, 21, cap - award_fee() + over, &signer().0, 6);
+        let b = build(&mut s, Build::new(Vec::new(), 32).with_items(vec![award], vec![]));
+        apply(&mut s, &mut blocks, b);
+        let result = fold_all(&mut mint_audit(), &blocks);
+        if over == 0 {
+            result.expect("the exact cap");
+        } else {
+            let err = result.expect_err("one unit over the cap");
+            let want = entitled(1);
+            assert!(matches!(err, AuditError::CityMint { height: 13, city: CITY, minted: 0, entitled, .. } if entitled == want), "{err}");
+        }
+    }
+}
+
+/// The entitlement itself. The replayed city has already minted all but the last release and its fee: that release passes, and with one
+/// unit more minted before it, it does not. A row that is over its entitlement is named even when its block only credits it.
+#[test]
+fn the_audit_lets_a_city_mint_its_entitlement_and_not_one_unit_more() {
+    let dir = tempfile::tempdir().unwrap();
+    let (mut s, mut blocks, cap) = capped_node(dir.path());
+    let (award, k, c) = chained_award(&mut s, 21, cap / 2, &signer().0, 6);
+    let b = build(&mut s, Build::new(Vec::new(), 32).with_items(vec![award], vec![]));
+    apply(&mut s, &mut blocks, b);
+    let sync = signed_sync(&crate::chain_storage::chain_binding::test_genesis(), c, &k[1], crate::chain_storage::poseidon2::from_u64(0x9a9a));
+    let b = stage_block(&mut s, vec![sync], 33, false);
+    apply(&mut s, &mut blocks, b);
+    for (i, bps) in [2500u16, 5000, 7500, 10_000].into_iter().enumerate() {
+        let b = stage_block(&mut s, vec![StageAction::Release { c, k_i: k[i + 2], bps }], 34 + i as u64, false);
+        apply(&mut s, &mut blocks, b);
+    }
+    let last = blocks.pop().unwrap();
+    let fee = item_fee(&last.body.stage_actions[0]);
+    let due = cap / 2 - cap / 2 * 7500 / 10_000;
+    let limit = entitled(1) - due - fee;
+    for over in [0u128, 1] {
+        let mut audit = mint_audit();
+        fold_all(&mut audit, &blocks).unwrap();
+        audit.mints.as_mut().unwrap().engines.cities.tamper_state(CITY, |row| {
+            row.minted = limit + over;
+            row.outflow = limit + over;
+        });
+        let result = audit.step(&last);
+        if over == 0 {
+            result.expect("exactly the entitlement");
+            assert_eq!(audit.mints.as_ref().unwrap().engines.cities.state(CITY).unwrap().minted, entitled(1));
+        } else {
+            let err = result.expect_err("one unit over the entitlement");
+            let want = (blocks.len() as u64 + 1, limit + 1, entitled(1));
+            assert!(
+                matches!(err, AuditError::CityMint { height, city: CITY, minted, entitled, .. } if (height, minted, entitled) == want),
+                "{err}"
+            );
+        }
+    }
+
+    // The mint invariant itself, on a city the block only credits.
+    blocks.push(last);
+    let root = root_now(&s);
+    let mut audit = mint_audit();
+    fold_all(&mut audit, &blocks).unwrap();
+    audit.mints.as_mut().unwrap().engines.cities.tamper_state(CITY, |row| {
+        row.minted = entitled(1) + 1;
+        row.outflow = entitled(1) + 1;
+    });
+    let pay = build(&mut s, Build::new(vec![owing(1, root, CITY, 1_000)], 40));
+    let err = audit.step(&pay).expect_err("over the entitlement");
+    assert!(
+        matches!(&err, AuditError::CityMint { city: CITY, why, .. } if why.contains("minted exceeds the accrued entitlement")),
+        "{err}"
+    );
+}

@@ -17,6 +17,8 @@ use tari_common::configuration::Network;
 use tari_common_types::types::FixedHash;
 use tari_transaction_components::consensus::ConsensusConstants;
 
+mod mints;
+
 use super::{AgcChainState, AgcStateError, PaymentCheck, Tip};
 use crate::{
     blocks::{
@@ -64,6 +66,9 @@ pub enum AuditError {
     /// Story 16.4: a height of a block directory cannot be totalled (a pruned record keeps no block weight; a file is missing or unreadable).
     #[error("height {height} cannot be totalled from the block files: {why}")]
     BlockFile { height: u64, why: String },
+    /// The replay of the city rules over the blocks refused what a city does in the block at `height`.
+    #[error("block {height}: city {city} may not mint this: {why} (minted {minted}, entitled {entitled})")]
+    CityMint { height: u64, city: u32, minted: u128, entitled: u128, why: String },
 }
 
 /// Adds `owed` per city over `blocks`, with checked arithmetic. Pure: no state is consulted.
@@ -1063,6 +1068,8 @@ pub struct SupplyReport {
     pub foundation_outflow: u128,
     /// Every city's `demurrage_in`: payments' `owed` plus the Foundation's spill, for ids `0..max(ROSTER_LEN, highest credited id + 1)`.
     pub cities: Vec<u128>,
+    /// Whether every block from the genesis passed the node's city rules ([`SupplyAudit::check_city_mints`]).
+    pub city_mints_checked: bool,
 }
 
 impl SupplyReport {
@@ -1074,7 +1081,7 @@ impl SupplyReport {
         let mut s = format!(
             "anchor {}\nheight {}\ntip_hash {}\ngenerated {}\npool {}\nin_tree {}\nfoundation_balance {}\nfoundation_outflow {}\n\
              checked no nullifier is spent twice in the blocks above the anchor\n\
-             not_checked whether a city's new coins stay within its entitlement\n\
+             {}\n\
              cities {}\n",
             self.anchor,
             self.totals.height,
@@ -1084,6 +1091,11 @@ impl SupplyReport {
             self.totals.in_tree,
             self.foundation_balance,
             self.foundation_outflow,
+            if self.city_mints_checked {
+                "checked no city minted more than it was entitled to, by the node's own city rules"
+            } else {
+                "not_checked whether a city's new coins stay within its entitlement"
+            },
             self.cities.len()
         );
         for (i, v) in self.cities.iter().enumerate() {
@@ -1109,6 +1121,8 @@ pub struct SupplyAudit {
     /// Every nullifier spent by the blocks folded in this run, with the height that spent it. Not part of a snapshot, so a second
     /// spend of a note first spent below the anchor is not seen.
     spent: HashMap<[u8; 32], u64>,
+    /// The node's city engines, run beside the fold. `None`: city mints are not checked ([`SupplyAudit::check_city_mints`]).
+    pub(super) mints: Option<mints::CityReplay>,
 }
 
 impl SupplyAudit {
@@ -1116,7 +1130,7 @@ impl SupplyAudit {
     pub fn from_genesis(network: Network) -> SupplyAudit {
         let mut last_hash = [0u8; 32];
         last_hash.copy_from_slice(get_agc_genesis_block(network).hash_for_network(network).as_slice());
-        SupplyAudit { network, anchor: "genesis".into(), fold: fold_for_network(network), last_hash, weights: Vec::new(), city_sums: BTreeMap::new(), debits: Vec::new(), spent: HashMap::new() }
+        SupplyAudit { network, anchor: "genesis".into(), fold: fold_for_network(network), last_hash, weights: Vec::new(), city_sums: BTreeMap::new(), debits: Vec::new(), spent: HashMap::new(), mints: None }
     }
 
     /// From an anchor already verified against the operator's hash (`AnchorSnapshot::parse_verified`).
@@ -1130,7 +1144,18 @@ impl SupplyAudit {
             city_sums: anchor.city_sums.clone(),
             debits: anchor.debits.clone(),
             spent: HashMap::new(),
+            mints: None,
         })
+    }
+
+    /// Also check every city's mints, from here on. Only before the first block: the city rows follow from every block since the
+    /// genesis, and a snapshot does not hold them.
+    pub fn check_city_mints(&mut self) -> Result<(), AuditError> {
+        if self.fold.next_height != 1 {
+            return Err(not_the_chain("city mints can be checked only from the genesis: a snapshot does not hold the city rows"));
+        }
+        self.mints = Some(mints::CityReplay::at_genesis(self.network)?);
+        Ok(())
     }
 
     /// The height the next block must have.
@@ -1162,6 +1187,9 @@ impl SupplyAudit {
             }
         }
         let (totals, _inflow, facts) = self.fold.step_facts(block)?;
+        if let Some(mints) = &mut self.mints {
+            mints.step(block)?;
+        }
         for (city, owed) in block.body.payment_credits() {
             let slot = self.city_sums.entry(city).or_insert(0);
             *slot = phase1_math::add_demurrage(*slot, u128::from(owed)).ok_or(CityError::CounterOverflow { city })?;
@@ -1225,7 +1253,8 @@ impl SupplyAudit {
             in_tree: phase1_math::note_pool::in_tree(snap.pool, snap.immature).ok_or(AuditError::PoolUnderflow { height: tip })?,
         };
         let foundation_outflow = self.debits.iter().try_fold(0u128, |a, (_, d)| a.checked_add(*d)).ok_or_else(|| not_the_chain("the Foundation's outflow overflows a u128"))?;
-        Ok(SupplyReport { anchor: self.anchor.clone(), totals, tip_hash: self.last_hash, foundation_balance: balance, foundation_outflow, cities })
+        let city_mints_checked = self.mints.is_some();
+        Ok(SupplyReport { anchor: self.anchor.clone(), totals, tip_hash: self.last_hash, foundation_balance: balance, foundation_outflow, cities, city_mints_checked })
     }
 }
 

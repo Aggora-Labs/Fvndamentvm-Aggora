@@ -1202,6 +1202,47 @@ pub(crate) fn payment_city_reject(
     })
 }
 
+/// **Story 10.5: the removals of the term boundary that the NEXT block opens**, if this block is the last of its epoch and that epoch's successor is a
+/// term boundary. Returns what was done (empty for any other block, with no read at all). The block's apply and the supply audit both call it.
+fn stage_removals(
+    cities: &mut CityCounters,
+    awards: &AwardStore,
+    blocks_per_epoch: u64,
+    height: u64,
+    epoch: u32,
+) -> Result<Vec<crate::chain_storage::city_counters::RemovalOutcome>, AgcStateError> {
+    if (height + 1) % blocks_per_epoch != 0 {
+        return Ok(Vec::new());
+    }
+    let Some(boundary) = epoch.checked_add(1).filter(|b| phase1_math::is_term_boundary(*b)) else { return Ok(Vec::new()) };
+    // Story 16.24: a VOIDED award counts as zero encumbrance at the boundary (the lazy void may leave it unpruned). The key record is read through the
+    // counters' own resolver, cloned out first (the counters are borrowed mutably below).
+    let terms = cities.term_source();
+    let done = cities.apply_removals(boundary, |city| {
+        let revision = match &terms {
+            Some(t) => phase1_math::rekey::revision_at(
+                t.key_record(city).map_err(|e| CityError::Terms(format!("the key record of city {city} could not be read for a removal: {e}")))?.as_ref(),
+                boundary,
+            ),
+            None => 0,
+        };
+        awards
+            .encumbered_at_with(city, boundary, revision)
+            .map_err(|e| CityError::Terms(format!("the award store could not be read for a removal of city {city}: {e}")))
+    })?;
+    for outcome in &done {
+        match outcome {
+            crate::chain_storage::city_counters::RemovalOutcome::Removed { city } => {
+                log::info!(target: "agc::term", "boundary {boundary}: city {city} is removed by the Foundation's term decision");
+            },
+            crate::chain_storage::city_counters::RemovalOutcome::Skipped { city, why } => {
+                log::warn!(target: "agc::term", "boundary {boundary}: the removal of city {city} is skipped ({why:?}); the rest of the decision applies");
+            },
+        }
+    }
+    Ok(done)
+}
+
 /// **The epoch boundary's whole effect on state** (Story 8.4, `mechanisms.md` §6.5): the Foundation settles (mint if due, decay,
 /// split) and each of the epoch's `FOUNDATION_SPILL_CITIES` cities' counters is credited its equal share. It only STAGES, into
 /// the block's one open batch (the caller has opened the city block): there is no second write path. Returns the number of
@@ -3671,40 +3712,9 @@ impl<V: PaymentCheck> AgcChainState<V> {
         Ok(writes)
     }
 
-    /// **Story 10.5: the removals of the term boundary that the NEXT block opens**, if this block is the last of its epoch and that epoch's successor is a
-    /// term boundary. Returns what was done (empty for any other block, with no read at all).
+    /// [`stage_removals`] over this state's own engines.
     fn stage_removals_if_due(&mut self, height: u64, epoch: u32) -> Result<Vec<crate::chain_storage::city_counters::RemovalOutcome>, AgcStateError> {
-        if (height + 1) % self.blocks_per_epoch != 0 {
-            return Ok(Vec::new());
-        }
-        let Some(boundary) = epoch.checked_add(1).filter(|b| phase1_math::is_term_boundary(*b)) else { return Ok(Vec::new()) };
-        let awards = &self.awards;
-        // Story 16.24: a VOIDED award counts as zero encumbrance at the boundary (the lazy void may leave it unpruned). The key record is read through the
-        // counters' own resolver, cloned out first (the counters are borrowed mutably below).
-        let terms = self.cities.term_source();
-        let done = self.cities.apply_removals(boundary, |city| {
-            let revision = match &terms {
-                Some(t) => phase1_math::rekey::revision_at(
-                    t.key_record(city).map_err(|e| CityError::Terms(format!("the key record of city {city} could not be read for a removal: {e}")))?.as_ref(),
-                    boundary,
-                ),
-                None => 0,
-            };
-            awards
-                .encumbered_at_with(city, boundary, revision)
-                .map_err(|e| CityError::Terms(format!("the award store could not be read for a removal of city {city}: {e}")))
-        })?;
-        for outcome in &done {
-            match outcome {
-                crate::chain_storage::city_counters::RemovalOutcome::Removed { city } => {
-                    log::info!(target: "agc::term", "boundary {boundary}: city {city} is removed by the Foundation's term decision");
-                },
-                crate::chain_storage::city_counters::RemovalOutcome::Skipped { city, why } => {
-                    log::warn!(target: "agc::term", "boundary {boundary}: the removal of city {city} is skipped ({why:?}); the rest of the decision applies");
-                },
-            }
-        }
-        Ok(done)
+        stage_removals(&mut self.cities, &self.awards, self.blocks_per_epoch, height, epoch)
     }
 
     /// **Story 6.4 (D-224): the opt-in to drop undo journals below the rewind floor.** Local policy (see the field). Takes effect at the next

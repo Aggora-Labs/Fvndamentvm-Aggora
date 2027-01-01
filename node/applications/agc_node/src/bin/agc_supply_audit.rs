@@ -1,7 +1,8 @@
 // Copyright 2026. The AggoraCoin Project
 //
 // Story 18.14 (D-828, EA-8): **`agc_supply_audit`, the supply audit from BLOCKS ALONE.** It recomputes the note-pool total, every city's counter and the
-// Foundation's balance and outflow from a block directory, starting from a stated anchor, and prints them with the anchor. It never opens the database of
+// Foundation's balance and outflow from a block directory, starting from a stated anchor, and prints them with the anchor. From the genesis it also runs
+// the node's city rules over the blocks, so a city that mints more than it may is a named error. It never opens the database of
 // the node it audits and writes nothing but the snapshot file you ask for.
 //
 //   agc_supply_audit --network N --blocks DIR [--anchor genesis | --anchor FILE --snapshot-sha256 HEX] [--write-snapshot FILE]
@@ -74,7 +75,12 @@ fn main() -> ExitCode {
         if cli.snapshot_sha256.is_some() {
             return usage("--snapshot-sha256 goes with a snapshot anchor, not with --anchor genesis".into());
         }
-        SupplyAudit::from_genesis(network)
+        let mut audit = SupplyAudit::from_genesis(network);
+        // Only from the genesis: a snapshot does not hold the city rows.
+        if let Err(e) = audit.check_city_mints() {
+            return refused(e.to_string());
+        }
+        audit
     } else {
         let Some(sha) = &cli.snapshot_sha256 else {
             return usage("a snapshot anchor needs --snapshot-sha256 <hex>: the hash is the operator's, never read from the file".into());
