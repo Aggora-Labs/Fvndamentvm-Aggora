@@ -95,7 +95,7 @@ use crate::{
         SessionRefusal,
         StrangerProofs,
         FREE_PUSH_WINDOW,
-        ITEM_BAD_SIGNATURES_PER_RANGE,
+        BAD_ITEMS_PER_RANGE,
         STREAM_IDLE_LIMIT,
         DECODE_WEIGHT,
         FETCH_HIT_UNIT_BYTES,
@@ -279,7 +279,7 @@ pub struct AgcSyncRpcService {
     relay_slots: Arc<RelaySlots>,
     /// What strangers' payments with a bad proof may take of the junk budget, together and by address range.
     stranger_proofs: Arc<StrangerProofs>,
-    /// Items with a wrong signature, counted per address range ([`ITEM_BAD_SIGNATURES_PER_RANGE`]).
+    /// Items with a wrong signature, counted per address range ([`BAD_ITEMS_PER_RANGE`]).
     bad_item_signatures: Arc<FreePushes>,
     /// **Story 12.4:** the ban policy (the driver's own, so the junk defence and this service share one ledger). `None` for a driver that
     /// keeps none: nobody is banned or refused for a ban.
@@ -362,7 +362,7 @@ impl AgcSyncRpcService {
             bans,
             relay_slots: Arc::new(RelaySlots::for_relay()),
             stranger_proofs: Arc::new(stranger_proofs()),
-            bad_item_signatures: Arc::new(FreePushes::with_limits(FREE_PUSH_WINDOW, ITEM_BAD_SIGNATURES_PER_RANGE)),
+            bad_item_signatures: Arc::new(FreePushes::with_limits(FREE_PUSH_WINDOW, BAD_ITEMS_PER_RANGE)),
             response_budget: MAX_AGC_SYNC_RESPONSE_BYTES,
             relay_secret: rand::random(),
             announced: Arc::new(Mutex::new(FetchCache::default())),
@@ -2082,7 +2082,7 @@ mod story_20_12a_tests {
             assert_eq!(item(&svc, i, stranger(3), STALE_ITEM).await, OUTCOME_REFUSED);
         }
         assert_eq!(item(&svc, 1, stranger(3), 0).await, OUTCOME_ACCEPTED, "stale items cost a range nothing");
-        for i in 0..ITEM_BAD_SIGNATURES_PER_RANGE {
+        for i in 0..BAD_ITEMS_PER_RANGE {
             let byte = if i % 2 == 0 { BAD_CITY_SIGNATURE } else { BAD_FOUNDATION_SIGNATURE };
             assert_eq!(item(&svc, i as u8, stranger(1), byte).await, OUTCOME_REFUSED, "{i}");
         }
