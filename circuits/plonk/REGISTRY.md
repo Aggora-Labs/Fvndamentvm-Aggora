@@ -107,10 +107,10 @@ overclaim nor burn, and so the circuit above spends it like any other note. Node
 | `tag_field` | as given: **exactly 32 bytes**, content unconstrained (D-17) | the miner |
 | `amount` | `reward + fees - P`, a `u64` | the node (`phase1_math::coinbase_with_width_penalty`, Story 2.6): `P` is the width penalty (D-25) |
 | `r` | **the block's height**, as a field element | the node: unique per block, so no two coinbases share a commitment or a nullifier |
-| `stamp` | `epoch_at_height_in(height, agc_blocks_per_epoch(network))` = `height / 21,600` on mainnet (Story 8.7a: 720 testnet, 10 localnet, `docs/mechanisms.md` §2) | the node |
+| `stamp` | `epoch_at_height_in(height, agc_blocks_per_epoch(network))` = `height / 43,200` on mainnet (1,440 testnet, 10 localnet, `docs/mechanisms.md` §2) | the node |
 | commitment | `H(TAG_NOTE, pk, amount, r, stamp)`: §3.2's `TAG_NOTE`, unchanged | the same tagged Poseidon2 as this circuit: **no sixth tag** |
 
-- **The note enters the tree `M` blocks later**, where `M` = **`AGC_COINBASE_MATURITY`** (`ConsensusConstants::agc_coinbase_maturity`: **720 mainnet, 6 testnet, 2 localnet**): block `h`'s coinbase note is
+- **The note enters the tree `M` blocks later**, where `M` = **`AGC_COINBASE_MATURITY`** (`ConsensusConstants::agc_coinbase_maturity`: **1,440 mainnet, 6 testnet, 2 localnet**): block `h`'s coinbase note is
   appended at height `h + M`, **first** in that block (before its payments' outputs), so the block's own note is never spendable in the block that mined it.
   The genesis has no coinbase, so height `M` appends none. **`M` is one number per network for the chain's life** (D-41 item 6, second amendment): a wallet that computes
   when a coinbase note becomes spendable uses that constant and **never Tari's mainnet ramp** (720, 540, 360, 180 by height), which the note model does not use, because a
@@ -164,7 +164,7 @@ any other note: **no circuit change and no new verification key.** The node deri
 | `tag_field` | **32 zero bytes** (no view tag: the note is public, and the payee's wallet finds it by the award's `C`, not by scanning; discovery is Story 9.2's) | the node |
 | commitment | `H(TAG_NOTE, pk, amount, r, stamp)`: §3.2's `TAG_NOTE`, unchanged | the same tagged Poseidon2 as this circuit: **no new circuit tag** |
 
-- **Leaf order in a block:** the matured coinbase, each payment's two outputs, the Foundation's notes, then each release's note in `stage_actions` order. A release enters the tree
+- **Leaf order in a block:** the matured coinbase, each payment's two outputs (the one-input list, then the two-input list), each release's note in `stage_actions` order, then the Foundation's notes. A release enters the tree
   **in the block that carries it** (no maturity), so the header's `note_root` already includes it.
 - **Spending it** is an ordinary spend: `sk` opens `pk = H(TAG_PK, sk)`, `r_in = H(TAG_RELEASE_NOTE, C, bps)`, `stamp` = the epoch of the release's block, `amount = due`.
 - **Who can link what (D-89 §4).** Anyone. The first sync publishes the payee's `pk` in the block, and every other input of the opening is public, so any observer can
@@ -186,7 +186,7 @@ any other note: **no circuit change and no new verification key.** The node deri
 
 ### 8 The `k` tree: the frozen table as a circuit looks it up (Story 17.26; D-828, D-837 item 1, D-904) `[CANDIDATE]`
 
-**In the circuits since Story 24.7a P2 (2026-12-08); no verification key, wire byte or node rule uses it yet.** The circuits of `payment/` and `payment2/` look `k` up here; the keys, the node's verifier (which still derives `k` from a public age) and the wallet follow in this same story. Nothing here is audited and nothing clears I-9.
+**In the circuits since Story 24.7a P2 (2026-12-08), and in the keys, the node and the wallet since the cutover of that story.** The circuits of `payment/` and `payment2/` look `k` up here. The keys are made from them, and a payment on the wire carries no age and no `k`. Nothing here is audited and nothing clears I-9.
 
 | Role | ASCII | Tag (field, hex) | Preimage |
 |---|---|---|---|
@@ -206,7 +206,7 @@ any other note: **no circuit change and no new verification key.** The node deri
 
 ### 9 The payment statement of the circuits (written by Story 17.26a; the running circuits since Story 24.7a P2; D-837, D-900, D-901, D-904, D-907) `[CANDIDATE]`
 
-**This is the statement of the circuits in `payment/` and `payment2/`** (Story 24.7a P2 moved the circuits written as `payment_v2/` and `payment2_v2/` onto those names and removed the old ones). ⚠️ **The circuits only:** no verification key is yet made from them, and the committed keys, the pins, the node's verifier, the wallet's prover, the wire types and the genesis are still the OLD statement's; they follow in this same story (Story 24.7a, the one cutover). Nothing here is audited and nothing clears I-9.
+**This is the statement of the circuits in `payment/` and `payment2/`** (Story 24.7a P2 moved the circuits written as `payment_v2/` and `payment2_v2/` onto those names and removed the old ones). The committed verification keys are made from these circuits. The pins, the node's verifier, the wallet's prover, the wire types and the genesis use them (Story 24.7a, the one cutover). Nothing here is audited and nothing clears I-9.
 
 **Public inputs, in the order the proof binds them.** No age and no `k` among them.
 

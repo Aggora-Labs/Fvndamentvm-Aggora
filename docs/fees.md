@@ -69,7 +69,7 @@ needs an operator to report a bill. Story 6.5's runbook is the natural place to 
 ### 2.2 The price: anchored to what AGC does have
 
 A price for node cost needs an AGC/USD rate, and **AGC has none.** A per-byte constant frozen against a guessed rate could be wrong by four orders of magnitude for years. So the price is set against
-something AGC has and never changes: **the permanent tail, 600 AGC a block, forever** (D-11, `economy.md` §4). `[DECIDED]` D-25
+something AGC has and never changes: **the permanent tail, 300 AGC a block, forever** (D-11, `economy.md` §4). `[DECIDED]` D-25. *(D-25 was made at the 120 s block, where the tail was 600 AGC a block; the formula below is its record. The tail a day is the same.)*
 
 > **price = f × (600 AGC × 10⁹) ÷ 2²⁹**, where f is the fraction of one day's permanent issuance (432,000 AGC) that a day of blocks filled to the **ceiling** pays the miners.
 
