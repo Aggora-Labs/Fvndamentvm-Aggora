@@ -528,6 +528,9 @@ fn offence_severity(err: &NetworkDiscoveryError) -> Option<OffenceSeverity> {
         NetworkDiscoveryError::DuplicatePeerReceived |
         NetworkDiscoveryError::TooManyPeersReceived |
         NetworkDiscoveryError::TooManyInvalidPeersReceived => Some(OffenceSeverity::High),
+        // The peer hung up in the middle of its answer. An honest one does that when it stops, or when it gives the
+        // session to somebody else.
+        NetworkDiscoveryError::RpcError(RpcError::ServerClosedRequest) => None,
         NetworkDiscoveryError::RpcError(rpc_err) if rpc_err.is_caused_by_server() => Some(OffenceSeverity::High),
         NetworkDiscoveryError::RpcStatus(status) if !status.is_ok() => Some(OffenceSeverity::Low),
         // Other errors - no banning needed
@@ -593,6 +596,12 @@ mod test {
     fn a_connection_that_broke_under_our_request_is_no_offence() {
         let broken = std::io::Error::new(std::io::ErrorKind::BrokenPipe, "connection is closed");
         let err = NetworkDiscoveryError::from_stream_error(RpcError::Io(broken));
+        assert!(offence_severity(&err).is_none(), "{err}");
+    }
+
+    #[test]
+    fn a_peer_that_hangs_up_in_the_middle_of_its_answer_is_no_offender() {
+        let err = NetworkDiscoveryError::from_stream_error(RpcError::ServerClosedRequest);
         assert!(offence_severity(&err).is_none(), "{err}");
     }
 

@@ -987,7 +987,7 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
                     break;
                 },
                 Err(err) => {
-                    return Err(err);
+                    return Err(self.end_broken_stream(response_tx, err));
                 },
             };
 
@@ -1054,11 +1054,28 @@ where TSubstream: AsyncRead + AsyncWrite + Unpin + Send + StreamId
                     // out
                     continue;
                 },
-                Err(err) => return Err(err),
+                Err(err) => return Err(self.end_broken_stream(response_tx, err)),
             }
         }
 
         Ok(())
+    }
+
+    /// Gives the caller the error that broke its response stream, and returns the error that ends this session.
+    ///
+    /// Without this the caller's stream would just stop, which reads the same as the end of a complete answer: a list cut
+    /// in the middle would be taken for the whole list.
+    fn end_broken_stream(
+        &self,
+        response_tx: mpsc::Sender<Result<Response<Bytes>, RpcError>>,
+        err: RpcError,
+    ) -> RpcError {
+        let session_err = RpcError::ClientInternalError(format!("the response stream broke: {err}"));
+        // Sent from a task of its own, so that the session ends now even if the caller is slow to read what came before
+        tokio::spawn(async move {
+            let _result = response_tx.send(Err(err)).await;
+        });
+        session_err
     }
 
     async fn premature_close(&mut self, request_id: u16, method: u32) -> Result<(), RpcError> {
