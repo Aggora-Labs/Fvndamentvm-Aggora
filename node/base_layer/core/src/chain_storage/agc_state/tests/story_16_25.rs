@@ -63,6 +63,7 @@ use crate::{
         PieceStream,
         ReassemblyLimits,
         ReserveRefusal,
+        AgcSyncPeer,
         RpcAgcSyncPeer,
         Step,
         BLOCK_PIECE_BYTES,
@@ -755,6 +756,20 @@ async fn story_16_25_a_peer_without_pieces_syncs_what_fits_and_reports_the_rest_
         }
     }
     let _ = b;
+}
+
+/// A stream of blocks that breaks leaves the blocks that came whole; only a break before the first block is the error.
+#[tokio::test]
+async fn a_block_stream_that_breaks_hands_over_the_blocks_that_came_whole() {
+    let (_da, _db, _a, _b, blocks) = hosts_with_blocks(5);
+    let held: Vec<(u64, Vec<u8>)> = [1u64, 2, 5].iter().map(|h| (*h, blocks[*h as usize - 1].to_bytes().unwrap())).collect();
+    let service = AgcSyncRpcService::new(Some(StubDriver::with(&held) as Arc<dyn ChainModelDriver>)).with_network(NET);
+    let (client, id, _mock) = v1_client(service).await;
+    let peer = RpcAgcSyncPeer::for_node(client, &id);
+    let got = peer.blocks(1, 5).await.expect("two blocks came before the break");
+    assert_eq!(got.len(), 2);
+    let err = peer.blocks(3, 3).await.expect_err("the next ask begins at the break");
+    assert!(matches!(err, AgcSyncError::Transport(_)), "{err:?}");
 }
 
 /// ⭐ T5 (c): a v1+v2 server with blocks that fit uses v1 only: no version-2 substream is opened.
