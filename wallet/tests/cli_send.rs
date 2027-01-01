@@ -1887,6 +1887,32 @@ fn a_send_says_what_it_will_pay_before_it_proves_it() {
     }
     assert!(!out.contains(QUESTION), "no question without a terminal: {out}");
     assert_nothing_was_sent(&w, &log);
+    // The fingerprint of the whole address, the one the receiver's `address` shows.
+    let (ok, shown, err) = cli(&w, &["address", "--network", "local"]);
+    assert!(ok, "{err}");
+    let print = shown.lines().find_map(|l| l.strip_prefix("Fingerprint: ")).expect("`address` shows a fingerprint");
+    assert_eq!(print, wallet::words::address_fingerprint(&to));
+    assert!(out.contains(&format!("\n  Fingerprint: {print}\n")) && out.contains(wallet::words::FINGERPRINT_USE), "{out}");
+    assert!(shown.contains(wallet::words::FINGERPRINT_USE), "{shown}");
+}
+
+/// Two addresses that show the same two ends and length do not share a fingerprint: it is made from every character.
+#[test]
+fn addresses_with_equal_ends_have_different_fingerprints() {
+    let w = wallet("fingerprint-ends", None);
+    let one = w.pair.to_text(agc_constants::Network::LocalNet);
+    let mut other = one.clone().into_bytes();
+    let middle = other.len() / 2;
+    other[middle] = if other[middle] == b'2' { b'3' } else { b'2' };
+    let other = String::from_utf8(other).unwrap();
+    assert_eq!(wallet::words::short_address(&one), wallet::words::short_address(&other), "the ends cannot tell them apart");
+    let (a, b) = (wallet::words::address_fingerprint(&one), wallet::words::address_fingerprint(&other));
+    assert_ne!(a, b);
+    for print in [&a, &b] {
+        let groups: Vec<&str> = print.split(' ').collect();
+        assert_eq!((groups.len(), groups.iter().all(|g| g.len() == 4)), (5, true), "{print}");
+        assert!(print.chars().all(|c| c == ' ' || "23456789ABCDEFGHJKLMNPQRSTUVWXYZ".contains(c)), "{print}");
+    }
 }
 
 /// At a terminal the payment waits for the word `yes`. Anything else, or the end of input, leaves nothing behind; the same wallet then pays on `yes`, and the

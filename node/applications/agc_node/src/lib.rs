@@ -128,7 +128,7 @@ use std::{process, sync::Arc};
 
 use commands::{cli_loop::CliLoop, command::CommandContext};
 use futures::FutureExt;
-pub use grpc::agc_blocks::{BlockMeasure, ProtoCoinbase, measure_block, merge_mining_hash_of, with_pow_data};
+pub use grpc::agc_blocks::{BlockMeasure, ProtoCoinbase, check_template_coinbase, measure_block, merge_mining_hash_of, with_pow_data};
 pub use grpc_method::GrpcMethod;
 pub use http::HttpCacheConfig;
 use log::*;
