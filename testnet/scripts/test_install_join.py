@@ -3,8 +3,12 @@
 
     python3 testnet/scripts/test_install_join.py
 """
+import hashlib
+import os
 import re
+import subprocess
 import sys
+import tempfile
 import tomllib
 import unittest
 from pathlib import Path
@@ -69,6 +73,68 @@ class TheGuideAsTheRunReadsIt(unittest.TestCase):
         wanted = re.search(r"install -y --no-install-recommends (build-essential.*?) >/dev/null", recipe, re.S).group(1)
         have = set(b["packages"].split())
         self.assertEqual(set(wanted.replace("\\\n", " ").split()) - have, set(), "packages of the release recipe that the guide does not install")
+
+
+class TheInstallerIsRunOnlyWhenItsHashMatches(unittest.TestCase):
+    """The build block in a real shell, with stand-ins for curl, git and cargo. The `curl` stand-in saves a made-up installer that leaves a file behind
+    when it runs, so the real `sha256sum` of the block has something to refuse."""
+
+    INSTALLER = '#!/bin/sh\ntouch "$HOME/installer-ran"\nmkdir -p "$HOME/.cargo" && : > "$HOME/.cargo/env"\n'
+    STUBS = {
+        "curl": 'while [ "$1" != -sSfLo ]; do shift; done; cp "$HOME/served" "$2"',
+        "git": 'touch "$HOME/went-on"; mkdir -p Fvndamentvm-Aggora/node',
+        "cargo": 'mkdir -p target/release && : > target/release/agc_node',
+    }
+
+    def paste(self, block: str, harness: bool) -> tuple[int, set[str]]:
+        """Run the block as a reader's terminal does (no `set -e`), or as install_join.py does. Returns the status and what was left behind."""
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / "bin").mkdir()
+            for name, body in self.STUBS.items():
+                (home / "bin" / name).write_text(f"#!/bin/sh\n{body}\n")
+                (home / "bin" / name).chmod(0o755)
+            (home / "served").write_text(self.INSTALLER)
+            (home / "block.sh").write_text(block)
+            typed = j.paste("block.sh", "@@end") if harness else ". ./block.sh\n"
+            r = subprocess.run(["bash", "--noprofile", "--norc"], input=typed, cwd=home, capture_output=True, text=True, timeout=60,
+                               env={"HOME": str(home), "PATH": f"{home / 'bin'}{os.pathsep}/usr/bin{os.pathsep}/bin"})
+            if harness:
+                self.assertEqual("@@end" in r.stdout, r.returncode == 0, "the run takes a block as done exactly when it succeeded")
+            return r.returncode, {f for f in ("installer-ran", "went-on", "agc/bin/agc_node") if (home / f).exists()}
+
+    def checked_blocks(self):
+        page = (j.REPO / "docs" / "getting-started.md").read_text()
+        started = [b for b in re.findall(r"^```bash\n(.*?)^```$", page, re.M | re.S) if "rustup-init" in b]
+        self.assertEqual(len(started), 1, "getting-started installs rustup in one block")
+        return {"install-and-join": j.blocks(GUIDE)["build"], "getting-started": started[0]}
+
+    def test_a_wrong_file_is_not_run_and_the_block_stops(self):
+        for page, block in self.checked_blocks().items():
+            for harness in (False, True):
+                status, left = self.paste(block, harness)
+                self.assertNotEqual(status, 0, (page, harness))
+                self.assertEqual(left, set(), (page, harness))
+
+    def test_the_right_file_is_run(self):
+        # The control: with the hash of the stand-in written into the block, the same run does install and go on.
+        real = env("RUSTUP_INIT_SHA256", "release.env")
+        mine = hashlib.sha256(self.INSTALLER.encode()).hexdigest()
+        for page, block in self.checked_blocks().items():
+            self.assertIn(real, block, page)
+            for harness in (False, True):
+                status, left = self.paste(block.replace(real, mine), harness)
+                self.assertEqual(status, 0, (page, harness))
+                self.assertIn("installer-ran", left, (page, harness))
+
+    def test_no_page_pipes_a_download_into_a_shell(self):
+        for page in ("install-and-join.md", "getting-started.md"):
+            self.assertNotRegex((j.REPO / "docs" / page).read_text(), r"curl[^\n]*\|\s*(ba)?sh\b", page)
+
+    def test_getting_started_uses_the_pins_of_the_release_recipe(self):
+        block = self.checked_blocks()["getting-started"]
+        self.assertIn(f"--default-toolchain {env('RUST_VERSION', 'pins.env')}", block)
+        self.assertIn(f"/rustup/archive/{env('RUSTUP_VERSION', 'release.env')}/", block)
 
 
 class TheVerdict(unittest.TestCase):
