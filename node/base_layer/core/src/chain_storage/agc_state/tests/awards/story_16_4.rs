@@ -845,13 +845,16 @@ fn the_anchored_tool_refuses_a_nullifier_spent_twice() {
     use crate::chain_storage::agc_state::audit::{fold_block_dir, SupplyAudit};
     let one = |n: u64| payment(n, [0; 32]);
     let two = |n: u64| two_input(n, [0; 32]);
+    // Nothing can be spent before a coinbase has matured: these many blocks carry no payment.
+    let empty = ConsensusConstants::agc_coinbase_maturity(NET) + 1;
     let run = |payments: Vec<(Vec<PaymentTransaction>, Vec<TwoInputPayment>)>| {
         let files = tempfile::tempdir().unwrap();
-        write_blocks(files.path(), &blocks_spending(payments));
+        let chain = (0..empty).map(|_| (vec![], vec![])).chain(payments).collect();
+        write_blocks(files.path(), &blocks_spending(chain));
         fold_block_dir(&mut SupplyAudit::from_genesis(NET), files.path())
     };
     let clean = vec![(vec![one(1), one(2)], vec![two(1)]), (vec![one(3)], vec![two(2)])];
-    assert_eq!(run(clean).expect("no note is spent twice"), 2);
+    assert_eq!(run(clean).expect("no note is spent twice"), empty + 2);
 
     let again = |n: u64, spent: Field| PaymentTransaction { nullifier: spent, ..one(n) };
     let cases = [
@@ -871,7 +874,7 @@ fn the_anchored_tool_refuses_a_nullifier_spent_twice() {
         ),
     ];
     for (what, payments, first, second) in cases {
-        let named = format!("a nullifier is spent twice, in block {first} and in block {second}");
+        let named = format!("a nullifier is spent twice, in block {} and in block {}", empty + first, empty + second);
         let got = run(payments);
         assert!(matches!(&got, Err(AuditError::NotTheChain(m)) if m.contains(&named)), "{what}: {got:?}");
     }
