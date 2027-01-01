@@ -798,11 +798,19 @@ The port P2Pool polls is off on every node `up.sh` starts. To turn it on for one
 12 minutes, one hash at every height on all ten, 40 links, a killed node back after three missed blocks, nothing left at the end. **Awards were not run**: TestNet's
 city keys are still placeholders. Ten blocks say nothing about a long run. The tests (`testnet/scripts/test_story_26_8.py`, `test_testnet_rehearsal.py`) start no node.
 
-**The deep split, on LocalNet, run twice the same day; neither run is a pass.** 1,540 against 1,560 blocks; all five losing nodes said `stuck` both times, within 70 s.
+**The deep split, on LocalNet, run four times the same day; the fourth run passed.** 1,540 against 1,560 blocks; all five losing nodes said `stuck` every time, within 120 s.
 - First run (`deep_split-20270101-1.json`): a losing node, repaired as its own text said, took the losing blocks back from a companion still on them. The text now says
   to name peers in `force_sync_peers`.
 - Second run (`deep_split-20270101-2.json`), with that text followed: all five reached the winning tip, 154 to 160 s from stop to tip, stayed on it after a normal
   restart, and all ten nodes agreed. It then failed because the tool for the closing payment had not been built; the run now builds it.
+- Third run (`deep_split-20270101-3.json`): the payment was mined too, and the run failed on a counter of skipped block pushes. The blocks of this leg
+  come several in a second, far faster than a push ends. Such a leg is now judged on spaced blocks after the fast mining.
+- Fourth run (`deep_split-20270101-4.json`): every check passed. The losing nodes said `stuck` within 95 s, and all reached the winning tip with
+  `--repair-agc-state`.
+
+**A new node among pruned nodes (1 January 2027): it joined, and the run failed on one counter.** The fresh node took 1,740 blocks in 124 s and checked each one
+itself. But it announced every block on the way to all its peers. A change made the same day should have stopped that and had no effect in a running node, because
+the block push and the sync each had a sync gate of their own. They now share one; the leg is to be run again.
 
 **The whole run in one command** (`testnet/scripts/testnet_rehearsal.py`), for a server nobody watches:
 
