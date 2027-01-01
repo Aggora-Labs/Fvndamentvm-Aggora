@@ -11,9 +11,13 @@
 //
 // ⛔ The driver BLOCKS until the model's thread answers (an apply can take as long as a proof verification), so both calls run on
 // `spawn_blocking`. ⛔ A block the node refuses comes back as `invalid_argument` carrying the engine's own reason, whole.
-use std::sync::Arc;
+use std::{
+    collections::{HashMap, VecDeque},
+    sync::{Arc, LazyLock, Mutex},
+};
 
 use minotari_app_grpc::tari_rpc;
+use sha2::{Digest, Sha256};
 use tari_common::configuration::Network;
 use tari_core::{
     blocks::agc_block::{
@@ -171,9 +175,57 @@ pub fn header_time_of(bytes: &[u8]) -> Option<u64> {
 
 /// **Story 21.20 (DW-281): whether a kept block's BODY is the one its header commits to** (`AgcBlock::from_bytes`, then the body-root check for `network`).
 /// The kept-block store checks a served block's header against the chain index and never its body, so a status that would tell a payer "another payment
-/// won" asks this first. It decodes and hashes the whole block: the caller runs it only on the path that would answer `Other`, once per status call.
+/// won" asks this first. The caller runs it only on the path that would answer `Other`, once per status call. It decodes and hashes the whole block,
+/// and any caller who names a spent nullifier can ask for it, so the verdict is remembered ([`BodyChecks`]): a repeat costs one hash of the bytes.
 pub fn body_checks_out(network: Network, block: &[u8]) -> bool {
-    AgcBlock::from_bytes(block).is_ok_and(|b| b.check_body_root_for_network(network).is_ok())
+    BODY_CHECKS.verdict(network, block, || AgcBlock::from_bytes(block).is_ok_and(|b| b.check_body_root_for_network(network).is_ok()))
+}
+
+/// How many body checks are remembered (a 32 B digest and a verdict each, so a few hundred KiB at the most). A caller who walks through more
+/// blocks than this still makes the node check each again; the status bound (`MAX_CONCURRENT_STATUS_CALLS`) is what holds then.
+const REMEMBERED_BODY_CHECKS: usize = 4_096;
+
+static BODY_CHECKS: LazyLock<BodyChecks> = LazyLock::new(|| BodyChecks::new(REMEMBERED_BODY_CHECKS));
+
+/// The verdicts of the last body checks, the oldest forgotten first. The key is the SHA-256 of the network and the bytes read, not the block's hash:
+/// a kept copy's body is not checked on read, so a copy damaged on disk must not inherit the verdict of the good one.
+struct BodyChecks {
+    capacity: usize,
+    known: Mutex<(HashMap<[u8; 32], bool>, VecDeque<[u8; 32]>)>,
+}
+
+impl BodyChecks {
+    fn new(capacity: usize) -> Self {
+        Self { capacity, known: Mutex::new((HashMap::new(), VecDeque::new())) }
+    }
+
+    fn key(network: Network, block: &[u8]) -> [u8; 32] {
+        Sha256::new().chain_update([network.as_byte()]).chain_update(block).finalize().into()
+    }
+
+    fn remembered(&self, key: &[u8; 32]) -> Option<bool> {
+        self.known.lock().unwrap_or_else(|e| e.into_inner()).0.get(key).copied()
+    }
+
+    /// The remembered verdict on `block`, or `check`'s, which is then remembered. The lock is not held while `check` runs.
+    fn verdict(&self, network: Network, block: &[u8], check: impl FnOnce() -> bool) -> bool {
+        let key = Self::key(network, block);
+        if let Some(known) = self.remembered(&key) {
+            return known;
+        }
+        let verdict = check();
+        let mut guard = self.known.lock().unwrap_or_else(|e| e.into_inner());
+        let (known, order) = &mut *guard;
+        if known.insert(key, verdict).is_none() {
+            order.push_back(key);
+            if order.len() > self.capacity {
+                if let Some(oldest) = order.pop_front() {
+                    known.remove(&oldest);
+                }
+            }
+        }
+        verdict
+    }
 }
 
 /// **Story 21.18: the 155 B stripped form of a whole header's canonical bytes** (`H(pow_data)` in the place of `pow_data`), which hashes to the same block
@@ -613,6 +665,40 @@ async fn submit_bounded(
 
 #[cfg(test)]
 pub(crate) mod tests {
+    /// A body check runs once for the same bytes, again for other bytes (a damaged copy), and the memory is bounded.
+    #[test]
+    fn a_body_check_is_remembered_by_the_blocks_bytes_and_the_memory_is_bounded() {
+        let checks = super::BodyChecks::new(2);
+        let ran = std::cell::Cell::new(0);
+        let ask = |bytes: &[u8], verdict: bool| {
+            checks.verdict(super::Network::LocalNet, bytes, || {
+                ran.set(ran.get() + 1);
+                verdict
+            })
+        };
+        assert!(ask(b"one", true) && ask(b"one", false), "the second ask is answered from memory");
+        assert_eq!(ran.get(), 1);
+        assert!(!ask(b"one, damaged", false), "other bytes are checked for themselves");
+        assert_eq!(ran.get(), 2);
+        ask(b"three", true);
+        assert_eq!(checks.known.lock().unwrap().0.len(), 2, "the oldest is forgotten");
+        ask(b"one", true);
+        assert_eq!(ran.get(), 4, "and is checked again");
+    }
+
+    /// The status route's check is the remembering one.
+    #[test]
+    fn the_status_routes_body_check_remembers_its_verdict() {
+        let network = super::Network::LocalNet;
+        let real = super::sample_kept_bytes();
+        let mut damaged = real.clone();
+        damaged.extend_from_slice(b"a copy nobody else asks about");
+        for (block, verdict) in [(&real, true), (&damaged, false)] {
+            assert_eq!(super::body_checks_out(network, block), verdict);
+            assert_eq!(super::BODY_CHECKS.remembered(&super::BodyChecks::key(network, block)), Some(verdict));
+        }
+    }
+
     use tari_common::configuration::Network;
     use tari_core::{
         chain_storage::{

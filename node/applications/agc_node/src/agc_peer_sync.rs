@@ -38,6 +38,7 @@ use log::*;
 use tari_comms::{
     connection_manager::ConnectionDirection,
     peer_manager::{NodeId, Peer},
+    utils::cidr::AnyIpCidr,
     CommsNode,
 };
 use tari_core::{
@@ -103,10 +104,11 @@ pub fn spawn(
     comms: CommsNode,
     shutdown: ShutdownSignal,
     forced: Vec<NodeId>,
+    exempt: Vec<AnyIpCidr>,
     network: tari_common::configuration::Network,
 ) -> tokio::task::JoinHandle<()> {
     let bans = driver.ban_policy();
-    tokio::spawn(run(driver, comms, shutdown, Arc::new(forced.into_iter().collect()), bans, network))
+    tokio::spawn(run(driver, comms, shutdown, Arc::new(forced.into_iter().collect()), exempt.into(), bans, network))
 }
 
 /// **Story 18.7 (EA-3): this node's ONE proven ledger**, the same table the sync gate reads (`SyncGate::class_of`) and the peer-RPC server's
@@ -362,6 +364,7 @@ async fn run(
     comms: CommsNode,
     mut shutdown: ShutdownSignal,
     forced: Arc<HashSet<NodeId>>,
+    exempt: Arc<[AnyIpCidr]>,
     bans: Option<Arc<BanPolicy>>,
     network: tari_common::configuration::Network,
 ) {
@@ -441,14 +444,14 @@ async fn run(
             let outbound = conn.direction() == ConnectionDirection::Outbound;
             let is_pinned = pinned.contains(&peer);
             let (search, polled) = (search.clone(), peer.clone());
-            let (synchronizer, driver, sync_gate, forced, bans, reservations, clients, mut shutdown) =
-                (synchronizer.clone(), driver.clone(), sync_gate.clone(), forced.clone(), bans.clone(), reservations.clone(), clients.clone(), shutdown.clone());
+            let (synchronizer, driver, sync_gate, forced, exempt, bans, reservations, clients, mut shutdown) =
+                (synchronizer.clone(), driver.clone(), sync_gate.clone(), forced.clone(), exempt.clone(), bans.clone(), reservations.clone(), clients.clone(), shutdown.clone());
             tokio::spawn(async move {
                 let _guard = guard;
                 // Shutdown is raced against the poll, so a slow peer cannot hold the node's stop.
                 tokio::select! {
                     _ = &mut shutdown => {},
-                    saw = poll_one(conn, peer, outbound, is_pinned, &synchronizer, driver, &sync_gate, &forced, bans.as_deref(), &reservations, &clients, network) => {
+                    saw = poll_one(conn, peer, outbound, is_pinned, &synchronizer, driver, &sync_gate, &forced, &exempt, bans.as_deref(), &reservations, &clients, network) => {
                         search.lock().unwrap_or_else(|e| e.into_inner()).note(&polled, saw, time::Instant::now());
                     },
                 }
@@ -460,11 +463,17 @@ async fn run(
 
 /// **Story 20.10: the address range an inbound stranger's gate turn is shared in** (read as Stories 18.9 and 20.3 read it; loopback has none). A peer this node
 /// dialed has none: its turns are not rate-limited by range.
-pub(crate) fn stranger_range(outbound: bool, address: &tari_comms::multiaddr::Multiaddr) -> Option<tari_comms::connection_manager::PoolAddressGroup> {
+/// Neither has an address in `exempt` (the operator's `listener_per_ip_exempt_cidrs`, the list the listener and the RPC server already honour): an
+/// archive the operator named there must not wait a turn behind every stranger of its range.
+pub(crate) fn stranger_range(
+    outbound: bool,
+    address: &tari_comms::multiaddr::Multiaddr,
+    exempt: &[AnyIpCidr],
+) -> Option<tari_comms::connection_manager::PoolAddressGroup> {
     if outbound {
         None
     } else {
-        tari_comms::connection_manager::pool_address_group(address, &[])
+        tari_comms::connection_manager::pool_address_group(address, exempt)
     }
 }
 
@@ -475,9 +484,10 @@ pub(crate) fn dial_origin(
     outbound: bool,
     pinned: bool,
     address: &tari_comms::multiaddr::Multiaddr,
+    exempt: &[AnyIpCidr],
 ) -> (bool, Option<tari_comms::connection_manager::PoolAddressGroup>) {
     let dialled = outbound || pinned;
-    (dialled, stranger_range(dialled, address))
+    (dialled, stranger_range(dialled, address, exempt))
 }
 
 /// Story 12.26 (D-219 §1): a peer THIS node dialled (or `force_sync_peers` names, or, Story 27.8, `pinned_peers` names) takes a reserved slot in the proven ledger and in the
@@ -512,6 +522,7 @@ pub(crate) async fn poll_one(
     driver: Arc<dyn ChainModelDriver>,
     sync_gate: &Arc<SyncGate>,
     forced: &HashSet<NodeId>,
+    exempt: &[AnyIpCidr],
     bans: Option<&BanPolicy>,
     reservations: &Arc<PieceReservations>,
     clients: &SyncClients,
@@ -576,7 +587,7 @@ pub(crate) async fn poll_one(
     }
     let saw = if ahead && crate::archive_census::classify(&theirs) == crate::archive_census::Keeps::Full { Saw::Archive } else { Saw::NoArchive };
     // Story 20.10: an inbound stranger's range (read as Stories 18.9 and 20.3 read it; loopback has none), so strangers of one range share one turn.
-    let (dialled_by_us, range) = dial_origin(outbound, pinned, conn.address());
+    let (dialled_by_us, range) = dial_origin(outbound, pinned, conn.address(), exempt);
     let gate = match decide_in(forced, &peer, dialled_by_us, range, &theirs, &ours, sync_gate, time::Instant::now()) {
         Decision::Sync(gate) => gate,
         Decision::Skip(Verdict::NoClaim) => {
@@ -1159,12 +1170,49 @@ mod tests {
     #[test]
     fn story_20_10_the_stranger_range_is_the_address_range_of_an_inbound_peer() {
         let a = |s: &str| s.parse::<tari_comms::multiaddr::Multiaddr>().unwrap();
-        assert_eq!(stranger_range(true, &a("/ip4/203.0.113.7/tcp/1")), None, "a dialed peer has no range");
-        let (x, y, z) = (stranger_range(false, &a("/ip4/203.0.113.7/tcp/1")), stranger_range(false, &a("/ip4/203.0.200.9/tcp/2")), stranger_range(false, &a("/ip4/198.51.100.7/tcp/1")));
+        assert_eq!(stranger_range(true, &a("/ip4/203.0.113.7/tcp/1"), &[]), None, "a dialed peer has no range");
+        let (x, y, z) = (stranger_range(false, &a("/ip4/203.0.113.7/tcp/1"), &[]), stranger_range(false, &a("/ip4/203.0.200.9/tcp/2"), &[]), stranger_range(false, &a("/ip4/198.51.100.7/tcp/1"), &[]));
         assert!(x.is_some() && z.is_some());
         assert_eq!(x, y, "two addresses of one /16 are one range");
         assert_ne!(x, z, "another /16 is another range");
-        assert_eq!(stranger_range(false, &a("/ip4/127.0.0.1/tcp/1")), None, "loopback has none");
+        assert_eq!(stranger_range(false, &a("/ip4/127.0.0.1/tcp/1"), &[]), None, "loopback has none");
+    }
+
+    /// An inbound peer on an address the operator exempted shares no turn with the strangers of its range: it is granted the gate again at once,
+    /// where a stranger of the same /16 waits for the range's next turn.
+    #[tokio::test(start_paused = true)]
+    async fn an_exempt_address_is_not_held_to_its_ranges_turn() {
+        let a = |s: &str| s.parse::<tari_comms::multiaddr::Multiaddr>().unwrap();
+        let exempt = tari_comms::utils::cidr::parse_cidrs(["203.0.113.7/32"]).unwrap();
+        let (archive, stranger) = (a("/ip4/203.0.113.7/tcp/1"), a("/ip4/203.0.200.9/tcp/1"));
+        assert_eq!(dial_origin(false, false, &archive, &exempt), (false, None), "inbound, and no range");
+        assert!(dial_origin(false, false, &stranger, &exempt).1.is_some(), "the exemption is the named address's only");
+
+        let ours = Some((DrivenTip { height: 10, hash: FixedHash::from([1; 32]) }, Some(100u128)));
+        let claim = Some(AgcTipClaim { height: 11, hash: FixedHash::from([2; 32]), work: Some(500), pruned_below: None, floor_advertised: true });
+        let none = HashSet::new();
+        for (address, granted_again) in [(&archive, true), (&stranger, false)] {
+            let gate = new_gate();
+            let peer = node(7);
+            let (dialled, range) = dial_origin(false, false, address, &exempt);
+            let mut t = time::Instant::now();
+            // A first inbound stranger waits out the seasoning, then takes its turn and gives the gate back.
+            let first = loop {
+                match decide_in(&none, &peer, dialled, range, &claim, &ours, &gate, t) {
+                    Decision::Sync(ticket) => break ticket,
+                    _ => t += POLL_INTERVAL,
+                }
+                assert!(t < time::Instant::now() + Duration::from_secs(30), "never served at all");
+            };
+            drop(first);
+            // Within the range's interval, and past the seasoning of a second ask.
+            let mut again = false;
+            for _ in 0..4 {
+                t += POLL_INTERVAL;
+                again |= matches!(decide_in(&none, &peer, dialled, range, &claim, &ours, &gate, t), Decision::Sync(_));
+            }
+            assert_eq!(again, granted_again, "{address}");
+        }
     }
 
     #[tokio::test]
