@@ -933,6 +933,14 @@ impl World {
         let nfs = pay.nullifiers.clone();
         // A payment lists as many nullifiers as it spends; the filler payment lists one of its own.
         let other = vec![from_u64(90_000 + height)];
+        // A payment's proof opens its coins in the note tree, so no node takes a block that spends a coin its chain does not hold (a reorg may have
+        // dropped it). Without this rule the script could mine the payment first and its coin after it, and call the wallet wrong for offering the coin.
+        let held = nfs.iter().all(|nf| {
+            let i = t.coins.iter().position(|c| c == nf).expect("a payment of the template's coins");
+            let paid = coin(&mut node.h, pk, 100 + i as u64).commitment;
+            node.blocks.iter().any(|b| b.notes.iter().any(|n| n.commitment == paid))
+        });
+        let kind = if (1..=6).contains(&(kind % 10)) && !held { 0 } else { kind };
         match kind % 10 {
             0 => {
                 let n = coin(&mut node.h, from_u64(5), 10_000 + height);
