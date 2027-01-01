@@ -43,7 +43,9 @@ fn supply_check_the_same_chain_has_the_same_tip_and_root_with_and_without_the_fe
 // moved (read from the whole-suite run of 2026-12-10); it was "d3f1e857...8a93" with the root [10, 57, .., fe, 22].
 // Stories 26.1 to 26.10 (D-919): the genesis id covers what the rules do, so it moved; it was "4febf486...86e4" with the root [03, bc, .., a2, c5]. Checked: with
 // the old manifest text put under the same code, the LocalNet genesis is the old one and this chain gives the old pin.
-const PINNED_TIP_AND_ROOT: &str = "57b5c4b4d70c446ca0bcef26e1d7120ce49a77ee13f5849a8ebb1fcb66b9ba23 [08, ce, 3e, 95, 17, 9c, eb, 37, 9a, 6a, 01, 3c, ef, dc, 3c, dc, 95, 41, 8d, c0, 4f, 22, fc, d5, 02, 3c, ce, 84, ae, db, b7, ae]";
+// AIP-0001 and AIP-0002 (the stamp rule and the age of a RandomX key): the genesis moved; it was "57b5c4b4...ba23" with the root [08, ce, .., b7, ae]. Checked: with
+// the old input digest put under the new code, this chain gives the old pin.
+const PINNED_TIP_AND_ROOT: &str = "6260ccce5d193eb89fe37b236b8a199348b34e39fc7ea95c3538f83a43c3875b [1d, 52, 86, 7b, 98, dd, 08, eb, 93, 7b, 5c, 13, c8, b1, 33, 32, 9e, 47, 71, f9, 0e, a6, 5f, 45, 68, 9b, d2, 1d, de, 55, 62, 23]";
 
 #[test]
 fn supply_check_is_off_in_every_default_and_release_feature_set() {

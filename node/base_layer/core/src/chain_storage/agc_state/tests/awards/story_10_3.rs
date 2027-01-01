@@ -229,9 +229,11 @@ fn story_10_3_a_chain_with_no_decision_has_its_pre_story_state_digest() {
 // whole-suite run of 2026-12-10. It was ("69062056...df53", "0a4cd6cb...aa11").
 /// Stories 26.1 to 26.10 (D-919): the genesis id covers what the rules do, so it moved, and the digest and note root with it (they were `053d506f...64c2`,
 /// `0868eecb...3c11`); the row count did not. Checked: with the old manifest text put under the same code, this chain gives the old values.
+/// AIP-0001 and AIP-0002 (the stamp rule and the age of a RandomX key): the genesis moved, and the digest and note root with it (they were `8d3002a3...e42d`,
+/// `174d4302...de68`); the row count did not. Checked: with the old input digest put under the new code, this chain gives the old values.
 const PRE_STORY: (usize, &str, &str) = (
     28652,
-    "8d3002a345de641cae7312c3ff4eb37d60aa30c385b2d1b6b3c1b2758fe6e42d",
-    "174d430243e2db1b3bce9b6ac61bf10e0b90e34d93aca31ac8a1c81ffc2dde68",
+    "ae021d860bdc48e241272195943da75ba9d3d8b5b5bac455687d2b878c5a2eed",
+    "07fbf53142f5fe1860b69e515d646c089e5bb0cdc4ea4fe724dae8a2a963c079",
     // Pinned from what the code makes. The two values are Story 19.3's (above); Story 19.5's FORMAT_VERSION 16 index rows are inside them.
 );

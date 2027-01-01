@@ -7,6 +7,8 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 ## [Unreleased]
 
 ### Changed
+- Consensus: the age rule for RandomX keys is switched off on MainNet and TestNet, as on LocalNet (AIP-0002). It stopped no attacker and could lock out honest merge miners. `agc_miner` without a Monero node now changes its built-in key every 4,096 blocks on MainNet too. The genesis moves together with AIP-0001's. Approved by the founder; a review by a human is still open. `[CANDIDATE]`.
+- Consensus: a block's stamp may be at most the future-time limit (240 s) below the highest stamp of the last 11 blocks, from height 1 on every network (AIP-0001). Without it a miner with most of the hash rate could hold the difficulty at its floor. The genesis of every network moves. Approved by the founder; a review by a human is still open. `[CANDIDATE]`.
 - Miner: `agc_miner` checks that a template pays the coinbase key and tag it asked for, and that the header commits to that body, before it hashes and again before it submits. It stops if not. No rule of the chain changes. `[CANDIDATE]`.
 - Wallet: `send`, `address`, `create` and `restore` show a fingerprint of the whole address, 20 characters for payer and receiver to compare by phone. No address and no rule of the chain changes. `[CANDIDATE]`.
 - Wallet: a receiver with more than 10,000 one-time payers can keep more: `agc-wallet rescan --max-payers N` (up to 200,000) reads the chain again, finds the later payments of forgotten payers, and the wallet file keeps the number. No rule of the chain changes. `[CANDIDATE]`.

@@ -6,7 +6,7 @@
 // What runs is the node's own: a fresh `ChainModelHost` on TestNet, synced by the real `AgcSynchronizer` (header gate, then bodies), with the factory a
 // node starts with (`RandomXFactory::for_node`, 5 slots: `agc_node`'s default `max_randomx_vms`), real header authentication, real RandomX and the real
 // seed budget, charged to the serving peer. As in `story_17_15.rs`, the ONE rule changed is the RandomXM difficulty (min = max = `Difficulty::min()`);
-// TestNet's seed-age limit is its own. The peer serves from memory, so no time here is a network's.
+// TestNet has no limit on a seed's age (AIP-0002). The peer serves from memory, so no time here is a network's.
 //
 // The chain served is a fixture: its builder is told each header is already measured (a planted entry in ITS verified set), so building it costs no
 // RandomX. The syncing node is told nothing and measures every header itself.
@@ -38,10 +38,8 @@ const PEER: [u8; 32] = [19; 32];
 /// Chain 1: this many blocks, each on a key of its own.
 const DISTINCT_BLOCKS: u64 = 256;
 
-// Chain 2: Monero's rotation. ⚠️ The node has constants for Monero's key epoch, key lag and block target (`MONERO_SEED_EPOCH_BLOCKS`,
-// `MONERO_SEED_LAG_BLOCKS`, `MONERO_TARGET_BLOCK_TIME` in `consensus_constants.rs`), but they are private to another crate, so they are written
-// again here. The test checks ONE combination of them, `2 x (epoch x Monero target / AGC target) + lag`, against the seed-age limit the node derives
-// from its own: a change in the node that keeps that sum would pass, so no copy is pinned one by one. `AGC_TARGET_BLOCK_TIME` is read from the node.
+// Chain 2: Monero's rotation. Monero's key epoch, key lag and block target are Monero's own; the node has no constant for them, and the consensus
+// register's test holds the same three numbers. `AGC_TARGET_BLOCK_TIME` is read from the node.
 const MONERO_TARGET_SECS: u64 = 120;
 /// Monero blocks one RandomX key lasts (`SEEDHASH_EPOCH_BLOCKS`).
 const MONERO_KEY_EPOCH: u64 = 2_048;
@@ -268,10 +266,8 @@ async fn story_19_4_a_chain_of_distinct_keys_is_measured() {
 async fn story_19_4_a_chain_at_moneros_rotation_is_measured() {
     let rules = rules_at_minimum_difficulty();
     assert_eq!((AGC_BLOCKS_PER_KEY, BOTH_LIVE), (4_096, 128));
-    // The node's limit is 2 x (Monero's epoch at both targets) + Monero's lag (D-829 A3).
-    assert_eq!(ConsensusConstants::testnet()[0].max_randomx_seed_height(), 2 * AGC_BLOCKS_PER_KEY + MONERO_KEY_LAG);
-    // The oldest age a key reaches on this chain stays inside TestNet's own seed-age limit.
-    assert!(AGC_BLOCKS_PER_KEY + 2 * BOTH_LIVE <= ConsensusConstants::testnet()[0].max_randomx_seed_height());
+    // TestNet has no limit on a key's age (AIP-0002), so this chain's keys are never too old.
+    assert_eq!(ConsensusConstants::testnet()[0].max_randomx_seed_height(), u64::MAX);
     assert_eq!(rules.consensus_constants(1).max_randomx_seed_height(), ConsensusConstants::testnet()[0].max_randomx_seed_height());
     let changes = (2..=ROTATION_BLOCKS).filter(|h| rotation_key(*h) != rotation_key(h - 1)).count();
     println!("story-19-4 [monero-rotation] the key differs from the block before at {changes} heights");

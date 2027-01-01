@@ -6,9 +6,9 @@ One miner key, one coinbase sequence, 1646 blocks on every network (the longest 
 
 | network | coinbase maturity | blocks an epoch | height at which its own payments' root is current | that root (first 6 bytes) | its first leaf (first 6 bytes) |
 |---|---|---|---|---|---|
-| LocalNet | 2 | 10 | 7 | 127f4ca06f9f | 16c9e0bbed0d |
-| TestNet | 6 | 1440 | 11 | 04dcb8fcdf31 | 276875d7e509 |
-| MainNet | 1440 | 43200 | 1445 | 2554f1b49747 | 1757c38fe85b |
+| LocalNet | 2 | 10 | 7 | 1d1bfad1b9bb | 179a566453ed |
+| TestNet | 6 | 1440 | 11 | 09f761ddb3bf | 24937512f0ca |
+| MainNet | 1440 | 43200 | 1445 | 207cb4dea4f6 | 0374c33593db |
 
 Each network's payments are proved against the root of ITS tree: its first leaf at index 0, then the first 5 coinbase notes.
 
@@ -29,17 +29,17 @@ A root is listed once per run of consecutive heights on both chains. Since Story
 
 | height | LocalNet | TestNet | MainNet |
 |---|---|---|---|
-| 0 | 2d5f4c2aeafe | 1b76f78a79d2 | 21a8f06c8b93 |
-| 1 | 2d5f4c2aeafe | 1b76f78a79d2 | 21a8f06c8b93 |
-| 2 | 2d5f4c2aeafe | 1b76f78a79d2 | 21a8f06c8b93 |
-| 3 | 2498f7999b36 | 1b76f78a79d2 | 21a8f06c8b93 |
-| 4 | 0a5163f0cea1 | 1b76f78a79d2 | 21a8f06c8b93 |
-| 5 | 1292759aca84 | 1b76f78a79d2 | 21a8f06c8b93 |
-| 7 | 127f4ca06f9f | 0796b8d40117 | 21a8f06c8b93 |
-| 8 | 0a27f2ecc61d | 03cad89a3283 | 21a8f06c8b93 |
-| 9 | 2bd81e6dc141 | 0428d9a37467 | 21a8f06c8b93 |
-| 10 | 011918faa603 | 2ff6fb8a8bb6 | 21a8f06c8b93 |
-| 11 | 2b0efc48dbe8 | 04dcb8fcdf31 | 21a8f06c8b93 |
-| 12 | 268636b643f6 | 224665a64bb3 | 21a8f06c8b93 |
-| 1445 | 0830e46cc799 | 1af6827910ac | 2554f1b49747 |
-| 1446 | 102db34dadd5 | 278b749f434e | 061a382abf2a |
+| 0 | 2aca7b61dcad | 2ead45410657 | 21c3e1ab0d13 |
+| 1 | 2aca7b61dcad | 2ead45410657 | 21c3e1ab0d13 |
+| 2 | 2aca7b61dcad | 2ead45410657 | 21c3e1ab0d13 |
+| 3 | 0313b971e4d5 | 2ead45410657 | 21c3e1ab0d13 |
+| 4 | 05ff748df234 | 2ead45410657 | 21c3e1ab0d13 |
+| 5 | 0dd887267bd9 | 2ead45410657 | 21c3e1ab0d13 |
+| 7 | 1d1bfad1b9bb | 0a1fb7d446c4 | 21c3e1ab0d13 |
+| 8 | 1a25cc45d40a | 118830a9d3c7 | 21c3e1ab0d13 |
+| 9 | 2a805f644b2d | 0f7066feb05e | 21c3e1ab0d13 |
+| 10 | 27b64a3af26a | 26838af641e5 | 21c3e1ab0d13 |
+| 11 | 2e1f2c15aff9 | 09f761ddb3bf | 21c3e1ab0d13 |
+| 12 | 2b6b5602aa7c | 069a71182027 | 21c3e1ab0d13 |
+| 1445 | 049eda5ab846 | 0d9ddf1b706e | 207cb4dea4f6 |
+| 1446 | 0d60d6d7ceab | 23fc53ef5c37 | 2ea179b1bd0b |

@@ -12,16 +12,17 @@ use super::*;
 use crate::{blocks::agc_block::AgcHeaderView, validation::header::check_timestamp_ftl};
 
 /// The stamps of blocks 0..=11, in seconds after the genesis stamp. Out of order on purpose (each is still above the median of its own
-/// parents), so a median read without sorting, or the parent's stamp read as the median, gives another number.
-const OFFSETS: [u64; 12] = [0, 101, 300, 250, 700, 600, 1_100, 900, 1_600, 1_300, 2_200, 1_800];
+/// parents), so a median read without sorting, or the parent's stamp read as the median, gives another number. The highest is less than the
+/// future time limit above every median, so that the rule on the highest parent never decides these cases; it has its own tests below.
+const OFFSETS: [u64; 12] = [0, 25, 75, 62, 175, 150, 275, 225, 400, 325, 550, 450];
 
 /// `(height of the block under test, the median of its parents as an offset, the fork point of the branch case)`. The medians are written out
 /// by hand, not computed by the code under test.
 /// - 1: the genesis alone.
-/// - 2: two parents, 0 and 101: the floored mean, 50 (rounding up gives 51; the parent alone gives 101).
-/// - 11: all of 0..=10, eleven values: 700 (a window of ten, without the genesis, gives 800).
-/// - 12: parents 1..=11, the genesis gone: 900 (a window of twelve gives 800, one of ten gives 1,000).
-const CASES: [(u64, u64, u64); 4] = [(1, 0, 0), (2, 50, 0), (11, 700, 5), (12, 900, 6)];
+/// - 2: two parents, 0 and 25: the floored mean, 12 (rounding up gives 13; the parent alone gives 25).
+/// - 11: all of 0..=10, eleven values: 175 (a window of ten, without the genesis, gives 200).
+/// - 12: parents 1..=11, the genesis gone: 225 (a window of twelve gives 200, one of ten gives 250).
+const CASES: [(u64, u64, u64); 4] = [(1, 0, 0), (2, 12, 0), (11, 175, 5), (12, 225, 6)];
 
 /// Where the node's own blocks above the fork are stamped in the branch cases: far above every branch stamp, so a median that read the chain
 /// index above the fork, instead of the branch, would refuse the branch's `median + 1`.
@@ -44,11 +45,17 @@ fn stamped(s: &mut AgcChainState<ModelCheck>, stamp: u64, key: u64) -> AgcBlock 
 
 /// A chain of `tip` blocks stamped by `OFFSETS`, reading the planted `clock`.
 fn planted_chain(tip: u64, clock: u64) -> (AgcChainState<ModelCheck>, Vec<AgcBlock>) {
+    chain_stamped(&OFFSETS[1..=tip as usize], clock)
+}
+
+/// A chain whose blocks from height 1 are stamped by `offsets`, in seconds after the genesis stamp, reading the planted `clock`.
+fn chain_stamped(offsets: &[u64], clock: u64) -> (AgcChainState<ModelCheck>, Vec<AgcBlock>) {
     let mut s = started(ModelCheck::default());
     s.hooks.clock = Some(clock);
-    let blocks = (1..=tip)
-        .map(|h| {
-            let b = stamped(&mut s, genesis_stamp() + OFFSETS[h as usize], 197_000 + h);
+    let blocks = (1..)
+        .zip(offsets)
+        .map(|(h, offset)| {
+            let b = stamped(&mut s, genesis_stamp() + offset, 197_000 + h);
             s.apply_block(&b).expect("a planted block");
             b
         })
@@ -355,4 +362,90 @@ fn story_19_7_finding_a_restore_with_the_clock_stepped_back_poisons_the_state() 
     s.hooks.clock = Some(clock);
     let again = s.apply_block(&old).expect_err("poisoned");
     assert!(matches!(again, AgcStateError::Poisoned(_)), "{again:?}");
+}
+
+/// Blocks 1..=4. The highest, block 3, is not the newest, and the median of all five stamps is 20, far below both. With LocalNet's limit of
+/// 540 s the next stamp may be 1,460 at the lowest: against the parent alone (1,600) it would be 1,060, and by the median 21.
+const ONE_HIGH: [u64; 4] = [10, 20, 2_000, 1_600];
+const LOWEST_AFTER_ONE_HIGH: u64 = 1_460;
+
+/// The refusal of a stamp too far below the highest parent, which names the lowest stamp allowed.
+fn is_far_below_the_highest(lowest: u64) -> impl Fn(&AgcStateError) -> bool {
+    move |e| match e {
+        AgcStateError::Header(ValidationError::BlockHeaderError(BlockHeaderValidationError::InvalidTimestamp(why))) => {
+            why.ends_with(&format!("below the highest of its last parents: the lowest allowed is `{}`", EpochTime::from(lowest)))
+        },
+        _ => false,
+    }
+}
+
+/// **A stamp may be at most the future time limit below the HIGHEST of its last parents, on the main chain.** Catches a missing rule, a rule
+/// on the parent alone, and a limit one second off either way.
+#[test]
+fn a_stamp_far_below_the_highest_parent_is_refused_on_the_main_chain() {
+    let clock = genesis_stamp() + LATE;
+    let lowest = genesis_stamp() + LOWEST_AFTER_ONE_HIGH;
+    for stamp in [genesis_stamp() + 21, genesis_stamp() + 1_060, lowest - 1] {
+        let (mut s, _) = chain_stamped(&ONE_HIGH, clock);
+        let b = stamped(&mut s, stamp, 197_105);
+        assert_rejected_and_unchanged(&mut s, &b, &format!("stamp {stamp}"), is_far_below_the_highest(lowest));
+    }
+    let (mut s, _) = chain_stamped(&ONE_HIGH, clock);
+    let b = stamped(&mut s, lowest, 197_105);
+    s.apply_block(&b).expect("the lowest stamp allowed");
+}
+
+/// **The same on a branch, by both doors of a branch** (the reorg of whole blocks, and the headers alone as sync hands them over). The node's
+/// own blocks above the fork are stamped far higher, so a rule that read the chain being replaced would refuse the lowest legal stamp.
+#[test]
+fn a_stamp_far_below_the_highest_parent_is_refused_on_a_branch() {
+    let clock = genesis_stamp() + LATE;
+    let lowest = genesis_stamp() + LOWEST_AFTER_ONE_HIGH;
+    let fork = 2;
+    for (stamp, legal) in [(lowest - 1, false), (lowest, true)] {
+        let (mut y, shared) = chain_stamped(&ONE_HIGH, clock);
+        let (mut x, _) = chain_stamped(&ONE_HIGH[..fork as usize], clock);
+        for h in (fork + 1)..=4 {
+            let b = stamped(&mut x, genesis_stamp() + OTHER_CHAIN + 10 * h, 198_000 + h);
+            x.apply_block(&b).expect("the node's own block above the fork");
+        }
+        let mut branch = shared[fork as usize..].to_vec();
+        branch.push(stamped(&mut y, stamp, 197_105));
+        let headers: Vec<_> = branch.iter().map(|b| b.header.clone()).collect();
+        let by_headers = x.authenticate_branch_headers(fork, &headers);
+        let before = fingerprint(&x);
+        let by_blocks = reorg_in_tests(&mut x, fork, &branch);
+        if legal {
+            assert_eq!(by_headers.expect("the headers of a legal branch").len(), branch.len());
+            by_blocks.expect("the lowest stamp allowed");
+            assert_eq!(x.tip_height().unwrap(), Some(5));
+        } else {
+            let refused = is_far_below_the_highest(lowest);
+            assert!(by_headers.as_ref().is_err_and(&refused), "{:?}", by_headers.err());
+            assert!(by_blocks.as_ref().is_err_and(&refused), "{:?}", by_blocks.err());
+            assert_eq!(fingerprint(&x), before, "a refused branch must change nothing");
+        }
+    }
+}
+
+/// **A template is always minable.** A machine whose clock went back after it took a block at the limit is handed the lowest legal stamp, not
+/// its clock; a machine whose clock did not go back is handed its clock, which is never too low: this is why the rule's figure is the
+/// future time limit.
+#[test]
+fn a_template_is_never_stamped_too_far_below_the_highest_parent() {
+    let clock = genesis_stamp() + LATE;
+    let ftl = rules().consensus_constants(1).future_time_limit_seconds();
+    let (mut s, _) = chain_stamped(&[10, 20, LATE + ftl], clock);
+    for (now, want) in [(clock - 100, clock), (clock - 1, clock), (clock, clock), (clock + 7, clock + 7)] {
+        let mut b = build(&mut s, Build::new(Vec::new(), 197_204));
+        let coinbase = CoinbaseOutput::new(small(77), tag(77)).unwrap();
+        let preview = s.preview_block(&coinbase, &[], 1_000).expect("a preview");
+        let stamp = s.template_header(&preview, now).expect("a template").timestamp;
+        assert_eq!(stamp.as_u64(), want, "a clock {} s before the one that took the parents", clock.saturating_sub(now));
+        b.header.timestamp = stamp;
+        mine(&mut b.header, false);
+        let parent = s.tip().unwrap().unwrap();
+        s.authenticate_header_on(&b.header, parent.height, parent.hash, parent.height, &BranchSoFar::default())
+            .unwrap_or_else(|e| panic!("the template at {now} is refused: {e:?}"));
+    }
 }

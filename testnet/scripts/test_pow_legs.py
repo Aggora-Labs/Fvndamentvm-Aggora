@@ -208,7 +208,7 @@ class Story1917Controller(unittest.TestCase):
         now, ftl, margin = 1_800_000_000, 540, 30
         self.assertEqual(P.fit_batch("spacing:60", now - 100_000, now, ftl, margin, 20), ("spacing:60", 20))
         self.assertEqual(P.fit_batch("spacing:60", now + 210, now, ftl, margin, 20), ("spacing:60", 5))
-        self.assertEqual(P.fit_batch("spacing:60", now + 535, now, ftl, margin, 20), ("median-plus-one", 1))
+        self.assertEqual(P.fit_batch("spacing:60", now + 535, now, ftl, margin, 20), ("template", 1), "no room: the template's own stamp, never refused")
         self.assertEqual(P.fit_batch("limit:5", now + 535, now, ftl, margin, 20), ("limit:5", 20))
 
     def test_story_19_17_the_stay_gives_the_majority_six_blocks_of_ten(self):
@@ -507,7 +507,7 @@ class Story1917Robustness(unittest.TestCase):
         self.assertEqual(P.parse_legs(None), ["A", "B", "C", "D", "E"])
         self.assertEqual(P.parse_legs("e-genesis,E-REORG"), ["E-genesis", "E-reorg"])      # DW-2362: a part of E by its name
         self.assertEqual([n for n in P.LEG_ORDER if P.leg_asked(n, ["E-genesis", "E-reorg"])], ["E-genesis", "E-reorg"])
-        self.assertEqual([n for n in P.LEG_ORDER if P.leg_asked(n, ["E", "A"])], ["E-genesis", "A", "E-reorg", "E-stay", "E-stamps"])
+        self.assertEqual([n for n in P.LEG_ORDER if P.leg_asked(n, ["E", "A"])], ["E-genesis", "E-reorg", "E-stay", "E-stamps", "A"])
         with self.assertRaises(ValueError):
             P.parse_legs("E-stamps")      # it starts from the target E-stay leaves
         self.assertEqual(P.parse_legs("E-stay,E-stamps"), ["E-stay", "E-stamps"])
@@ -568,7 +568,7 @@ class Story1917ReviewFollowUp(unittest.TestCase):
     def test_story_19_17_a_legs_subset_is_priced_as_itself(self):
         full, sub = P.plan(), P.plan(legs_asked=["A", "D"])
         self.assertEqual(sorted({x["leg"] for x in sub["legs"]}), ["A", "D"])
-        self.assertEqual(sub["order"], ["A", "D"])
+        self.assertEqual(sub["order"], ["D", "A"])
         self.assertLess(sub["total_minutes"], full["total_minutes"])
         slow = P.plan(hashrate=1.0, legs_asked=["A"])
         self.assertFalse(any("budget" in x for x in P.plan_problems(slow)), "leg A alone is not hours of hashing even at 1 H/s")
@@ -682,35 +682,59 @@ class Story1917OwedRunFindings(unittest.TestCase):
             self.assertEqual(P.read_result(d, d, started), {"verdict": "PASS"}, "agc_live's own result wins over the progress record")
 
     # F2 -------------------------------------------------------------------------------------------------------------------------------------------------
-    def test_story_19_17_the_order_stamps_one_block_at_the_clock_before_e_stamps(self):
-        self.assertEqual([leg for leg, _ in P.clock_stamped_before(P.LEG_ORDER)], ["A"])
-        self.assertLess(P.LEG_ORDER.index("A"), P.LEG_ORDER.index("E-stamps"))
-        self.assertEqual(P.LEG_ORDER[-2:], ("E-stamps", "D"), "the legs that stamp at the limit run last")
+    def test_story_19_17_the_order_stamps_no_block_at_the_clock_before_e_stamps(self):
+        self.assertEqual(P.clock_stamped_before(P.LEG_ORDER), [], "one block at the clock ends the back-dating for good (AIP-0001)")
+        self.assertEqual(P.LEG_ORDER[-3:], ("E-stamps", "D", "A"), "the legs that stamp at the clock run last, and A's honest control after them all")
+        self.assertEqual(sorted(P.LEG_ORDER), sorted(["E-genesis", "A", "B", "E-reorg", "C", "E-stay", "E-stamps", "D"]), "no leg is lost")
+        # the old order is the bad reading: leg A's control before the legs that need thousands of back-dated blocks
+        self.assertEqual([leg for leg, _ in P.clock_stamped_before(("E-genesis", "A", "B", "E-reorg", "C", "E-stay", "E-stamps", "D"))], ["A"])
 
-    def test_story_19_17_a_clock_stamped_parent_is_answered_by_median_plus_one_and_the_median_never_reaches_the_clock(self):
+    def test_story_19_17_the_back_dated_chain_stays_back_dated_and_one_clock_block_ends_it(self):
         g = P.genesis_stamp_from_source(P.GENESIS_SOURCE.read_text())
         now, ftl, mc, margin = g + 83 * 86400, 540, 11, P.CFG["stamp_margin_s"]
-        parents = [g + 30 * i for i in range(300)]
-        # leg A's warm-up, its clock-stamped honest control, then B and E (ii) at their spacings
-        rows = P.stamp_walk(parents, [("spacing:30", 40), ("clock", 1), ("spacing:60", 20), ("spacing:120", 40), ("spacing:30", 20)], now, ftl, mc, margin)
-        i = next(n for n, r in enumerate(rows) if r["mode"] == "clock")
-        self.assertEqual(rows[i + 1]["mode"], "median-plus-one", "the block after the clock-stamped control is median-plus-one")
-        self.assertTrue(all(r["mode"].startswith("spacing:") for r in rows[i + 2:]), "then the spacing batches resume")
-        self.assertTrue(all(r["stamp"] < now - P.CFG["clock_near_s"] for r in rows[i + 1:]), "every block after it is back-dated")
-        self.assertFalse(any(r["room_lost"] for r in rows), "the median never comes within the future-time limit of the clock")
-        # run 3's failure, shown: without the median, fit_batch lets a spacing batch run on from the clock-stamped parent
-        self.assertEqual(P.fit_batch("spacing:30", now, now, ftl, margin, 20), ("spacing:30", 17))
-        self.assertEqual(P.fit_batch("spacing:30", now, now, ftl, margin, 20, median=g), ("median-plus-one", 1))
-        self.assertEqual(P.fit_batch("spacing:30", g + 1000, now, ftl, margin, 20, median=g), ("spacing:30", 20), "a back-dated parent is left alone")
+        # the spacings of B, E (ii), C and the stays from the genesis on: every block is back-dated, and none is refused
+        before = [("spacing:30", 260), ("spacing:60", 20), ("spacing:120", 1420), ("spacing:60", 11), ("median-plus-one", 60), ("spacing:360", 120)]
+        rows = P.stamp_walk([g], before, now, ftl, mc, margin)
+        self.assertEqual(len(rows), sum(n for _, n in before))
+        self.assertTrue(all(r["stamp"] < now - P.CFG["clock_near_s"] for r in rows))
+        self.assertFalse(any(r["room_lost"] for r in rows))
+        # one block at the clock: the room is lost with it, no later block goes back more than the limit, and median-plus-one is refused
+        rows = P.stamp_walk([g + 30 * i for i in range(300)], [("clock", 1), ("spacing:60", 20)], now, ftl, mc, margin)
+        self.assertTrue(all(r["room_lost"] for r in rows))
+        self.assertTrue(all(r["stamp"] >= now - ftl for r in rows))
+        with self.assertRaises(ValueError) as e:
+            P.stamp_walk([g + 30 * i for i in range(300)], [("clock", 1), ("median-plus-one", 1)], now, ftl, mc, margin)
+        self.assertIn("the node would refuse it", str(e.exception))
 
-    def test_story_19_17_the_guard_fails_at_once_when_the_median_reaches_the_clock(self):
-        g = P.genesis_stamp_from_source(P.GENESIS_SOURCE.read_text())
-        now, ftl = g + 83 * 86400, 540
-        rows = P.stamp_walk([g + 30 * i for i in range(50)], [("clock", 1)] * 6, now, ftl, 11, 30)
-        self.assertEqual([r["room_lost"] for r in rows], [False] * 5 + [True], "one clock block is absorbed; six of eleven carry the median to the clock")
-        self.assertIn("lost before E-stamps", P.stamp_room_lost(now - 10, now, ftl))
-        self.assertIsNone(P.stamp_room_lost(now - ftl, now, ftl))
-        self.assertIsNone(P.stamp_room_lost(None, now, ftl))
+    def test_story_19_17_median_plus_one_after_a_slow_batch_needs_one_window_at_the_target_time(self):
+        now, ftl, mc, margin, g = 1_800_000_000, 540, 11, 30, 1_790_000_000
+        for slow in (120, 360):
+            parents = [g + slow * i for i in range(30)]
+            self.assertFalse(P.plus_one_allowed(P.median_of(parents[-mc:]), parents[-1], ftl), slow)
+            with self.assertRaises(ValueError):
+                P.stamp_walk(parents, [("median-plus-one", 1)], now, ftl, mc, margin)
+            rows = P.stamp_walk(parents, [("spacing:60", mc), ("median-plus-one", 60)], now, ftl, mc, margin)
+            self.assertEqual({r["mode"] for r in rows[mc:]}, {"median-plus-one"}, slow)
+        self.assertTrue(P.plus_one_allowed(1_000, 1_001 + ftl, ftl), "exactly the limit below the highest: accepted")
+        self.assertFalse(P.plus_one_allowed(1_000, 1_002 + ftl, ftl), "one second more: refused")
+        self.assertEqual(P.lowest_stamp(1_000, 1_002 + ftl, ftl), 1_002)
+
+    def test_story_19_17_the_plans_mirror_refuses_a_stamp_the_node_would_refuse(self):
+        k = P.plan_figures(P.manifest_constants(P.MANIFEST.read_text()), P.lwma_ratio_from_source(P.LWMA_SOURCE.read_text()))
+        st = P.seed_state(300, k, 1_000_000, 2_000_000)
+        P.simulate(st, ["spacing:120"] * 20, k, CAP, 400.0)
+        with self.assertRaises(ValueError):
+            P.simulate(st, ["median-plus-one"], k, CAP, 400.0)
+        self.assertEqual(len(P.simulate_level_out(st, k, CAP, 400.0)), k["median_count"])
+        self.assertEqual(P.simulate_level_out(st, k, CAP, 400.0), [], "level already: nothing is mined")
+        P.simulate(st, ["median-plus-one"] * 60, k, CAP, 400.0)
+
+    def test_story_19_17_the_guard_fails_at_once_when_one_parent_is_at_the_clock(self):
+        now, near = 1_800_000_000, P.CFG["clock_near_s"]
+        self.assertIn("lost before E-stamps", P.stamp_room_lost(now - 10, now))
+        self.assertIn("lost before E-stamps", P.stamp_room_lost(now - near + 1, now))
+        self.assertIsNone(P.stamp_room_lost(now - near, now))
+        self.assertIsNone(P.stamp_room_lost(None, now))
 
     # F3 -------------------------------------------------------------------------------------------------------------------------------------------------
     def test_story_19_17_replayed_monero_work_needs_the_block_range_route_the_mining_preset_does_not_allow(self):
@@ -763,7 +787,10 @@ class Story1917OwedRunFindings(unittest.TestCase):
         c = next(x for x in p["legs"] if x["leg"] == "C")
         self.assertIn("band (4, 8)", c["note"], "leg C warms into a stated band before its fork")
         b = next(x for x in p["legs"] if x["leg"] == "B")
-        self.assertAlmostEqual(b["minutes"], len(P.CFG["b_ks"]) * P.CFG["b_per_k_s"] / 60, delta=0.5)
+        wb = P.CFG["a_warmup_plan_blocks"]
+        self.assertEqual(b["warm_blocks"], wb, "leg B holds the first warm-up")
+        warm_s = wb * P.CFG["per_block_overhead_s"] + -(-wb // P.CFG["a_warmup_blocks"]) * P.CFG["per_batch_overhead_s"]
+        self.assertAlmostEqual(b["minutes"], (len(P.CFG["b_ks"]) * P.CFG["b_per_k_s"] + warm_s) / 60, delta=0.5)
 
 
 class _Fail(Exception):
@@ -797,14 +824,12 @@ class Story1917ReviewPatches(unittest.TestCase):
         self.now = int(_t.time())
 
     # item 1 and 3: fit_batch -------------------------------------------------------------------------------------------------------------------------------
-    def test_story_19_17_a_median_30_minutes_behind_a_clock_stamped_parent_is_answered(self):
+    def test_story_19_17_a_clock_stamped_parent_is_never_answered_by_a_stamp_the_node_refuses(self):
         now, ftl, margin = self.now, 540, P.CFG["stamp_margin_s"]
-        self.assertEqual(P.fit_batch("spacing:30", now, now, ftl, margin, 20, median=now - 1800), ("median-plus-one", 1), "the old 1-hour test left this gap")
-        self.assertIsNone(P.stamp_room_lost(now - 1800, now, ftl), "the guard does not answer it either: fit_batch must")
-        for med in (now - ftl, now - ftl - 1, now - 3599, now - 86400):      # every median the guard leaves alone, fit_batch answers
-            self.assertIsNone(P.stamp_room_lost(med, now, ftl))
-            self.assertEqual(P.fit_batch("spacing:30", now - 10, now, ftl, margin, 20, median=med), ("median-plus-one", 1), med)
-        self.assertIsNotNone(P.stamp_room_lost(now - ftl + 1, now, ftl), "one second inside the limit: the guard's")
+        for med in (now - ftl - 12, now - 1800, now - 86400):      # every parent at the clock is the guard's before E-stamps, whatever the median
+            self.assertIsNotNone(P.stamp_room_lost(now - 10, now))
+            self.assertEqual(P.fit_batch("spacing:30", now - 10, now, ftl, margin, 20, median=med, highest=now - 10), ("spacing:30", 17), med)
+            self.assertFalse(P.plus_one_allowed(med, now - 10, ftl), "the answer before AIP-0001, which the node now refuses")
 
     def test_story_19_17_a_spacing_stamp_at_or_under_the_median_is_mined_as_median_plus_one(self):
         src = (P.REPO / "node" / "applications" / "agc_node" / "src" / "miner_stamp.rs").read_text()
@@ -814,26 +839,31 @@ class Story1917ReviewPatches(unittest.TestCase):
         self.assertEqual(P.fit_batch("spacing:30", g, now, ftl, margin, 20, median=g + 30), ("median-plus-one", 1), "last + S equal to the median: refused by the miner")
         self.assertEqual(P.fit_batch("spacing:30", g, now, ftl, margin, 20, median=g + 100), ("median-plus-one", 1))
         self.assertEqual(P.fit_batch("spacing:30", g, now, ftl, margin, 20, median=g + 29), ("spacing:30", 20), "one second above the median: the miner takes it")
+        self.assertEqual(P.fit_batch("spacing:30", g, now, ftl, margin, 20, median=g + 100, highest=g + 101 + ftl), ("median-plus-one", 1))
+        self.assertEqual(P.fit_batch("spacing:30", g, now, ftl, margin, 20, median=g + 100, highest=g + 102 + ftl), ("template", 1), "median-plus-one would be refused")
 
     # item 2: the guard is never silently off -------------------------------------------------------------------------------------------------------------
-    def test_story_19_17_the_guard_fails_by_name_on_an_answer_without_a_median_or_a_limit(self):
+    def test_story_19_17_the_guard_fails_by_name_on_an_answer_without_a_parent_stamp(self):
         c = _fake_ctx(guard_stamps=True)
-        for p in ({"future_time_limit": 540}, {"median_stamp": self.now - 86400}, {}):
+        for p in ({"median_stamp": self.now - 86400}, {"parent_stamps": None}, {"parent_stamps": []}, {}):
             with self.assertRaises(_Fail) as e:
                 P.check_stamp_room(c, p, "x")
             self.assertIn("stamp guard is on", str(e.exception))
-        P.check_stamp_room(c, {"median_stamp": self.now - 86400, "future_time_limit": 540}, "x")
+        P.check_stamp_room(c, {"parent_stamps": [self.now - 86400] * 11}, "x")
+        with self.assertRaises(_Fail) as e:      # one of eleven is enough, wherever it stands
+            P.check_stamp_room(c, {"parent_stamps": [self.now - 86400] * 5 + [self.now] + [self.now - 86400] * 5}, "x")
+        self.assertIn("lost before E-stamps", str(e.exception))
         P.check_stamp_room(_fake_ctx(), {}, "x")      # off: nothing read, nothing raised
 
     def test_story_19_17_the_guard_reads_every_nodes_row_at_the_label(self):
         from unittest import mock
         old = self.now - 86400
-        c = _fake_ctx(guard_stamps=True, series=[{"label": "L", "node": i, "median": old, "ftl": 540} for i in range(9)]
-                      + [{"label": "L", "node": 9, "median": self.now, "ftl": 540}])
+        c = _fake_ctx(guard_stamps=True, series=[{"label": "L", "node": i, "highest": old} for i in range(9)]
+                      + [{"label": "L", "node": 9, "highest": self.now}])
         with mock.patch.object(P, "sample", return_value={"verdict": "green"}):
             with self.assertRaises(_Fail) as e:
                 P.require_sample(c, list(range(10)), "L")
-            self.assertIn("node 9", str(e.exception), "the last node's median reached the clock; the first row alone would have passed")
+            self.assertIn("node 9", str(e.exception), "the last node's parent is at the clock; the first row alone would have passed")
             c.series = []
             with self.assertRaises(_Fail) as e:
                 P.require_sample(c, list(range(10)), "L")
@@ -843,39 +873,66 @@ class Story1917ReviewPatches(unittest.TestCase):
     def test_story_19_17_the_guard_is_on_for_every_leg_before_e_stamps_and_off_after(self):
         i = P.LEG_ORDER.index("E-stamps")
         self.assertTrue(all(P.guard_on(n) for n in P.LEG_ORDER[:i]))
-        self.assertEqual([n for n in P.LEG_ORDER if not P.guard_on(n)], ["E-stamps", "D"])
+        self.assertEqual([n for n in P.LEG_ORDER if not P.guard_on(n)], ["E-stamps", "D", "A"])
         self.assertFalse(P.guard_on("final-sample"))
 
     # item 8 (a): mine_batch with a fake miner and probe ------------------------------------------------------------------------------------------------------
-    def test_story_19_17_mine_batch_answers_a_clock_stamped_parent_with_one_median_plus_one_block_first(self):
+    def test_story_19_17_mine_batch_stamps_under_the_median_as_median_plus_one_and_stops_at_a_clock_stamped_parent(self):
         from unittest import mock
         import types
         calls, back = [], self.now - 83 * 86400
-        state = {"last": self.now}
+        state = {"parents": [back + 200] * 10 + [back]}
 
         def probe(c, i):
-            return {"target_difficulty": 4, "height": 300 + len(calls), "future_time_limit": 540, "median_stamp": back,
-                    "parent_stamps": [back] * 10 + [state["last"]], "template_stamp": self.now}
+            return {"target_difficulty": 4, "height": 300 + len(calls), "future_time_limit": 540, "median_stamp": P.median_of(state["parents"]), "median_count": 11,
+                    "parent_stamps": list(state["parents"]), "template_stamp": self.now}
 
         def mine(net, node, n, pause_ms=0, extra=(), timeout=0):
-            calls.append((n, extra[extra.index("--stamp") + 1]))
-            state["last"] = back + 1      # the median-plus-one block is back-dated again
+            mode = extra[extra.index("--stamp") + 1]
+            calls.append((n, mode))
+            for _ in range(n):
+                state["parents"] = state["parents"][1:] + [P.stamp_of(mode, state["parents"], self.now, 540, 11)]      # a stamp the node refuses raises here
             return [{"height": 300 + len(calls) + j, "hash": f"h{j}"} for j in range(n)]
         c = _fake_ctx(guard_stamps=True)
-        c.L = types.SimpleNamespace(Fail=_Fail, mine=mine)
+        c.all, c.L = [0], types.SimpleNamespace(Fail=_Fail, mine=mine, require_single_tip=lambda *a, **k: None)
         with mock.patch.object(P, "probe", probe):
             rows = P.mine_batch(c, 0, 20, "spacing:30")
-        self.assertEqual(calls[0], (1, "median-plus-one"), "ONE block at median-plus-one first")
-        self.assertEqual(calls[1], (19, "spacing:30"), "then the spacing batch resumes from a back-dated parent")
+        self.assertEqual(calls, [(1, "median-plus-one"), (19, "spacing:30")], "ONE block at median-plus-one first, then the spacing batch")
         self.assertEqual(len(rows), 20)
-        # the guard raises from mine_batch when the median has reached the clock
-        with mock.patch.object(P, "probe", lambda c, i: {**probe(c, i), "median_stamp": self.now}):
+        # level_out: nothing after spacing:30; one window at the target time after spacing:120, and median-plus-one is then taken
+        with mock.patch.object(P, "probe", probe), mock.patch.object(P, "require_sample", lambda *a, **k: {}):
+            self.assertEqual(P.level_out(c, "x"), 0)
+            P.mine_batch(c, 0, 20, "spacing:120")
+            with self.assertRaises(ValueError):
+                P.mine_batch(c, 0, 1, "median-plus-one")
+            calls.clear()
+            self.assertEqual(P.level_out(c, "x"), 11)
+            self.assertEqual(calls, [(11, "spacing:60")])
+            P.mine_batch(c, 0, 1, "median-plus-one")
+        # the guard raises from mine_batch when a parent is at the clock, and when no parent stamp is named
+        n = len(calls)
+        with mock.patch.object(P, "probe", lambda c, i: {**probe(c, i), "parent_stamps": [back] * 10 + [self.now]}):
             with self.assertRaises(_Fail) as e:
                 P.mine_batch(c, 0, 1, "spacing:30")
         self.assertIn("lost before E-stamps", str(e.exception))
-        with mock.patch.object(P, "probe", lambda c, i: {k: v for k, v in probe(c, i).items() if k != "median_stamp"}):
-            with self.assertRaises(_Fail):
-                P.mine_batch(c, 0, 1, "spacing:30")
+        for gone in ("median_stamp", "parent_stamps"):
+            with mock.patch.object(P, "probe", lambda c, i: {k: v for k, v in probe(c, i).items() if k != gone}):
+                with self.assertRaises(_Fail):
+                    P.mine_batch(c, 0, 1, "spacing:30")
+        self.assertEqual(len(calls), n, "nothing was mined")
+
+    def test_story_19_17_the_first_warm_up_is_skipped_at_the_target_and_run_below_it(self):
+        from unittest import mock
+        import types
+        targets, mined = [1, 2, 4, 300], []
+        c = _fake_ctx(net=types.SimpleNamespace(miners=[3]), all=list(range(10)))
+        with mock.patch.object(P, "target_of", lambda c, i, label: targets.pop(0)), \
+                mock.patch.object(P, "mine_steered", lambda c, node, n, mode_of, nodes, label: mined.append((node, n, mode_of(1)))):
+            rec = {}
+            self.assertEqual(P.first_warm_up(c, rec, "B"), 4)
+            self.assertEqual((rec["warmup_batches"], rec["target_before"], mined), (2, 4, [(3, 40, "spacing:30")] * 2))
+            self.assertEqual(P.first_warm_up(c, rec, "A"), 300, "leg A after the other legs: nothing is mined")
+            self.assertEqual((rec["warmup_batches"], len(mined)), (0, 2))
 
     # item 8 (c): split and heal with a fake console ---------------------------------------------------------------------------------------------------------
     def test_story_19_17_split_bans_for_the_legs_duration_and_dials_the_address_before_the_peer(self):

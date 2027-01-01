@@ -6,7 +6,7 @@
 // This is the miner that replaces them for AGC. For each block it:
 //
 //   1. asks a regtest `monerod` for a block template (`get_block_template`), when `--monerod` is given, or uses a canned Monero
-//      template otherwise (on TestNet under a RandomX seed that changes with the height, made with an earlier block's hash, which
+//      template otherwise (on MainNet and TestNet under a RandomX seed that changes with the height, made with an earlier block's hash, which
 //      the node is asked for with `GetAgcPublicNotes`: `agc_node::miner_pow`);
 //   2. asks the AGC node for its template through `GetAgcBlockTemplate` (Story 2.6g) with this miner's coinbase output;
 //   3. takes the template's merge-mining hash and inserts it into the Monero coinbase as the merge-mining tag (one aux chain: the

@@ -30,6 +30,7 @@ mod node_median {
     include!(concat!(env!("OUT_DIR"), "/node_median.rs"));
 }
 
+pub mod stamp_rule;
 pub mod strategies;
 pub use strategies::*;
 

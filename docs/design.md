@@ -601,8 +601,8 @@ genesis**, so each is pre-genesis only:
   `[ORDERED BY D-55 §4 — room-authored, pending the founder's renegotiation]` (joining the §10 frozen-row item on Story 2.6b: **one
   sitting, not two**; D-56 corrected the count: **three refusals, two orderings**). (1) **A reorg's depth is capped** (`MAX_REWIND_DEPTH`, 720, and a new branch of at most `MAX_BRANCH_LEN`), and
   the cap is refused before any delete. (2) **A reorg's new branch is judged in full before the first write**: every header
-  passes the one implementation of the header checks the apply uses (version, the median rule, the future time limit, the seed's
-  age, the proof of work against the difficulty the branch's own window owes it), with branch-derived context, then the chain
+  passes the one implementation of the header checks the apply uses (version, the median rule, the limit on how far a stamp may be below the highest of its last 11 parents, the future time limit, the seed's
+  age (no limit since AIP-0002), the proof of work against the difficulty the branch's own window owes it), with branch-derived context, then the chain
   is rewound in one atomic batch per block and the branch is applied. *Nothing is destroyed until the replacement has passed every
   check that could refuse it.* Both live in `reorg`/`validate_branch`: AGC-path-only, no live caller, the legacy
   `reorganize_chain` untouched, so no node can observe a difference today. ⛔ A room-authored consensus semantic must never read

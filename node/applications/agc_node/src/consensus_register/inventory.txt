@@ -270,7 +270,6 @@ local-policy | node/base_layer/core/src/validation/payment/proof_memory.rs | PRO
 local-policy | node/base_layer/core/src/validation/payment/proof_memory.rs | PAYMENT_WIRE_BYTES | - | It belongs to the in-process cache of verified proofs.
 local-policy | node/base_layer/core/src/validation/payment/proof_memory.rs | PROOF_MEMORY_ENTRIES | - | It belongs to the in-process cache of verified proofs.
 
-external | node/base_layer/transaction_components/src/consensus/consensus_constants.rs | MONERO_TARGET_BLOCK_TIME | - | It is Monero block target, a fact of Monero, and the carried seed height limit is computed from it.
 derived | node/base_layer/transaction_components/src/consensus/consensus_constants.rs | AGC_MAX_RANDOMX_SEED_HEIGHT | row:max_randomx_seed_height text:max_randomx_seed_height: AGC_MAX_RANDOMX_SEED_HEIGHT | It is the value of the carried seed height field.
 derived | node/base_layer/transaction_components/src/consensus/consensus_constants.rs | AGC_FUTURE_TIME_LIMIT | row:future_time_limit text:future_time_limit: AGC_FUTURE_TIME_LIMIT | It is the value of the carried future time limit field.
 derived | node/base_layer/transaction_components/src/consensus/consensus_constants.rs | MONERO_COINBASE_PREFIX_FIXED_MAX_SIZE | row:MAX_MONERO_COINBASE_PREFIX_SIZE text:MONERO_COINBASE_PREFIX_FIXED_MAX_SIZE + | It is a term of the carried coinbase prefix bound.
@@ -550,6 +549,8 @@ consensus | node/base_layer/core/src/proof_of_work/target_difficulty_window.rs |
 consensus | node/base_layer/core/src/validation/header/header_full_validator.rs | fn:check_timestamp_ftl | kat:kat.time | It refuses a header too far in the future.
 consensus | node/base_layer/core/src/validation/helpers.rs | fn:calc_median_timestamp | kat:kat.time | It averages the two middle timestamps of an even count and refuses a header not after the median.
 consensus | node/base_layer/core/src/validation/helpers.rs | fn:check_header_timestamp_greater_than_median | kat:kat.time | It averages the two middle timestamps of an even count and refuses a header not after the median.
+consensus | node/base_layer/core/src/validation/helpers.rs | fn:lowest_timestamp_below_highest | kat:kat.time | It gives the lowest stamp allowed below the highest of the last parents.
+consensus | node/base_layer/core/src/validation/helpers.rs | fn:check_header_timestamp_not_far_below_highest | kat:kat.time | It refuses a header stamped too far below the highest of its last parents.
 consensus | node/base_layer/core/src/validation/payment/mod.rs | fn:PaymentValidator::validate_cheap | kat:kat.fee.floor | It refuses a payment whose fee is under the price of its bytes.
 consensus | node/base_layer/core/src/validation/payment/mod.rs | fn:PaymentValidator::validate_two_input_cheap | kat:kat.fee.floor | It refuses a payment whose fee is under the price of its bytes.
 consensus | node/base_layer/core/src/validation/payment/wire_pair.rs | fn:id_of_parts | kat:kat.block.body_root | It fixes how a transaction id is built.

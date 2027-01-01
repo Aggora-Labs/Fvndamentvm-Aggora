@@ -28,19 +28,18 @@ pub const CANNED_SEED: &str = "9f02e032f9b15d2aded991e0f68cc3c3427270b568b782e50
 pub const BUILT_IN_SEED_BLOCKS: u64 = 4_096;
 /// How far before the first of those heights the block lies whose hash goes into the seed. It is more than the deepest
 /// rewind a node makes (`MAX_REWIND_DEPTH`, 1,440 blocks), so two miners name the same key also after a reorganisation. A
-/// seed cannot be used before the block after that one, so it is at most 6,142 blocks old when it is last used, under the
-/// 8,256 TestNet allows.
+/// seed cannot be used before the block after that one, so it is at most 6,142 blocks old when it is last used.
 pub const BUILT_IN_SEED_LEAD: u64 = 2_048;
 const BUILT_IN_SEED_LABEL: &[u8] = b"AggoraCoin agc_miner built-in template RandomX seed";
 
 /// The height of the block whose hash goes into the built-in template's seed for the block at `height`. `None` where no
-/// block does: in the first 4,096 heights, which have no such block before them, and on a network whose template is left
+/// block does: in the first 4,096 heights, which have no such block before them, and on LocalNet, whose template is left
 /// as it is.
 pub fn built_in_seed_block(network: Network, height: u64) -> Option<u64> {
-    if network != Network::TestNet {
-        return None;
+    match network {
+        Network::MainNet | Network::TestNet => (height / BUILT_IN_SEED_BLOCKS * BUILT_IN_SEED_BLOCKS).checked_sub(BUILT_IN_SEED_LEAD),
+        Network::LocalNet => None,
     }
-    (height / BUILT_IN_SEED_BLOCKS * BUILT_IN_SEED_BLOCKS).checked_sub(BUILT_IN_SEED_LEAD)
 }
 
 /// The built-in template's seed for the block at `height`; `block_hash` is that of the block [`built_in_seed_block`] names.
@@ -65,13 +64,14 @@ pub struct MoneroTemplate {
 }
 
 impl MoneroTemplate {
-    /// Gives the canned template the RandomX seed of the AGC block at `height`. TestNet refuses a seed first seen too many
-    /// blocks ago, so the one seed the template was made under cannot serve its chain for ever. LocalNet has no such limit
-    /// and its test tools expect one key; MainNet is left as it was.
+    /// Gives the canned template the RandomX seed of the AGC block at `height`. No rule of the chain asks for a new seed
+    /// (AIP-0002), so the miner itself must not keep one for ever: RandomX's authors advise a key that changes, because one
+    /// fixed key is what special hardware could be built for. LocalNet keeps the template's own seed: its test tools expect
+    /// one key.
     pub fn use_built_in_seed(&mut self, network: Network, height: u64, block_hash: Option<[u8; 32]>) {
         match network {
-            Network::TestNet => self.seed_hex = hex::encode(built_in_seed(network, height, block_hash)),
-            Network::MainNet | Network::LocalNet => {},
+            Network::MainNet | Network::TestNet => self.seed_hex = hex::encode(built_in_seed(network, height, block_hash)),
+            Network::LocalNet => {},
         }
     }
 
@@ -203,10 +203,14 @@ mod tests {
         t.seed_hex
     }
 
-    /// The first height at which the node's own seed-age rule, on TestNet's constants, refuses a chain whose block at each
+    /// The limit on a seed's age that MainNet and TestNet had before AIP-0002, in blocks. No network has one now; the tests
+    /// below hold the built-in seeds to it, so a miner that kept one seed too long is still seen.
+    const FORMER_LIMIT: u64 = 8_256;
+
+    /// The first height at which the node's own seed-age check, set to [`FORMER_LIMIT`], refuses a chain whose block at each
     /// height carries `seed(height)`. `first_seen` holds the seeds the chain carries before that, each with its height.
     fn first_refused(mut first_seen: HashMap<String, u64>, seed: impl Fn(u64) -> String) -> Option<u64> {
-        let rules = BaseNodeConsensusManager::builder(Network::TestNet).build().unwrap();
+        let constants = ConsensusConstantsBuilder::new(Network::TestNet).with_max_randomx_seed_height(FORMER_LIMIT).build();
         (1..=20_000u64).find(|&height| {
             let seed = seed(height);
             let mut header = BlockHeader::new(0);
@@ -214,43 +218,57 @@ mod tests {
             // 0 is the rule's word for a seed the chain has never seen.
             let seen = first_seen.get(&seed).copied().unwrap_or(0);
             first_seen.entry(seed).or_insert(height);
-            check_seed_age(&header, seen, rules.consensus_constants(height)).is_err()
+            check_seed_age(&header, seen, &constants).is_err()
         })
     }
 
     #[test]
     fn the_built_in_seed_is_shared_within_4096_heights_and_new_in_the_next() {
-        let net = Network::TestNet;
         // The block whose hash is used: none in the first 4,096 heights, then 2,048 below the first height of the 4,096.
         for (height, block) in [(0, None), (4_095, None), (4_096, Some(2_048)), (8_191, Some(2_048)), (8_192, Some(6_144))] {
-            assert_eq!(built_in_seed_block(net, height), block, "height {height}");
+            assert_eq!(built_in_seed_block(Network::TestNet, height), block, "height {height}");
+            assert_eq!(built_in_seed_block(Network::MainNet, height), block, "height {height}");
         }
         assert_eq!(built_in_seed_block(Network::LocalNet, 8_192), None);
-        assert_eq!(built_in_seed_block(Network::MainNet, 8_192), None);
         assert!(BUILT_IN_SEED_LEAD > MAX_REWIND_DEPTH, "no rewind changes the block whose hash is used");
 
         let (a, b) = (Some([7u8; 32]), Some([8u8; 32]));
-        assert_eq!(built_in_seed(net, 0, None), built_in_seed(net, 4_095, None));
-        assert_eq!(built_in_seed(net, 4_096, a), built_in_seed(net, 8_191, a));
-        assert_ne!(built_in_seed(net, 4_096, a), built_in_seed(net, 8_192, a), "another 4,096 heights");
-        assert_ne!(built_in_seed(net, 4_096, a), built_in_seed(net, 4_096, b), "another block");
-        assert_ne!(built_in_seed(net, 1, None), built_in_seed(Network::LocalNet, 1, None), "another network");
-        // Miners of different releases must agree: SHA-256 of the label, TestNet's byte, the count of 4,096 heights and the
-        // block's hash, computed outside.
-        assert_eq!(hex::encode(built_in_seed(net, 1, None)), "091d293dde7e12b88dd7b58f41d373ef0e81e8763e581f2f90f6c9d73a24b179");
-        assert_eq!(hex::encode(built_in_seed(net, 4_096, a)), "f9c118b6d6b844696fd8b63f2ce00528eb1f5325bf24115481d30b513ee93fa4");
-        // Only TestNet's canned template changes.
-        assert_eq!(seed_at(net, 1), hex::encode(built_in_seed(net, 1, None)));
+        // Miners of different releases must agree: SHA-256 of the label, the network's byte, the count of 4,096 heights and
+        // the block's hash, computed outside.
+        for (net, first, second) in [
+            (
+                Network::TestNet,
+                "091d293dde7e12b88dd7b58f41d373ef0e81e8763e581f2f90f6c9d73a24b179",
+                "f9c118b6d6b844696fd8b63f2ce00528eb1f5325bf24115481d30b513ee93fa4",
+            ),
+            (
+                Network::MainNet,
+                "013b99dd5ecc001847ab760b82ef56bc80a946f113fa3ac93d5b21f463f82dbe",
+                "58fab0999477760a3f80910252f24f45b769cfacbeb7bc9ece34b6f3f01519af",
+            ),
+        ] {
+            assert_eq!(built_in_seed(net, 0, None), built_in_seed(net, 4_095, None));
+            assert_eq!(built_in_seed(net, 4_096, a), built_in_seed(net, 8_191, a));
+            assert_ne!(built_in_seed(net, 4_096, a), built_in_seed(net, 8_192, a), "another 4,096 heights");
+            assert_ne!(built_in_seed(net, 4_096, a), built_in_seed(net, 4_096, b), "another block");
+            assert_ne!(built_in_seed(net, 1, None), built_in_seed(Network::LocalNet, 1, None), "another network");
+            assert_eq!(hex::encode(built_in_seed(net, 1, None)), first);
+            assert_eq!(hex::encode(built_in_seed(net, 4_096, a)), second);
+            // The canned template takes it, and never keeps its own seed.
+            assert_eq!(seed_at(net, 1), hex::encode(built_in_seed(net, 1, None)));
+            assert_ne!(seed_at(net, 100_000), seed_at(net, 100_000 + BUILT_IN_SEED_BLOCKS));
+            assert_ne!(seed_at(net, 100_000), CANNED_SEED);
+        }
         assert_eq!(seed_at(Network::LocalNet, 100_000), CANNED_SEED);
-        assert_eq!(seed_at(Network::MainNet, 100_000), CANNED_SEED);
     }
 
     #[test]
-    fn testnet_never_refuses_the_built_in_templates_seed_for_its_age() {
+    fn the_built_in_templates_seed_never_passes_the_former_age_limit() {
         let none = HashMap::new;
-        // The control: one seed for ever is refused as soon as it is older than the 8,256 blocks allowed.
-        assert_eq!(first_refused(none(), |_| CANNED_SEED.to_string()), Some(1 + 8_256 + 1));
+        // The control: one seed for ever is seen as soon as it is older than the 8,256 blocks.
+        assert_eq!(first_refused(none(), |_| CANNED_SEED.to_string()), Some(1 + FORMER_LIMIT + 1));
         assert_eq!(first_refused(none(), |h| seed_at(Network::TestNet, h)), None);
+        assert_eq!(first_refused(none(), |h| seed_at(Network::MainNet, h)), None);
     }
 
     #[test]
@@ -259,7 +277,7 @@ mod tests {
         // A seed made from the height alone can be named from the first block on, and then it is refused.
         let from_height = |h| hex::encode(built_in_seed(net, h, None));
         let named_at_the_start = (0..5u64).map(|n| (from_height(n * BUILT_IN_SEED_BLOCKS), 1)).collect();
-        assert_eq!(first_refused(named_at_the_start, from_height), Some(1 + 8_256 + 1));
+        assert_eq!(first_refused(named_at_the_start, from_height), Some(1 + FORMER_LIMIT + 1));
         // The miner's seed can first be named by the block after the one whose hash is in it. Every coming one is on the
         // chain from that block, and none of the miner's blocks is refused.
         let as_early_as_possible = (0..5u64)

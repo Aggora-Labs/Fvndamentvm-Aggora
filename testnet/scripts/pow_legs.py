@@ -15,22 +15,25 @@ legs and their pure judges, on Story 19.13b's free-difficulty LocalNet profile, 
   python3 testnet/scripts/pow_legs.py --allow-long        the run, even when the plan's estimate is over the budget (6 h)
   python3 testnet/scripts/pow_legs.py --legs A,B          a subset by letter (case-insensitive; an unknown letter is refused before anything starts)
 
-THE STAMP SCHEDULE (the one idea the legs rest on). The LWMA reads the stamps, not the clock. A stamp need only exceed the median of the last 11 parents and be at most
-the clock plus the future-time limit, so a miner can stamp a chain from LocalNet's genesis on (18 Sep 2026) at a spacing of S seconds a block with the clock far ahead:
-S = 60 holds the target, a smaller S raises it (by at most Story 19.3's cap a block), a larger S lowers it. A block costs about its target in RandomX hashes whatever
-it is stamped. A block stamped at the clock (`template`, `limit`, the forge's honest control) moves the LAST parent's stamp to the clock, after which `spacing:S` would
-run ahead of the clock; the driver then mines one block at `median-plus-one` (the median is still back-dated) and resumes (`fit_batch`). This is the miner's free choice
-inside the node's own rules, and what an attacker would do (report F3); the legs say so, and leg E's honest control uses the same schedule.
+THE STAMP SCHEDULE (the one idea the legs rest on). The LWMA reads the stamps, not the clock. A stamp must exceed the median of the last 11 parents, be at most the
+clock plus the future-time limit, and (AIP-0001) be at most that same limit BELOW the highest of those parents. So a miner can stamp a chain from LocalNet's genesis on
+(18 Sep 2026) at a spacing of S seconds a block with the clock far ahead: S = 60 holds the target, a smaller S raises it (by at most Story 19.3's cap a block), a
+larger S lowers it. A block costs about its target in RandomX hashes whatever it is stamped. What AIP-0001 changed for the legs, two things:
+ - ONE block stamped at the clock (`template`, `limit`, the forge's honest control) ends the back-dating for good: no later block may be stamped more than the limit
+   below it. So NO block is stamped at the clock before E-stamps, and leg A, whose honest control is, runs last of all. Leg B now does the first warm-up.
+ - `median-plus-one` is refused where the last 11 stamps lie too far apart: at 120 s a block the median is 600 s below the highest, at 60 s it is 300 s. So a leg that
+   stamps `median-plus-one` first mines one window at spacing:60 where the stamps before it need that (`level_out`).
 
 THE CAP'S TWO REGIMES (Story 19.3: the next target is at most max(floor(p * permille / 1000), p + 1)). Below the target where floor(p * 1.010) exceeds p + 1 (200 at
 1,010 permille) the bound is p + 1, which a natural LWMA step can also reach; there a step AT the bound is no evidence that the multiplicative cap bound. The judges
 count the two apart (`cap_bound_counts`: `mult` and `floor`); evidence for DW-1912 is the `mult` count, above zero.
 
 THE LEGS (stated BEFORE any run; every verdict is a pure judge's below, over the nodes' own answers, never this prose):
- A  six invalid blocks and the stamp pair (DW-97): batches of 40 blocks at spacing:30 until the target is 4 or more, `agc_pow_forge --kind K` against all ten gRPC
-    addresses for bad-pow, below-target, wrong-tag, forged-merkle-path, other-chain-id, replayed-monero-work, stamp-at-median, stamp-over-limit. Green: ten refusals,
-    each with a non-empty reason, no node accepted, the tip unchanged on all ten. Control: `--kind honest` to node 0 is accepted and the ten reach one tip.
- B  a withheld branch: for k in 0 (the control), 1, 2, 3, 6: node 0 is cut from the nine, mines k blocks at spacing:60, the nine mine one; the bans are lifted. The
+ A  LAST: six invalid blocks and the stamp pair (DW-97), at the target the legs before it leave (4 or more; run alone, it does leg B's warm-up itself):
+    `agc_pow_forge --kind K` against all ten gRPC addresses for bad-pow, below-target, wrong-tag, forged-merkle-path, other-chain-id, replayed-monero-work,
+    stamp-at-median, stamp-over-limit. Green: ten refusals, each with a non-empty reason, no node accepted, the tip unchanged on all ten. Control: `--kind honest` to
+    node 0 is accepted and the ten reach one tip.
+ B  first a warm-up, batches of 40 blocks at spacing:30 until the target is 4 or more; then a withheld branch: for k in 0 (the control), 1, 2, 3, 6: node 0 is cut from the nine, mines k blocks at spacing:60, the nine mine one; the bans are lifted. The
     winner is predicted from the targets the nodes named for each block (the node's chain work is the sum of `ChainRecord.target_difficulty`,
     `chain_storage/agc_state/mod.rs`); equal work keeps each node on what it saw first (k = 1: both block 1s share their parent's target), then one honest block decides.
     The loser's switch must be in its own log as a reorg from the fork height (depth 1 for the nine, k for node 0); the control (k = 0) records none.
@@ -42,7 +45,7 @@ THE LEGS (stated BEFORE any run; every verdict is a pure judge's below, over the
  C and E-reorg record every node stop they make, and liveness L4/L6 excuse a `sync.no_work_box` naming that node from the stop to 2 s after its new process starts.
  D  stamps at the median plus one and at the limit: a block at `median-plus-one` and one at `limit` (5 s margin) are each accepted by all ten; beside them the forge's
     `stamp-at-median` and `stamp-over-limit` are refused by all ten. Every node is probed: its median, limit and template stamp are recorded, and its clock offset to
-    the driver as far as the probe shows it (the template stamp is the node's clock when the median is back-dated). Last of the legs.
+    the driver as far as the probe shows it (the template stamp is the node's clock when the median is back-dated). After E, before A.
  E  the rise-cap leg of D-857 (d) (needs Story 19.3's cap; read from `genesis/MANIFEST.localnet.inputs` at run time, never from this file; without it every part of E
     is recorded `not run`, named, and legs A to D still run):
     (ii-g) FIRST, on the fresh chain: the halves mine different block 1s from the genesis (B heavier); a CONTROL node stopped before the split, wiped and header-synced
@@ -69,8 +72,8 @@ THE LEGS (stated BEFORE any run; every verdict is a pure judge's below, over the
 THE OWED RUNS OF 2026-12-11 (testnet/results/story-19-17/runs-2026-12-11/) sent the harness back (F1 to F5); what it does since:
  F1 each leg's verdict line carries its first reasons, and the record so far is written (atomically) to testnet/results/story-19-17/pow_legs.progress.json before
     and after EVERY leg (`run_legs`, `write_progress`); a stopped run's driver reads it (`read_result`) and records `invalid`.
- F2 a last parent at the clock with a back-dated median is answered by one median-plus-one block (`fit_batch`'s `median`), and before E-stamps a median within the
-    future-time limit of the clock fails the leg at once (`stamp_room_lost`).
+ F2 no leg before E-stamps stamps a block at the clock (since AIP-0001; before it, one median-plus-one block took the chain back), and there a parent stamped near
+    the clock fails the leg at once (`stamp_room_lost`).
  F3 `get_agc_block_range` is allowed on node 0 before the legs (`allow_block_range`): the forge's replayed-monero-work reads through it, the mining preset refuses it.
  F4 a half is joined by ADDRESS and waited for (`wait_star`); the legs' own 12-hour bans; leg C warms into a stated band; stamp-over-limit's margin follows the target.
  F5 the plan is priced from run 2's measured seconds, the halves of a split at once, and names its slow legs (`slow_legs`).
@@ -110,10 +113,13 @@ GENESIS_SOURCE = REPO / "node" / "base_layer" / "core" / "src" / "blocks" / "gen
 LWMA_SOURCE = REPO / "node" / "base_layer" / "core" / "src" / "proof_of_work" / "lwma_diff.rs"
 FORGE_KINDS = ("bad-pow", "below-target", "wrong-tag", "forged-merkle-path", "other-chain-id", "replayed-monero-work", "stamp-at-median", "stamp-over-limit")
 TIER_OF = {"A": "invalid-blocks", "B": "withheld-branch", "C": "past-cap-above-one", "D": "stamp-pair", "E": "rise-cap"}      # agc_attack.POW_LEG_TIER, by letter
-LEG_ORDER = ("E-genesis", "A", "B", "E-reorg", "C", "E-stay", "E-stamps", "D")      # the run order. Every block before E-stamps is BACK-DATED but one: leg A's honest forge control, which the forge stamps at the template's stamp (the clock); `fit_batch` answers it with a median-plus-one block, so the chain's stamps go back under the clock while the median never left them (run 3, 2026-12-11: without that the chain followed the clock for good and every block cost real time). E-stamps' `limit` half and D's `limit` block are stamped at the clock and run last
+# The run order. Every block before E-stamps is BACK-DATED: after one block at the clock no block may go back (AIP-0001), every block from there costs real time, and the
+# legs that need thousands of blocks could not run (run 3, 2026-12-11, failed that way). E-stamps' `limit` half, D's `limit` block and A's honest forge control (stamped
+# at the template's stamp) are at the clock and run last.
+LEG_ORDER = ("E-genesis", "B", "E-reorg", "C", "E-stay", "E-stamps", "D", "A")
 # The blocks each leg stamps AT THE CLOCK on the shared chain (the forge's refused kinds never land): the schedule `clock_stamped_before` reads, and its test checks.
-LEG_CLOCK_BLOCKS = {"A": ("the forge's honest control (stamped at the template's stamp)",), "E-stamps": ("half B's limit blocks, if half B wins the heal",),
-                    "D": ("the limit block",)}
+LEG_CLOCK_BLOCKS = {"E-stamps": ("half B's limit blocks, if half B wins the heal",), "D": ("the limit block",),
+                    "A": ("the forge's honest control (stamped at the template's stamp)",)}
 # This driver's own numbers live in ONE dict (a module-level integer would read as a node constant to test_liveness.Guard). Nothing here is a node constant: the
 # rewind cap, the branch length and the root window come from `agc_node --print-constants`, the future-time limit and the median count from the miner's `--probe`,
 # every target from the nodes' templates and the rise cap from the genesis manifest. The plan's LWMA mirror reads the window, the target time, the median count and
@@ -130,7 +136,7 @@ CFG = {
     "b_per_k_s": 45,                   # [MEASURED run 2] leg B: 224.7 s for its five values of k (a cut, k + 2 one-block batches, the heal, the logs and a sample)
     "c_recovery_s": 650,               # [MEASURED run 2] leg C after the halves: 1,382.2 s in all, 729.5 s of it mining; the rest the stuck reports and five repairs
     "e_reorg_fixed_s": 150,            # [ESTIMATE] one reorg of leg E: the control stopped (10.5 s measured), wiped and synced from genesis, restarted; a SIGKILL restart
-    "clock_near_s": 3600,              # a parent stamped within this of the clock is "at the clock" (the back-dated chain is days behind it): fit_batch's median-plus-one
+    "clock_near_s": 3600,              # a parent stamped within this of the clock is "at the clock" (the back-dated chain is days behind it): `stamp_room_lost`
     "unban_retry_s": 3,                # a node console that did not take `unban-all-peers` is asked once more after this
     "ban_s": 43200,                    # the legs' own ban (12 h, the run's limit): agcnet's BAN_SECONDS (1 h) expired inside leg C in run 3 (node 5 "lost the race")
     "star_wait_s": 90,                 # how long a half's nodes may take to connect to its hub after the star dials
@@ -152,7 +158,7 @@ CFG = {
     "e_warmdown_spacing": (30, 60, 360),       # the warm-down controller: 360 s above the band (six target times: the LWMA's own solve-time clamp, so no slower spacing helps)
     "e_warm_max_batches": 100,
     "d_limit_margin_s": 5,
-    "plan_fork_target": 4,             # [ESTIMATE] the target after leg A's warm-up (the run reads the real one)
+    "plan_fork_target": 4,             # [ESTIMATE] the target after the first warm-up, leg B's (the run reads the real one)
     "limit_pause_ms": 1100,            # a `limit` batch waits this long between blocks: two `limit` stamps in one second could fall at the median
     "one_block_batch_s": 3,            # [ESTIMATE] a block mined alone (E-stay, E (i)): a probe, a miner process and its light cache, the wait for the next miner
     "batch": 20, "settle_s": 180, "heal_timeout_s": 600, "dial_after_s": 100, "sync_timeout_s": 1800, "probe_timeout_s": 60, "forge_timeout_s": 900,
@@ -281,8 +287,8 @@ def seed_state(target: int, k: dict, stamp0: int, clock: float) -> dict:
 
 def simulate(state: dict, modes: list[str], k: dict, permille: int, hashrate: float) -> list[dict]:
     """PURE but for `state`, which it advances. Each block: the LWMA figure over the window, the cap over the parent's target, the stamp of its mode (`spacing:S`,
-    `median-plus-one`, `limit:M` at the plan's clock), and the clock advanced by its hashes at `hashrate` and the per-block overhead. Each row says whether the cap
-    bound and in which regime."""
+    `median-plus-one`, `limit:M` or `template` at the plan's clock), and the clock advanced by its hashes at `hashrate` and the per-block overhead. Each row says whether the cap
+    bound and in which regime. A stamp the node would refuse is a ValueError (`lowest_stamp`), so a plan the run could not mine is never printed."""
     rows = []
     for mode in modes:
         e = state["entries"]
@@ -290,15 +296,22 @@ def simulate(state: dict, modes: list[str], k: dict, permille: int, hashrate: fl
         raw = lwma_next(e[-(k["window"] + 1):], k["target_time"], k["max_block_time"])
         nxt = max(k["min"], 1) if raw is None else max(k["min"], capped_rise(parent, raw, permille))
         bound = raw is not None and raw >= cap_bound(parent, permille)
-        stamps = [s for s, _ in e]
+        stamps = [s for s, _ in e][-k["median_count"]:]
+        med, low = median_of(stamps), lowest_stamp(median_of(stamps), max(stamps), k["ftl"])
         if mode.startswith("spacing:"):
             stamp = stamps[-1] + int(mode.split(":")[1])
+            if stamp <= med:      # what `fit_batch` makes of it in the run
+                stamp = med + 1
         elif mode == "median-plus-one":
-            stamp = median_of(stamps[-k["median_count"]:]) + 1
+            stamp = med + 1
+        elif mode == "template":
+            stamp = max(int(state["clock"]), low)
         elif mode.startswith("limit"):
             stamp = int(state["clock"]) + k["ftl"] - int(mode.split(":")[1] if ":" in mode else CFG["d_limit_margin_s"])
         else:
             raise ValueError(f"the plan cannot model the stamp mode {mode!r}")
+        if stamp < low:
+            raise ValueError(f"the plan stamps {mode} at {stamp}, and the lowest stamp allowed is {low} (median {med}, highest {max(stamps)}): the node would refuse it")
         state["clock"] += nxt / max(hashrate, 1e-9) + CFG["per_block_overhead_s"]
         e.append((stamp, nxt))
         del e[:-(k["window"] + 1)]
@@ -315,6 +328,14 @@ def simulate_warm_to(state: dict, band: tuple[int, int], spacings: tuple[int, in
             return rows
         rows += simulate(state, [f"spacing:{spacing_for(t, band, spacings)}"] * CFG["batch"], k, permille, hashrate)
     return rows
+
+
+def simulate_level_out(state: dict, k: dict, permille: int, hashrate: float) -> list[dict]:
+    """PURE but for `state`. The run's `level_out`, mirrored: one window at the target time when `median-plus-one` would be refused, else nothing."""
+    stamps = [s for s, _ in state["entries"]][-k["median_count"]:]
+    if plus_one_allowed(median_of(stamps), max(stamps), k["ftl"]):
+        return []
+    return simulate(state, [f"spacing:{CFG['target_time_s']}"] * k["median_count"], k, permille, hashrate)
 
 
 def first_mult_binding(rows: list[dict]) -> int | None:
@@ -342,48 +363,56 @@ def stamp_room_blocks(genesis_stamp: int, now: int, future_time_limit: int, spac
     return max(0, (now + future_time_limit - genesis_stamp) // max(1, spacing))
 
 
-def fit_batch(mode: str, last_stamp: int, now: int, future_time_limit: int, margin: int, blocks: int, median: int | None = None) -> tuple[str, int]:
+def lowest_stamp(median: int, highest: int, future_time_limit: int) -> int:
+    """PURE. The lowest stamp the node accepts (AIP-0001): one above the median of the last parents, and at most the future-time limit below the highest of them."""
+    return max(median + 1, highest - future_time_limit)
+
+
+def plus_one_allowed(median: int, highest: int, future_time_limit: int) -> bool:
+    """PURE. Whether a block at `median-plus-one` is accepted: false where the last parents' stamps lie so far apart that the other bound is the higher one."""
+    return lowest_stamp(median, highest, future_time_limit) == median + 1
+
+
+def fit_batch(mode: str, last_stamp: int, now: int, future_time_limit: int, margin: int, blocks: int, median: int | None = None, highest: int | None = None) -> tuple[str, int]:
     """PURE. The stamp mode and the block count a batch may use. A `spacing:S` batch must end at least `margin` seconds under the clock plus the limit; when it would not,
-    the batch is cut to what fits, and when not one block fits, ONE block at `median-plus-one`. AND (run 3, 2026-12-11) when the last parent is stamped AT THE CLOCK
-    (within `clock_near_s` of it: leg A's honest forge control) while the `median` of the parents is still back-dated past the future-time limit (where
-    `stamp_room_lost` stops: the two thresholds meet, no gap), ONE block at `median-plus-one` FIRST; and when `last + S` would be at or under the median (the miner
-    refuses such a stamp, `miner_stamp.rs` `stamp_for`, it does not clamp it), ONE block at `median-plus-one` too. A spacing
-    batch from a clock-stamped parent would carry the whole chain to the clock for good (the median follows it after six blocks and never comes back), and every block
-    after it would cost real time. After that one block the last parent is back-dated again and a spacing block from it is always above the median (the median is at
-    most the last stamp once a median-plus-one block is in: `stamp_walk` shows it). Every other mode is the node's own bound and passes unchanged. A count of zero or
-    less is returned as it is (the caller mines nothing)."""
+    the batch is cut to what fits, and when not one block fits, ONE block at the `template`'s stamp, which the node always accepts. When `last + S` would be at or under
+    the `median` (the miner refuses such a stamp, `miner_stamp.rs` `stamp_for`, it does not clamp it), ONE block at `median-plus-one`, or at the `template`'s stamp where
+    the `highest` parent is too far above the median for that (AIP-0001). There is no way back from a parent at the clock: a batch after one goes on from it, in real
+    time, and `stamp_room_lost` stops a leg that cannot afford that. Every other mode is the node's own bound and passes unchanged. A count of zero or less is returned
+    as it is (the caller mines nothing)."""
     m = re.fullmatch(r"spacing:(\d+)", mode)
     if not m or blocks <= 0:
         return mode, blocks
-    if median is not None and last_stamp > now - CFG["clock_near_s"] and median <= now - future_time_limit:
-        return "median-plus-one", 1      # the thresholds meet stamp_room_lost's: a median back-dated past the limit is answered here, one inside it is the guard's
     s = int(m.group(1))
     if median is not None and last_stamp + s <= median:
-        return "median-plus-one", 1      # the miner REFUSES a spacing stamp at or under the median (miner_stamp.rs `stamp_for`), never clamps it
+        high = last_stamp if highest is None else highest
+        return ("median-plus-one" if plus_one_allowed(median, high, future_time_limit) else "template"), 1
     room = (now + future_time_limit - margin - last_stamp) // max(1, s)
     if room >= blocks:
         return mode, blocks
     if room >= 1:
         return mode, room
-    return "median-plus-one", 1
+    return "template", 1
 
 
-def stamp_room_lost(median: int | None, now: int, future_time_limit: int) -> str | None:
-    """PURE. The guard the driver checks after each batch before E-stamps (F2): when the median of the last parents is within the future-time limit of the clock, the
-    back-dated stamp room is LOST (a stamp must exceed the median, so no block can be back-dated again, and every block costs real time at a target the LWMA holds
-    near the hash rate times 60 s). The reason, or None while the median is back-dated (or unread)."""
-    if median is None or median <= now - future_time_limit:
+def stamp_room_lost(highest: int | None, now: int) -> str | None:
+    """PURE. The guard the driver checks after each batch before E-stamps (F2): when the HIGHEST of the last parents is within `clock_near_s` of the clock, the
+    back-dated stamp room is LOST for good (AIP-0001: a stamp is at most the future-time limit below the highest parent, so no later block goes back, and every block
+    costs real time at a target the LWMA holds near the hash rate times 60 s). One such block is enough; the median no longer matters. The reason, or None."""
+    if highest is None or highest <= now - CFG["clock_near_s"]:
         return None
-    return (f"the median of the last parents ({median}) is within the future-time limit ({future_time_limit} s) of the clock ({now}): the back-dated stamp room is "
-            "lost before E-stamps, so every block from here costs real time (run 3's failure); the leg is invalid at once")
+    return (f"the highest stamp of the last parents ({highest}) is within {CFG['clock_near_s']} s of the clock ({now}): the back-dated stamp room is lost before "
+            "E-stamps, so every block from here costs real time (run 3's failure); the leg is invalid at once")
 
 
 def stamp_of(mode: str, parents: list[int], now: int, future_time_limit: int, median_count: int) -> int:
-    """PURE. The stamp `agc_miner --stamp MODE` (miner_stamp.rs `stamp_for`) or the forge's honest control (`clock`: the template's own, max(now, median + 1)) gives
+    """PURE. The stamp `agc_miner --stamp MODE` (miner_stamp.rs `stamp_for`) or the forge's honest control (`clock`, as `template`: max(now, the lowest stamp)) gives
     a block on `parents`, for `stamp_walk`. A stamp the node would refuse is a ValueError, as the miner refuses it."""
-    med = median_of(parents[-median_count:])
-    if mode == "clock":
-        return max(now, med + 1)
+    window = parents[-median_count:]
+    med = median_of(window)
+    low = lowest_stamp(med, max(window), future_time_limit)
+    if mode in ("clock", "template"):
+        return max(now, low)
     if mode == "median-plus-one":
         st = med + 1
     elif mode.startswith("limit"):
@@ -392,26 +421,27 @@ def stamp_of(mode: str, parents: list[int], now: int, future_time_limit: int, me
         st = parents[-1] + int(mode.split(":")[1])
     else:
         raise ValueError(f"no stamp mode {mode!r}")
-    if st <= med or st > now + future_time_limit:
-        raise ValueError(f"--stamp {mode} gives {st}: the node would refuse it (median {med}, limit {now + future_time_limit})")
+    if st < low or st > now + future_time_limit:
+        raise ValueError(f"--stamp {mode} gives {st}: the node would refuse it (median {med}, highest {max(window)}, limit {now + future_time_limit})")
     return st
 
 
 def stamp_walk(parents: list[int], batches: list[tuple[str, int]], now: int, future_time_limit: int, median_count: int, margin: int) -> list[dict]:
-    """PURE. The stamps a schedule of batches gives, as `mine_batch` mines them: each `(mode, blocks)` batch cut by `fit_batch` (with the parents' median), each block
-    stamped as the miner stamps it, the clock held at `now` (a worst case: the run's clock only moves on). Each row: the mode used, the stamp, the median after it and
-    whether `stamp_room_lost` fires. Shows F2's schedule from the order: a clock-stamped block, then median-plus-one, then spacing back-dated again."""
+    """PURE. The stamps a schedule of batches gives, as `mine_batch` mines them: each `(mode, blocks)` batch cut by `fit_batch` (with the parents' median and highest), each block
+    stamped as the miner stamps it, the clock held at `now` (a worst case: the run's clock only moves on). Each row: the mode used, the stamp, the highest of the
+    window after it and whether `stamp_room_lost` fires. A stamp the node would refuse is a ValueError. Shows F2's schedule: the room is lost with the first
+    block at the clock, and not before."""
     chain, rows = list(parents), []
     for mode, blocks in batches:
         left = blocks
         while left > 0:
-            med = median_of(chain[-median_count:])
-            m, n = (mode, 1) if mode == "clock" else fit_batch(mode, chain[-1], now, future_time_limit, margin, left, med)
+            window = chain[-median_count:]
+            m, n = (mode, 1) if mode == "clock" else fit_batch(mode, chain[-1], now, future_time_limit, margin, left, median_of(window), max(window))
             for _ in range(n):
                 st = stamp_of(m, chain, now, future_time_limit, median_count)
                 chain.append(st)
-                after = median_of(chain[-median_count:])
-                rows.append({"asked": mode, "mode": m, "stamp": st, "median_after": after, "room_lost": stamp_room_lost(after, now, future_time_limit) is not None})
+                high = max(chain[-median_count:])
+                rows.append({"asked": mode, "mode": m, "stamp": st, "highest_after": high, "room_lost": stamp_room_lost(high, now) is not None})
             left -= n
     return rows
 
@@ -505,11 +535,11 @@ def plan_figures(manifest: dict, lwma_ratio: int | None) -> dict | None:
 
 def leg_arithmetic(hashrate: float, permille: int | None, rewind: int, root_window: int, genesis_stamp: int, now: int, ftl: int, k: dict | None = None) -> list[dict]:
     """PURE. Per leg: blocks, expected hashes (a block costs about its target), the back-dated stamp seconds it uses, and minutes, priced from run 2's MEASURED
-    seconds (F5, 2026-12-11: `per_batch_overhead_s` for a sampled batch, `half_batch_overhead_s` for a half's unsampled one, `per_block_overhead_s`, leg A's
-    warm-up length and forge calls, leg B's seconds per k, leg C's recovery) and `[ESTIMATE]` where no run measured it (`e_reorg_fixed_s`, `one_block_batch_s`).
+    seconds (F5, 2026-12-11: `per_batch_overhead_s` for a sampled batch, `half_batch_overhead_s` for a half's unsampled one, `per_block_overhead_s`, the
+    first warm-up's length, leg B's seconds per k, leg C's recovery, leg A's forge calls) and `[ESTIMATE]` where no run measured it (`e_reorg_fixed_s`, `one_block_batch_s`).
     The two halves of a split mine AT ONCE, each with its own miner: such a leg is priced by its slower half, not by the sum (the plan of run 3 summed them).
-    Legs A to D always; leg E only with a cap (`permille`) and the LWMA figures (`k`). Leg E's stays, the warm-down after them, E (i) and leg D are priced through
-    the LWMA mirror (`simulate`), each from the target the leg before it leaves."""
+    Legs A to D always; leg E only with a cap (`permille`) and the LWMA figures (`k`). Leg E's stays, the warm-down after them, E (i), leg D and leg A are priced
+    through the LWMA mirror (`simulate`), each from the target the leg before it leaves. Leg B holds the first warm-up; leg A is last (AIP-0001)."""
     t0 = CFG["plan_fork_target"]
     bands = bands_for(t0)
     per_block, per_batch, half_batch, batch = CFG["per_block_overhead_s"], CFG["per_batch_overhead_s"], CFG["half_batch_overhead_s"], CFG["batch"]
@@ -555,17 +585,13 @@ def leg_arithmetic(hashrate: float, permille: int | None, rewind: int, root_wind
             seconds=max(half_s(ga, 1), half_s(gb, 2)) + 3 * per_batch + CFG["e_reorg_fixed_s"])
     wb = CFG["a_warmup_plan_blocks"]
     a_warm = sum(min(t0, 1 + i * (t0 - 1) // max(1, wb)) for i in range(wb))
-    a_forge = (len(FORGE_KINDS) + 2) * t0
     a_batches = -(-wb // CFG["a_warmup_blocks"])
-    leg("A", wb + 1, a_warm + a_forge + t0, wb * CFG["a_warmup_spacing"],
-        f"about {wb} blocks at spacing:{CFG['a_warmup_spacing']} to a target of {CFG['a_min_target']} or more (measured, run 2: the LWMA's integer steps), "
-        f"{len(FORGE_KINDS)} forged blocks (each mined once, wrong-tag and other-chain-id twice) and the honest control, {CFG['a_forge_call_s']} s a forge call "
-        "(measured, run 3); then fit_batch's one median-plus-one block after the clock-stamped control", batches=a_batches + len(FORGE_KINDS) + 1,
-        seconds=(a_warm + a_forge + t0) / hr + wb * per_block + a_batches * per_batch + (len(FORGE_KINDS) + 1) * CFG["a_forge_call_s"])
     b_blocks = sum(k_ + 1 for k_ in CFG["b_ks"]) + len(CFG["b_ks"])
-    leg("B", b_blocks, b_blocks * t0, b_blocks * CFG["b_spacing"], f"k in {list(CFG['b_ks'])}: k withheld blocks, one honest block and one deciding block each, at "
-        f"spacing:{CFG['b_spacing']}; {CFG['b_per_k_s']} s a k (measured, run 2: 224.7 s for the five)", batches=b_blocks,
-        seconds=b_blocks * t0 / hr + len(CFG["b_ks"]) * CFG["b_per_k_s"])
+    leg("B", wb + b_blocks, a_warm + b_blocks * t0, wb * CFG["a_warmup_spacing"] + b_blocks * CFG["b_spacing"],
+        f"a warm-up of about {wb} blocks at spacing:{CFG['a_warmup_spacing']} to a target of {CFG['a_min_target']} or more (measured, run 2: the LWMA's integer steps); "
+        f"then k in {list(CFG['b_ks'])}: k withheld blocks, one honest block and one deciding block each, at "
+        f"spacing:{CFG['b_spacing']}; {CFG['b_per_k_s']} s a k (measured, run 2: 224.7 s for the five)", batches=a_batches + b_blocks,
+        seconds=(a_warm + b_blocks * t0) / hr + wb * per_block + a_batches * per_batch + len(CFG["b_ks"]) * CFG["b_per_k_s"], warm_blocks=wb)
     if e:
         deep = rewind - CFG["e_depth_below_cap"]
         rb = bands_for(mid(CFG["e_reorg_band"]))["b"]
@@ -598,6 +624,7 @@ def leg_arithmetic(hashrate: float, permille: int | None, rewind: int, root_wind
         stay_rows, notes, binding = [], [], {}
         for stay in CFG["e_stays"]:
             w = simulate_warm_to(st, (CFG["e_warmup_target"], CFG["e_warmup_target"] * CFG["e_band_up"]), CFG["c_spacing"], k, permille, hashrate)
+            w += simulate_level_out(st, k, permille, hashrate)
             start = st["entries"][-1][1]
             sched = stay_schedule(stay, list(range(CFG["e_majority"])), list(range(CFG["e_majority"], CFG["nodes"])))
             r = simulate(st, [m for _, m in sched], k, permille, hashrate)
@@ -625,7 +652,7 @@ def leg_arithmetic(hashrate: float, permille: int | None, rewind: int, root_wind
             f"({CFG['e_control_blocks']} at spacing:60, in the multiplicative regime). {blocks_to_rise(CFG['e_warmup_target'], 1000, permille)} blocks of a cap "
             f"binding at every block take a target of {CFG['e_warmup_target']} a thousandfold (the +1 floor is slow below {thr}, then x{permille / 1000:.3f} compounds)",
             batches=one_by_one_blocks + -(-batched // batch), seconds=stay_s, binding=binding, warm_down_hashes=sum(x["target"] for x in wd))
-        w = simulate_warm_to(st, CFG["e_stamps_band"], CFG["e_warmdown_spacing"], k, permille, hashrate)
+        w = simulate_warm_to(st, CFG["e_stamps_band"], CFG["e_warmdown_spacing"], k, permille, hashrate) + simulate_level_out(st, k, permille, hashrate)
         sa, sb = copy.deepcopy(st), copy.deepcopy(st)
         ra = simulate(sa, ["median-plus-one"] * CFG["e_stamp_blocks"], k, permille, hashrate)
         rb2 = simulate(sb, [f"limit:{CFG['d_limit_margin_s']}"] * CFG["e_stamp_blocks"], k, permille, hashrate)
@@ -642,10 +669,17 @@ def leg_arithmetic(hashrate: float, permille: int | None, rewind: int, root_wind
             batches=CFG["e_stamp_blocks"] + -(-CFG["e_stamp_blocks"] // batch) + -(-len(w) // batch), seconds=sec,
             t0_blocks_before_cap_binds=fa, t0_mult_bound_blocks=ma)
         d_from = max(ra[-1]["target"], rb2[-1]["target"])
-    d_blocks = 2 + CFG["final_blocks"]
-    leg("D", d_blocks + 2, (d_blocks + 2) * cap_bound(d_from, permille or 1000, 2), 0,
-        f"median-plus-one and limit (margin 5 s), beside the forge's refused stamp-at-median and stamp-over-limit, and the final blocks, at the target the leg before "
+    d_blocks = 2
+    d_target = cap_bound(d_from, permille or 1000, 2)
+    leg("D", d_blocks + 2, (d_blocks + 2) * d_target, 0,
+        f"median-plus-one and limit (margin 5 s), beside the forge's refused stamp-at-median and stamp-over-limit, at the target the leg before "
         f"leaves (about {d_from}); every node probed for its median, limit, stamp and clock offset", batches=5 + 2)
+    a_mined = len(FORGE_KINDS) + 2 + 1      # each forged kind once, wrong-tag and other-chain-id twice, and the honest control
+    a_blocks = 1 + CFG["final_blocks"]
+    leg("A", a_blocks, (a_mined + CFG["final_blocks"]) * d_target, 0,
+        f"{len(FORGE_KINDS)} forged blocks (each mined once, wrong-tag and other-chain-id twice) and the honest control, {CFG['a_forge_call_s']} s a forge call (measured, "
+        f"run 3, at a target of 4) and the hashing at the target leg D leaves (about {d_target}); last, since the control is stamped at the clock; then the final blocks",
+        batches=len(FORGE_KINDS) + 2, seconds=(a_mined + CFG["final_blocks"]) * d_target / hr + (len(FORGE_KINDS) + 1) * CFG["a_forge_call_s"] + a_blocks * per_block + 2 * per_batch)
     room = stamp_room_blocks(genesis_stamp, now, ftl, CFG["target_time_s"])
     for x in legs:
         x["stamp_room_60s_blocks_at_plan"] = room
@@ -1345,7 +1379,7 @@ def sample(c: Ctx, nodes: list[int], label: str, control: int | None = None) -> 
         for i, x in answers.items():
             if x:
                 c.series.append({"label": label, "node": i, "height": x.get("height"), "target": x.get("target_difficulty"), "stamp": x.get("template_stamp"),
-                                 "median": x.get("median_stamp"), "tip": x.get("tip_hash"), "ftl": x.get("future_time_limit")})
+                                 "median": x.get("median_stamp"), "highest": max(x.get("parent_stamps") or [], default=None), "tip": x.get("tip_hash"), "ftl": x.get("future_time_limit")})
         s = {"label": label, "nodes": nodes, "control": control, **v}
         c.res.setdefault("samples", []).append(s)
         c.leg_samples.append(s)
@@ -1356,29 +1390,28 @@ def require_sample(c: Ctx, nodes: list[int], label: str, control: int | None = N
     v = sample(c, nodes, label, control)
     if v["verdict"] != "green":
         raise c.L.Fail(f"{label}: the nodes' next-height answers differ: {'; '.join(v['reasons'][:4])}")
-    if c.guard_stamps:      # F2, after the batch: the median EVERY node named at this label
+    if c.guard_stamps:      # F2, after the batch: the highest parent stamp EVERY node named at this label
         rows = [x for x in c.series if x["label"] == label]
         if not rows:
-            raise c.L.Fail(f"{label}: the stamp guard is on and the sample kept no row to read a median from")
+            raise c.L.Fail(f"{label}: the stamp guard is on and the sample kept no row to read a stamp from")
         for x in rows:
-            check_stamp_room(c, {"median_stamp": x.get("median"), "future_time_limit": x.get("ftl")}, f"{label} (node {x['node']})")
+            check_stamp_room(c, {"parent_stamps": [x["highest"]] if x.get("highest") is not None else []}, f"{label} (node {x['node']})")
     return v
 
 
 def guard_on(name: str) -> bool:
-    """PURE. Whether F2's stamp guard runs during leg `name`: every leg before E-stamps in `LEG_ORDER`; never E-stamps, D or the final blocks."""
+    """PURE. Whether F2's stamp guard runs during leg `name`: every leg before E-stamps in `LEG_ORDER`; never E-stamps, D, A or the final blocks."""
     return name in LEG_ORDER[:LEG_ORDER.index("E-stamps")]
 
 
 def check_stamp_room(c: Ctx, p: dict, label: str) -> None:
-    """F2's guard: before E-stamps, a probe whose median is within the future-time limit of the clock fails the leg AT ONCE (`stamp_room_lost`), naming it. A
-    probe that names no median or no limit while the guard is on fails the leg too: the guard is never silently off."""
+    """F2's guard: before E-stamps, a probe that names a parent stamped near the clock fails the leg AT ONCE (`stamp_room_lost`), naming it. A probe that names
+    no parent stamp while the guard is on fails the leg too: the guard is never silently off."""
     if not c.guard_stamps:
         return
-    missing = [k for k in ("median_stamp", "future_time_limit") if p.get(k) is None]
-    if missing:
-        raise c.L.Fail(f"{label}: the stamp guard is on and the answer names no {', '.join(missing)}: {json.dumps(p, default=str)[:300]}")
-    why = stamp_room_lost(int(p["median_stamp"]), int(time.time()), int(p["future_time_limit"]))
+    if not p.get("parent_stamps"):
+        raise c.L.Fail(f"{label}: the stamp guard is on and the answer names no parent_stamps: {json.dumps(p, default=str)[:300]}")
+    why = stamp_room_lost(max(int(x) for x in p["parent_stamps"]), int(time.time()))
     if why:
         raise c.L.Fail(f"{label}: {why}")
 
@@ -1396,7 +1429,8 @@ def mine_batch(c: Ctx, node: int, blocks: int, mode: str) -> list[dict]:
         if last is None:
             raise c.L.Fail(f"node {node}'s probe names no parent stamp and no template stamp: {json.dumps(p)[:300]}")
         med = p.get("median_stamp")
-        m, n = fit_batch(mode, int(last), int(time.time()), int(p["future_time_limit"]), CFG["stamp_margin_s"], blocks - len(rows), None if med is None else int(med))
+        m, n = fit_batch(mode, int(last), int(time.time()), int(p["future_time_limit"]), CFG["stamp_margin_s"], blocks - len(rows), None if med is None else int(med),
+                         max((int(x) for x in parents), default=None))
         pause = CFG["limit_pause_ms"] if m.startswith("limit") else 0
         got = c.L.mine(c.net, node, n, pause_ms=pause, extra=["--difficulty", "2", "--threads", str(c.threads), "--stamp", m],
                        timeout=block_timeout(int(p["target_difficulty"]), n, c.permille, c.hashrate, pause / 1000))
@@ -1412,8 +1446,8 @@ def mine_batch(c: Ctx, node: int, blocks: int, mode: str) -> list[dict]:
 
 
 def mine_one_sampled(c: Ctx, node: int, mode: str) -> dict:
-    """One block on `node`: its target is the node's own answer just before it (`--probe`, in `mine_batch`), its achieved difficulty the solver's. When the last
-    parent is stamped at the clock, `fit_batch` makes this block a `median-plus-one` one (its line names the mode it was mined with)."""
+    """One block on `node`: its target is the node's own answer just before it (`--probe`, in `mine_batch`), its achieved difficulty the solver's.
+    Where the mode asked does not fit, `fit_batch` picks another (the block's line names the mode it was mined with)."""
     return mine_batch(c, node, 1, mode)[-1]
 
 
@@ -1439,6 +1473,29 @@ def warm_to(c: Ctx, band: tuple[int, int], label: str, spacings: tuple[int, int,
             return {"band": list(band), "from": start, "to": t, "blocks": mined}
         mined += len(mine_steered(c, node, CFG["batch"], lambda x: f"spacing:{spacing_for(x, band, spacings)}", c.all, label))
     raise c.L.Fail(f"{label}: the target did not reach the band {band} within {CFG['e_warm_max_batches']} batches (from {start})")
+
+
+def first_warm_up(c: Ctx, rec: dict, name: str) -> int:
+    """Leg B's warm-up, and leg A's when it runs alone: batches of `a_warmup_blocks` at `a_warmup_spacing` until the target reaches `a_min_target`, at most
+    `e_warm_max_batches` of them; nothing when it is there already. Story 19.17b's first run (2026-12-11): 40 blocks at spacing:30 left the LWMA at 2 (from 1, integer
+    steps over its window; it reached 4 near 260 blocks). Returns the target, and records it with the batches."""
+    miner = c.net.miners[0] if c.net.miners else 0
+    t, n = target_of(c, 0, f"{name}: the target before the warm-up"), 0
+    while t < CFG["a_min_target"] and n < CFG["e_warm_max_batches"]:
+        mine_steered(c, miner, CFG["a_warmup_blocks"], lambda _: f"spacing:{CFG['a_warmup_spacing']}", c.all, f"{name} warm-up")
+        n += 1
+        t = target_of(c, 0, f"{name}: the target after the warm-up")
+    rec["warmup_batches"], rec["target_before"] = n, t
+    return t
+
+
+def level_out(c: Ctx, label: str, node: int = 0) -> int:
+    """Before the first `median-plus-one` of a leg: when the last parents' stamps lie too far apart for it (AIP-0001: after batches at 120 or 360 s a block), one window
+    of blocks at the target time, all ten sampled. Returns the blocks mined (0 when the mode is allowed already)."""
+    p = probe_need(c, node, label, "median_stamp", "future_time_limit", "median_count", "parent_stamps")
+    if plus_one_allowed(int(p["median_stamp"]), max(int(x) for x in p["parent_stamps"]), int(p["future_time_limit"])):
+        return 0
+    return len(mine_steered(c, node, int(p["median_count"]), lambda _: f"spacing:{CFG['target_time_s']}", c.all, label))
 
 
 def split(c: Ctx, side_a: list[int], side_b: list[int]) -> dict:
@@ -1734,18 +1791,7 @@ def stop_control(c: Ctx, node: int) -> dict:
 
 def leg_A(c: Ctx, rec: dict) -> None:
     L, net = c.L, c.net
-    # Story 19.17b's first run (2026-12-11): 40 blocks at spacing:30 left the LWMA at 2 (from 1, integer steps over its window; it reached 4 near 260 blocks),
-    # so the warm-up mines batches of `a_warmup_blocks` until the target reaches `a_min_target`, at most `e_warm_max_batches` batches
-    miner = net.miners[0] if net.miners else 0
-    t = target_of(c, 0, "A: the target before the warm-up")
-    warm_batches = 0
-    while t < CFG["a_min_target"] and warm_batches < CFG["e_warm_max_batches"]:
-        mine_steered(c, miner, CFG["a_warmup_blocks"], lambda t: f"spacing:{CFG['a_warmup_spacing']}", c.all, "A warm-up")
-        warm_batches += 1
-        t = target_of(c, 0, "A: the target after the warm-up")
-    rec["warmup_batches"] = warm_batches
-    rec["target_before"] = t
-    pre = t >= CFG["a_min_target"]
+    pre = first_warm_up(c, rec, "A") >= CFG["a_min_target"]
     kinds: dict[str, dict] = {}
     for kind in FORGE_KINDS:
         if not pre:
@@ -1765,7 +1811,7 @@ def leg_A(c: Ctx, rec: dict) -> None:
         rec["control"] = {"line": ctrl_line, "forge_stderr": err}
         if ctrl_line.get("accepted") is True:
             rec["control"]["one_tip"] = L.require_single_tip(net, "A: the honest control", timeout=CFG["settle_s"], want=ctrl_line.get("block_hash"))
-            # the control is stamped at the clock: one median-plus-one block brings the last parent back under it (fit_batch does it on the next spacing batch)
+            # the control is stamped at the clock, and no block may go back from there (AIP-0001): this leg is the last
     rec["kinds"] = kinds
     rec.update(leg_a_verdict(kinds, ctrl_line, pre))
     rec["after"] = sample(c, c.all, "A: after the control")
@@ -1778,6 +1824,7 @@ def leg_B(c: Ctx, rec: dict) -> None:
     nine = [i for i in c.all if i != iso]
     honest_miner = nine[0]
     rec.update({"isolated": iso, "honest_miner": honest_miner, "work_measure": "target (ChainRecord.target_difficulty summed, agc_state/mod.rs)", "ks": {}})
+    first_warm_up(c, rec, "B")
     for k in CFG["b_ks"]:
         krec: dict = {}
         rec["ks"][str(k)] = krec
@@ -1883,6 +1930,7 @@ def leg_D(c: Ctx, rec: dict) -> None:
     L.require_single_tip(net, "D: before", timeout=CFG["settle_s"])
     rec["clock_offset"] = ("one machine: the nodes and the driver read one clock. Each node's offset is measured from its probe where its template stamp is its clock "
                            "(above median + 1), per node in `nodes_before`; where it is median + 1 the record says `not measured`")
+    rec["level_out"] = level_out(c, "D: level stamps")
     at_median, _ = forge(c, "stamp-at-median", c.all)
     plus_one, rec["median_plus_one"] = accepted_everywhere("median-plus-one")
     over, _ = forge(c, "stamp-over-limit", c.all)
@@ -1930,6 +1978,7 @@ def leg_E_stay(c: Ctx, rec: dict) -> None:
         srec: dict = {}
         stays[str(stay)] = srec
         srec["warm_up"] = warm_to(c, (CFG["e_warmup_target"], CFG["e_warmup_target"] * CFG["e_band_up"]), f"E (iv) warm-up before {stay}")
+        srec["level_out"] = level_out(c, f"E (iv) level stamps before {stay}")
         sched = stay_schedule(stay, majority, honest)
         pts = one_by_one(c, sched, f"E (iv) stay {stay}")
         v = stay_verdict(pts, c.permille, pts[0][1], stay)
@@ -1950,6 +1999,7 @@ def leg_E_stamps(c: Ctx, rec: dict) -> None:
         rec.update(verdict="not run", reasons=[NOT_RUN_NO_CAP])
         return
     rec["warm_up"] = warm_to(c, CFG["e_stamps_band"], "E (i) warm-up", CFG["e_warmdown_spacing"])
+    rec["level_out"] = level_out(c, "E (i) level stamps")
     base = L.require_single_tip(net, "E (i): before", timeout=CFG["settle_s"])
     half_a, half_b = net.half("a"), net.half("b")
     rec.update(fork=base, start_target=target_of(c, half_a[0], "E (i): the fork's target"), band=list(CFG["e_stamps_band"]))
@@ -2155,7 +2205,7 @@ def run(a, net, res: dict, L) -> None:
         c.leg_samples = []
         top = max((h for h, _ in L.MINED), default=0)
         tip = L.require_single_tip(net, "before the final blocks", timeout=CFG["settle_s"])
-        rows = mine_batch(c, 0, max(CFG["final_blocks"], top - tip["height"] + 1), "median-plus-one")
+        rows = mine_batch(c, 0, max(CFG["final_blocks"], top - tip["height"] + 1), "template")      # the clock's own stamp: the legs before leave the chain at the clock
         L.require_single_tip(net, "final", timeout=CFG["settle_s"], want=rows[-1]["hash"])
         res["final_sample"] = sample(c, c.all, "final")
         final_part = fold_samples({"verdict": "green", "reasons": []}, [res["final_sample"]])

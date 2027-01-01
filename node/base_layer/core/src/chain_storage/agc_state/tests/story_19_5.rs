@@ -228,11 +228,11 @@ fn story_19_5_the_rebuilt_pin_window_equals_the_live_one_after_a_rewind_and_a_re
     assert!(factory.is_pinned(&key(&a)).unwrap(), "the honest key keeps the pin after a restart");
 }
 
-/// ⭐ DW-1249, at TestNet's own seed-age limit: one honest key from block 1 to the last height that may name it (age 8,256), with one
+/// ⭐ DW-1249, at the age that was TestNet's limit before AIP-0002: one honest key from block 1 to an age of 8,256, with one
 /// fresh key 50 blocks below the tip. The honest key keeps the pin through a rewind and through the rebuild a restart runs. The headers
 /// are told to be already measured (as in `story_19_4`), so no RandomX is spent; everything else is the live path.
 #[test]
-fn story_19_5_the_pin_reaches_a_key_as_old_as_testnets_seed_age_limit() {
+fn story_19_5_the_pin_reaches_a_key_8256_blocks_old() {
     const TESTNET: Network = Network::TestNet;
     let constants = ConsensusConstantsBuilder::new(TESTNET)
         .clear_proof_of_work()
@@ -243,9 +243,7 @@ fn story_19_5_the_pin_reaches_a_key_as_old_as_testnets_seed_age_limit() {
         })
         .build();
     let rules = BaseNodeConsensusManager::builder(TESTNET).add_consensus_constants(constants).build().expect("testnet rules");
-    let limit = rules.consensus_constants(1).max_randomx_seed_height();
-    assert_eq!(limit, ConsensusConstants::testnet()[0].max_randomx_seed_height(), "the constant in force");
-    let tip = limit + 1;
+    let tip = 8_256 + 1;
     let (honest, fresh) = (seed_hex(1), seed_hex(2));
 
     let factory = RandomXFactory::new(3);
@@ -263,7 +261,7 @@ fn story_19_5_the_pin_reaches_a_key_as_old_as_testnets_seed_age_limit() {
         let seed = if height == tip - 50 { &fresh } else { &honest };
         header.pow = monero_pow_for(&rules, header.height, header.merge_mining_hash_for_network(TESTNET), seed, None);
         s.verified.lock().unwrap().insert(header.hash_for_network(TESTNET), 1);
-        s.apply_block(&AgcBlock { header, body }).expect("a valid block, the oldest key still inside its age");
+        s.apply_block(&AgcBlock { header, body }).expect("a valid block, an old key is no fault");
     }
     assert!(factory.is_pinned(&key(&honest)).unwrap());
 

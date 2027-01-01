@@ -893,6 +893,17 @@ fn time(k: &mut Kat, network: Network) {
             }
         }
     }
+    // How far a stamp may be below the highest of its parents, with this network's own limit: to the second, for a highest stamp that is
+    // not the newest, for one near zero and for no parents.
+    let limit = rules.consensus_constants(1).future_time_limit_seconds();
+    for window in [&[][..], &[now][..], &[now - 9_000, now, now - 5][..], &[3][..]] {
+        let stamps: Vec<EpochTime> = window.iter().map(|t| EpochTime::from(*t)).collect();
+        k.onum(helpers::lowest_timestamp_below_highest(&stamps, limit).map(|t| t.as_u64()));
+        for at in [0, now - limit - 1, now - limit, now] {
+            let header = FixedHeader::at(at);
+            k.flag(helpers::check_header_timestamp_not_far_below_highest(&header, &stamps, limit).is_ok());
+        }
+    }
 }
 
 fn item_fees(k: &mut Kat) {
@@ -1298,8 +1309,9 @@ mod story_26_9 {
         ("signature.message", 0),
         // named work under half of the heaviest
         ("fork.checkpoint", 3),
-        // stamps past the future limit, and not above the median
-        ("time", 14),
+        // 14: stamps past the future limit, and not above the median; 9 too far below the highest parent: no parent at all (the
+        // bound and its four stamps), and two stamps under the limit for each of two windows
+        ("time", 23),
         // each changed field or byte
         ("merge.header", 25),
         // each case of each shape but the first

@@ -2164,7 +2164,7 @@ fn agc_state_a_version_a_timestamp_past_the_ftl_and_an_old_seed_are_each_refused
     );
 
     // A seed more than 3 blocks old. Blocks 1..=4 use the seed first seen at height 1 (4 - 1 = 3 is allowed); block 5 is
-    // 4 blocks on and is refused. LocalNet's own constants say `u64::MAX`, so the rule cannot fire there at all.
+    // 4 blocks on and is refused. Every network's own constants say `u64::MAX` (AIP-0002), so the check is tried here at a limit of its own.
     let mut s = {
         let mut s: AgcChainState<ModelCheck> = AgcChainState::open_with(
             NET,

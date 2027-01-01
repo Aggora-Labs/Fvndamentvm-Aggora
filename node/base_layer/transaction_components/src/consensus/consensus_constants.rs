@@ -300,27 +300,13 @@ pub const POW_BACKOFF_DISABLED: u64 = 1;
 /// difficulty adjustment aims every block at 60 s. `docs/economy.md` §2's "block target = 60 seconds" is parsed against it.
 pub const AGC_TARGET_BLOCK_TIME: u64 = 60;
 
-// Story 17.15 (D-828, D-829 A3, D-833; EA-2, DR-9): the two header limits of TestNet and MainNet, DERIVED. Both were inherited from Tari at a
-// 120 s block and are wrong at 60 s. LocalNet keeps its own (`u64::MAX` seed age, 540 s). All private: the values are read through
+// Story 17.15 (D-828, D-833; EA-2, DR-9), AIP-0002: the two header limits of TestNet and MainNet. All private: the values are read through
 // `ConsensusConstants`, where `docs/consensus-register.md` holds them.
 
-// Monero's own rules, not AGC's: its RandomX seed changes every 2,048 Monero blocks, the new seed takes effect 64 blocks late, and its block
-// target is 120 s.
-const MONERO_SEED_EPOCH_BLOCKS: u64 = 2_048;
-const MONERO_SEED_LAG_BLOCKS: u64 = 64;
-const MONERO_TARGET_BLOCK_TIME: u64 = 120;
-
-/// `max_randomx_seed_height` on TestNet and MainNet: **8,256** AGC blocks (D-829 A3) =
-/// `2 x (2,048 Monero blocks x 120 s / 60 s) + 64`.
-///
-/// - `2,048 x 120 / 60 = 4,096` is how many AGC blocks pass, at both targets, while Monero uses one seed.
-/// - The `2` is headroom for AGC blocks coming twice as fast as their target while a seed ages (or Monero's coming twice as slow).
-/// - The `64` is Monero's seed lag, added as a margin of 64 AGC blocks. The register's more cautious figure counts the lag on top of
-///   the seed's life, `(2,048 + 64) x 2 = 4,224`; the limit is 1.95 times that.
-///
-/// It binds only an honest miner: a key this chain has never seen has age 0 and passes (`check_seed_age`; register argument A10).
-const AGC_MAX_RANDOMX_SEED_HEIGHT: u64 =
-    2 * (MONERO_SEED_EPOCH_BLOCKS * MONERO_TARGET_BLOCK_TIME / AGC_TARGET_BLOCK_TIME) + MONERO_SEED_LAG_BLOCKS;
+/// `max_randomx_seed_height` on every network: **no limit** (AIP-0002), so `check_seed_age` refuses nothing. It was 8,256 blocks on TestNet and
+/// MainNet, and it bound only honest miners: a key this chain has never seen has age 0 and passes, while an honest merge miner must keep Monero's
+/// key and was locked out when AGC ran fast. The check and the heights it reads stay, so that a limit can be set again without new stored data.
+const AGC_MAX_RANDOMX_SEED_HEIGHT: u64 = u64::MAX;
 
 /// `future_time_limit` on TestNet and MainNet: **240 s** = `4 x AGC_TARGET_BLOCK_TIME` (D-833, which replaces D-829 A3's 300 s).
 ///
@@ -1041,7 +1027,7 @@ impl ConsensusConstants {
             max_block_transaction_weight: ConsensusConstants::MAINNET_MAX_WEIGHT_V1,
             max_block_coinbase_count: 1000,
             median_timestamp_count: 11,
-            max_randomx_seed_height: u64::MAX,
+            max_randomx_seed_height: AGC_MAX_RANDOMX_SEED_HEIGHT,
             max_extra_field_size: 200,
             proof_of_work: algos,
             pre_mine_value: 0.into(),
