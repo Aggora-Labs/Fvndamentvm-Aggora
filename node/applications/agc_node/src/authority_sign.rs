@@ -372,11 +372,28 @@ pub struct DecisionFile {
     pub removals: Vec<TermRemoval>,
 }
 
+/// A character a person does not see, or one that changes the order the text around it is shown in (zero-width marks, direction overrides and
+/// isolates, the byte order mark).
+fn unseen(c: char) -> bool {
+    matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}')
+}
+
 /// Parses the CSV: one entry a line (`#` comments and blank lines allowed): `rate,<city>,<annual amount>` (a roster city re-rated; a city past the
 /// roster is an earlier addition's rate), `add,<city>,<zone>,<annual amount>,<key hex 128>` (a hybrid city key, 64 bytes, Story 23.3) and `remove,<city>,<reason code>,<public reason, the rest
 /// of the line>`. Entries come back strictly ascending by city; a city named twice (in entries or removals, or in both) is refused here with its line,
 /// because the node would refuse it without saying which line.
 pub fn parse_decision(text: &str) -> Result<DecisionFile, String> {
+    // A terminal obeys control characters: one in a comment can hide the line above it from the person who reads the file before signing it. Other
+    // characters are not seen at all, or turn the text around. The two characters of a line's end are the only control ones taken.
+    for (i, line) in text.lines().enumerate() {
+        if line.chars().any(|c| c.is_control() || unseen(c)) {
+            return Err(format!(
+                "line {}: a control character (a tab, an escape code or the like), an invisible one or one that changes the reading direction; a comment \
+                 holds none either",
+                i + 1
+            ));
+        }
+    }
     let (mut entries, mut removals): (Vec<(usize, TermEntry)>, Vec<(usize, TermRemoval)>) = (Vec::new(), Vec::new());
     for (i, raw) in text.lines().enumerate() {
         let line = i + 1;
@@ -671,17 +688,18 @@ impl Item {
                 "total": s.total.to_string(), "removals": s.removals.iter().map(|r| json!({"city": r.city, "code": r.reason_code, "reason": String::from_utf8_lossy(&r.reason_text)})).collect::<Vec<_>>(),
                 "signer_indices": s.signatures.iter().map(|(i, _)| *i).collect::<Vec<_>>(),
             }),
-            Item::Chunk(c) => json!({"boundary_epoch": c.boundary_epoch, "index": c.index, "entries": c.entries.len()}),
-            Item::Award(a) => json!({
-                "city": a.terms.city, "total": a.terms.total.to_string(), "expiry_epoch": a.terms.expiry_epoch, "code": hex::encode(a.terms.code),
-                "commitment": hex::encode(a.terms.commitment), "schedule": a.terms.schedule,
+            Item::Chunk(c) => json!({
+                "boundary_epoch": c.boundary_epoch, "index": c.index, "entries": c.entries.iter().map(entry_fields).collect::<Vec<_>>(),
             }),
-            Item::Cancel(c) => json!({"city": c.terms.city, "code": hex::encode(c.terms.code), "commitment": hex::encode(c.terms.commitment)}),
-            Item::Stage(StageAction::Sync { c, k1_public, payee, .. }) => {
-                json!({"stage": "sync", "commitment": hex::encode(c), "k1_public": hex::encode(k1_public), "payee": hex::encode(payee)})
-            },
+            Item::Award(a) => award_fields(&a.terms),
+            Item::Cancel(c) => cancel_fields(&c.terms),
+            Item::Stage(StageAction::Sync { c, k1_public, payee, .. }) => sync_fields(c, k1_public, payee),
             Item::Stage(StageAction::Release { c, bps, .. }) => json!({"stage": "release", "commitment": hex::encode(c), "bps": bps}),
-            Item::Checkpoint(c) => json!({"height": c.height, "block_hash": hex::encode(c.block_hash.as_slice()), "signers": c.signatures.len()}),
+            Item::Checkpoint(c) => {
+                let mut fields = checkpoint_fields(c.height, c.block_hash.as_slice());
+                fields["signers"] = json!(c.signatures.len());
+                fields
+            },
             Item::Rekey(b) => rekey_fields(b),
         }
     }
@@ -697,6 +715,37 @@ impl Item {
             Item::Checkpoint(c) => c.signatures.len(),
             Item::Rekey(b) => b.foundation_signatures.len() + b.founder_signatures.len(),
         }
+    }
+}
+
+// The fields of the items whose whole content is known before a signature is made: the command line shows these first, and `fields` reads the same.
+
+pub fn award_fields(terms: &AwardTerms) -> serde_json::Value {
+    serde_json::json!({
+        "city": terms.city, "total": terms.total.to_string(), "expiry_epoch": terms.expiry_epoch, "code": hex::encode(terms.code),
+        "commitment": hex::encode(terms.commitment), "schedule": terms.schedule,
+    })
+}
+
+pub fn cancel_fields(terms: &CancelTerms) -> serde_json::Value {
+    serde_json::json!({"city": terms.city, "code": hex::encode(terms.code), "commitment": hex::encode(terms.commitment)})
+}
+
+pub fn sync_fields(c: &[u8; 32], k1_public: &[u8; 32], payee: &[u8; 32]) -> serde_json::Value {
+    serde_json::json!({"stage": "sync", "commitment": hex::encode(c), "k1_public": hex::encode(k1_public), "payee": hex::encode(payee)})
+}
+
+pub fn checkpoint_fields(height: u64, block_hash: &[u8]) -> serde_json::Value {
+    serde_json::json!({"height": height, "block_hash": hex::encode(block_hash)})
+}
+
+/// One entry of a term decision, every part of it: an amount moved between two cities, or a changed key, leaves the seal's total as it was.
+fn entry_fields(e: &TermEntry) -> serde_json::Value {
+    match e {
+        TermEntry::Rate { city, amount } => serde_json::json!({"action": "rate", "city": city, "annual_amount": amount}),
+        TermEntry::Add { city, zone, amount, key } => {
+            serde_json::json!({"action": "add", "city": city, "zone": zone, "annual_amount": amount, "key": hex::encode(key)})
+        },
     }
 }
 
@@ -770,6 +819,16 @@ fn foundation_policy(cx: &SignContext, key: &FoundationKeyMaterial) -> Result<Op
 /// **A Foundation payment, signed.** The fee is fixed BEFORE the first signature (it is inside what is signed) at the floor for `threshold` signatures, so
 /// every partial of an m-of-n payment signs the same fee. Judged by the chain's own form rules first, and (unless `partial`) by its own signature rule after.
 pub fn sign_payment(cx: &SignContext, key: &FoundationKeyMaterial, spec: &PaymentSpec) -> Result<FoundationPayment, String> {
+    sign_payment_asked(cx, key, spec, &mut |_| Ok(()))
+}
+
+/// [`sign_payment`] that hands the unsigned payment, fee and all, to `ask` before it signs: its `Err` stops there with those words.
+pub fn sign_payment_asked(
+    cx: &SignContext,
+    key: &FoundationKeyMaterial,
+    spec: &PaymentSpec,
+    ask: &mut dyn FnMut(&Item) -> Result<(), String>,
+) -> Result<FoundationPayment, String> {
     let genesis = genesis_of(cx.network);
     let threshold = spec.threshold.or_else(|| foundation_set(cx.network).ok().map(|s| s.threshold())).unwrap_or(1);
     // The placeholders below are allocated from this number: a threshold no item can carry (0, or more than `MAX_FOUNDATION_SIGNATURES`, D-846) is refused
@@ -797,6 +856,7 @@ pub fn sign_payment(cx: &SignContext, key: &FoundationKeyMaterial, spec: &Paymen
     check_block_form(std::slice::from_ref(&p)).map_err(|e| format!("a node on {:?} would refuse this payment: {e}", cx.network))?;
     let set = foundation_policy(cx, key)?;
     p.signatures.clear();
+    ask(&Item::Payment(p.clone()))?;
     p.sign_as(&genesis, cx.signer_index, &key.secret());
     if let (Some(set), false) = (&set, cx.partial) {
         p.verify_signatures(set, &genesis).map_err(|e| {
@@ -815,9 +875,23 @@ pub fn sign_term_seal(
     revision: u32,
     csv: &str,
 ) -> Result<(TermDecisionSeal, Vec<TermDecisionChunk>), String> {
+    sign_term_seal_asked(cx, key, boundary, revision, csv, &mut |_| Ok(()))
+}
+
+/// [`sign_term_seal`] that hands the unsigned seal and every chunk to `ask` before it signs: its `Err` stops there with those words.
+pub fn sign_term_seal_asked(
+    cx: &SignContext,
+    key: &FoundationKeyMaterial,
+    boundary: u32,
+    revision: u32,
+    csv: &str,
+    ask: &mut dyn FnMut(&[Item]) -> Result<(), String>,
+) -> Result<(TermDecisionSeal, Vec<TermDecisionChunk>), String> {
     let genesis = genesis_of(cx.network);
     let (mut seal, chunks) = build_decision_with(boundary, revision, &parse_decision(csv)?, false)?;
     let set = foundation_policy(cx, key)?;
+    let items: Vec<Item> = std::iter::once(Item::Seal(seal.clone())).chain(chunks.iter().cloned().map(Item::Chunk)).collect();
+    ask(&items)?;
     seal.sign_as(&genesis, cx.signer_index, &key.secret());
     // Again with the signature on it: a seal that fits unsigned may not fit signed (a signature is 7,924 bytes, Story 23.4).
     seal.check_form().map_err(|e| format!("a node on {:?} would refuse this seal: {e}", cx.network))?;
@@ -875,6 +949,11 @@ pub(crate) fn award_for_test(network: Network, terms: AwardTerms) -> SignedAward
 pub fn sign_cancel(network: Network, policy_check: bool, key: &CityKeyMaterial, terms: CancelTerms) -> Result<SignedCancel, String> {
     city_policy(network, terms.city, key, policy_check)?;
     Ok(SignedCancel::sign(terms, &genesis_of(network), &key.secret()))
+}
+
+/// `K1`, the public half of the sync key: a part of what a first sync says, shown before it is signed.
+pub fn k1_public(key: &KeyMaterial) -> Result<[u8; 32], String> {
+    key_parts(key).map(|(_, public)| public)
 }
 
 /// **The first sync of the award `c`**, signed with its chain key `k1` (the key file holds `k1`'s 32-byte seed). `K1` and the signature go out; `k1`
@@ -1133,10 +1212,53 @@ fn json_hex32(v: &serde_json::Value, name: &str) -> Result<[u8; 32], String> {
     unhex::<32>(name, json_field(v, name)?.as_str().ok_or_else(|| format!("\"{name}\" is not a hex string"))?)
 }
 
+/// The keys of a terms file: the six that are signed, and the two `agc_pay award` writes beside them, which are not read.
+const TERMS_KEYS: [&str; 8] = ["code", "city", "total", "schedule", "commitment", "expiry_epoch", "keys", "award_wire"];
+
+/// A JSON object in which each key is one of [`TERMS_KEYS`] and is there once. A plain JSON value would keep the LAST of a repeated key, while a
+/// person reads the first.
+struct TermsObject(serde_json::Map<String, serde_json::Value>);
+
+impl<'de> serde::Deserialize<'de> for TermsObject {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Once;
+        impl<'de> serde::de::Visitor<'de> for Once {
+            type Value = TermsObject;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("an object")
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<TermsObject, A::Error> {
+                use serde::de::Error;
+                let mut object = serde_json::Map::new();
+                while let Some(key) = map.next_key::<String>()? {
+                    if !TERMS_KEYS.contains(&key.as_str()) {
+                        return Err(A::Error::custom(format!("the key {key:?} is not one a terms file holds ({})", TERMS_KEYS.join(", "))));
+                    }
+                    if object.insert(key.clone(), map.next_value()?).is_some() {
+                        return Err(A::Error::custom(format!("the key {key:?} is given twice")));
+                    }
+                }
+                Ok(TermsObject(object))
+            }
+        }
+        deserializer.deserialize_map(Once)
+    }
+}
+
 /// An award's terms from JSON: `{"code": hex64, "city": n, "total": "base units", "schedule": [bps, ...], "commitment": hex64, "expiry_epoch": n}`. The
-/// file `agc_pay award` writes has these fields (and more, which are ignored here: this tool never reads an award's hash chain).
+/// file `agc_pay award` writes has these fields and `keys` and `award_wire`, which are ignored here: this tool never reads an award's hash chain. Any other
+/// key, a key given twice and an invisible or direction-changing character are refused.
 pub fn parse_award_terms(text: &str) -> Result<AwardTerms, String> {
-    let v: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("the terms file is not JSON: {e}"))?;
+    if text.chars().any(unseen) {
+        return Err("the terms file is refused: it holds an invisible character or one that changes the reading direction".to_string());
+    }
+    let TermsObject(object) = serde_json::from_str(text).map_err(|e| match e.classify() {
+        serde_json::error::Category::Data => format!("the terms file is refused: {e}"),
+        _ => format!("the terms file is not JSON: {e}"),
+    })?;
+    let v = serde_json::Value::Object(object);
     let total = match json_field(&v, "total")? {
         serde_json::Value::String(s) => s.parse::<u128>().map_err(|_| "\"total\" is not a whole number of base units".to_string())?,
         n => u128::from(n.as_u64().ok_or("\"total\" is not a whole number of base units")?),

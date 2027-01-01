@@ -175,7 +175,7 @@ For a Foundation store:
   work="$(mktemp -d)"
   trap 'rm -rf -- "$work"' EXIT
   ones="$(printf '01%.0s' {1..32})"
-  agc_sign foundation-pay --network localnet --no-policy-check --seq 0 --amount 1000000000 --to-pk "$ones" --purpose "key ceremony test" --expiry-height 1 --key-file "$store" --out "$work/test.hex" > /dev/null
+  agc_sign foundation-pay --network localnet --no-policy-check --seq 0 --amount 1000000000 --to-pk "$ones" --purpose "key ceremony test" --expiry-height 1 --key-file "$store" --out "$work/test.hex" --yes > /dev/null
   agc_sign verify --network localnet --kind foundation-payment --key "$key" "@$work/test.hex"
   echo "MATCH: the store signs as the key of $pub"
 )
@@ -184,7 +184,7 @@ For a Foundation store:
 For a founder store, the same block with these two lines in place of the `foundation-pay` and `verify` lines:
 
 ```
-  agc_sign checkpoint --network localnet --no-policy-check --height 1 --hash "$ones" --key-file "$store" --out "$work/test.hex" > /dev/null
+  agc_sign checkpoint --network localnet --no-policy-check --height 1 --hash "$ones" --key-file "$store" --out "$work/test.hex" --yes > /dev/null
   agc_sign verify --network localnet --kind checkpoint --key "$key" "@$work/test.hex"
 ```
 
@@ -678,7 +678,7 @@ The block names the old TestNet Foundation key; any other Ed25519 key in OpenSSH
   work="$(mktemp -d)"
   trap 'rm -rf -- "$work"' EXIT
   zero=0000000000000000000000000000000000000000000000000000000000000000
-  agc_sign sync --network localnet --c "$zero" --payee "$zero" --key-file "$store" --out "$work/store-check.hex"
+  agc_sign sync --network localnet --c "$zero" --payee "$zero" --key-file "$store" --out "$work/store-check.hex" --yes
   answer="$(agc_sign verify --network localnet --json "@$work/store-check.hex")"
   case "$answer" in
     *"\"k1_public\":\"$expected\""*) echo "MATCH: the store signs as the published key $expected" ;;
@@ -700,6 +700,11 @@ agc_sign verify --network testnet @pay.hex
 ```
 
 `<paid>` is the `paid` counter of the Foundation on a node (`GET /get_agc_foundation`); `<base units>` is AGC x 1,000,000,000; `<H>` is a block height at or after which the payment is refused, and it MUST be at most the height of the block that carries it plus `FOUNDATION_PAYMENT_MAX_EXPIRY_BLOCKS` (10,080 blocks, 7 days; §2, Story 17.19): sign it with a height a day or two ahead of the tip, never `u64::MAX`. `verify` must say that the TestNet Foundation signer set accepts the signature. **Read what you are about to sign.** `verify` accepts or refuses and also prints every field the signature covers (`seq`, `amount`, `recipient_pk`, `fee`, `expiry_height`, `purpose`; a seal's boundary, revision, total and removals), and `--json` on `verify` or on any signing subcommand prints the same as one JSON object. Before the real key signs, run the same command once with a throwaway key (on TestNet a throwaway `keygen` store) and `--no-policy-check`, read the printed fields against what you meant (the recipient above all: a wrong `--to-pk` is a valid payment to the wrong person), and only then sign with the real key. A payment's `verify` also runs the chain's own form rules (purpose, the 1 AGC floor, the fee floor for the number of signatures carried), so "accepted" means a node would accept it, **except for the expiry**: `verify` takes no block height, so it cannot tell an expired `expiry_height` from one more than 10,080 blocks ahead; compare the printed `expiry_height` with the tip yourself. A payment refused as too far ahead is not dead: it becomes mineable when the chain comes within 10,080 blocks of its expiry, while its `seq` is unused. A pending later `seq` (or a later seal revision) whose predecessor is missing, for example before it has arrived or after a reorg, is refused or dropped by the pool: submit it again once its predecessor is on the chain.
+
+**Compare before you type `yes`.** Every signing command of `agc_sign` first prints what it is about to sign, and at a terminal waits for `yes`; anything else signs nothing. `--yes` does not wait: it is for scripts and test signatures, never for a real one. Compare the printed fields with a source that did not travel with the file you are signing from, because a file can be changed on the way.
+
+- A term decision: `term-seal` prints the seal, then every entry of every chunk (city, zone, annual amount, added key). Compare each entry, and each removal, with the decision as you received it separately, not with `decision.csv`. An amount moved between two cities, or one changed key, leaves the total as it was. This screen is the only place the tool shows the entries: a chunk carries no signature, so `verify` shows nothing of it.
+- An award or a cancellation: compare the city, the total, the expiry epoch, the schedule, the commitment and the code with what the person who asked for it told you, by another channel than the terms file.
 
 **TestNet and MainNet city tables are placeholders.** The city key table of TestNet and of MainNet in a build is still the placeholder (§2.2, Story 6.7), so `agc_sign award` and `agc_sign cancel` cannot be policy-checked there: the check refuses every key, and `--no-policy-check` is the only way to sign, with the key's fit to the city unproved until the real tables exist. LocalNet's table is the published one and is checked.
 

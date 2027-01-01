@@ -81,7 +81,7 @@ if [ -n "$OFFLINE" ]; then
   sign_tool rekey-verify --network localnet "@$OFFLINE/combined.hex" --foundation-key "$f_public" --founder-key "$c_public" >/dev/null
   printf '{"code":"%s","city":%s,"total":"1000000000","schedule":[10000],"commitment":"%s","expiry_epoch":6}\n' \
     "$(printf '01%.0s' $(seq 32))" "$CITY" "$(printf '00%.0s' $(seq 31))09" >"$OFFLINE/first.json"
-  sign_tool award --network localnet --terms "$OFFLINE/first.json" --key-file "$OFFLINE/new-city.key" --no-policy-check --out "$OFFLINE/first.hex" >/dev/null
+  sign_tool award --network localnet --terms "$OFFLINE/first.json" --key-file "$OFFLINE/new-city.key" --no-policy-check --out "$OFFLINE/first.hex" --yes >/dev/null
   echo "offline pieces: PASS (keys made, batch made, two halves, combined, verified; the first award under the new key signed)"
   exit 0
 fi
@@ -232,7 +232,7 @@ note "the stolen key is dead: $reply"
 # ---- the first item under the new key ---------------------------------------------------------------------------
 # agc_pay builds the terms (without --node it submits nothing); the award is signed with the new city key's file (both halves, Story 23.3).
 pay_tool award --city "$CITY" --total 1000000000 --expiry-epoch "$expiry" --out "$WORK/first.json" >/dev/null
-sign_tool award --network localnet --terms "$WORK/first.json" --key-file "$WORK/new-city.key" --no-policy-check --out "$WORK/first.hex" >/dev/null
+sign_tool award --network localnet --terms "$WORK/first.json" --key-file "$WORK/new-city.key" --no-policy-check --out "$WORK/first.hex" --yes >/dev/null
 before="$(outflow)" || die "the city's outflow cannot be read"
 # --kind award: the tool does not guess a kind from a length (an award and a stage action were both 161 bytes when this was found, the server's first live run, 2026-11-26)
 reply="$(sign_tool submit --grpc "$AT" --kind award "@$WORK/first.hex")"

@@ -7,6 +7,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 ## [Unreleased]
 
 ### Changed
+- Before the testnet: `agc-wallet send` and `sweep` show the payment, and at a terminal ask for `yes`, before proving it; a new wallet needs a passphrase of at least 12 bytes; `agc_sign` shows what it is about to sign, asks at a terminal (`--yes` does not ask) and refuses input files that read two ways; the install pages stop when the Rust installer's hash check fails. No rule of the chain changes. `[CANDIDATE]`.
 - Node: while it catches up by sync, the node now announces to its peers only the block the sync ends on, not every block on the way; blocks it mines or is sent are announced as before. The private test network's liveness check judges the pushes of its two mass-mining legs on blocks mined at a spaced pace. No rule of the chain changes. `[CANDIDATE]`.
 - Node: awards, cancellations and other signed items with a wrong Ed25519 signature no longer use up the budget for the slower signature check, so a flood of them does not make the node turn away honest items. One address range may also send only so many bad signatures a minute. No rule of the chain changes. `[CANDIDATE]`.
 - Wallet: when `submit` gets no answer from the node, it no longer says the payment was not offered. It says the node may have it, and what is safe to do from where the file is. No rule of the chain changes. `[CANDIDATE]`.

@@ -85,7 +85,8 @@ def tool(name: str) -> str:
 
 
 def sign(*args: str) -> str:
-    r = subprocess.run([tool("agc_sign"), *args], capture_output=True, text=True, timeout=600)
+    # No terminal on standard input: agc_sign shows what it signs and does not wait for a typed answer.
+    r = subprocess.run([tool("agc_sign"), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600)
     if r.returncode != 0:
         raise Fail(f"agc_sign {args[0]} failed: {r.stderr.strip()[-600:]}")
     return r.stdout.strip()
