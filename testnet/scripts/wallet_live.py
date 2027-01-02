@@ -550,6 +550,8 @@ def run(a, net, res: dict, L) -> None:
     exe = wallet_exe()
     if not exe.exists():
         raise Fail(f"{exe} is missing: build it (cd wallet && cargo build --release)")
+    if not L.PAY.exists():      # said now, not after the 20 minutes of the leg
+        raise Fail(f"{L.PAY} is missing: the liveness checks after the leg pay with it (cd node && cargo build --release -p agc_node --bins --example agc_pay --features localnet-foundation-signer)")
     if not (plonk_dir() / "agc_prover").exists():
         raise Fail(f"{plonk_dir()}/agc_prover is missing: the wallet refuses an unpinned prover (circuits/plonk/cmd/agc_prover/install.sh)")
     first_lens = (L.WIRE_ONE_INPUT_FIRST, L.WIRE_TWO_INPUT_FIRST)
@@ -854,6 +856,11 @@ def drive(build: bool) -> int:
             wb = subprocess.run(["cargo", "build", "--release", "--locked", *flags], cwd=REPO / "wallet", env=env, capture_output=True, text=True, timeout=7200)
             if wb.returncode != 0:
                 tail = f"the wallet build failed: {wb.stderr[-400:]}"
+            else:      # the six liveness checks after the leg pay with the example `agc_pay`, which `up.sh --build` does not build; the same features as there
+                nb = subprocess.run(["cargo", "build", "--release", "--locked", *os.environ.get("AGC_CARGO_FLAGS", "").split(), "--features", "localnet-foundation-signer",
+                                     "-p", "agc_node", "--bins", "--example", "agc_pay"], cwd=REPO / "node", env=env, capture_output=True, text=True, timeout=7200)
+                if nb.returncode != 0:
+                    tail = f"the node build failed: {nb.stderr[-400:]}"
         if not tail:
             up = subprocess.run([str(HERE / "up.sh"), "--nodes", str(CFG["nodes"]), "--monero", "regtest", "--prune", UP_PRUNE] + (["--build"] if build else []), cwd=REPO, env=env,
                                 capture_output=True, text=True, timeout=3600)
