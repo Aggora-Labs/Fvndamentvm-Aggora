@@ -30,6 +30,8 @@
 // the oldest dialed waiter is served ahead of the class order once it has waited [`DIALLED_PERIOD`], or once [`MAX_NO_PROGRESS_GRANTS`] grants in a row did not
 // move the tip (the fair turn); a fair turn is never pre-empted. (3) An inbound stranger gets one turn per address range per [`STRANGER_RANGE_INTERVAL`], read as
 // Stories 18.9 and 20.3 read a range (`pool_address_group`), so free identities of one range share ONE turn and no number of them lengthens a dialed peer's wait.
+// After its turn a range goes to the back of the queue, so a stranger waits for at most the turn in progress and one turn of each range that
+// came before it, not for every identity.
 // **The bound** ([`dialled_grant_bound`], [`DIALLED_GRANT_BOUND`]): a peer this node dialed is granted within `DIALLED_PERIOD + d x (turn + WAITER_TTL) + WAITER_TTL`,
 // `d` dialed peers waiting and `turn` the longest hold of a grant, whatever the number of hostile identities. It holds because after `DIALLED_PERIOD` every grant
 // goes to the dialed waiters in order of arrival, and a dialed waiter's arrival is fixed while it keeps polling (nobody arriving later can pass it).
@@ -408,8 +410,8 @@ struct State {
     no_progress_run: u32,
     /// The seed whose fair turn comes at once, until it has had it.
     early: Option<Vec<u8>>,
-    /// The last turn a stranger of each address range took.
-    stranger_turns: HashMap<PoolAddressGroup, Instant>,
+    /// The last turn a stranger of each address range took: when, and the place in the queue the range was given for it.
+    stranger_turns: HashMap<PoolAddressGroup, (Instant, u64)>,
 }
 
 /// The sync gate.
@@ -519,7 +521,7 @@ impl SyncGate {
     /// `peer` of `class` asks for the gate. `dialled`: this node dialed it, or `force_sync_peers` names it. `range`: an inbound stranger's address range.
     /// It is granted when the gate is free and `peer` is the best waiter, or by pre-emption (see the module comment); otherwise `Busy`, and the peer asks again next tick.
     /// **The best waiter** is the seed of [`serve_next`](Self::serve_next) if it waits, else the oldest dialed waiter when its turn is fair (it has waited [`DIALLED_PERIOD`], or [`MAX_NO_PROGRESS_GRANTS`] grants in a row moved no
-    /// tip), else the best class, and within a class the earliest arrival; a stranger whose range took a turn within [`STRANGER_RANGE_INTERVAL`] is not a candidate.
+    /// tip), else the best class, and within a class the earliest arrival; a range of strangers that had a turn counts as arriving at that turn; a stranger whose range took a turn within [`STRANGER_RANGE_INTERVAL`] is not a candidate.
     pub fn request_in(self: &Arc<Self>, peer: &NodeId, class: Class, dialled: bool, range: Option<PoolAddressGroup>, now: Instant) -> Admit {
         let key = peer.as_bytes();
         let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
@@ -577,9 +579,14 @@ impl SyncGate {
                     .iter()
                     .filter(|(_, w)| {
                         w.class > Class::Inbound
-                            || w.range.is_none_or(|r| s.stranger_turns.get(&r).is_none_or(|t| now.saturating_duration_since(*t) >= STRANGER_RANGE_INTERVAL))
+                            || w.range.is_none_or(|r| s.stranger_turns.get(&r).is_none_or(|(t, _)| now.saturating_duration_since(*t) >= STRANGER_RANGE_INTERVAL))
                     })
-                    .max_by_key(|(_, w)| (w.class, std::cmp::Reverse(w.seq)))
+                    .max_by_key(|(_, w)| {
+                        // A range that had a turn queues again from that turn, with all its identities: each other range passes a waiting
+                        // stranger at most once, however many identities it brought before
+                        let turn = w.range.filter(|_| w.class <= Class::Inbound).and_then(|r| s.stranger_turns.get(&r)).map_or(0, |(_, seq)| *seq);
+                        (w.class, std::cmp::Reverse(w.seq.max(turn)), std::cmp::Reverse(w.seq))
+                    })
                     .map(|(k, _)| k.clone())
             });
             if best.as_deref() != Some(key) {
@@ -600,14 +607,16 @@ impl SyncGate {
         if class <= Class::Inbound {
             if let Some(r) = range {
                 if s.stranger_turns.len() >= MAX_RANGES_TRACKED && !s.stranger_turns.contains_key(&r) {
-                    s.stranger_turns.retain(|_, t| now.saturating_duration_since(*t) < STRANGER_RANGE_INTERVAL);
+                    s.stranger_turns.retain(|_, (t, _)| now.saturating_duration_since(*t) < STRANGER_RANGE_INTERVAL);
                     if s.stranger_turns.len() >= MAX_RANGES_TRACKED {
-                        if let Some(oldest) = s.stranger_turns.iter().min_by_key(|(_, t)| **t).map(|(k, _)| *k) {
+                        if let Some(oldest) = s.stranger_turns.iter().min_by_key(|(_, (t, _))| *t).map(|(k, _)| *k) {
                             s.stranger_turns.remove(&oldest);
                         }
                     }
                 }
-                s.stranger_turns.insert(r, now);
+                let seq = s.next_seq;
+                s.next_seq += 1;
+                s.stranger_turns.insert(r, (now, seq));
             }
         }
         s.generation += 1;
@@ -1228,6 +1237,48 @@ mod tests {
             let _ = g.request_in(&node(i), Class::Inbound, false, a, t0);
         }
         assert!(matches!(g.request_in(&node(5_000), Class::Dialed, true, None, t0), Admit::Granted(_)));
+    }
+
+    /// Four ranges whose turns last the whole `ZERO_WORK_LIMIT` fill a `STRANGER_RANGE_INTERVAL`, so the interval alone never leaves the gate to anyone else. An
+    /// honest stranger of a fifth range waits for the turn in progress and one turn of each range, not for all the identities they queued before it. Ranges that arrive
+    /// later do not pass it.
+    #[test]
+    fn a_stranger_waits_for_one_turn_of_each_other_range_and_not_for_each_identity() {
+        use tari_comms::connection_manager::pool_address_group;
+        let range = |n: u32| pool_address_group(&format!("/ip4/203.{n}.113.7/tcp/1").parse().unwrap(), &[]);
+        let run = |ranges: u32, identities: u32, later: u32| {
+            let g = gate();
+            let t0 = Instant::now();
+            let arrives = POLL_INTERVAL;
+            let mut holder: Option<(GateTicket, Duration)> = None;
+            let mut at = Duration::ZERO;
+            while at <= Duration::from_secs(900) {
+                if holder.as_ref().is_some_and(|(_, since)| at >= *since + ZERO_WORK_LIMIT) {
+                    holder = None;
+                }
+                // `later` more ranges come after the honest peer
+                let here = if at > arrives { ranges + later } else { ranges };
+                for i in 0..identities {
+                    for r in 0..here {
+                        if let Admit::Granted(t) = g.request_in(&node(r * 1_000 + i), Class::Inbound, false, range(r), t0 + at) {
+                            holder = Some((t, at));
+                        }
+                    }
+                }
+                if at >= arrives && matches!(g.request_in(&node(u32::MAX), Class::Inbound, false, range(200), t0 + at), Admit::Granted(_)) {
+                    return at - arrives;
+                }
+                at += POLL_INTERVAL;
+            }
+            panic!("an honest stranger was not served in 900 s behind {ranges} ranges of {identities} identities");
+        };
+        let turn = ZERO_WORK_LIMIT + POLL_INTERVAL;
+        for ranges in [1, 2, 4, 6, 12] {
+            for later in [0, 6] {
+                let waited = run(ranges, 6, later);
+                assert!(waited <= turn * (ranges + 1) + POLL_INTERVAL * 2, "behind {ranges} ranges, {later} more after it: {waited:?}");
+            }
+        }
     }
 
     /// A peer that polls as an inbound stranger and is later dialed starts its wait as a dialed peer (it keeps no arrival or age earned as a stranger), so it cannot
