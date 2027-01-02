@@ -64,5 +64,5 @@ async fn close_if_unused(
     if pinned {
         return Ok(false);
     }
-    conn.disconnect_if_idle(tari_comms::Minimized::Yes, requester).await
+    conn.disconnect_once_idle(tari_comms::Minimized::Yes, requester).await
 }
