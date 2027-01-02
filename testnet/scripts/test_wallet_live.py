@@ -169,6 +169,23 @@ class Story2128Judges(unittest.TestCase):
         for bad in ({"rc": 0, "stdout": fine}, {"rc": 1, "stderr": "another error"}, {"rc": -1, "stderr": pruned}):
             self.assertEqual(WL.judge_blocks_refused_as_pruned(bad)[0], "fail", bad)
 
+    def test_the_run_names_a_node_only_to_commands_that_take_one(self):
+        # a call the wallet refuses costs a whole run on ten nodes, and no run of the judges shows it
+        import ast
+        import re
+        main = (WL.REPO / "wallet" / "src" / "main.rs").read_text()
+        line = re.search(r"if !matches!\(cmd\.as_deref\(\), Some\(([^)]*)\)\) && node\.is_some\(\)", main).group(1)
+        takes_a_node = set(re.findall(r'"([a-z-]+)"', line))
+        self.assertLessEqual({"send", "scan", "status"}, takes_a_node)
+        seen = set()
+        for call in ast.walk(ast.parse(Path(WL.__file__).read_text())):
+            if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and getattr(call.func.value, "id", None) == "W" and call.func.attr in ("run", "must"):
+                self.assertIsInstance(call.args[2], ast.Constant, f"line {call.lineno}: the command is not written out, so it cannot be checked")
+                if any(k.arg in ("node", "second") for k in call.keywords):
+                    seen.add(call.args[2].value)
+        self.assertEqual(seen - takes_a_node, set())
+        self.assertIn("check-blocks", seen)
+
     def test_story_21_28_created_needs_an_address_a_seed_and_the_file(self):
         out = "Wallet created at /w/S.agcw.\nYour address: AAAA (local)\n" + "".join(f"{i:>3}. word{i}\n" for i in range(1, 25))
         self.assertEqual(WL.judge_created(out, "S", True)[0], "pass")

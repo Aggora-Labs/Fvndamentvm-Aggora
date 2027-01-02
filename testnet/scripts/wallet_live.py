@@ -667,16 +667,16 @@ def run(a, net, res: dict, L) -> None:
     timed("3")
 
     # ---- (4) at depth, on the archive node, the second node B: S archives Q0
-    def receipts(step: str, wallet: str) -> tuple[list, list[Path]]:
+    def receipts(step: str, wallet: str, node: int) -> tuple[list, list[Path]]:
         sent = W.must(f"{step} sent", wallet, "sent")
         names = re.findall(r"^payment (\S+)", sent["stdout"], re.M)
-        out = [W.run(f"{step} receipt {n}", wallet, "receipt", n) for n in names]
+        out = [W.run(f"{step} receipt {n}", wallet, "receipt", n, node=node) for n in names]      # `status` names no payment to a node, so the receipt asks for its evidence
         return out, [Path(m.group(1)) for r in out if (m := re.search(r"Wrote (\S+\.agcreceipt)", r["stdout"]))]
 
     W.must("4 scan S", "S", "scan", node=arch)
     pre4 = listing_of(wdir, "S")["outbox"]
     st4 = W.must("4 status archives Q0 (archive node, second node)", "S", "status", node=arch, second=second)
-    rc4, files4 = receipts("4", "S")
+    rc4, files4 = receipts("4", "S", arch)
     chk4 = [W.run(f"4 check-receipt {f.name} via node {rcpt} (a pruning node; Q0's block is below its floor)", "S", "check-receipt", str(f), node=rcpt, passphrase=False) for f in files4]
     lst4 = listing_of(wdir, "S")
     why4 = [x for r in rc4 for x in judge_rc(r, "receipt")[1]] + [x for r in chk4 for x in judge_rc(r, "check-receipt")[1]]
@@ -690,7 +690,7 @@ def run(a, net, res: dict, L) -> None:
     W.must("5 scan T via the pruning node", "T", "scan", node=home)
     pre5 = listing_of(wdir, "T")["outbox"]
     st5 = W.must("5 status archives Q0b (pruning node, second node C)", "T", "status", node=home, second=rcpt)
-    rc5, files5 = receipts("5", "T")
+    rc5, files5 = receipts("5", "T", home)
     chk5 = [W.run(f"5 check-receipt {f.name} via the pruning node {home}", "T", "check-receipt", str(f), node=home, passphrase=False) for f in files5 + files4]
     scr = W.must("5 scan R via the pruning node", "R", "scan", node=home)
     lr = W.must("5 list R", "R", "list")
@@ -809,7 +809,8 @@ def run(a, net, res: dict, L) -> None:
     # what the wallets say once the chain moves on (recorded, not judged)
     after = L.mine(net, miners_b[0], CFG["after_heal_blocks"])
     L.require_single_tip(net, "after the heal and 2 blocks", timeout=a.settle, want=after[-1]["hash"])
-    obs = {k: W.must(f"7 observe {k}", n, *cmd, node=arch)["stdout"] for k, (n, cmd) in {"R_scan": ("R", ("scan",)), "S_scan": ("S", ("scan",)), "S_status": ("S", ("status",)), "R_list": ("R", ("list",))}.items()}
+    obs = {"R_scan": W.must("7 observe R_scan", "R", "scan", node=arch)["stdout"], "S_scan": W.must("7 observe S_scan", "S", "scan", node=arch)["stdout"],
+           "S_status": W.must("7 observe S_status", "S", "status", node=arch)["stdout"], "R_list": W.must("7 observe R_list", "R", "list")["stdout"]}
     keep("7_reorganisation", _v(why7), {"words_after_the_heal": {"R_scan": rr1["stdout"], "R_list": la["stdout"], "S_scan": sr1["stdout"], "S_status": sst["stdout"]},
                                         "words_before_the_heal": {"R_scan": rq["stdout"], "R_list": lq["stdout"], "S_status": sq_st["stdout"]}, "words_after_two_more_blocks": obs})
     timed("7")
