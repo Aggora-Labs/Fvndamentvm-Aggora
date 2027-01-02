@@ -13,7 +13,7 @@ carries a tag and no such marker is a passage by itself. It fails when:
 WHAT IT CANNOT SHOW: that a number means what its sentence says (the right column, row, profile or volume), that a number swapped for
 another one of the same cited lines is wrong, that a figure or passage has been removed (the test pins the launch table's rows only),
 or that a sentence claims no more than its figures. Outside a passage it sees only a
-percentage or an `N of M`: a bare count there, or after a passage's tag, is not checked. A person reads for those. No CI job runs it.
+percentage or an `N of M`: a bare count there, or after a passage's tag, is not checked. A person reads for those. Its test runs it in CI.
 
     python3 testnet/scripts/check_privacy_figures.py [--doc docs/design.md] [--root .]
 """
