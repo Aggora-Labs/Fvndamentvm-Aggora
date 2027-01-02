@@ -1,11 +1,17 @@
 --- a/node/applications/agc_node/src/agc_sync_gate.rs
 +++ b/node/applications/agc_node/src/agc_sync_gate.rs
-@@ -522,7 +522,7 @@ impl SyncGate {
+@@ -579,12 +579,12 @@ impl SyncGate {
                      .iter()
                      .filter(|(_, w)| {
                          w.class > Class::Inbound
--                            || w.range.is_none_or(|r| s.stranger_turns.get(&r).is_none_or(|t| now.saturating_duration_since(*t) >= STRANGER_RANGE_INTERVAL))
-+                            || w.range.is_none_or(|r| s.stranger_turns.get(&r).is_none_or(|t| now.saturating_duration_since(*t) >= Duration::ZERO))
+-                            || w.range.is_none_or(|r| s.stranger_turns.get(&r).is_none_or(|(t, _)| now.saturating_duration_since(*t) >= STRANGER_RANGE_INTERVAL))
++                            || w.range.is_none_or(|r| s.stranger_turns.get(&r).is_none_or(|(t, _)| now.saturating_duration_since(*t) >= Duration::ZERO))
                      })
-                     .max_by_key(|(_, w)| (w.class, std::cmp::Reverse(w.seq)))
+                     .max_by_key(|(_, w)| {
+                         // A range that had a turn queues again from that turn, with all its identities: each other range passes a waiting
+                         // stranger at most once, however many identities it brought before
+-                        let turn = w.range.filter(|_| w.class <= Class::Inbound).and_then(|r| s.stranger_turns.get(&r)).map_or(0, |(_, seq)| *seq);
++                        let turn = w.range.filter(|_| w.class <= Class::Inbound).and_then(|r| s.stranger_turns.get(&r)).map_or(0, |_| 0);
+                         (w.class, std::cmp::Reverse(w.seq.max(turn)), std::cmp::Reverse(w.seq))
+                     })
                      .map(|(k, _)| k.clone())
