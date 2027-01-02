@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Story 21.28 (D-835; AGC-16 ten-node cell; reports R-1, R-4, R-5): THE REAL WALLET BINARY MEETS A LIVE NETWORK. `agc-wallet` itself (the release build, its sha256 recorded),
-not `agc_pay`, driven against ten live nodes, every command's output kept verbatim. Nothing in this file has run (the no-test window): it is WRITTEN, plan-checked and OWED.
+not `agc_pay`, driven against ten live nodes, every command's output kept verbatim. First runs: 2 January 2027, on one server.
 
   python3 testnet/scripts/wallet_live.py --plan           starts NOTHING (no process, no port, no write): prints the processes, ports, memory, the schedule and its arithmetic, the
                                                           steps with their commands and PASS conditions, and the one command that runs it
@@ -462,7 +462,7 @@ def verdict(parts: dict[str, tuple[str, list[str]]]) -> tuple[str, list[str]]:
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
-# the leg (OWED: nothing below has run). `L` is the agc_live module, passed in by cmd_wallet_live so this file imports none of it (importing it runs `agc_node --print-constants`).
+# the leg. `L` is the agc_live module, passed in by cmd_wallet_live so this file imports none of it (importing it runs `agc_node --print-constants`).
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 def sha256_file(p: Path) -> str:
     h = hashlib.sha256()
@@ -764,6 +764,7 @@ def run(a, net, res: dict, L) -> None:
         ty = L.require_single_tip(net, "second half (cut)", nodes=secondh, timeout=60, want=yb[-1]["hash"])
         hx, hy = L.hash_at(net, arch, s["reorg_q_block"]), L.hash_at(net, secondh[0], s["reorg_q_block"])
         why7 += judge_halves_differ(hx, hy, tx["height"], ty["height"], s)[1]
+        L.mark_mass_mining_done(net)      # the fast blocks are over: from here, the heal included, L6 allows no skipped push, and the leg ends on spaced blocks
         res["cut"] = {"first_half_tip": tx, "second_half_tip": ty, "q_block_on_first": hx, "q_block_on_second": hy}
         rq = W.must("7 scan R (Q one block deep)", "R", "scan", node=arch)
         lq = W.must("7 list R (Q arriving)", "R", "list")
@@ -809,13 +810,14 @@ def run(a, net, res: dict, L) -> None:
     why7 += judge_reorg_received(rr1["stdout"], list_before["stdout"], la["stdout"], s["reorg_q_block"])[1]
     why7 += judge_reorg_sent(sr1["stdout"], sst["stdout"], s["reorg_q_block"])[1]
     # what the wallets say once the chain moves on (recorded, not judged)
-    after = L.mine(net, miners_b[0], CFG["after_heal_blocks"])
+    after = L.mine(net, miners_b[0], CFG["after_heal_blocks"], pause_ms=L.LV.PACED_PAUSE_MS)
     L.require_single_tip(net, "after the heal and 2 blocks", timeout=a.settle, want=after[-1]["hash"])
     obs = {"R_scan": W.must("7 observe R_scan", "R", "scan", node=arch)["stdout"], "S_scan": W.must("7 observe S_scan", "S", "scan", node=arch)["stdout"],
            "S_status": W.must("7 observe S_status", "S", "status", node=arch)["stdout"], "R_list": W.must("7 observe R_list", "R", "list")["stdout"]}
     keep("7_reorganisation", _v(why7), {"words_after_the_heal": {"R_scan": rr1["stdout"], "R_list": la["stdout"], "S_scan": sr1["stdout"], "S_status": sst["stdout"]},
                                         "words_before_the_heal": {"R_scan": rq["stdout"], "R_list": lq["stdout"], "S_status": sq_st["stdout"]}, "words_after_two_more_blocks": obs})
     timed("7")
+    L.mine_spaced(a, net, res, miners_b[0])
     final = L.require_single_tip(net, "final", timeout=a.settle)
     L.require_healthy(net)
     v, why = verdict(parts)
@@ -827,7 +829,7 @@ def run(a, net, res: dict, L) -> None:
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
-# the driver (OWED)
+# the driver
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 def git(*args: str) -> str:
     return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True).stdout.strip()

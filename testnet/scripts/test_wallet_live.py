@@ -169,6 +169,15 @@ class Story2128Judges(unittest.TestCase):
         for bad in ({"rc": 0, "stdout": fine}, {"rc": 1, "stderr": "another error"}, {"rc": -1, "stderr": pruned}):
             self.assertEqual(WL.judge_blocks_refused_as_pruned(bad)[0], "fail", bad)
 
+    def test_the_run_takes_its_reading_before_the_heal_and_ends_on_spaced_blocks(self):
+        # it mines a day of blocks in minutes, so L6 judges the pushes from here on, and needs blocks at a calm pace to judge them on
+        import inspect
+        src = inspect.getsource(WL.run)
+        self.assertLess(src.index('yb = L.mine('), src.index("L.mark_mass_mining_done(net)"))
+        self.assertLess(src.index("L.mark_mass_mining_done(net)"), src.index('"unban-all-peers"'))
+        self.assertLess(src.index('["unban-all-peers"]'), src.index("L.mine_spaced(a, net, res"))
+        self.assertLess(src.index("L.mine_spaced(a, net, res"), src.index('L.require_single_tip(net, "final"'))
+
     def test_the_run_names_a_node_only_to_commands_that_take_one(self):
         # a call the wallet refuses costs a whole run on ten nodes, and no run of the judges shows it
         import ast
