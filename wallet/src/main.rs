@@ -1171,8 +1171,6 @@ fn checkpoint_cmd(io: &mut Io, path: &PathBuf, network: Network, rest: &[String]
     }
 }
 
-/// ⭐ Story 22.15: the last lines of `scan` and `rescan`: the imported openings still pending (only when there are some), the counts (only on request), and the
-/// standing sentence that a scan does not promise to find every payment.
 /// `check-blocks --node HOST:PORT [--from H] [--to H]` (`blocks.rs`): whole blocks, held to the hashes this wallet stored, tried with its keys. Changes nothing. Any
 /// payment the wallet lacks, and any block that could not be checked, is a failed command.
 fn check_blocks_cmd(io: &mut Io, path: &PathBuf, node: Option<&str>, from: Option<u64>, to: Option<u64>, allow_plaintext: bool, network: Network) -> Result<(), String> {
@@ -1196,6 +1194,8 @@ fn check_blocks_cmd(io: &mut Io, path: &PathBuf, node: Option<&str>, from: Optio
     Err(wallet::words::check_blocks_missing(&missing, store.scanned_from()))
 }
 
+/// ⭐ Story 22.15: the last lines of `scan` and `rescan`: the imported openings still pending (only when there are some), the counts (only on request), and the
+/// standing sentence that a scan does not promise to find every payment.
 fn scan_tail(store: &Store, stats: &wallet::scan::ScanStats, counts: bool) {
     let pending = store.pending_imports();
     if pending > 0 {
