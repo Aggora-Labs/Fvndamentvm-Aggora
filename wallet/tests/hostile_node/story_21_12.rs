@@ -251,8 +251,8 @@ const REGISTRY: &[Entry] = &[
         attack: "the true root with a garbled view tag or ciphertext (DW-1540)",
         status: Status::ExpectedRed("DW-1540 (no story's criteria close it yet)"),
         tests: &[here!("story_21_12_t1_a_garbled_tag_or_ciphertext_under_the_true_root_cannot_hide_a_payment")],
-        prints: "that the note tree matches the node's (a bent ephemeral key was NOT tried)",
-        store: "the payment is missing, in silence",
+        prints: "by the scan, that the note tree matches the node's; by `check-blocks`, the block and amount of the payment (`check_blocks_finds_the_payment_a_bent_tag_ciphertext_or_ephemeral_key_hid`, which also bends the ephemeral key)",
+        store: "the payment is missing, in silence, until `check-blocks` is run and the chain rescanned",
         rescan: "honest node: the payment is found",
     },
     Entry {

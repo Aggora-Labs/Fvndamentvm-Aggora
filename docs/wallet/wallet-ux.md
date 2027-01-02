@@ -551,6 +551,7 @@ epoch or another key on a public note under the true note root is a fault of the
 What is left to a wallet that trusts one node, under the true root: a garbled view tag, ephemeral key or ciphertext still hides an encrypted payment. So does serving a payment's outputs
 inside a block of another epoch, since nothing yet ties a leaf to its height. The header check (Story 21.18, below) compares the note root block by block, so such a node has to
 invent headers too; that check looks at no proof of work, so it alone does not rule this out. A node can also hide public notes by listing them among the encrypted outputs (DW-1259).
+`agc-wallet check-blocks` finds an encrypted payment hidden this way: it reads whole blocks, holds every byte to the block hashes the wallet scanned, and tries each payment again. The user has to run it; `scan` does not. It checks no proof of work (see [the wallet's README](../../wallet/README.md)).
 A second node is the defence, if it is really someone else's (Story 21.23: `status` and `scan` compare headers over whole windows at the common tip and name no payment; see the `--second-node` paragraph). How to choose one: [`second-node.md`](../operations/second-node.md) (Story 21.32). `scan --second-node` shows how the two scans differ over the blocks this wallet had not scanned yet, and (Story 21.23) also compares block hashes and note roots at the common tip; to read older blocks again from the other node, run `rescan --node` against it. ⭐ Since Story 22.11 (D-836) `status --second-node` asks the second node nothing about a payment; since Story 21.23 it compares headers at the common tip instead (see the `--second-node` paragraph below).
 
 **How far a node can take the wallet back (Story 21.2, D-835).** A node that names other block hashes is describing a reorganisation, and the chain's nodes never follow one deeper than
@@ -747,7 +748,7 @@ error: the scan goes on as it did before and says *"The chain check was not poss
 - **It adds nothing to the separation of the networks.** That was already bought by the compiled-in first leaf of the note tree and the network-tagged header hash; this check only names
   the mistake.
 - **It covers the blocks a scan reads.** A block read by an earlier version, from a node without the read, or below a pruning node's floor is not checked later; `rescan` reads it again.
-- It does not check a block's `body_root`, so the lists of spent coins and a block's epoch placement stay a node's word (section 6.6); a garbled view tag or ciphertext still hides a payment (DW-1540).
+- It does not check a block's `body_root`, so the lists of spent coins and a block's epoch placement stay a node's word (section 6.6); a garbled view tag or ciphertext still hides a payment from the scan (DW-1540; `check-blocks` finds it, section 6.5).
 - It is the prerequisite of a quiet-network notice (Story 21.31) and of any future work check, and no more. Nothing here is audited (I-9).
 
 ### 6.7b A founder checkpoint the wallet holds (Story 21.31, D-835, D-837 item 8, D-915; 2026-12-11) `[CANDIDATE]`

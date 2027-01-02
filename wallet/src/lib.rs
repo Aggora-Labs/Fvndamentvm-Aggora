@@ -29,6 +29,7 @@
 //!   genesis, compares each `note_root`, and refuses a tip from beyond the future limit. ⛔ No proof of work is checked.
 //! * [`founder`] (Story 21.31, D-835, D-915): the newest founder checkpoint the wallet has seen, checked against the founder key compiled into it, kept beside the
 //!   wallet file, and the chain the scan reads held to it. ⛔ No proof of work is checked: a stolen founder key could vouch for an invented chain.
+//! * [`blocks`]: `check-blocks`, which reads whole blocks from a node and finds a payment the scan was kept from finding. ⛔ No proof of work is checked.
 //! * [`view`]: the listing. Every figure comes from `reference/phase1-math` (NFR4).
 //!
 //! * [`pair`] and [`pair_state`] (Story 24.7, D-848): the pair-key format (an ML-KEM-512 and Grumpkin handshake, a key and tag per output from a counter) and
@@ -41,6 +42,7 @@
 //! namespaces are available. The only child process is the pinned `agc_prover`, over a pipe, with the witness on stdin and
 //! nowhere else; Poseidon2 is the in-process crate `agc-poseidon2` (Story 14.3), not a child.
 pub mod archive;
+pub mod blocks;
 pub mod chain;
 pub mod city;
 pub mod compare;

@@ -506,6 +506,7 @@ const PUBLIC_NOTES: &str = "/tari.rpc.BaseNode/GetAgcPublicNotes";
 const ENCRYPTED_OUTPUTS: &str = "/tari.rpc.BaseNode/GetAgcEncryptedOutputs";
 const CIPHERTEXTS: &str = "/tari.rpc.BaseNode/GetAgcCiphertexts";
 const HEADER_RANGE: &str = "/tari.rpc.BaseNode/GetAgcHeaderRange";
+const BLOCK_RANGE: &str = "/tari.rpc.BaseNode/GetAgcBlockRange";
 /// ⭐ Story 21.31 (D-915): the node's read-only founder checkpoint route. The request is empty: every wallet sends the same bytes.
 const FOUNDER_CHECKPOINT: &str = "/tari.rpc.BaseNode/GetAgcFounderCheckpoint";
 
@@ -563,6 +564,40 @@ struct AgcHeaderRangeResponse {
     synced: Option<bool>,
     #[prost(uint64, tag = "6")]
     tip_age_secs: u64,
+}
+
+/// `AgcRangeRequest` (base_node.proto): the blocks in `[start_height, end_height)`, whole.
+#[derive(Clone, PartialEq, prost::Message)]
+struct AgcRangeRequest {
+    #[prost(uint64, tag = "1")]
+    start_height: u64,
+    #[prost(uint64, tag = "2")]
+    end_height: u64,
+}
+
+/// `AgcRangeBlock` (base_node.proto). Its `hash` (tag 2) is not declared: the wallet hashes the header in `block` itself.
+#[derive(Clone, PartialEq, prost::Message)]
+pub struct AgcRangeBlock {
+    #[prost(uint64, tag = "1")]
+    pub height: u64,
+    #[prost(bytes = "vec", tag = "3")]
+    pub block: Vec<u8>,
+}
+
+/// `AgcRangeResponse` (base_node.proto), the fields this wallet reads.
+#[derive(Clone, PartialEq, prost::Message)]
+pub struct AgcRangeResponse {
+    #[prost(uint64, tag = "1")]
+    pub tip_height: u64,
+    /// The blocks served, in height order. A page stops at the node's byte bound.
+    #[prost(message, repeated, tag = "6")]
+    pub blocks: Vec<AgcRangeBlock>,
+    /// The first height neither served nor named in `too_large`.
+    #[prost(uint64, tag = "7")]
+    pub next_height: u64,
+    /// Heights whose block alone is over the node's byte bound: not served.
+    #[prost(uint64, repeated, tag = "8")]
+    pub too_large: Vec<u64>,
 }
 
 /// ⭐ Story 21.31: `GetAgcFounderCheckpointRequest {}` (base_node.proto): no field, so it names nothing.
@@ -1322,6 +1357,12 @@ impl GrpcTransport {
     pub fn header_range(&self, start: u64, end: u64) -> Result<HeaderPage, HeaderRefusal> {
         let r: AgcHeaderRangeResponse = self.call(HEADER_RANGE, AgcHeaderRangeRequest { start_height: start, end_height: end }).map_err(header_refusal)?;
         decode_header_range(start, end, r).map_err(HeaderRefusal::Failed)
+    }
+
+    /// The whole blocks in `[start, end)` (`GetAgcBlockRange`), for `check-blocks`. A node refuses this read as it refuses a header range, so the refusals are the
+    /// same type. Nothing in the answer is checked here: `blocks.rs` checks the bytes.
+    pub fn block_range(&self, start: u64, end: u64) -> Result<AgcRangeResponse, HeaderRefusal> {
+        self.call_unstamped(BLOCK_RANGE, AgcRangeRequest { start_height: start, end_height: end }).map_err(header_refusal)
     }
 
     /// ⭐ **Story 21.31 (D-915): the founder checkpoint the node holds** (`GetAgcFounderCheckpoint`, an empty request, asked once a `scan` or `rescan`). Nothing of it is

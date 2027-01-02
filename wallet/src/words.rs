@@ -2104,6 +2104,61 @@ pub fn details_args_refused(cmd: &str) -> String {
     format!("with --details-stdin the details come from standard input, not from arguments: {flags} must not be given. Nothing was done.")
 }
 
+// ---- `check-blocks` (`blocks.rs`): a payment a node kept `scan` from finding -------------------------------------------------------------------------
+
+/// Said after every check that ran to its end, passed or not.
+pub const CHECK_BLOCKS_LIMITS: &str = "What this does not show: no proof of work is checked, so a chain a node invented, consistent with itself, passes this too. Spent coins are not checked. Coinbase, Foundation and release notes are left to `scan`. A payment its sender made with a wrong tag or a broken ciphertext is not found. A pruning node cannot serve old blocks. [CANDIDATE]";
+
+pub const CHECK_BLOCKS_NOTHING_SCANNED: &str = "This wallet has scanned no block, so there is nothing to check. Run `agc-wallet scan --node HOST:PORT` first.";
+
+pub fn check_blocks_fine(node: &str, from: u64, to: u64, held_to: u64, payments: u64) -> String {
+    let held = if held_to > to { format!(" (held to it through the parents up to block {held_to})") } else { String::new() };
+    format!(
+        "Checked blocks {from} to {to} as {} served them whole: every byte matches the block this wallet scanned{held}. This wallet tried its keys on all {payments} \
+         payment(s) in them, and it holds every one that opens.",
+        your_node(node)
+    )
+}
+
+/// `missing`: `(height, amount)`, lowest first. `scanned_from`: the node the wallet's blocks came from, where the file records one.
+pub fn check_blocks_missing(missing: &[(u64, String)], scanned_from: Option<&str>) -> String {
+    let lines: Vec<String> = missing.iter().map(|(height, amount)| format!("Block {height} holds a payment of {amount} to this wallet, and this wallet does not have it.")).collect();
+    let from = missing.first().map_or(1, |m| m.0);
+    let liar = scanned_from.map_or_else(|| "the node you scanned from".to_string(), |n| format!("the node you scanned from ({})", inert(n)));
+    format!(
+        "{}\nThe block is the one this wallet scanned, so {liar} most likely served something else of it. Do not trust that node. Run `agc-wallet rescan --node HOST:PORT --from {from}` \
+         against another node, then run this check again.",
+        lines.join("\n")
+    )
+}
+
+pub fn check_blocks_bad_range(from: u64, to: u64, scanned: u64) -> String {
+    format!("There is nothing to check from block {from} to block {to}: this wallet has scanned up to block {scanned}.")
+}
+
+pub fn check_blocks_no_hash(to: u64) -> String {
+    format!("This wallet kept no block hash at or above block {to}, so no block up to there can be held to what it scanned. Run `agc-wallet scan --node HOST:PORT` first.")
+}
+
+pub fn check_blocks_stopped(height: u64, why: &str) -> String {
+    format!("The check stopped at block {height}: {}. This is NOT a pass: nothing is said about the blocks asked for.", inert(why))
+}
+
+pub fn check_blocks_not_served(node: &str, height: u64) -> String {
+    format!(
+        "The check stopped at block {height}: {} does not serve whole blocks. It is older, or `get_agc_block_range` is not in its `grpc_server_allow_methods`. Nothing was checked.",
+        your_node(node)
+    )
+}
+
+pub fn check_blocks_pruned(node: &str, height: u64, floor: u64) -> String {
+    format!(
+        "The check stopped at block {height}: {} is a pruning node and holds no whole block below {floor}, so it cannot serve old blocks. Nothing was checked. Ask a node \
+         that keeps every block, or pass `--from {floor}` to check only from there.",
+        your_node(node)
+    )
+}
+
 // ---- Story 22.15 (D-836, L9): a payment the sender hid can be recovered, and discovery is not promised -------------------------------------------------------
 
 /// ⭐ Story 22.15: said as the last line of `scan` and `rescan`. States no number, and never says the scan hides or guarantees anything.
