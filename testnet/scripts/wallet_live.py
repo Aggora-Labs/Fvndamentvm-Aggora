@@ -40,6 +40,7 @@ pruning node: a second sender, because `status` archives EVERY payment deep enou
      `sent`, `receipt` and `check-receipt` against P; R `scan`s through P and finds BOTH payments, settled (found N or more blocks below the last block scanned); S's receipt checks against P too.
  (6) A RESTORE and a RESCAN: R is RESTORED from its seed into a fresh file, scans A, and `list`s the same notes (the same settled and arriving counts and totals) as R; `rescan`
      (forget everything, read again) on the restored file leaves the same notes; the restored wallet scanned through P (a node that holds records below its floor) lists them too.
+     Then `check-blocks`: R's against A reads every whole block and must find nothing missing; R's against P must stop and say that P is a pruning node.
  (7) A REORGANISATION UNDER THE WALLET (the network is cut 5|5 by banning every cross-half peer, as `list_activation_e2e.py` does): S sends Q through A (first half, X); X mines the
      block holding Q and one more (Q is ONE block deep); the second half (Y) mines MORE blocks and never sees Q; R `scan`s A: finds Q "1 block deep; until it is N blocks deep a
      reorganisation can still undo it" and lists it ARRIVING; S `scan`s and `status`es: Q is "in block h". The cut heals: A moves to Y's heavier chain and Q's block vanishes. R `scan`s:
@@ -134,7 +135,7 @@ def steps_text(s: dict) -> list[str]:
         f"Q0b is then {s['q0b_depth']} blocks deep (the cap + 1) and its block is a pruned record on nodes 1..9",
         f"(4) on the archive: S scan; status --node {a} --second-node {b} ARCHIVES Q0; sent; receipt; check-receipt --node {c}",
         f"(5) on the pruning node: T scan --node {p}; status --node {p} --second-node {c} ARCHIVES Q0b; sent, receipt, check-receipt --node {p}; R scan --node {p} finds both, settled; S's receipt against {p}",
-        f"(6) restore R from its seed into a fresh file, scan {a}, list = R's list; rescan, list = R's list; scan through {p}, list = R's list",
+        f"(6) restore R from its seed into a fresh file, scan {a}, list = R's list; rescan, list = R's list; scan through {p}, list = R's list; R check-blocks --node {a} finds nothing missing, --node {p} is refused as pruned",
         f"(7) cut 5|5; S send Q through node {a}; first half mines block {s['reorg_q_block']} (Q) and {CFG['x_blocks_after_q']} more; second half mines {CFG['y_blocks']} (tip {s['y_tip']}); R scan/list, S scan/status "
         f"(Q is 1 block deep); heal; R scan (reorganised, f below {s['reorg_q_block']}), list = before; S scan (record undone), status; mine {CFG['after_heal_blocks']}; both wallets' words recorded",
         "end on the six liveness checks (L2, L3 skipped by name); down.sh",
@@ -148,7 +149,7 @@ PASS_CONDITIONS = [
     "(3) Q0b is accepted by the pruning node; the chain reaches the tip of the schedule with one tip at every chunk; the pruning nodes hold a record, not a whole block, at hb",
     "(4) S's status prints `Included:` ... `Archived at` for Q0; the archive directory holds a file and the outbox none; sent names Q0; receipt writes the file; check-receipt against node C exits 0",
     "(5) the same for Q0b by T through the pruning node (T's status prints `Included:` ... `Archived at`, its archive holds a file); R's list (after a scan through the pruning node) has settled_notes = 2 and arriving as before",
-    "(6) the restored wallet's address equals R's, its list has R's settled and arriving counts and totals, before and after rescan, on A and on P",
+    "(6) the restored wallet's address equals R's, its list has R's settled and arriving counts and totals, before and after rescan, on A and on P; check-blocks against A exits 0 over blocks 1 to the tip with both of R's payments among them, and against P it exits non-zero and names the pruning node",
     "(7) R finds Q `1 block deep`, arriving; after the heal R's scan prints `The chain was reorganised: n note(s) found above block f were removed` with n >= 1 and f < Q's block and R's list has R's earlier counts; "
     "S's scan prints `The chain this wallet scanned changed` and `That record is undone`; S's status no longer says `this payment is in block h`; the two halves differ above the fork while cut",
 ]
@@ -382,6 +383,31 @@ def judge_files(listing: dict[str, list[str]], archived_at_least: int, outbox_ex
 
 def judge_rc(res: dict, who: str) -> tuple[str, list[str]]:
     return _v([] if res.get("rc") == 0 else [f"{who}: exit code {res.get('rc')}: {(res.get('stderr') or res.get('stdout') or '')[-200:]}"])
+
+
+def judge_blocks_checked(res: dict, tip: int, payments: int) -> tuple[str, list[str]]:
+    """PURE. `check-blocks` on a node that keeps every block: it ended well, over every block the wallet scanned, and tried at least the payments the leg made."""
+    why = list(judge_rc(res, "check-blocks on the archive")[1])
+    m = re.search(r"Checked blocks (\d+) to (\d+) as .* tried its keys on all (\d+) payment", res.get("stdout") or "", re.S)
+    if not m:
+        why.append("check-blocks on the archive did not say what it checked")
+    else:
+        first, last, tried = (int(x) for x in m.groups())
+        if (first, last) != (1, tip):
+            why.append(f"check-blocks read blocks {first} to {last}, wanted 1 to {tip}")
+        if tried < payments:
+            why.append(f"check-blocks tried {tried} payment(s), the chain holds at least {payments}")
+    return _v(why)
+
+
+def judge_blocks_refused_as_pruned(res: dict) -> tuple[str, list[str]]:
+    """PURE. `check-blocks` on a pruning node must never pass: it stops and names the reason."""
+    why = []
+    if res.get("rc") in (0, -1):
+        why.append(f"check-blocks on the pruning node exited {res.get('rc')}, wanted a refusal")
+    if "is a pruning node and holds no whole block below" not in (res.get("stderr") or "") + (res.get("stdout") or ""):
+        why.append("check-blocks on the pruning node did not name the reason")
+    return _v(why)
 
 
 def judge_reorg_received(scan_out: str, list_before: str, list_after: str, q_block: int, who: str = "R") -> tuple[str, list[str]]:
@@ -692,10 +718,13 @@ def run(a, net, res: dict, L) -> None:
     l_b = W.must("6 list R2 after rescan", "R2", "list")
     W.must("6 rescan R2 through the pruning node", "R2", "rescan", node=home)
     l_c = W.must("6 list R2 after rescan through the pruning node", "R2", "list")
+    cb_a = W.run("6 check-blocks R on the archive", "R", "check-blocks", node=arch)
+    cb_p = W.run("6 check-blocks R on the pruning node", "R", "check-blocks", node=home)
     addr2 = (RE_ADDRESS.search(rr["stdout"]) or [None, None])[1]
     keep("6_restore_rescan", merge(_v([] if addr2 == r_addr else [f"the restored wallet's address {addr2} is not R's {r_addr}"]),
                                    judge_same_notes(r_list_a["stdout"], l_a["stdout"], "restored R2 against R, archive"), judge_same_notes(r_list_a["stdout"], l_b["stdout"], "R2 after rescan"),
-                                   judge_same_notes(r_list_a["stdout"], l_c["stdout"], "R2 after a rescan through the pruning node"), judge_same_notes(r_list["stdout"], r_list_a["stdout"], "R through P against R through A")),
+                                   judge_same_notes(r_list_a["stdout"], l_c["stdout"], "R2 after a rescan through the pruning node"), judge_same_notes(r_list["stdout"], r_list_a["stdout"], "R through P against R through A"),
+                                   judge_blocks_checked(cb_a, s["tip"], 2), judge_blocks_refused_as_pruned(cb_p)),
          {"R_classes": parse_classes(r_list_a["stdout"]), "R2_classes": parse_classes(l_c["stdout"])})
     timed("6")
 

@@ -159,6 +159,16 @@ class Story2128Judges(unittest.TestCase):
         parts[names[0]] = ("fail", ["x"])
         self.assertEqual(WL.verdict(parts)[0], "fail")
 
+    def test_check_blocks_must_read_every_block_and_a_pruning_node_must_be_refused(self):
+        fine = "Checked blocks 1 to 1641 as your node (127.0.0.1:28201) served them whole: every byte matches the block this wallet scanned. This wallet tried its keys on all 2 payment(s) in them, and it holds every one that opens."
+        self.assertEqual(WL.judge_blocks_checked({"rc": 0, "stdout": fine}, 1641, 2)[0], "pass")
+        for bad in ({"rc": 1, "stdout": fine}, {"rc": 0, "stdout": ""}, {"rc": 0, "stdout": fine.replace("blocks 1 to", "blocks 9 to")}, {"rc": 0, "stdout": fine.replace("all 2", "all 1")}):
+            self.assertEqual(WL.judge_blocks_checked(bad, 1641, 2)[0], "fail", bad)
+        pruned = "The check stopped at block 1: your node (x) is a pruning node and holds no whole block below 201, so it cannot serve old blocks."
+        self.assertEqual(WL.judge_blocks_refused_as_pruned({"rc": 1, "stderr": pruned})[0], "pass")
+        for bad in ({"rc": 0, "stdout": fine}, {"rc": 1, "stderr": "another error"}, {"rc": -1, "stderr": pruned}):
+            self.assertEqual(WL.judge_blocks_refused_as_pruned(bad)[0], "fail", bad)
+
     def test_story_21_28_created_needs_an_address_a_seed_and_the_file(self):
         out = "Wallet created at /w/S.agcw.\nYour address: AAAA (local)\n" + "".join(f"{i:>3}. word{i}\n" for i in range(1, 25))
         self.assertEqual(WL.judge_created(out, "S", True)[0], "pass")
