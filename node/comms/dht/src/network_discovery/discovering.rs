@@ -873,6 +873,77 @@ mod test {
             .expect("discovery left an idle connection open");
     }
 
+    /// A sync is many requests. Between two of them the next one may be on its way, so the node that serves them does not
+    /// close the connection at once, and does close it when nothing more comes.
+    #[tokio::test]
+    async fn a_served_connection_is_in_use_for_a_moment_after_a_session_opens_and_after_each_request() {
+        let mut server = MockRpcServer::new(
+            rpc::DhtService::new(HeldSync(Arc::new(tokio::sync::Semaphore::new(0)), Default::default())),
+            build_node_identity(PeerFeatures::COMMUNICATION_NODE),
+        );
+        server.serve();
+        let protocol = ProtocolId::from_static(rpc::DhtClient::PROTOCOL_NAME);
+        let us = build_node_identity(PeerFeatures::COMMUNICATION_NODE).to_peer();
+        let (conn, mut servers_end) = server.create_connection_pair(us, protocol).await;
+        let mut close = async || {
+            servers_end
+                .disconnect_if_idle(tari_comms::Minimized::Yes, "test")
+                .await
+                .unwrap()
+        };
+
+        let mut client = conn.clone().connect_rpc::<rpc::DhtClient>().await.unwrap();
+        assert!(!close().await, "closed before the first request could arrive");
+        time::sleep(Duration::from_millis(1500)).await;
+
+        let mut rows = client.get_peers(GetPeersRequest::default()).await.unwrap();
+        assert!(rows.next().await.is_none());
+        assert!(!close().await, "closed before the next request could arrive");
+        assert!(conn.is_connected());
+
+        time::sleep(Duration::from_millis(1500)).await;
+        assert!(close().await, "a session that asks nothing more keeps the connection");
+    }
+
+    /// A peer that polls every 2 s makes its connection look used about half the time. Whoever wants to close it waits for a free moment.
+    #[tokio::test]
+    async fn a_connection_that_is_only_polled_is_closed_between_two_polls() {
+        let mut server = MockRpcServer::new(
+            rpc::DhtService::new(HeldSync(Arc::new(tokio::sync::Semaphore::new(0)), Default::default())),
+            build_node_identity(PeerFeatures::COMMUNICATION_NODE),
+        );
+        server.serve();
+        let protocol = ProtocolId::from_static(rpc::DhtClient::PROTOCOL_NAME);
+        let us = build_node_identity(PeerFeatures::COMMUNICATION_NODE).to_peer();
+        let (conn, mut servers_end) = server.create_connection_pair(us, protocol).await;
+        let mut client = conn.clone().connect_rpc::<rpc::DhtClient>().await.unwrap();
+        let polled = Arc::new(tokio::sync::Notify::new());
+        let first_poll = polled.clone();
+        let poller = tokio::spawn(async move {
+            while let Ok(mut rows) = client.get_peers(GetPeersRequest::default()).await {
+                while rows.next().await.is_some() {}
+                polled.notify_one();
+                time::sleep(Duration::from_secs(2)).await;
+            }
+        });
+        first_poll.notified().await;
+        assert!(
+            !servers_end
+                .disconnect_if_idle(tari_comms::Minimized::Yes, "test")
+                .await
+                .unwrap(),
+            "the poll was not seen"
+        );
+        assert!(
+            servers_end
+                .disconnect_once_idle(tari_comms::Minimized::Yes, "test")
+                .await
+                .unwrap(),
+            "a polled connection stays open"
+        );
+        poller.abort();
+    }
+
     #[tokio::test]
     async fn a_peer_is_not_banned_when_this_node_closes_during_a_discovery_request() {
         let asked = Arc::new(tokio::sync::Notify::new());

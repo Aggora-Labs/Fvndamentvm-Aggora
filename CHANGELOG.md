@@ -26,6 +26,8 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Node: an old connection to a seed is no longer closed in the middle of a request. Before, a block being sent over it was lost and had to be fetched at the next poll. No rule of the chain changes. `[CANDIDATE]`.
 - Testnet tools: the attack legs that fill a node's stream places (`stream-pin`, `stream-drip`, `configured-peer`, `pinned-peer`, `serve-drain`) attack
   from seven networks. Since the places are shared out by network, attackers from one network held six of twelve, and the legs measured nothing.
+- Node: a connection is no longer closed between two requests of a sync. On a line with real delay the next request is on its way, and the
+  address search saw an unused connection and closed it: the syncing peer lost its sync and set this node aside for four minutes. No rule of the chain changes. `[CANDIDATE]`.
 - Node: the block push and the sync now share one sync gate. Before, each had its own, so the change above had no effect in a running node. No rule of the chain changes. `[CANDIDATE]`.
 - Node: awards, cancellations and other signed items with a wrong Ed25519 signature no longer use up the budget for the slower signature check, so a flood of them does not make the node turn away honest items. One address range may also send only so many bad signatures a minute. No rule of the chain changes. `[CANDIDATE]`.
 - Wallet: when `submit` gets no answer from the node, it no longer says the payment was not offered. It says the node may have it, and what is safe to do from where the file is. No rule of the chain changes. `[CANDIDATE]`.
