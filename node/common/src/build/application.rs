@@ -47,6 +47,13 @@ impl StaticApplicationInfo {
             emit_cargo_warn(e);
             "NoGitRepository".to_string()
         });
+        // Without these lines cargo runs the build script again only when a file of its own crate changes, so a build after a pull kept the
+        // old commit in `--version` and in the report a tester sends.
+        println!("cargo:rerun-if-changed=build.rs");
+        println!("cargo:rerun-if-changed={}", workspace_root.join("Cargo.toml").display());
+        for file in files_naming_the_commit(&workspace_root) {
+            println!("cargo:rerun-if-changed={}", file.display());
+        }
         Ok(Self { manifest, commit })
     }
 
@@ -185,6 +192,27 @@ fn get_commit<P: AsRef<Path>>(start_dir: P) -> Result<String, anyhow::Error> {
     Ok(id)
 }
 
+/// The files of the git repository of which at least one changes when HEAD names another commit: HEAD itself (a checkout), its log and the
+/// branch's own file (a commit or a pull), and the packed branches. Only files that exist, because cargo would run the script on every build
+/// for a missing one.
+fn files_naming_the_commit<P: AsRef<Path>>(start_dir: P) -> Vec<PathBuf> {
+    let Ok(repo) = git2::Repository::discover(start_dir) else {
+        return Vec::new();
+    };
+    let mut files = vec![
+        repo.path().join("HEAD"),
+        repo.path().join("logs").join("HEAD"),
+        repo.commondir().join("packed-refs"),
+    ];
+    if let Ok(branch) = repo.head() &&
+        let Ok(name) = branch.name()
+    {
+        files.push(repo.commondir().join(name));
+    }
+    files.retain(|f| f.is_file());
+    files
+}
+
 fn emit_cargo_warn<T: fmt::Display>(e: T) {
     println!("cargo:warning=Could not open repo: {e}");
 }
@@ -216,6 +244,32 @@ version = "1.2.3"
 authors = ["alice", "bob"]
 edition = "2021"
 "#;
+
+    #[test]
+    fn a_new_commit_changes_a_file_the_build_watches() {
+        let dir = env::temp_dir().join(format!("agc-commit-files-{}", std::process::id()));
+        let _unused = fs::remove_dir_all(&dir);
+        let repo = git2::Repository::init(&dir).unwrap();
+        let who = git2::Signature::now("test", "test@example.invalid").unwrap();
+        let tree = repo.find_tree(repo.index().unwrap().write_tree().unwrap()).unwrap();
+        let first = repo.commit(Some("HEAD"), &who, &who, "one", &tree, &[]).unwrap();
+        // no log of HEAD, as with `core.logAllRefUpdates=false`: the branch's own file must do
+        let _unused = fs::remove_dir_all(dir.join(".git/logs"));
+        let read = || {
+            files_naming_the_commit(&dir)
+                .into_iter()
+                .map(|f| (f.clone(), fs::read(f).unwrap()))
+                .collect::<Vec<_>>()
+        };
+        let before = read();
+        let commit_before = get_commit(&dir).unwrap();
+        let parent = repo.find_commit(first).unwrap();
+        repo.commit(Some("HEAD"), &who, &who, "two", &tree, &[&parent]).unwrap();
+        assert_ne!(get_commit(&dir).unwrap(), commit_before);
+        let changed = before.iter().any(|(f, old)| fs::read(f).unwrap() != *old);
+        fs::remove_dir_all(&dir).unwrap();
+        assert!(changed, "no watched file changed with the commit: {before:?}");
+    }
 
     #[test]
     fn reads_version_from_workspace_package() {
