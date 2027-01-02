@@ -33,6 +33,9 @@ mod common;
 mod story_21_12;
 #[path = "hostile_node/story_21_21.rs"]
 mod story_21_21;
+// `check-blocks`: the whole blocks a node serves, against the payment a bent compact read hid.
+#[path = "hostile_node/check_blocks.rs"]
+mod check_blocks;
 
 // ---- a stub node that answers every method with bytes the test chose ------------------------------------------------------------------
 

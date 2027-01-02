@@ -134,7 +134,7 @@ fn two_input_root(net: u8, ids: &[u8]) -> Field {
 }
 
 /// The `body_root` the preimage hashes to: `H("agc_body", net ‖ count ‖ coinbase flag ‖ [pk ‖ tag] ‖ ids ‖ five roots ‖ two_input_root)`.
-fn body_root_of(net: u8, e: &Evidence) -> Field {
+pub(crate) fn body_root_of(net: u8, e: &Evidence) -> Field {
     let mut s = hasher("agc_body", net);
     s.update(&((e.payment_ids.len() / 32) as u32).to_le_bytes());
     if e.coinbase.is_empty() {
@@ -229,6 +229,27 @@ pub fn read_stripped_header(net: u8, h: &[u8]) -> Option<ChainHeader> {
         note_root: v.note_root.try_into().expect("32 bytes"),
         hash: header_hash(net, &v),
     })
+}
+
+/// A full header as a whole block begins with it, with the hash and the `body_root` these bytes make. Only the full form: a whole block carries its `pow_data`.
+pub(crate) fn read_full_header(net: u8, h: &[u8]) -> Result<(ChainHeader, Field), String> {
+    let v = parse_header(h)?;
+    let header = ChainHeader {
+        height: v.height,
+        prev_hash: v.prev_hash.try_into().expect("32 bytes"),
+        timestamp: v.timestamp,
+        note_root: v.note_root.try_into().expect("32 bytes"),
+        hash: header_hash(net, &v),
+    };
+    Ok((header, v.body_root))
+}
+
+/// The root one of the five item lists gives `body_root`: `H(label, net ‖ u32 LE length ‖ the list's wire bytes)`, the wire bytes being its count then its items.
+pub(crate) fn list_root(net: u8, label: &str, wire: &[u8]) -> Field {
+    let mut s = hasher(label, net);
+    s.update(&(wire.len() as u32).to_le_bytes());
+    s.update(wire);
+    digest(s)
 }
 
 /// Every way `h` can be read as a header: the full form, the stripped one, or both (a full header with 28 B of `pow_data` is 155 B). Never empty.

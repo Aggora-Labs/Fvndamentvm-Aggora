@@ -633,7 +633,7 @@ struct PairScan {
 
 impl PairScan {
     fn load(store: &Store, key: &ScanKey) -> Result<PairScan, ScanError> {
-        let payee = store.payee(key.pair_keys().clone())?.with_extra_pks(key.award_pks.iter().copied());
+        let payee = payee_of(store, key)?;
         let payer = store.payer()?;
         // A file whose records cannot be read is an error: counting none as recorded would make every note of this wallet's own look foreign and discard the pairs.
         let recorded = store.sent_records()?.iter().flat_map(|r| [r.commitment, r.change_commitment]).collect();
@@ -659,6 +659,11 @@ impl PairScan {
         self.payee.clear_dirty();
         store.stage_pair_state(payer, payee);
     }
+}
+
+/// The payee a scan of this wallet file starts with. `check-blocks` (`blocks.rs`) tries payments with the same one.
+pub(crate) fn payee_of(store: &Store, key: &ScanKey) -> Result<Payee, StoreError> {
+    Ok(store.payee(key.pair_keys().clone())?.with_extra_pks(key.award_pks.iter().copied()))
 }
 
 fn scan_block<S: ChainSource>(
