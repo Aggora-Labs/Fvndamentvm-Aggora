@@ -24,6 +24,7 @@ Mark each entry with its area. Changes to consensus rules are listed first, with
 - Node: checking the proofs of a very large block no longer ends a slow node. Each proof checked on a worker thread now counts as progress for the chain-model watchdog, so a check that runs past 120 s goes on while proofs finish, and a check that hangs still ends the node. No rule of the chain changes. `[CANDIDATE]`.
 - Node: strangers from several networks now take turns by network when they ask to be synced from. Before, four networks with many identities kept an honest stranger from being served for minutes, as measured. No rule of the chain changes. `[CANDIDATE]`.
 - Node: an old connection to a seed is no longer closed in the middle of a request. Before, a block being sent over it was lost and had to be fetched at the next poll. No rule of the chain changes. `[CANDIDATE]`.
+- Node: the mining preset also lets the wallet read whole blocks, which `agc-wallet check-blocks` needs. The ten-node wallet test now runs that command on a node that keeps every block and on one that prunes. `[CANDIDATE]`.
 - Testnet tools: the attack legs that fill a node's stream places (`stream-pin`, `stream-drip`, `configured-peer`, `pinned-peer`, `serve-drain`) attack
   from seven networks. Since the places are shared out by network, attackers from one network held six of twelve, and the legs measured nothing.
 - Node: a connection is no longer closed between two requests of a sync. On a line with real delay the next request is on its way, and the

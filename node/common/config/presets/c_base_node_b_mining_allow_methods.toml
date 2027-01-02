@@ -73,6 +73,8 @@ grpc_server_allow_methods = [
     # Story 21.18: the headers of a range of blocks (155 B each), for a wallet to check that what it scanned forms one chain from its genesis. Read-only,
     # range-capped (I-10). A node that does not allow it is scanned as before and the wallet says the check was not possible.
     "get_agc_header_range",
+    # Whole blocks, for the wallet's `check-blocks`. Read-only, at most 64 blocks and 4 MiB an answer.
+    "get_agc_block_range",
     # Story 21.31: the highest signed founder checkpoint the node holds (empty when none), for a wallet to verify under its own copy of the founder keys.
     # Read-only, one fixed answer of at most 31,977 B, the same for every caller (I-10).
     "get_agc_founder_checkpoint",

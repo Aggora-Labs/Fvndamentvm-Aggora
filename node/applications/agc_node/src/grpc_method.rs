@@ -321,6 +321,19 @@ mod tests {
         assert!(listed, "the mining preset does not list GetAgcHeaderRange");
     }
 
+    /// A node started from the mining preset serves the whole blocks the wallet's `check-blocks` reads; off the list, the command could never run against it.
+    #[test]
+    fn the_mining_preset_allows_the_block_read() {
+        let preset: toml::Value =
+            toml::from_str(include_str!("../../../common/config/presets/c_base_node_b_mining_allow_methods.toml")).unwrap();
+        let listed = preset["base_node"]["grpc_server_allow_methods"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|m| GrpcMethod::from_str(m.as_str().unwrap()).ok() == Some(GrpcMethod::GetAgcRange));
+        assert!(listed, "the mining preset does not list GetAgcRange");
+    }
+
     #[test]
     fn grpc_method_into_iter_is_exhaustive() {
         let mut count = 0;

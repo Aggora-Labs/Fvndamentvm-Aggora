@@ -41,6 +41,13 @@ def answer(target=7, height=51, tip="ab" * 32):
     return {"height": height, "target_difficulty": target, "tip_hash": tip}
 
 
+def without_the_route(config):
+    """A config as the mining preset was before it allowed `get_agc_block_range`; the tool must still add the route to one."""
+    new = config.replace('    "get_agc_block_range",\n', "", 1)
+    assert new != config, "the mining preset does not allow get_agc_block_range"
+    return new
+
+
 class Story1917Plan(unittest.TestCase):
     def test_story_19_17_the_plan_has_no_problem_and_names_the_five_legs(self):
         p = P.plan()
@@ -713,11 +720,13 @@ class Story1917OwedRunFindings(unittest.TestCase):
         self.assertIsNone(P.stamp_room_lost(None, now, ftl))
 
     # F3 -------------------------------------------------------------------------------------------------------------------------------------------------
-    def test_story_19_17_replayed_monero_work_needs_the_block_range_route_the_mining_preset_does_not_allow(self):
-        preset = (P.REPO / "node" / "common" / "config" / "presets" / "c_base_node_b_mining_allow_methods.toml").read_text()
+    def test_story_19_17_replayed_monero_work_needs_the_block_range_route_which_an_older_config_does_not_allow(self):
+        now = (P.REPO / "node" / "common" / "config" / "presets" / "c_base_node_b_mining_allow_methods.toml").read_text()
+        self.assertEqual(P.with_block_range_allowed(now), (now, False), "the mining preset allows the route today: nothing to add")
+        preset = without_the_route(now)
         forge = (P.REPO / "node" / "applications" / "agc_node" / "examples" / "agc_pow_forge.rs").read_text()
         self.assertIn("get_agc_block_range(", forge, "the forge reads the previous block through the block-range route")
-        self.assertNotIn('"get_agc_block_range"', preset, "the evidence of run 3's 0 answers: the preset up.sh writes refuses the route")
+        self.assertNotIn('"get_agc_block_range"', preset, "run 3's 0 answers: the preset up.sh wrote then refused the route")
         new, changed = P.with_block_range_allowed(preset)
         self.assertTrue(changed)
         self.assertIn('grpc_server_allow_methods = [\n    "get_agc_block_range",\n', new)
@@ -967,7 +976,7 @@ class Story1917ReviewPatches(unittest.TestCase):
         names = re.search(r"for f in (.*?); do", up, re.S).group(1).replace("\\\n", " ").split()
         self.assertIn("c_base_node_b_mining_allow_methods", names)
         presets = P.REPO / "node" / "common" / "config" / "presets"
-        generated = "".join((presets / f"{n}.toml").read_text() + "\n" for n in names)      # make_config's own concatenation
+        generated = without_the_route("".join((presets / f"{n}.toml").read_text() + "\n" for n in names))      # make_config's own concatenation, as it was
         new, changed = P.with_block_range_allowed(generated)
         self.assertTrue(changed)
         lo, hi = P.allow_list_block(new)
@@ -994,7 +1003,7 @@ class Story1917ReviewPatches(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             cfgdir = Path(d) / "localnet" / "config"
             cfgdir.mkdir(parents=True)
-            preset = (P.REPO / "node" / "common" / "config" / "presets" / "c_base_node_b_mining_allow_methods.toml").read_text()
+            preset = without_the_route((P.REPO / "node" / "common" / "config" / "presets" / "c_base_node_b_mining_allow_methods.toml").read_text())
             (cfgdir / "config.toml").write_text(preset)
             net = _Net()
             net.nodes = [{"p2p": 1, "dir": d}]
@@ -1022,7 +1031,7 @@ class Story1917ReviewPatches(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             cfgdir = Path(d) / "localnet" / "config"
             cfgdir.mkdir(parents=True)
-            preset = (P.REPO / "node" / "common" / "config" / "presets" / "c_base_node_b_mining_allow_methods.toml").read_text()
+            preset = without_the_route((P.REPO / "node" / "common" / "config" / "presets" / "c_base_node_b_mining_allow_methods.toml").read_text())
             (cfgdir / "config.toml").write_text(preset)
             net = _Net()
             net.nodes = [{"p2p": 1, "dir": d}]

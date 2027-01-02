@@ -159,6 +159,42 @@ class Story2128Judges(unittest.TestCase):
         parts[names[0]] = ("fail", ["x"])
         self.assertEqual(WL.verdict(parts)[0], "fail")
 
+    def test_check_blocks_must_read_every_block_and_a_pruning_node_must_be_refused(self):
+        fine = "Checked blocks 1 to 1641 as your node (127.0.0.1:28201) served them whole: every byte matches the block this wallet scanned. This wallet tried its keys on all 2 payment(s) in them, and it holds every one that opens."
+        self.assertEqual(WL.judge_blocks_checked({"rc": 0, "stdout": fine}, 1641, 2)[0], "pass")
+        for bad in ({"rc": 1, "stdout": fine}, {"rc": 0, "stdout": ""}, {"rc": 0, "stdout": fine.replace("blocks 1 to", "blocks 9 to")}, {"rc": 0, "stdout": fine.replace("all 2", "all 1")}):
+            self.assertEqual(WL.judge_blocks_checked(bad, 1641, 2)[0], "fail", bad)
+        pruned = "The check stopped at block 1: your node (x) is a pruning node and holds no whole block below 201, so it cannot serve old blocks."
+        self.assertEqual(WL.judge_blocks_refused_as_pruned({"rc": 1, "stderr": pruned})[0], "pass")
+        for bad in ({"rc": 0, "stdout": fine}, {"rc": 1, "stderr": "another error"}, {"rc": -1, "stderr": pruned}):
+            self.assertEqual(WL.judge_blocks_refused_as_pruned(bad)[0], "fail", bad)
+
+    def test_the_run_takes_its_reading_before_the_heal_and_ends_on_spaced_blocks(self):
+        # it mines a day of blocks in minutes, so L6 judges the pushes from here on, and needs blocks at a calm pace to judge them on
+        import inspect
+        src = inspect.getsource(WL.run)
+        self.assertLess(src.index('yb = L.mine('), src.index("L.mark_mass_mining_done(net)"))
+        self.assertLess(src.index("L.mark_mass_mining_done(net)"), src.index('"unban-all-peers"'))
+        self.assertLess(src.index('["unban-all-peers"]'), src.index("L.mine_spaced(a, net, res"))
+        self.assertLess(src.index("L.mine_spaced(a, net, res"), src.index('L.require_single_tip(net, "final"'))
+
+    def test_the_run_names_a_node_only_to_commands_that_take_one(self):
+        # a call the wallet refuses costs a whole run on ten nodes, and no run of the judges shows it
+        import ast
+        import re
+        main = (WL.REPO / "wallet" / "src" / "main.rs").read_text()
+        line = re.search(r"if !matches!\(cmd\.as_deref\(\), Some\(([^)]*)\)\) && node\.is_some\(\)", main).group(1)
+        takes_a_node = set(re.findall(r'"([a-z-]+)"', line))
+        self.assertLessEqual({"send", "scan", "status"}, takes_a_node)
+        seen = set()
+        for call in ast.walk(ast.parse(Path(WL.__file__).read_text())):
+            if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and getattr(call.func.value, "id", None) == "W" and call.func.attr in ("run", "must"):
+                self.assertIsInstance(call.args[2], ast.Constant, f"line {call.lineno}: the command is not written out, so it cannot be checked")
+                if any(k.arg in ("node", "second") for k in call.keywords):
+                    seen.add(call.args[2].value)
+        self.assertEqual(seen - takes_a_node, set())
+        self.assertIn("check-blocks", seen)
+
     def test_story_21_28_created_needs_an_address_a_seed_and_the_file(self):
         out = "Wallet created at /w/S.agcw.\nYour address: AAAA (local)\n" + "".join(f"{i:>3}. word{i}\n" for i in range(1, 25))
         self.assertEqual(WL.judge_created(out, "S", True)[0], "pass")

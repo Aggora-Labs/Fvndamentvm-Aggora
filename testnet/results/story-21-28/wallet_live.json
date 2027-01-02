@@ -1,0 +1,2327 @@
+{
+ "leg": "wallet-live",
+ "story": "21.28",
+ "started": "2027-01-02 11:16:01 +0000",
+ "repo_head": "e338dc14019bfc22d63fd6693860658a808a328e",
+ "tree_dirty": false,
+ "machine": "server",
+ "kernel": "7.0.0-42-generic",
+ "wallet_binary": "REPO/wallet/target/release/agc-wallet",
+ "wallet_binary_sha256": "59ef235eaf43fb1f7336d93d7d137da535da6db4895d7fa0ff60c75f5148195e",
+ "pass_conditions_before_run": [
+  "(1) all three wallets print an address and a seed of at least 12 words, the wallet file exists; S's and T's lists name the cap N = MAX_REWIND_DEPTH in their class lines, with `fund` notes arriving and 0 settled",
+  "(2) the send prints `answer: accepted. It holds the payment, pending a block` and a payment length from the node's printed shapes; the status before the block says nothing about a block holding the payment and the two nodes agree on hash and note root; after it, S's status says `this payment is in block h0` and is not archived; R's scan finds a payment in block h0",
+  "(3) Q0b is accepted by the pruning node; the chain reaches the tip of the schedule with one tip at every chunk; the pruning nodes hold a record, not a whole block, at hb",
+  "(4) S's status prints `Included:` ... `Archived at` for Q0; the archive directory holds a file and the outbox none; sent names Q0; receipt writes the file; check-receipt against node C exits 0",
+  "(5) the same for Q0b by T through the pruning node (T's status prints `Included:` ... `Archived at`, its archive holds a file); R's list (after a scan through the pruning node) has settled_notes = 2 and arriving as before",
+  "(6) the restored wallet's address equals R's, its list has R's settled and arriving counts and totals, before and after rescan, on A and on P; check-blocks against A exits 0 over blocks 1 to the tip with both of R's payments among them, and against P it exits non-zero and names the pruning node",
+  "(7) R finds Q `1 block deep`, arriving; after the heal R's scan prints `The chain was reorganised: n note(s) found above block f were removed` with n >= 1 and f < Q's block and R's list has R's earlier counts; S's scan prints `The chain this wallet scanned changed` and `That record is undone`; S's status no longer says `this payment is in block h`; the two halves differ above the fork while cut"
+ ],
+ "exit_code": 0,
+ "verdict": "pass",
+ "verdict_by": "agc_live.py wallet-live: its pure judges and the six liveness checks; this file copies",
+ "output_tail": "[11:23:08] [wallet-live] 10 nodes; archive 0, home-preset pruning node 1, second 3, receipt 2; cap 1440; tip to reach 1641; Q0b in block 200 (1441 deep)\n[11:23:20] [wallet-live] 1_create_fund_scan: PASS\n[11:23:24] [wallet-live] 2_send_status_second_node: PASS\n[11:33:24] [wallet-live] 3_home_node_send_deep_mine: PASS\n[11:33:26] [wallet-live] 4_archive_at_depth: PASS\n[11:33:30] [wallet-live] 5_home_node_at_depth: PASS\n[11:33:37] [wallet-live] 6_restore_rescan: PASS\n[11:35:16] [wallet-live] 7_reorganisation: PASS\n[11:35:16]   6 more blocks at node 5, 5 s apart\n[11:35:44] [wallet-live] PASS (before the liveness checks): the shipped wallet scanned, sent, was told of a second node, archived at depth 1441 through an archive and a pruning node, restored, rescanned and rolled back\n[11:35:53]   liveness wallet-live: pass (skipped by name: L2, L3)\n[11:35:53] PASS (wallet-live, 10 nodes). Result: REPO/testnet/run/results/wallet_live_21_28-20270102T113553.json\n",
+ "result": {
+  "build": {
+   "repo_head": "e338dc14019bfc22d63fd6693860658a808a328e",
+   "node_tree_last_commit": "0b87eac7cd1b30918aaa2963ddd4460dca2c3f4b",
+   "node_tree_uncommitted_files": 0,
+   "agc_node_bin": "REPO/node/target/release/agc_node",
+   "agc_node_sha256": "92b5321e5425f100780d2affda127d8c00683172ddd304f0bd2dedab7043c226",
+   "monerod_sha256": "9b3b2676ea7868c1a7186feea9569c2cf7683ae79d2fcc769c846a91c810a1f5",
+   "localnet_foundation_signer": "on"
+  },
+  "harness_sha256": {
+   "addr_net.py": "77170419a834ec5d0d8aedbf90965099159d84da5db2fa4f7b3b065caef74889",
+   "addr_second_ip.py": "92bafbbd5d1760961908ac4d62fad028ec581eea89d38adefdf40f82aef4e93b",
+   "agc_attack.py": "804430d435f07a75add2285cb760062a01ca3d8f08f6eec77849c8cb676f8ebb",
+   "agc_live.py": "3319d9fe8a4925705150c8e36bb7dd2a8ec984595397199ad03e7ad87af798d3",
+   "agc_live.sh": "73c3c499dee20503a5eb13bbd397c46d2cb34c51b00ff66e2d5e8e3c20da7189",
+   "agc_traffic.py": "2c43b053bb0a76af4e8abe7c88dacfe7f6d9fa717e0cc2cb31f8aaec8aefd2c0",
+   "agcnet.py": "afc96c802218683f2e3221ade9051a272edaffed709966c3c08f1ca584b475c8",
+   "assert_single_tip.sh": "017b84d2b957dc0f58dd43f9a720e7153bd500f71998c22e6d6a062a74736836",
+   "attack_keeper.py": "0d5230e6c960742c86f89751fdbfad8b1cf2f446d43833afa9f6b76413456663",
+   "attack_matrix.py": "17b9b5ddc78bda8034066453828aaf1d697ecd69fca00f870bc4cb5033ee37a5",
+   "audit_gate_osv.sh": "08b1137668511cebd3323d4e4b89eff8e3a547ce13f8e088920fcf4e6655148c",
+   "audit_gate_plant.sh": "1b37853f4bc6bb62fce25601dc1f18b59e39a59902bec33acead7ba52458783c",
+   "audit_gate_selftest.sh": "bf9bd8adac9472ddef750e137dfd716ec465de79cf86fd5fb1e982beed40ab66",
+   "audit_gate_trees.sh": "37c680c14f711cdfa9de213a11d5a50c51de7bb1e21c228106bd972b66dd145f",
+   "audit_gate_trees_test.sh": "4bb40e3ac98b14e7e95ee7182c7c8436624e41df06ce730a1c48268a12f801a3",
+   "authority_hybrid.py": "bb6ecc9a4244241e31d3f3ff6a751f65538b6a984913a50762beff608715ec43",
+   "authority_hybrid_e2e.sh": "43152c944cd38a21f56213155d8fdaf702ac40a00207dc315b2ed0605016bffe",
+   "bisect_leg.sh": "0d6a819c9533d57804f439ea8b090cbb4715c3d6aaf8156d47307a0e867e810d",
+   "build_dual_aux_pool.sh": "8d152e01ab6f1d8395863b9e72bd5a68b2b86cc2707e4e792cd651442516dc96",
+   "check_no_localnet_seed.sh": "a7a43d6690fc3f4c36435ba9adae6580c0c64e5c17013afa2a3ed188e9e6ce45",
+   "check_privacy_figures.py": "647dbe7906dbec412f9831c23db8ecb612e7b15bca301b07a5c8d36411e58268",
+   "city_ceremony_rehearsal.sh": "fdf5128fd81b524557fdc88e1032e264f3e08b320ad6ac1714d7b5f901a1831a",
+   "connection_legs.py": "acb4e8d8eb7fa9a421dff404fe40df109d43e19d4f8d5de28b575e09be1b80c2",
+   "down.sh": "66d085d1fef48ddb6741977b897cb3a9edf7b9b36ba78ed670986c92b666b9d5",
+   "drop_counts.py": "a62f37331a7608d26f8d0aaa332b319686ca3fdd8393eb62b6f2593514cc63bc",
+   "dual_aux.sh": "59f84798ad0f04515f32821166a7f52decb7c9a93ba53a89ee8024ac0f56762f",
+   "dw1037_repro.py": "8b1f89a19f4ba2f2168050b69126fc3bfc0569caf7f50f83f4c41b4f5678b23d",
+   "fetch_monerod.sh": "83d31654ffd2c7584e3b980508ef14afab2773c589ae0543c66bbf016d1aad89",
+   "fetch_p2pool.sh": "56b723ecb7daaec33dabdca862b803a657cbfba89dc5c2231b26499b1f79b3aa",
+   "fetch_p2pool_bin.sh": "87d0457a49e066f68efa3692df4a0cc860463550c069994b41a32bd13928a8e3",
+   "fetch_tari.sh": "b0d93c210e745b87159910742baa7ef670d1f21f00c644736ea18f1295f1f613",
+   "fetch_xmrig.sh": "6e3a24be0941fe714c58fe8072c95f19f3e4000633fa5af3536c37d532971fe4",
+   "from_download.py": "12fd33a542248ffd632f22dd8f9814318019dc39eadbfe944bee72fb7dfde42c",
+   "gate_chain_external.py": "3ee7d954936a40ab31c60dc41032961ddc42dbcabde345cdae258e5b9edb19dd",
+   "hold_network.py": "e6accb0ae4adcc012d93012f1a624256d7d8146ffee58b722dd88027177f5c09",
+   "hostile_remaining.py": "cdbfc4b59e65ae74cd0b4a937de004479a4cea6a9f64b15bdc6dae95e0d73d21",
+   "hostile_serve.py": "cd7bd5c1b4e19c23cd432a8f9bb267728f7a71f614359c9bd6fd6d5d3f568d4a",
+   "hostplan.py": "a213638d0b60a824ca0c119bc88ea9aaed7b5cf24b2158435cb14e39dff97fcb",
+   "identity_churn.py": "7a2aa864de637265af5fa8a52cc67c49b45e931d61aaf39b19aa3bfd5bd6c1be",
+   "install_join.py": "2ef1fd68d3051692050d8967ef1db6db0cf6291d823ccf4b365c807e043e8a14",
+   "l0_bulk.py": "66b04ead29872cceb60abd999c2cb35c0c26e3f9aed7b05a7f2d0a0611463011",
+   "l3_232.py": "7444a05e2a4c202aabd25027e0dff9e12dc773510e395a2376b491583f398a6a",
+   "l3_first_points.py": "54a66c0ac90ffea7972cdcb2be4ef7c8f9f0fe16fc3efc942f72f7a5314df668",
+   "l5_prep.py": "6dc0b13957b0db6f2dc70c3b853d445e7eaf015f7b992aa69006fce213785c2a",
+   "lib.sh": "30eed2c2d0bb7fbc930079843b2583bd8af95fa34a749b47374f1fa34a9ea9d5",
+   "link_shaper.py": "0d0be7914b4f9fab4ba85ae79d84dc580ce635c9992ef8dfa9ef9a5ca4f562c6",
+   "list_activation_e2e.py": "66e997249576e42f76393f114dd62f4bd2c4a726945a260b10d262342c1fa0c4",
+   "listener_saturation.py": "3215c49333923ee96b24d79ff85a6595db4e98c4f871ac4cb58c686d87912864",
+   "liveness.py": "d77c6fa181a47919c37ac9cd1ec329ee44539e53176770da1bae9e9b9164be04",
+   "liveness_red.py": "401b37bcb824d7e327009780612d68698cbe597a598d8defc00cb4ca35609713",
+   "lmdb_stat.py": "12cbf975605fc958e1c1fa7af147ee69ce85634b06f70dc390dcc43f327a61f6",
+   "long_judge.py": "2bcc6d66ebfcbfdecf22459fda085ed9cb8cd9a34ef14745e487e25d93caaecb",
+   "long_rehearsal.py": "79ee7d397d3f65b51a4112f8ee791cd5c76509673cdad0dbe7fdb5bc4f9c3a6c",
+   "make_fault_fs.sh": "8c4b2f3f05559979aad3429b0c3b282c04e6b8b2c9ca82d22f22791d20dadfa0",
+   "make_floor_fixture.sh": "45a5b16ae80486322d507b99074df3228bce33fc5b606869659ec54031e8d227",
+   "mechanism4_e2e.sh": "837777c438212ca60ab4aec210146f0986fd14f8f44491d0205eea8108e49df0",
+   "mine.sh": "65785431f08af9e2e934b53d15a9b7dafaeaeaa1292bd9834c04e108ac4017d9",
+   "mine_block.py": "260ef3d0839a39baf2c0972ee243ee26a964277e1c486a9ff69b64ab59a4a51e",
+   "monero_relay.py": "f1fd99ee5336b27256a6365f18583721f3c27d54d90415490164920153c017c5",
+   "monero_release_check.py": "e1b3d50364910f15d17d84606196c3766a6e4c92ec8bbb92a1a6731e86a08bed",
+   "mvp_end_to_end.sh": "7d020dfa6ae31800383a1c548adc172303e35cf13015cd085b9f9ab6d1c8ed16",
+   "netcfg.py": "2a78e1335e968b6065d73383508870a8ed2109c960b5459cfa599971f276cb92",
+   "newcomer_join.py": "01ff3c7e096750124ad19825f6fa99d7c7ed94a1ad4c6f93db1a8e600eca408f",
+   "orphan_baseline.sh": "efac0de9314a05c23906c43e6199e5d3ed15fa9e8f9ee1f072b1835979040452",
+   "p2pool_real.sh": "97f5318c8302a31ac47db076eda068d7be28e0d065ad0a5348b121c6d66a886e",
+   "p2pool_real_relay.py": "e490f64d65f5e4900bf6d516cf3ccd5d3ae7bb82dc554b87c32fe676d79b3746",
+   "p2pool_real_report.py": "cc06a909836d85649dd45e1a9ef837a253311c20cce2e64e2671c01cbacf740e",
+   "partition_heal.sh": "aab91ca4a51be3903fba61953b3a1f8d3d9edf0594e39240722a45c2efee479c",
+   "pay.py": "8c78b7c6d3285a7f1d029a7b26fe1085994caca3fee77e64dc86b02655d6f4b8",
+   "pool_share_report.sh": "51618ba277469b287975959d4c090d4b68b0090e70b72a767a8bf1c467c4fd7b",
+   "pool_share_report_test.sh": "1ea45bfcc190ddea0a3b229c9e41fd95035c87f5cb5aae420eb7f2f108c7dff5",
+   "pow_legs.py": "778c30d25b673715ea03135a7012eab26750897c8558811ea624de530937ec41",
+   "push_squat.py": "3823df948b0969c0d3348ffccb17f527810a0b6a79368744d358bbdc086ecb12",
+   "rekey_drill.sh": "228340149e7097e3462ebcee7ec5c677e75303139f7ab0216e3dea4b1bfbbce5",
+   "report.sh": "3af133f6807c91f4ced718ee279f5eeefe4f49a1b76fd3a0bfb85b96e3345c25",
+   "restart_node.sh": "8c4ce9aa60d404282aa85940059905536b2818b22bc44b90b9afbdc823c8a61f",
+   "restart_poison_legs.py": "b1c23adeb4409d437e291f387e95dc42a397dfe0491488c71beb05934d29c76c",
+   "rewriter_leg.py": "aebdebfca87ec7d242a6d05fa8dbc2c53b046686043fe8f786448f80b3bd7ad1",
+   "seed_leg.py": "319c313452e74751dac67404ef64163ed0600da077519dd3678aad3e249f30d6",
+   "serving_attacks.py": "48efa255fadc1ab4d30888a58eb2a733b1f341e9cd8d3c35fdc04ac5cada946c",
+   "serving_builds.py": "2be68811f424c9f0e8b301cc9207db6217e92449b00b47b92b2ca7ece47d20eb",
+   "silent_switch.py": "9dcf60d6fb60d8fb21efc3c627ce05b1a0fc363956ebe81cafa48e5b12df73c8",
+   "spy_run.py": "d242109c13b23f7fc217b26b3110e68b6b89a9fa6f98784d70e9d172c4fa1d2b",
+   "status.sh": "561c87a906fb924969a2b4e90d6500d7109316ac385ecfa8b9ec64a03d0790c3",
+   "stop_in_order.py": "6760a0f5d7c58e453fe89c5651223e8cd42142b99f3debc79aa36129ea1f2240",
+   "stream_drip.py": "2c0f91eb891b329102b81a9a78b018f6e15e1bcd95a2b868df890615d242bbef",
+   "sync_pieces_e2e.sh": "40f7b866478ad64f361d5dd9e81394d48a761cc4d2cc5af7f48a208bf45780eb",
+   "term_boundary_e2e.sh": "5b97a9d608aca1714ed583eae6c5c0bf4994606b0448433c5440ec1d9b3faebb",
+   "test_agc_live.py": "749bb0ca3c2ecce82bd03e1828e90d5543133b58b31589ccb785ea29d1f61c91",
+   "test_agcnet.py": "f0eab0e013432a7711b0f55d051dbc98b16984242b4f5f9f6d352b5a403dc9b1",
+   "test_attack_matrix.py": "1cf380b860228ff3f40fd5748d6c8324f8eb3fa74bf28ee65f5a2c0d6a8b900e",
+   "test_check_privacy_figures.py": "3711947bcb417da8cd33d00c42e931852cefc1aeb737fe76a8d059d8ced88d38",
+   "test_coins.py": "475ca9190f030172ce046f6e485221fe8c85c625a06d98581fcaf44153ae0ba7",
+   "test_drop_counts.py": "296daf4dd253035651b64416efa7d9bd576a74265d172d58bb8492a60966410d",
+   "test_hostile_h4_h5.py": "fad5afe4e1a4ba279bf16f186fbbdae5ebb6f4d039863624b7520c25f3cb9bbd",
+   "test_install_join.py": "2643f4f47f3f7ff04c48b0c4454dddb53eee63cf7fbeb1e0b111a5844983deb0",
+   "test_link_shaper.py": "726ecca002273917ee7239a096f5dc32073395c3000c61175cd911b5d3dec55e",
+   "test_list_activation_e2e.py": "fbef354f005f1d33704edc348af1957b109fe09a70073e992b67a1c606941bc9",
+   "test_liveness.py": "bb29587816797f34a08d749667c5950db21694dab3209268d0e62b3aafc75ce0",
+   "test_long_rehearsal.py": "59afd90573f32acc4a1445c460999e6ae3f0e50db0dffa2a1a035b025a69589c",
+   "test_mine_block.py": "0271a2a0bffaf9cfd2d5ba27f39ccb6f56540d44adbeb52590b547515659423a",
+   "test_pay.py": "69386c6d3f23f773d0ffcf63ac608fb07d1b84224eebbd3474997d8fdc9f2d16",
+   "test_pow_legs.py": "15f2c50f679c6fb3c4d43b3c9b94778c86c9a550fde1ea82c411cfd4b3c1623f",
+   "test_restart_poison_legs.py": "565cb9292b2a45fc2c629d7b4d6ef05a951180029fbc294fb4458ceda635d93e",
+   "test_seed_leg.py": "51360c44e24d277c294fa332c585e3fcdca3799a43e3974755f67b38d969ad3e",
+   "test_serving_attacks.py": "efbe350da65d5445899a79cfb165fc7129ddd46f79c5f42e473c1fd799af3fdb",
+   "test_serving_measure.py": "d263aa8538e43424900cc05ad49392ae24ad84c378c0445a05c865042eaa7d63",
+   "test_story_19_16.py": "b3e5cd74a297639f5ac26efff277ffe929855e8ed1976ed65b6f33a9abf14d61",
+   "test_story_19_21.py": "67a98efd8951ce4186187bd59ac218ab40db9e95bf61ce3af8002d020561999f",
+   "test_story_20_22a.py": "05151265e5c0c413bf4fdc275882b47f689fa1283bfb37a2cd22a88ab16dd557",
+   "test_story_20_22b.py": "9bde5de1ce600b0391adceb3fcc5f6b4003d92bc240a6798919028d2cd414e05",
+   "test_story_20_7.py": "0bd72f664043edd6a1d145d910c9bc43af1f29373dd491b881c819019ad3b4ca",
+   "test_story_20_9.py": "f01d4a3f825824036e93fba461490c88c620573af77d658ca9e7eab6950c3ca1",
+   "test_story_22_21.py": "ec41a6c0eef07cbf29ca08142a458cce9bb979631d5e8dbaadc20ff0ff0e80d3",
+   "test_story_22_22.py": "22a83d28cb2b3a9ed5b0885b978bda514e1a2027d6c974abee2e212e4d0335ca",
+   "test_story_22_25.py": "7034242c496e29aa71e138461ba15b83a536bfd1dda9f96ede6f89f53df42a8c",
+   "test_story_25_8.py": "844e56603bd14ae54deb0ed8ccc56501a646496ee694e5b544c4ccbb582c6dcb",
+   "test_story_26_8.py": "1346bdec1554a17ddff2a426d45dc1f5b5946b1e694e794693d62211d826d32d",
+   "test_story_27_4.py": "d1e4b26837524e634fcf3c43d58c7b58f262a77bdc4f1a333602ccc158b134d2",
+   "test_story_27_6.py": "ba6ac0fe0ff6b7df0cdabc2b2cb380be2a8b1c9b30c6aa71a873a781843b9d58",
+   "test_test_coins.py": "dd0b0216cb58167596761fe16ab4086aa6e6829ebbdf7e5223a3f9b87da76d05",
+   "test_testnet_rehearsal.py": "c9b5a3293a93ad754535c97533f8349927fb0674e38fc51676242835be8c7a16",
+   "test_up_hostplan.py": "9dec801cfcfc1efdfc53c1cc5c0511e1c10780c496df585b7cad9d46cc8a13b9",
+   "test_upgrade_and_back.py": "437229a1280ff5f58486788c30c2800d5eb584f39b8a4181632ffce51ffbee34",
+   "test_wallet_hostile_live.py": "829a32b7894020518d071ba59c2e01d7bdfa9af7b98005308d78a1bd49f18318",
+   "test_wallet_live.py": "6e834f2f734a78b472bfa20e3042d87ff01e73654a16e358fa906482f97c9cf6",
+   "testnet_rehearsal.py": "5a5c8cc1d121da091fea3bbe51ea8d89457f95d89b2a0d393780ac5fddba1770",
+   "two_host_session.py": "a81a32330231668911a150c3005db8539895ea202a414a90f99eb93dd83de14c",
+   "up.sh": "2300ac864c9f9face3a1730ad03f0534417478948b6e344de0f126be70e0c0b0",
+   "up_hosts.sh": "287d4666c105bc68fa1d1496df22ed1c295a2e6022890b85ee850f3de0b167e4",
+   "upgrade_and_back.py": "62bf65f1ba996656960eec1335db3ac53f18dbfc1d8731ba88b3053ff0aacb72",
+   "wallet_hostile_live.py": "786d693131cd34dd065a1fb091be8397e94a982897968850fd491f01797eeaa3",
+   "wallet_live.py": "b24f7ee93004dff5a9d304e2a04b5524d074ea68a1208ec1a00383307ef4a46c",
+   "wallet_requests_compare.py": "6eb2643266c555e4f813d364b8cbf1f67d071fb66cb7e9c8db3847e59fabc3e8",
+   "wallet_requests_leg.py": "bb1eac607e963f8b59a8cdf04fe0410472db3b05699fea5ae5510e3ca330866f"
+  },
+  "argv": [
+   "wallet-live"
+  ],
+  "acceptance_floor_met": true,
+  "nodes": 10,
+  "command": "wallet-live",
+  "started": "2027-01-02T11:23:07",
+  "scale": "default",
+  "wallet_live": {
+   "schedule": {
+    "rewind_cap": 1440,
+    "retention": 1640,
+    "tip": 1641,
+    "floor": 201,
+    "fund_blocks": 8,
+    "spend_at": 10,
+    "q0_block": 11,
+    "q0b_send_at": 199,
+    "q0b_block": 200,
+    "q0b_depth": 1441,
+    "blocks_mined_for_depth": 1641,
+    "reorg_fork_tip": 1641,
+    "reorg_q_block": 1642,
+    "x_tip": 1643,
+    "y_tip": 1645,
+    "chunks": 15
+   },
+   "constants": {
+    "MAX_REWIND_DEPTH": 1440,
+    "ROOT_WINDOW_LEN": 200,
+    "BLOCKS_PER_EPOCH": 10,
+    "AGC_COINBASE_MATURITY_LOCALNET": 2
+   },
+   "wallet": {
+    "path": "REPO/wallet/target/release/agc-wallet",
+    "sha256": "59ef235eaf43fb1f7336d93d7d137da535da6db4895d7fa0ff60c75f5148195e",
+    "prover_dir": "REPO/wallet/target/plonk-assets",
+    "prover_sha256": "0ec7044ce0a4af3e5fc01084762c430970e11808457e3caabf030e9e22c42ac6"
+   },
+   "nodes": {
+    "archive": 0,
+    "home_preset_pruning": 1,
+    "receipt": 2,
+    "second": 3
+   },
+   "wallet_dir": "REPO/testnet/run/wallets/story-21-28-20270102T112308",
+   "times": {
+    "1": 12.8,
+    "2": 17.6,
+    "3": 617.1,
+    "4": 619.3,
+    "5": 623.4,
+    "6": 630.1,
+    "7 cut": 631.9,
+    "7 healed": 721.3,
+    "7": 729.2
+   },
+   "commands": [
+    {
+     "step": "1 create",
+     "wallet": "S",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/S.agcw",
+      "--passphrase-stdin",
+      "create",
+      "--network",
+      "local"
+     ],
+     "rc": 0,
+     "stdout": "Your keys are created on this device and never leave it. No one, including AGC, can recover them for you.\nThe passphrase protects the files on this device. It is not your recovery. Your seed is.\nWhose word this wallet takes (D-803): it trusts your own node, and a second node of your choosing can cross-check it.\nThe wallet checks for itself the blocks it scans (their hashes, back to its genesis) and whether a coin opens with your keys; it checks no proof of work.\nWhat a node says of a payment, the tip or a city is that node's word; a second node (--second-node) can contradict it, and two that agree are not proof.\nNeither can show a chain both repeat, or hide from your node which addresses you ask about. Read wallet/README.md, \"What this wallet trusts\".\n\nYour seed. It is shown once. Write it on paper and keep it off this device:\n\n(24 words of a LocalNet test seed, removed)If you lose this device and your seed, your coins are gone. AGC cannot help, because AGC never had your keys.\n\nEnter word 2 (or type the acknowledgement to skip): Backup not confirmed. Losing this device would lose your coins permanently.\n\nWallet created at REPO/testnet/run/wallets/story-21-28-20270102T112308/S/S.agcw.\nYour address: FqHTYbZ3TBVqwpgW1XTYxvEsBNoNCNVLsfUeyJbc5uqKEnerAFjp6T6xfp3f2QXPom9dGwt1ymiA6C2f3NC8MfbRebauewRoU5jWXuXWj1mM3faACddM6GjHbe4Nt6jNhMDmcVEC9dCBFtSy9ed9BUgScqQAbkJgUAmnKDWmF7HXX9CdNx8teuwxwwReuoa4eowzkoE2o3rPVoi55wTauFTKQ1LpeouSbwsvdiSJTUzB6amTaZjbRsJix36ZNg72yRQ1EG16fp4sYRgpXWDjuuUxRv14tLZ5RcPHhQTCU7PpKm8GiMhRj1bvpj7TDPrw9EtZgXaNUVXUFvMbUpNHJLRtGqmNzmxQuh3EjxjD3qnsXzto1q9dweR9YDaL52GRqYP4NGmNg9vVGZoinvAUYTsG4tXhqvFbLLixNx8J4td83JNjJY5iQdGSChpD6c3KDwZfQeyjpv5ScowFG1TywKSoC3dsjz5ynyF91XuD9P5uB4LRSr6jPxTVNxmVtpbu94bbd81xZsAvKmYs3fXVRbphSqxbg5Tva2o2xfodRM1vep8VHBpCb2raNtVt61hn6zmoqh769fcpuZmx6wyB7DwECwM2T2FHsj1oEEFSw5agfVuyFz2pLP8nBu6LmDhbDuaJvWwYkV8XUCbgd3iB8EJgQaNr1VkJspAwa5xWDepjbpnMdJHbJriffAAk2LW6aHZgjo28Aw9wk47W5wwBuVWNWeEUR6wmYsnbVpMNPuLJ5B4C6WG9XEZYnxyTo25FVJ34WdTafPZduDwfWzz6RMcpNPvhytPtw5m5VQtpVaSszUu9k3ErCurasenpsQn4o4i8WtSQQbAViRzfQjAthG5LYq9XoVKgPoXRHFCEp72JgatWnEHzmFrds2SWcbWoMzjgMeBbaa9R5zQSRFGibzVrKZaNK4KSQGPzxkLZGvr2XLo3c5NTq3iVJJwZLKMef8MKSmMLEKKoWbNtJDAchFJ8csphrsdbq2hb9dwsNrpxVb9dhbRbCpmK5yXw8BarNwYMuGn2YzxHG6tbRi27htwwVjnVPAsGtPdiKCbYy1XRAq9HZmf8cDcHZ3CEMoTLKZ4YfADFSPBtZpyP5CV8cznRDPTars8S5JRi2weVNTRHdUcyVADDrZiaEPQk9mLuaJsaFgjrLYQL4c9Pz3Kmdd8G5mFdPpUnNY (LocalNet; this wallet file is for that network only: pass --network local with later commands)\nFingerprint: KBP6 AE3C 4QCZ NVH9 R3AQ\nThe fingerprint is made from the whole address: before a payment, compare it with the other person, by phone or in person, to see that nobody changed the address on the way.\nNo city chosen yet. Coins you hold still lose value each month; until you choose, the wallet will ask you which city to send it to when you spend.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "S.agcw"
+      ]
+     }
+    },
+    {
+     "step": "1 create",
+     "wallet": "T",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/T/T.agcw",
+      "--passphrase-stdin",
+      "create",
+      "--network",
+      "local"
+     ],
+     "rc": 0,
+     "stdout": "Your keys are created on this device and never leave it. No one, including AGC, can recover them for you.\nThe passphrase protects the files on this device. It is not your recovery. Your seed is.\nWhose word this wallet takes (D-803): it trusts your own node, and a second node of your choosing can cross-check it.\nThe wallet checks for itself the blocks it scans (their hashes, back to its genesis) and whether a coin opens with your keys; it checks no proof of work.\nWhat a node says of a payment, the tip or a city is that node's word; a second node (--second-node) can contradict it, and two that agree are not proof.\nNeither can show a chain both repeat, or hide from your node which addresses you ask about. Read wallet/README.md, \"What this wallet trusts\".\n\nYour seed. It is shown once. Write it on paper and keep it off this device:\n\n(24 words of a LocalNet test seed, removed)If you lose this device and your seed, your coins are gone. AGC cannot help, because AGC never had your keys.\n\nEnter word 3 (or type the acknowledgement to skip): Backup not confirmed. Losing this device would lose your coins permanently.\n\nWallet created at REPO/testnet/run/wallets/story-21-28-20270102T112308/T/T.agcw.\nYour address: GcjxsU7RgAgkH5RfbQek2QSByhJBMfC2ZMrmoRqY299tNhhpicTktbmHyUZYyLiCPVsDWmiESwWeswnn6WWdXtFD1jgsbxt39HawLd5cr7icruBfG6LzsiPUaikKCjz3sbGfbooP3TEHqA7R9mnsTnK6QKG27qQ6MNTyyvVnXNSe2R7GPZJSWUmSh35Q1v4k8kEA4NLrgZd1asUPCFhrQ2peBBS6sKgQarspYn6V5yMftWUfFsXTPiAXitd8YkBqHeFWYhKFHmeGGJc15H1WiKmemh9tz1SKbKR7Wj6GF58GSyvVWk5FAAt66payakfQb5CDBTWCsXhXnrcNhhQj8p7akq9hBvWW394gvNH9Yse79m8Nc3naeG59657u7Ao2Pg9ATQ5gLxtDpgWiGfcRgqnzei1Zb5rNTphAHxVEs94fLr3MVLhHrTbpvvjVoBGgbrMDVy6LcMqXadPPaHt2L5LkajGwacAZxVprZpVB8gx9gi79hdFqbtBPBheDR2q9tsiYeQrSNQUCDR6ZJUXho6d8DEL4TEaydQ51YDConnwTt8GuhSHNVvb8ETqZKbSSbvcXVwQktPKKChVPRR1Rd2r6kQrWgri5wmwnebG4eY3bobXA5tFbtkii6vzxLyfmGHyfSMGJmrBQ3EC3YJM6eYcY4vEJeKBCUaEQ2tGHfF1frPA6au55Ej7mAFzfVt2AJeZuFjK251Ju4Hyrq4eXYyhWDCYvEv5CMaCZrb3K2ry9WkAsBXXkNaVPwUoAc9xxFJr2SgnFZKehGVeEpgkWTcMxbvFHvjC6UxkMPA58NSa9brMRshpMWZM5xSJEssQJjLvGvT7KrPWhPj1bmQ2EzN11zN5aTtJqS4obb5Bjw7v6pD4iLcqN1AdvqxCj2q8N8itbpjNZz7aitbknaLWaVGeqppaQt5i5m8F9uGu1KLszLX9G3SCQqh3Uc7WwNfw9ePTyzrtaJVqzYsRHSuPL7oCNYtXUrqdnnPDzh2SoFnhi3wsYY9zU2K8ugzMGeVuMw99qY1nqYc6NeXLhuyJB9cDbMBqthjCyjWtKxEdnu7rwH95khUgeGpC27EsPU6ihqa8vz81bg83eZjyFzdY2gU7am8Ci1k6fExSXex6LCSu4cACgNrHPeJssM5S3utdffe3pq9hNVMsbY96cGZgov7zMkgBHeCzy6a (LocalNet; this wallet file is for that network only: pass --network local with later commands)\nFingerprint: 3SJY HY5B HUR8 HK59 UUDH\nThe fingerprint is made from the whole address: before a payment, compare it with the other person, by phone or in person, to see that nobody changed the address on the way.\nNo city chosen yet. Coins you hold still lose value each month; until you choose, the wallet will ask you which city to send it to when you spend.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "T.agcw"
+      ]
+     }
+    },
+    {
+     "step": "1 create",
+     "wallet": "R",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R/R.agcw",
+      "--passphrase-stdin",
+      "create",
+      "--network",
+      "local"
+     ],
+     "rc": 0,
+     "stdout": "Your keys are created on this device and never leave it. No one, including AGC, can recover them for you.\nThe passphrase protects the files on this device. It is not your recovery. Your seed is.\nWhose word this wallet takes (D-803): it trusts your own node, and a second node of your choosing can cross-check it.\nThe wallet checks for itself the blocks it scans (their hashes, back to its genesis) and whether a coin opens with your keys; it checks no proof of work.\nWhat a node says of a payment, the tip or a city is that node's word; a second node (--second-node) can contradict it, and two that agree are not proof.\nNeither can show a chain both repeat, or hide from your node which addresses you ask about. Read wallet/README.md, \"What this wallet trusts\".\n\nYour seed. It is shown once. Write it on paper and keep it off this device:\n\n(24 words of a LocalNet test seed, removed)If you lose this device and your seed, your coins are gone. AGC cannot help, because AGC never had your keys.\n\nEnter word 2 (or type the acknowledgement to skip): Backup not confirmed. Losing this device would lose your coins permanently.\n\nWallet created at REPO/testnet/run/wallets/story-21-28-20270102T112308/R/R.agcw.\nYour address: GcVzD9koGsdzvGqMiPhgwxYs1MBBwmKgg2GJnM9q3G9ttN8YMkW2QK2jgi3L2K8B8Vo8g7tbCiiZikWbRfapLN4vM91PBBriE3uonYFeQ8wjvzNHtcGTvWzKUe1pkfAQrRP7bh5zvTh2sPTJdwk38n5UqiUtmGZ9t7NUZFkGvHUqtumQniuCmDkyrvAm2vFtNHqyb5nHab89SAS7pgKfwfkcX9emAgYbguUPKDFwzJWyyJcp2Y2TCzH1tG73KwD2gDm9azViVFFmRjg5kipENsb1Td6fiwtw13voCA9FBYjWLznH754ECZPCFZe7odYokdHnunicWtBG6iQiJpz3sa4bTpZQxeH89cDeBAXLpqiGSuoFPQ766zN2aCUG9Kyqh88Cg3i7u2T9NZ11AA2mKdpEx754dPtt2mhshqTrQeHZHfu9cBFSnEHPNMvuJaSGMALgJGvLYATiNRnfctahUQiz5bKwjP3t4yJwRn1AEYTeGMYHWSFgQmwmiAQvqKmJf1gygMeuFnaV4qwtqEWHNBe6n64uW1SGrCrLkpFxmjHbLtF8HmNfejc6vpsYBLXvJkFNRAfieuXy8CqNJSvEKgivdXFwEMCd14wsVzPU5aoz8ehWxhAMKFARQnazgpvVeswLZMYQmEKB8GQzRt2NXYFt9k6Py4aY1e7mRS2xNiWULyZHodgBb4vuonPjhiyf1rxDH84CwVD2tXQHQXMucYeSKZ9Z8BjuUYytJvGsKABp2NUpT3AnNypfTgKgHDuny4AU63RpyEzC5xAWwEY3jgTeDkTiCnt6CvSn3P1KPxG7BeF9b4M3zJUfCuQNT5roG3591neBA8QoVKqjpFa8zHtGEeysQqra3acsMsipBzLzfQ6kT1qHveknahcHk5bmjyMWxCytvFiwsV7iMV5RXfcR3SoHsckR2GXkKGWxBbazrbZLp1YFpGaibHSDuNr1rWTBFMtAJRSMaQqQbJzhAMdaZpSQEQYCAwavcLafCGegBLwfeeRqe5qh99s66QJzCBDC3DAJMv9nwidmtZEa4cr6e3g6HX9Pxsvvh4v8h8Qwz57ZaSs5tXefMiDpbdg5YEs17F8LaRM8HgmxdsPXexBNZr6zukRVYC7stHoVW9SfCe6jPJQRknDjX8dD4U6a8Br5FZfELTpWSXZn2WAZHscYnYYPGLdsSJ (LocalNet; this wallet file is for that network only: pass --network local with later commands)\nFingerprint: W3HX XJAE F95S 2RHQ U3CC\nThe fingerprint is made from the whole address: before a payment, compare it with the other person, by phone or in person, to see that nobody changed the address on the way.\nNo city chosen yet. Coins you hold still lose value each month; until you choose, the wallet will ask you which city to send it to when you spend.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R.agcw"
+      ]
+     }
+    },
+    {
+     "step": "1 scan S",
+     "wallet": "S",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/S.agcw",
+      "--passphrase-stdin",
+      "scan",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "Found a payment of 4398.046511103 AGC in block 3, 7 blocks deep; until it is 1440 blocks deep a reorganisation can still undo it.\nFound a payment of 4398.045462528 AGC in block 4, 6 blocks deep; until it is 1440 blocks deep a reorganisation can still undo it.\nFound a payment of 4398.044413952 AGC in block 5, 5 blocks deep; until it is 1440 blocks deep a reorganisation can still undo it.\nFound a payment of 4398.043365376 AGC in block 6, 4 blocks deep; until it is 1440 blocks deep a reorganisation can still undo it.\nThe newest block, 10, is dated 3 s old.\n10 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nYour node (127.0.0.1:28201) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 10 block(s) from your node (127.0.0.1:28201); this wallet is at block 10, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+     "stderr": "",
+     "seconds": 0.2,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "S.agcw"
+      ]
+     }
+    },
+    {
+     "step": "1 scan T",
+     "wallet": "T",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/T/T.agcw",
+      "--passphrase-stdin",
+      "scan",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "Found a payment of 4398.042316801 AGC in block 7, 3 blocks deep; until it is 1440 blocks deep a reorganisation can still undo it.\nFound a payment of 4398.041268226 AGC in block 8, 2 blocks deep; until it is 1440 blocks deep a reorganisation can still undo it.\nFound a payment of 4398.040219651 AGC in block 9, 1 block deep; until it is 1440 blocks deep a reorganisation can still undo it.\nFound a payment of 4398.039171077 AGC in block 10, 0 blocks deep; until it is 1440 blocks deep a reorganisation can still undo it.\nThe newest block, 10, is dated 3 s old.\n10 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nYour node (127.0.0.1:28201) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 10 block(s) from your node (127.0.0.1:28201); this wallet is at block 10, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+     "stderr": "",
+     "seconds": 0.2,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "T.agcw"
+      ]
+     }
+    },
+    {
+     "step": "1 list S",
+     "wallet": "S",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/S.agcw",
+      "--passphrase-stdin",
+      "list",
+      "--network",
+      "local"
+     ],
+     "rc": 0,
+     "stdout": "4376.056278547 AGC - held 1 month. Contributed 21.990232556 AGC. Arriving (7 blocks deep; a reorganisation can still undo it until it is 1440 blocks deep). Spendable.\n4376.055235215 AGC - held 1 month. Contributed 21.990227313 AGC. Arriving (6 blocks deep; a reorganisation can still undo it until it is 1440 blocks deep). Spendable.\n4376.054191882 AGC - held 1 month. Contributed 21.990222070 AGC. Arriving (5 blocks deep; a reorganisation can still undo it until it is 1440 blocks deep). Spendable.\n4376.053148549 AGC - held 1 month. Contributed 21.990216827 AGC. Arriving (4 blocks deep; a reorganisation can still undo it until it is 1440 blocks deep). Spendable.\nSettled (found 1440 or more blocks below the last block scanned): 0.000000000 AGC in 0 note(s).\nArriving (found fewer than 1440 blocks below it; spendable, and a reorganisation can still undo it): 17504.218854193 AGC in 4 note(s).\nTotal: 17504.218854193 AGC\nThese figures rest on this wallet's own scan, up to block 10, of the chain your node (127.0.0.1:28201) served. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too.\nYour seed backup is not confirmed. Losing this device would lose your coins permanently.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "S.agcw"
+      ]
+     }
+    },
+    {
+     "step": "1 list T",
+     "wallet": "T",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/T/T.agcw",
+      "--passphrase-stdin",
+      "list",
+      "--network",
+      "local"
+     ],
+     "rc": 0,
+     "stdout": "4376.052105216 AGC - held 1 month. Contributed 21.990211585 AGC. Arriving (3 blocks deep; a reorganisation can still undo it until it is 1440 blocks deep). Spendable.\n4376.051061884 AGC - held 1 month. Contributed 21.990206342 AGC. Arriving (2 blocks deep; a reorganisation can still undo it until it is 1440 blocks deep). Spendable.\n4376.050018552 AGC - held 1 month. Contributed 21.990201099 AGC. Arriving (1 block deep; a reorganisation can still undo it until it is 1440 blocks deep). Spendable.\n4376.048975221 AGC - held 1 month. Contributed 21.990195856 AGC. Arriving (0 blocks deep; a reorganisation can still undo it until it is 1440 blocks deep). Spendable.\nSettled (found 1440 or more blocks below the last block scanned): 0.000000000 AGC in 0 note(s).\nArriving (found fewer than 1440 blocks below it; spendable, and a reorganisation can still undo it): 17504.202160873 AGC in 4 note(s).\nTotal: 17504.202160873 AGC\nThese figures rest on this wallet's own scan, up to block 10, of the chain your node (127.0.0.1:28201) served. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too.\nYour seed backup is not confirmed. Losing this device would lose your coins permanently.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "T.agcw"
+      ]
+     }
+    },
+    {
+     "step": "2 send Q0",
+     "wallet": "S",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/S.agcw",
+      "--passphrase-stdin",
+      "send",
+      "--details-stdin",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "This payment publishes the city: Khorramdarreh (Iran), zone Z4, index 7\nThe city is public, and linkable to other payments that choose the same city.\nThat city is published for what the payment owes. If the note it spends owes nothing (a note received this epoch), no city is credited, so a city drawn at random from the cities live now is published instead. Pass --publish-my-city to publish yours anyway.\nPublic on this payment: the city and the amount routed to it (owed). Not public: who paid whom, the amounts paid, or the exact age of your coin (an owed of 0 does say the coin was received this epoch).\nBefore anything is proved:\n  Recipient: GcVzD9koGsdzvGqM...AZHscYnYYPGLdsSJ (1186 characters)\n  Fingerprint: W3HX XJAE F95S 2RHQ U3CC\n  The fingerprint is made from the whole address: before a payment, compare it with the other person, by phone or in person, to see that nobody changed the address on the way.\n  Amount:    10.000000000 AGC\n  Fee:       0.001386594 AGC\n  Owed:      21.990216827 AGC to the city\n  City:      Khorramdarreh (Iran), zone Z4, index 7\n  Change:    4366.051761955 AGC back to you\nThe newest block, 10, is dated 4 s old.\nYou own 17504.218854193 AGC; this routes 21.990216827 AGC to city 7.\nBuilt into this payment: city 7 with owed 21990216827.\nFee 0.001386594 AGC and 21.990216827 AGC owed to the city, in a payment of 1551 bytes: they reach the city only when a block holds the payment, and your node (127.0.0.1:28201) has only said it holds the bytes.\nYour node (127.0.0.1:28201)'s answer: accepted. It holds the payment, pending a block.\nThe payment is kept at REPO/testnet/run/wallets/story-21-28-20270102T112308/S/outbox/e7cfef1ad87322c7.agcpay.\n",
+     "stderr": "",
+     "seconds": 2.5,
+     "files": {
+      "outbox": [
+       "e7cfef1ad87322c7.agcpay"
+      ],
+      "archive": [],
+      "wallet_file": [
+       "S.agcw"
+      ]
+     }
+    },
+    {
+     "step": "2 status before the block",
+     "wallet": "S",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/S.agcw",
+      "--passphrase-stdin",
+      "status",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext",
+      "--second-node",
+      "127.0.0.1:28231"
+     ],
+     "rc": 0,
+     "stdout": "127.0.0.1:28201 and 127.0.0.1:28231 are on one machine (both are loopback, or they share an IP address), so they are one operator: two nodes on one machine show nothing about independence. The addresses are compared as resolved endpoints, not as spelled; a name that resolves to several addresses counts as the same node when any one of them is shared.\n127.0.0.1:28201 and 127.0.0.1:28231 gave two different node identity keys. That catches a misconfiguration only: a proxy relays a key, and one operator can run two keys.\nWhat two nodes cannot show: one operator running two nodes, or one intermediary on two plaintext links, still passes every check here (the pinned certificate of Story 21.24b and the names of Story 21.32 are the answers). Two nodes that agree are not proof. Choosing a second node that is someone else's: docs/operations/second-node.md.\nREPO/testnet/run/wallets/story-21-28-20270102T112308/S/outbox/e7cfef1ad87322c7.agcpay\n  Seen by your node (127.0.0.1:28201), not yet in a block. That is its word; a different payment of this coin can still be mined instead.\n0 payment(s) archived beside this wallet, never deleted by it.\nThe newest block, 10, is dated 6 s old.\nYour second node (127.0.0.1:28231) was not asked about any payment: a node that is asked learns it (Story 22.11). It is compared with your node by block hashes and note roots over whole header windows at their common tip (Story 21.23), which names no payment.\nCompared your node (127.0.0.1:28201) (newest block 10) and your second node (127.0.0.1:28231) (newest block 10) over the block headers of blocks 1 to 128 in whole windows ending at their common tip. A range is all either node was told: nothing of any payment, its id, its nullifier, its commitment or a block a payment is in.\nyour node (127.0.0.1:28201) and your second node (127.0.0.1:28231) agree on the block hash and the note root of all 10 blocks they both served, up to block 10. Two nodes that agree are not proof: they can serve one invented chain, and nothing here checks proof of work. Two nodes that differ show that one of them is wrong, and not which. (What two nodes cannot show is in the line that says so.)\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [
+       "e7cfef1ad87322c7.agcpay"
+      ],
+      "archive": [],
+      "wallet_file": [
+       "S.agcw"
+      ]
+     }
+    },
+    {
+     "step": "2 scan S",
+     "wallet": "S",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/S.agcw",
+      "--passphrase-stdin",
+      "scan",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "Found a payment of 4366.051761955 AGC in block 11, 0 blocks deep; until it is 1440 blocks deep a reorganisation can still undo it.\nThe newest block, 11, is dated 2 s old.\n1 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nYour node (127.0.0.1:28201) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 1 block(s) from your node (127.0.0.1:28201); this wallet is at block 11, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+     "stderr": "",
+     "seconds": 0.2,
+     "files": {
+      "outbox": [
+       "e7cfef1ad87322c7.agcpay"
+      ],
+      "archive": [],
+      "wallet_file": [
+       "S.agcw"
+      ]
+     }
+    },
+    {
+     "step": "2 status after the block",
+     "wallet": "S",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/S.agcw",
+      "--passphrase-stdin",
+      "status",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext",
+      "--second-node",
+      "127.0.0.1:28231"
+     ],
+     "rc": 0,
+     "stdout": "127.0.0.1:28201 and 127.0.0.1:28231 are on one machine (both are loopback, or they share an IP address), so they are one operator: two nodes on one machine show nothing about independence. The addresses are compared as resolved endpoints, not as spelled; a name that resolves to several addresses counts as the same node when any one of them is shared.\n127.0.0.1:28201 and 127.0.0.1:28231 gave two different node identity keys. That catches a misconfiguration only: a proxy relays a key, and one operator can run two keys.\nWhat two nodes cannot show: one operator running two nodes, or one intermediary on two plaintext links, still passes every check here (the pinned certificate of Story 21.24b and the names of Story 21.32 are the answers). Two nodes that agree are not proof. Choosing a second node that is someone else's: docs/operations/second-node.md.\nREPO/testnet/run/wallets/story-21-28-20270102T112308/S/outbox/e7cfef1ad87322c7.agcpay\n  Included, not yet archived: this payment is in block 11 of the chain your node (127.0.0.1:28201) served and this wallet scanned, 0 blocks deep; this wallet waits until it is 1440 blocks deep before it archives it, and the payment stays in the outbox. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too. The depth rests on this wallet's scanned tip, block 11. `status` does not scan: run `agc-wallet scan --node HOST:PORT` to bring that tip up. No node was asked. 1440 more block(s) must pass below this wallet's tip before it is archived.\n0 payment(s) archived beside this wallet, never deleted by it.\nThe newest block, 11, is dated 2 s old.\nYour second node (127.0.0.1:28231) was not asked about any payment: a node that is asked learns it (Story 22.11). It is compared with your node by block hashes and note roots over whole header windows at their common tip (Story 21.23), which names no payment.\nCompared your node (127.0.0.1:28201) (newest block 11) and your second node (127.0.0.1:28231) (newest block 11) over the block headers of blocks 1 to 128 in whole windows ending at their common tip. A range is all either node was told: nothing of any payment, its id, its nullifier, its commitment or a block a payment is in.\nyour node (127.0.0.1:28201) and your second node (127.0.0.1:28231) agree on the block hash and the note root of all 11 blocks they both served, up to block 11. Two nodes that agree are not proof: they can serve one invented chain, and nothing here checks proof of work. Two nodes that differ show that one of them is wrong, and not which. (What two nodes cannot show is in the line that says so.)\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [
+       "e7cfef1ad87322c7.agcpay"
+      ],
+      "archive": [],
+      "wallet_file": [
+       "S.agcw"
+      ]
+     }
+    },
+    {
+     "step": "2 scan R",
+     "wallet": "R",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R/R.agcw",
+      "--passphrase-stdin",
+      "scan",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "Found a payment of 10.000000000 AGC in block 11, 0 blocks deep; until it is 1440 blocks deep a reorganisation can still undo it.\nThe newest block, 11, is dated 2 s old.\n11 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nYour node (127.0.0.1:28201) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 11 block(s) from your node (127.0.0.1:28201); this wallet is at block 11, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+     "stderr": "",
+     "seconds": 0.2,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R.agcw"
+      ]
+     }
+    },
+    {
+     "step": "3 send Q0b via the pruning node",
+     "wallet": "T",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/T/T.agcw",
+      "--passphrase-stdin",
+      "send",
+      "--details-stdin",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28211",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "This payment publishes the city: Khorramdarreh (Iran), zone Z4, index 7\nThe city is public, and linkable to other payments that choose the same city.\nThat city is published for what the payment owes. If the note it spends owes nothing (a note received this epoch), no city is credited, so a city drawn at random from the cities live now is published instead. Pass --publish-my-city to publish yours anyway.\nPublic on this payment: the city and the amount routed to it (owed). Not public: who paid whom, the amounts paid, or the exact age of your coin (an owed of 0 does say the coin was received this epoch).\nBefore anything is proved:\n  Recipient: GcVzD9koGsdzvGqM...AZHscYnYYPGLdsSJ (1186 characters)\n  Fingerprint: W3HX XJAE F95S 2RHQ U3CC\n  The fingerprint is made from the whole address: before a payment, compare it with the other person, by phone or in person, to see that nobody changed the address on the way.\n  Amount:    10.000000000 AGC\n  Fee:       0.001386594 AGC\n  Owed:      419.526844263 AGC to the city\n  City:      Khorramdarreh (Iran), zone Z4, index 7\n  Change:    3968.510940220 AGC back to you\nThe newest block, 199, is dated 6 s old.\n189 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nYou own 15914.054998565 AGC; this routes 419.526844263 AGC to city 7.\nBuilt into this payment: city 7 with owed 419526844263.\nFee 0.001386594 AGC and 419.526844263 AGC owed to the city, in a payment of 1551 bytes: they reach the city only when a block holds the payment, and your node (127.0.0.1:28211) has only said it holds the bytes.\nYour node (127.0.0.1:28211)'s answer: accepted. It holds the payment, pending a block.\nThe payment is kept at REPO/testnet/run/wallets/story-21-28-20270102T112308/T/outbox/b66043a0332194ba.agcpay.\n",
+     "stderr": "",
+     "seconds": 3.0,
+     "files": {
+      "outbox": [
+       "b66043a0332194ba.agcpay"
+      ],
+      "archive": [],
+      "wallet_file": [
+       "T.agcw"
+      ]
+     }
+    },
+    {
+     "step": "4 scan S",
+     "wallet": "S",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/S.agcw",
+      "--passphrase-stdin",
+      "scan",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "The newest block, 1641, is dated 18 s old.\n1630 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nYour node (127.0.0.1:28201) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 1630 block(s) from your node (127.0.0.1:28201); this wallet is at block 1641, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+     "stderr": "",
+     "seconds": 1.8,
+     "files": {
+      "outbox": [
+       "e7cfef1ad87322c7.agcpay"
+      ],
+      "archive": [],
+      "wallet_file": [
+       "S.agcw"
+      ]
+     }
+    },
+    {
+     "step": "4 status archives Q0 (archive node, second node)",
+     "wallet": "S",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/S.agcw",
+      "--passphrase-stdin",
+      "status",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext",
+      "--second-node",
+      "127.0.0.1:28231"
+     ],
+     "rc": 0,
+     "stdout": "127.0.0.1:28201 and 127.0.0.1:28231 are on one machine (both are loopback, or they share an IP address), so they are one operator: two nodes on one machine show nothing about independence. The addresses are compared as resolved endpoints, not as spelled; a name that resolves to several addresses counts as the same node when any one of them is shared.\n127.0.0.1:28201 and 127.0.0.1:28231 gave two different node identity keys. That catches a misconfiguration only: a proxy relays a key, and one operator can run two keys.\nWhat two nodes cannot show: one operator running two nodes, or one intermediary on two plaintext links, still passes every check here (the pinned certificate of Story 21.24b and the names of Story 21.32 are the answers). Two nodes that agree are not proof. Choosing a second node that is someone else's: docs/operations/second-node.md.\nREPO/testnet/run/wallets/story-21-28-20270102T112308/S/outbox/e7cfef1ad87322c7.agcpay\n  Included: this payment is in block 11 of the chain your node (127.0.0.1:28201) served and this wallet scanned, 1630 blocks deep. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too. Archived at REPO/testnet/run/wallets/story-21-28-20270102T112308/S/archive/e7cfef1ad87322c7.agcpay, with the scan's record. The depth rests on this wallet's scanned tip, block 1641. No node was asked.\n  Paid: in block 11 of the chain your node (127.0.0.1:28201) served and this wallet scanned, 1630 blocks deep, resting on this wallet's scan alone: no node was asked; the depth rests on this wallet's scanned tip, block 1641; this wallet does not check proof of work\n1 payment(s) archived beside this wallet, never deleted by it.\nThe newest block, 1641, is dated 20 s old.\nYour second node (127.0.0.1:28231) was not asked about any payment: a node that is asked learns it (Story 22.11). It is compared with your node by block hashes and note roots over whole header windows at their common tip (Story 21.23), which names no payment.\nCompared your node (127.0.0.1:28201) (newest block 1641) and your second node (127.0.0.1:28231) (newest block 1641) over the block headers of blocks 1409 to 1664 in whole windows ending at their common tip. A range is all either node was told: nothing of any payment, its id, its nullifier, its commitment or a block a payment is in.\nyour node (127.0.0.1:28201) and your second node (127.0.0.1:28231) agree on the block hash and the note root of all 233 blocks they both served, up to block 1641. Two nodes that agree are not proof: they can serve one invented chain, and nothing here checks proof of work. Two nodes that differ show that one of them is wrong, and not which. (What two nodes cannot show is in the line that says so.)\n",
+     "stderr": "",
+     "seconds": 0.2,
+     "files": {
+      "outbox": [],
+      "archive": [
+       "e7cfef1ad87322c7.agcpay",
+       "e7cfef1ad87322c7.json"
+      ],
+      "wallet_file": [
+       "S.agcw"
+      ]
+     }
+    },
+    {
+     "step": "4 sent",
+     "wallet": "S",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/S.agcw",
+      "--passphrase-stdin",
+      "sent",
+      "--network",
+      "local"
+     ],
+     "rc": 0,
+     "stdout": "The payments this wallet built, oldest first, from the record inside its encrypted file. An entry says what was built, for whom and how much; it never says that the payment arrived.\npayment 1a95f1afe152b623\n  to the keys 2fcc5d4786ce7f377dff4d8e393098411c59fe1d18b0d08f15376b62e65ecda4 and ff3f9bc4c64c8ae90962286cd99992f5424edd28f18c6bc8995e5afb14e0220d (LocalNet): 10.000000000 AGC\n  the recipient's output: commitment 0b92b1b153e1c662ef237d42aab77f6bc8ce23a8c1f0ae38d6db0f2e7fdb719d\n  its opening, with the keys and the amount: amount 10000000000 base units, rseed 50bd9154fc5dc88183744fa00148c5f261da99faafb0ab927da21bf5ec2c78c9, stamp 1\n  File: REPO/testnet/run/wallets/story-21-28-20270102T112308/S/archive/e7cfef1ad87322c7.agcpay, in the archive.\n  This wallet's scan: included, in block 11 of the chain this wallet scanned. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too.\nA payment has no record here if it was built before this wallet kept one, by another wallet file or on another device, or before a restore from the seed. No record is made up for it.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [
+       "e7cfef1ad87322c7.agcpay",
+       "e7cfef1ad87322c7.json"
+      ],
+      "wallet_file": [
+       "S.agcw"
+      ]
+     }
+    },
+    {
+     "step": "4 receipt 1a95f1afe152b623",
+     "wallet": "S",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/S.agcw",
+      "--passphrase-stdin",
+      "receipt",
+      "1a95f1afe152b623",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "Asking your node (127.0.0.1:28201) once for the inclusion evidence of payment 1a95f1afe152b623: this node now learns that somebody at this connection asks about this payment.\nWrote REPO/testnet/run/wallets/story-21-28-20270102T112308/S/1a95f1afe152b623.agcreceipt: the opening of the recipient's output (10.000000000 AGC), block 11, and the inclusion evidence your node (127.0.0.1:28201) sent for the block this wallet's scan recorded (it is kept in this file only). It holds no seed, no spending key and not the opening of the change output.\nWhat this receipt shows: a payment of the amount to the address's first key (`pk`, the key the commitment covers) sits in the block. The address's second key (`pk_d`) is carried in the file but is NOT covered by the commitment and is NOT checked. It does NOT show who paid: the payer and the recipient both hold the opening, so either can make this file (showing who paid needs a signature construction, which is out of scope). It does NOT show that the coin can be spent: a dishonest payer can pay the same output twice, and the two are ONE coin, so two receipts can stand for one payment, and a coin already spent still has its receipt. If you are the one being paid, do not hand anything over on a receipt: scan with your own wallet and look at your balance.\nWhat this receipt reveals to whoever holds it: the link between one leaf of the block and the address's first key and the amount (and the second key the file carries, unchecked). Later spends of that coin stay unlinkable, since a nullifier needs the spending key, which no receipt holds. The file is not secret, but hand it only to the people the question is for.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [
+       "e7cfef1ad87322c7.agcpay",
+       "e7cfef1ad87322c7.json"
+      ],
+      "wallet_file": [
+       "S.agcw"
+      ]
+     }
+    },
+    {
+     "step": "4 check-receipt 1a95f1afe152b623.agcreceipt via node 2 (a pruning node; Q0's block is below its floor)",
+     "wallet": "S",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/S.agcw",
+      "--passphrase-stdin",
+      "check-receipt",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/1a95f1afe152b623.agcreceipt",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28221",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "Receipt checked: a payment of 10.000000000 AGC to the key 2fcc5d4786ce7f377dff4d8e393098411c59fe1d18b0d08f15376b62e65ecda4 has a leaf (tree index 10) in block 11 (hash c336686a5f2f59c1c8e493602d905da0c89a88ead588948410e4dd87c26d0665). The block stands on the word of your node (127.0.0.1:28221) alone (one node was asked: a second one, of your choosing, is --second-node). The commitment was recomputed here from the opening, the evidence in the file hashes to the block's header, and the leaf was read from the node's block. The address's second key (pk_d) is in the file but is not covered by the commitment and was not checked. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too. (Story 21.27's note says what that would take.)\nWhat this receipt shows: a payment of the amount to the address's first key (`pk`, the key the commitment covers) sits in the block. The address's second key (`pk_d`) is carried in the file but is NOT covered by the commitment and is NOT checked. It does NOT show who paid: the payer and the recipient both hold the opening, so either can make this file (showing who paid needs a signature construction, which is out of scope). It does NOT show that the coin can be spent: a dishonest payer can pay the same output twice, and the two are ONE coin, so two receipts can stand for one payment, and a coin already spent still has its receipt. If you are the one being paid, do not hand anything over on a receipt: scan with your own wallet and look at your balance.\nWhat this receipt reveals to whoever holds it: the link between one leaf of the block and the address's first key and the amount (and the second key the file carries, unchecked). Later spends of that coin stay unlinkable, since a nullifier needs the spending key, which no receipt holds. The file is not secret, but hand it only to the people the question is for.\n",
+     "stderr": "",
+     "seconds": 0.0,
+     "files": {
+      "outbox": [],
+      "archive": [
+       "e7cfef1ad87322c7.agcpay",
+       "e7cfef1ad87322c7.json"
+      ],
+      "wallet_file": [
+       "S.agcw"
+      ]
+     }
+    },
+    {
+     "step": "5 scan T via the pruning node",
+     "wallet": "T",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/T/T.agcw",
+      "--passphrase-stdin",
+      "scan",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28211",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "Found a payment of 3968.510940220 AGC in block 200, 1441 blocks deep, on your node's word.\nThe newest block, 1641, is dated 20 s old.\nThe chain check was not possible for some or all of this scan: the node keeps no header below block 201. Those blocks were not checked, by their headers, to form one chain.\n1441 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nYour node (127.0.0.1:28211) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 1442 block(s) from your node (127.0.0.1:28211); this wallet is at block 1641, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+     "stderr": "",
+     "seconds": 1.9,
+     "files": {
+      "outbox": [
+       "b66043a0332194ba.agcpay"
+      ],
+      "archive": [],
+      "wallet_file": [
+       "T.agcw"
+      ]
+     }
+    },
+    {
+     "step": "5 status archives Q0b (pruning node, second node C)",
+     "wallet": "T",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/T/T.agcw",
+      "--passphrase-stdin",
+      "status",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28211",
+      "--allow-plaintext",
+      "--second-node",
+      "127.0.0.1:28221"
+     ],
+     "rc": 0,
+     "stdout": "127.0.0.1:28211 and 127.0.0.1:28221 are on one machine (both are loopback, or they share an IP address), so they are one operator: two nodes on one machine show nothing about independence. The addresses are compared as resolved endpoints, not as spelled; a name that resolves to several addresses counts as the same node when any one of them is shared.\n127.0.0.1:28211 and 127.0.0.1:28221 gave two different node identity keys. That catches a misconfiguration only: a proxy relays a key, and one operator can run two keys.\nWhat two nodes cannot show: one operator running two nodes, or one intermediary on two plaintext links, still passes every check here (the pinned certificate of Story 21.24b and the names of Story 21.32 are the answers). Two nodes that agree are not proof. Choosing a second node that is someone else's: docs/operations/second-node.md.\nREPO/testnet/run/wallets/story-21-28-20270102T112308/T/outbox/b66043a0332194ba.agcpay\n  Included: this payment is in block 200 of the chain your node (127.0.0.1:28211) served and this wallet scanned, 1441 blocks deep. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too. Archived at REPO/testnet/run/wallets/story-21-28-20270102T112308/T/archive/b66043a0332194ba.agcpay, with the scan's record. The depth rests on this wallet's scanned tip, block 1641. No node was asked.\n  Paid: in block 200 of the chain your node (127.0.0.1:28211) served and this wallet scanned, 1441 blocks deep, resting on this wallet's scan alone: no node was asked; the depth rests on this wallet's scanned tip, block 1641; this wallet does not check proof of work\n1 payment(s) archived beside this wallet, never deleted by it.\nThe newest block, 1641, is dated 22 s old.\nYour second node (127.0.0.1:28221) was not asked about any payment: a node that is asked learns it (Story 22.11). It is compared with your node by block hashes and note roots over whole header windows at their common tip (Story 21.23), which names no payment.\nCompared your node (127.0.0.1:28211) (newest block 1641) and your second node (127.0.0.1:28221) (newest block 1641) over the block headers of blocks 1409 to 1664 in whole windows ending at their common tip. A range is all either node was told: nothing of any payment, its id, its nullifier, its commitment or a block a payment is in.\nyour node (127.0.0.1:28211) and your second node (127.0.0.1:28221) agree on the block hash and the note root of all 233 blocks they both served, up to block 1641. Two nodes that agree are not proof: they can serve one invented chain, and nothing here checks proof of work. Two nodes that differ show that one of them is wrong, and not which. (What two nodes cannot show is in the line that says so.)\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [
+       "b66043a0332194ba.agcpay",
+       "b66043a0332194ba.json"
+      ],
+      "wallet_file": [
+       "T.agcw"
+      ]
+     }
+    },
+    {
+     "step": "5 sent",
+     "wallet": "T",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/T/T.agcw",
+      "--passphrase-stdin",
+      "sent",
+      "--network",
+      "local"
+     ],
+     "rc": 0,
+     "stdout": "The payments this wallet built, oldest first, from the record inside its encrypted file. An entry says what was built, for whom and how much; it never says that the payment arrived.\npayment e72323c803b0c93e\n  to the keys 2fcc5d4786ce7f377dff4d8e393098411c59fe1d18b0d08f15376b62e65ecda4 and ff3f9bc4c64c8ae90962286cd99992f5424edd28f18c6bc8995e5afb14e0220d (LocalNet): 10.000000000 AGC\n  the recipient's output: commitment 05f71a10a4265dfb00b7c1d6167b10ccbe9576bc986cd3d12778690a54ec80cf\n  its opening, with the keys and the amount: amount 10000000000 base units, rseed f74b639875825bfd7eb23c8032faf82b3eb2629270e43f017d7f8f5141179f1d, stamp 20\n  File: REPO/testnet/run/wallets/story-21-28-20270102T112308/T/archive/b66043a0332194ba.agcpay, in the archive.\n  This wallet's scan: included, in block 200 of the chain this wallet scanned. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too.\nA payment has no record here if it was built before this wallet kept one, by another wallet file or on another device, or before a restore from the seed. No record is made up for it.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [
+       "b66043a0332194ba.agcpay",
+       "b66043a0332194ba.json"
+      ],
+      "wallet_file": [
+       "T.agcw"
+      ]
+     }
+    },
+    {
+     "step": "5 receipt e72323c803b0c93e",
+     "wallet": "T",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/T/T.agcw",
+      "--passphrase-stdin",
+      "receipt",
+      "e72323c803b0c93e",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28211",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "Asking your node (127.0.0.1:28211) once for the inclusion evidence of payment e72323c803b0c93e: this node now learns that somebody at this connection asks about this payment.\nWrote REPO/testnet/run/wallets/story-21-28-20270102T112308/T/e72323c803b0c93e.agcreceipt: the opening of the recipient's output (10.000000000 AGC), block 200, and the inclusion evidence your node (127.0.0.1:28211) sent for the block this wallet's scan recorded (it is kept in this file only). It holds no seed, no spending key and not the opening of the change output.\nWhat this receipt shows: a payment of the amount to the address's first key (`pk`, the key the commitment covers) sits in the block. The address's second key (`pk_d`) is carried in the file but is NOT covered by the commitment and is NOT checked. It does NOT show who paid: the payer and the recipient both hold the opening, so either can make this file (showing who paid needs a signature construction, which is out of scope). It does NOT show that the coin can be spent: a dishonest payer can pay the same output twice, and the two are ONE coin, so two receipts can stand for one payment, and a coin already spent still has its receipt. If you are the one being paid, do not hand anything over on a receipt: scan with your own wallet and look at your balance.\nWhat this receipt reveals to whoever holds it: the link between one leaf of the block and the address's first key and the amount (and the second key the file carries, unchecked). Later spends of that coin stay unlinkable, since a nullifier needs the spending key, which no receipt holds. The file is not secret, but hand it only to the people the question is for.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [
+       "b66043a0332194ba.agcpay",
+       "b66043a0332194ba.json"
+      ],
+      "wallet_file": [
+       "T.agcw"
+      ]
+     }
+    },
+    {
+     "step": "5 check-receipt e72323c803b0c93e.agcreceipt via the pruning node 1",
+     "wallet": "T",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/T/T.agcw",
+      "--passphrase-stdin",
+      "check-receipt",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/T/e72323c803b0c93e.agcreceipt",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28211",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "Receipt checked: a payment of 10.000000000 AGC to the key 2fcc5d4786ce7f377dff4d8e393098411c59fe1d18b0d08f15376b62e65ecda4 has a leaf (tree index 202) in block 200 (hash 878743757f642437ad00acb7fccfa2743fe621f20ea4cc9e627bc0c128782da8). The block stands on the word of your node (127.0.0.1:28211) alone (one node was asked: a second one, of your choosing, is --second-node). The commitment was recomputed here from the opening, the evidence in the file hashes to the block's header, and the leaf was read from the node's block. The address's second key (pk_d) is in the file but is not covered by the commitment and was not checked. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too. (Story 21.27's note says what that would take.)\nWhat this receipt shows: a payment of the amount to the address's first key (`pk`, the key the commitment covers) sits in the block. The address's second key (`pk_d`) is carried in the file but is NOT covered by the commitment and is NOT checked. It does NOT show who paid: the payer and the recipient both hold the opening, so either can make this file (showing who paid needs a signature construction, which is out of scope). It does NOT show that the coin can be spent: a dishonest payer can pay the same output twice, and the two are ONE coin, so two receipts can stand for one payment, and a coin already spent still has its receipt. If you are the one being paid, do not hand anything over on a receipt: scan with your own wallet and look at your balance.\nWhat this receipt reveals to whoever holds it: the link between one leaf of the block and the address's first key and the amount (and the second key the file carries, unchecked). Later spends of that coin stay unlinkable, since a nullifier needs the spending key, which no receipt holds. The file is not secret, but hand it only to the people the question is for.\n",
+     "stderr": "",
+     "seconds": 0.0,
+     "files": {
+      "outbox": [],
+      "archive": [
+       "b66043a0332194ba.agcpay",
+       "b66043a0332194ba.json"
+      ],
+      "wallet_file": [
+       "T.agcw"
+      ]
+     }
+    },
+    {
+     "step": "5 check-receipt 1a95f1afe152b623.agcreceipt via the pruning node 1",
+     "wallet": "T",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/T/T.agcw",
+      "--passphrase-stdin",
+      "check-receipt",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/1a95f1afe152b623.agcreceipt",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28211",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "Receipt checked: a payment of 10.000000000 AGC to the key 2fcc5d4786ce7f377dff4d8e393098411c59fe1d18b0d08f15376b62e65ecda4 has a leaf (tree index 10) in block 11 (hash c336686a5f2f59c1c8e493602d905da0c89a88ead588948410e4dd87c26d0665). The block stands on the word of your node (127.0.0.1:28211) alone (one node was asked: a second one, of your choosing, is --second-node). The commitment was recomputed here from the opening, the evidence in the file hashes to the block's header, and the leaf was read from the node's block. The address's second key (pk_d) is in the file but is not covered by the commitment and was not checked. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too. (Story 21.27's note says what that would take.)\nWhat this receipt shows: a payment of the amount to the address's first key (`pk`, the key the commitment covers) sits in the block. The address's second key (`pk_d`) is carried in the file but is NOT covered by the commitment and is NOT checked. It does NOT show who paid: the payer and the recipient both hold the opening, so either can make this file (showing who paid needs a signature construction, which is out of scope). It does NOT show that the coin can be spent: a dishonest payer can pay the same output twice, and the two are ONE coin, so two receipts can stand for one payment, and a coin already spent still has its receipt. If you are the one being paid, do not hand anything over on a receipt: scan with your own wallet and look at your balance.\nWhat this receipt reveals to whoever holds it: the link between one leaf of the block and the address's first key and the amount (and the second key the file carries, unchecked). Later spends of that coin stay unlinkable, since a nullifier needs the spending key, which no receipt holds. The file is not secret, but hand it only to the people the question is for.\n",
+     "stderr": "",
+     "seconds": 0.0,
+     "files": {
+      "outbox": [],
+      "archive": [
+       "b66043a0332194ba.agcpay",
+       "b66043a0332194ba.json"
+      ],
+      "wallet_file": [
+       "T.agcw"
+      ]
+     }
+    },
+    {
+     "step": "5 scan R via the pruning node",
+     "wallet": "R",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R/R.agcw",
+      "--passphrase-stdin",
+      "scan",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28211",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "Found a payment of 10.000000000 AGC in block 200, 1441 blocks deep, on your node's word.\nThe newest block, 1641, is dated 22 s old.\nThe chain check was not possible for some or all of this scan: the node keeps no header below block 201. Those blocks were not checked, by their headers, to form one chain.\n1441 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nYour node (127.0.0.1:28211) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 1630 block(s) from your node (127.0.0.1:28211); this wallet is at block 1641, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+     "stderr": "",
+     "seconds": 1.7,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R.agcw"
+      ]
+     }
+    },
+    {
+     "step": "5 list R",
+     "wallet": "R",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R/R.agcw",
+      "--passphrase-stdin",
+      "list",
+      "--network",
+      "local"
+     ],
+     "rc": 0,
+     "stdout": "4.417353564 AGC - held 163 months. Contributed 5.582646436 AGC.\n4.858739637 AGC - held 144 months. Contributed 5.141260363 AGC.\nSettled (found 1440 or more blocks below the last block scanned): 9.276093201 AGC in 2 note(s).\nArriving (found fewer than 1440 blocks below it; spendable, and a reorganisation can still undo it): 0.000000000 AGC in 0 note(s).\nTotal: 9.276093201 AGC\nThese figures rest on this wallet's own scan, up to block 1641, of the chain your node (127.0.0.1:28211) served. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too.\nYour seed backup is not confirmed. Losing this device would lose your coins permanently.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R.agcw"
+      ]
+     }
+    },
+    {
+     "step": "6 list R (scanned through the pruning node)",
+     "wallet": "R",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R/R.agcw",
+      "--passphrase-stdin",
+      "list",
+      "--network",
+      "local"
+     ],
+     "rc": 0,
+     "stdout": "4.417353564 AGC - held 163 months. Contributed 5.582646436 AGC.\n4.858739637 AGC - held 144 months. Contributed 5.141260363 AGC.\nSettled (found 1440 or more blocks below the last block scanned): 9.276093201 AGC in 2 note(s).\nArriving (found fewer than 1440 blocks below it; spendable, and a reorganisation can still undo it): 0.000000000 AGC in 0 note(s).\nTotal: 9.276093201 AGC\nThese figures rest on this wallet's own scan, up to block 1641, of the chain your node (127.0.0.1:28211) served. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too.\nYour seed backup is not confirmed. Losing this device would lose your coins permanently.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R.agcw"
+      ]
+     }
+    },
+    {
+     "step": "6 scan R on the archive",
+     "wallet": "R",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R/R.agcw",
+      "--passphrase-stdin",
+      "scan",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "The newest block, 1641, is dated 24 s old.\nYour node (127.0.0.1:28201) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 0 block(s) from your node (127.0.0.1:28201); this wallet is at block 1641, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R.agcw"
+      ]
+     }
+    },
+    {
+     "step": "6 list R (archive)",
+     "wallet": "R",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R/R.agcw",
+      "--passphrase-stdin",
+      "list",
+      "--network",
+      "local"
+     ],
+     "rc": 0,
+     "stdout": "4.417353564 AGC - held 163 months. Contributed 5.582646436 AGC.\n4.858739637 AGC - held 144 months. Contributed 5.141260363 AGC.\nSettled (found 1440 or more blocks below the last block scanned): 9.276093201 AGC in 2 note(s).\nArriving (found fewer than 1440 blocks below it; spendable, and a reorganisation can still undo it): 0.000000000 AGC in 0 note(s).\nTotal: 9.276093201 AGC\nThese figures rest on this wallet's own scan, up to block 1641, of the chain your node (127.0.0.1:28201) served. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too.\nYour seed backup is not confirmed. Losing this device would lose your coins permanently.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R.agcw"
+      ]
+     }
+    },
+    {
+     "step": "6 restore R from its seed",
+     "wallet": "R2",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R2/R2.agcw",
+      "--passphrase-stdin",
+      "restore",
+      "--network",
+      "local"
+     ],
+     "rc": 0,
+     "stdout": "Enter your seed (words separated by spaces): Wallet restored at REPO/testnet/run/wallets/story-21-28-20270102T112308/R2/R2.agcw.\nYour address: GcVzD9koGsdzvGqMiPhgwxYs1MBBwmKgg2GJnM9q3G9ttN8YMkW2QK2jgi3L2K8B8Vo8g7tbCiiZikWbRfapLN4vM91PBBriE3uonYFeQ8wjvzNHtcGTvWzKUe1pkfAQrRP7bh5zvTh2sPTJdwk38n5UqiUtmGZ9t7NUZFkGvHUqtumQniuCmDkyrvAm2vFtNHqyb5nHab89SAS7pgKfwfkcX9emAgYbguUPKDFwzJWyyJcp2Y2TCzH1tG73KwD2gDm9azViVFFmRjg5kipENsb1Td6fiwtw13voCA9FBYjWLznH754ECZPCFZe7odYokdHnunicWtBG6iQiJpz3sa4bTpZQxeH89cDeBAXLpqiGSuoFPQ766zN2aCUG9Kyqh88Cg3i7u2T9NZ11AA2mKdpEx754dPtt2mhshqTrQeHZHfu9cBFSnEHPNMvuJaSGMALgJGvLYATiNRnfctahUQiz5bKwjP3t4yJwRn1AEYTeGMYHWSFgQmwmiAQvqKmJf1gygMeuFnaV4qwtqEWHNBe6n64uW1SGrCrLkpFxmjHbLtF8HmNfejc6vpsYBLXvJkFNRAfieuXy8CqNJSvEKgivdXFwEMCd14wsVzPU5aoz8ehWxhAMKFARQnazgpvVeswLZMYQmEKB8GQzRt2NXYFt9k6Py4aY1e7mRS2xNiWULyZHodgBb4vuonPjhiyf1rxDH84CwVD2tXQHQXMucYeSKZ9Z8BjuUYytJvGsKABp2NUpT3AnNypfTgKgHDuny4AU63RpyEzC5xAWwEY3jgTeDkTiCnt6CvSn3P1KPxG7BeF9b4M3zJUfCuQNT5roG3591neBA8QoVKqjpFa8zHtGEeysQqra3acsMsipBzLzfQ6kT1qHveknahcHk5bmjyMWxCytvFiwsV7iMV5RXfcR3SoHsckR2GXkKGWxBbazrbZLp1YFpGaibHSDuNr1rWTBFMtAJRSMaQqQbJzhAMdaZpSQEQYCAwavcLafCGegBLwfeeRqe5qh99s66QJzCBDC3DAJMv9nwidmtZEa4cr6e3g6HX9Pxsvvh4v8h8Qwz57ZaSs5tXefMiDpbdg5YEs17F8LaRM8HgmxdsPXexBNZr6zukRVYC7stHoVW9SfCe6jPJQRknDjX8dD4U6a8Br5FZfELTpWSXZn2WAZHscYnYYPGLdsSJ (LocalNet; this wallet file is for that network only: pass --network local with later commands)\nFingerprint: W3HX XJAE F95S 2RHQ U3CC\nThe fingerprint is made from the whole address: before a payment, compare it with the other person, by phone or in person, to see that nobody changed the address on the way.\nTo look for your coins on the chain, run: agc-wallet scan --node HOST:PORT. Until then this wallet lists nothing.\nA restore brings back your keys and, once you scan, the coins paid to your address, less the ones the scanned blocks show spent (on this device or any other). That rests on the node you scan: it can leave a spend out of what it shows, so a spent coin is counted, or claim one that never happened, so a coin of yours is not counted; this wallet cannot check either. If `list` then shows notes held without a path, `agc-wallet rescan --node HOST:PORT` gives them the paths that spent notes no longer use. A restore from the seed does not bring back the record of payments (to whom you paid and how much, which `agc-wallet sent` reads: it is kept only inside the wallet file that built them, so it does not come back even in the same directory), the outbox or the archive (payment files already beside this wallet stay there; those of another device or wallet directory are not here), your default city, or your awards (the keys you bound for them): an award's coins come back only when you give its code again (`agc-wallet award-pk --c HEX`) and then run `agc-wallet rescan`. Nor does it bring back the payment keys this wallet kept with each person it had paid: the next payment to each is a first payment again, with a new handshake, so about twice as large (1,551 B and not 751 B) and visible as a first payment, and no tag of this wallet's own pairs is used a second time.\nThis wallet has no archive: payments sent from another device or before this restore are not listed here. The seed restores your keys and coins, not the record of payments.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R2.agcw"
+      ]
+     }
+    },
+    {
+     "step": "6 scan R2 on the archive",
+     "wallet": "R2",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R2/R2.agcw",
+      "--passphrase-stdin",
+      "scan",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "Found a payment of 10.000000000 AGC in block 11, 1630 blocks deep, on your node's word.\nFound a payment of 10.000000000 AGC in block 200, 1441 blocks deep, on your node's word.\nThe newest block, 1641, is dated 25 s old.\n1641 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nYour node (127.0.0.1:28201) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 1641 block(s) from your node (127.0.0.1:28201); this wallet is at block 1641, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+     "stderr": "",
+     "seconds": 1.9,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R2.agcw"
+      ]
+     }
+    },
+    {
+     "step": "6 list R2 (archive)",
+     "wallet": "R2",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R2/R2.agcw",
+      "--passphrase-stdin",
+      "list",
+      "--network",
+      "local"
+     ],
+     "rc": 0,
+     "stdout": "4.417353564 AGC - held 163 months. Contributed 5.582646436 AGC.\n4.858739637 AGC - held 144 months. Contributed 5.141260363 AGC.\nSettled (found 1440 or more blocks below the last block scanned): 9.276093201 AGC in 2 note(s).\nArriving (found fewer than 1440 blocks below it; spendable, and a reorganisation can still undo it): 0.000000000 AGC in 0 note(s).\nTotal: 9.276093201 AGC\nThese figures rest on this wallet's own scan, up to block 1641, of the chain your node (127.0.0.1:28201) served. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R2.agcw"
+      ]
+     }
+    },
+    {
+     "step": "6 rescan R2 on the archive",
+     "wallet": "R2",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R2/R2.agcw",
+      "--passphrase-stdin",
+      "rescan",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "Forgot what was scanned from block 1 up (2 note(s)). Kept: your seed, your award keys, your outbox and archive.\nFound a payment of 10.000000000 AGC in block 11, 1630 blocks deep, on your node's word.\nFound a payment of 10.000000000 AGC in block 200, 1441 blocks deep, on your node's word.\nThe newest block, 1641, is dated 27 s old.\n1641 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nYour node (127.0.0.1:28201) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 1641 block(s) from your node (127.0.0.1:28201); this wallet is at block 1641, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+     "stderr": "",
+     "seconds": 1.9,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R2.agcw"
+      ]
+     }
+    },
+    {
+     "step": "6 list R2 after rescan",
+     "wallet": "R2",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R2/R2.agcw",
+      "--passphrase-stdin",
+      "list",
+      "--network",
+      "local"
+     ],
+     "rc": 0,
+     "stdout": "4.417353564 AGC - held 163 months. Contributed 5.582646436 AGC.\n4.858739637 AGC - held 144 months. Contributed 5.141260363 AGC.\nSettled (found 1440 or more blocks below the last block scanned): 9.276093201 AGC in 2 note(s).\nArriving (found fewer than 1440 blocks below it; spendable, and a reorganisation can still undo it): 0.000000000 AGC in 0 note(s).\nTotal: 9.276093201 AGC\nThese figures rest on this wallet's own scan, up to block 1641, of the chain your node (127.0.0.1:28201) served. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R2.agcw"
+      ]
+     }
+    },
+    {
+     "step": "6 rescan R2 through the pruning node",
+     "wallet": "R2",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R2/R2.agcw",
+      "--passphrase-stdin",
+      "rescan",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28211",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "Forgot what was scanned from block 1 up (2 note(s)). Kept: your seed, your award keys, your outbox and archive.\nFound a payment of 10.000000000 AGC in block 11, 1630 blocks deep, on your node's word.\nFound a payment of 10.000000000 AGC in block 200, 1441 blocks deep, on your node's word.\nThe newest block, 1641, is dated 29 s old.\nThe chain check was not possible for some or all of this scan: the node keeps no header below block 201. Those blocks were not checked, by their headers, to form one chain.\n1441 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nYour node (127.0.0.1:28211) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 1641 block(s) from your node (127.0.0.1:28211); this wallet is at block 1641, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+     "stderr": "",
+     "seconds": 1.7,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R2.agcw"
+      ]
+     }
+    },
+    {
+     "step": "6 list R2 after rescan through the pruning node",
+     "wallet": "R2",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R2/R2.agcw",
+      "--passphrase-stdin",
+      "list",
+      "--network",
+      "local"
+     ],
+     "rc": 0,
+     "stdout": "4.417353564 AGC - held 163 months. Contributed 5.582646436 AGC.\n4.858739637 AGC - held 144 months. Contributed 5.141260363 AGC.\nSettled (found 1440 or more blocks below the last block scanned): 9.276093201 AGC in 2 note(s).\nArriving (found fewer than 1440 blocks below it; spendable, and a reorganisation can still undo it): 0.000000000 AGC in 0 note(s).\nTotal: 9.276093201 AGC\nThese figures rest on this wallet's own scan, up to block 1641, of the chain your node (127.0.0.1:28211) served. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R2.agcw"
+      ]
+     }
+    },
+    {
+     "step": "6 check-blocks R on the archive",
+     "wallet": "R",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R/R.agcw",
+      "--passphrase-stdin",
+      "check-blocks",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "Checked blocks 1 to 1641 as your node (127.0.0.1:28201) served them whole: every byte matches the block this wallet scanned. This wallet tried its keys on all 2 payment(s) in them, and it holds every one that opens.\nWhat this does not show: no proof of work is checked, so a chain a node invented, consistent with itself, passes this too. Spent coins are not checked. Coinbase, Foundation and release notes are left to `scan`. A payment its sender made with a wrong tag or a broken ciphertext is not found. A pruning node cannot serve old blocks. [CANDIDATE]\n",
+     "stderr": "",
+     "seconds": 0.2,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R.agcw"
+      ]
+     }
+    },
+    {
+     "step": "6 check-blocks R on the pruning node",
+     "wallet": "R",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R/R.agcw",
+      "--passphrase-stdin",
+      "check-blocks",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28211",
+      "--allow-plaintext"
+     ],
+     "rc": 1,
+     "stdout": "",
+     "stderr": "The check stopped at block 1: your node (127.0.0.1:28211) is a pruning node and holds no whole block below 201, so it cannot serve old blocks. Nothing was checked. Ask a node that keeps every block, or pass `--from 201` to check only from there.\n",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R.agcw"
+      ]
+     }
+    },
+    {
+     "step": "7 scan R before Q",
+     "wallet": "R",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R/R.agcw",
+      "--passphrase-stdin",
+      "scan",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "The newest block, 1641, is dated 32 s old.\nYour node (127.0.0.1:28201) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 0 block(s) from your node (127.0.0.1:28201); this wallet is at block 1641, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+     "stderr": "",
+     "seconds": 0.2,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R.agcw"
+      ]
+     }
+    },
+    {
+     "step": "7 list R before Q",
+     "wallet": "R",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R/R.agcw",
+      "--passphrase-stdin",
+      "list",
+      "--network",
+      "local"
+     ],
+     "rc": 0,
+     "stdout": "4.417353564 AGC - held 163 months. Contributed 5.582646436 AGC.\n4.858739637 AGC - held 144 months. Contributed 5.141260363 AGC.\nSettled (found 1440 or more blocks below the last block scanned): 9.276093201 AGC in 2 note(s).\nArriving (found fewer than 1440 blocks below it; spendable, and a reorganisation can still undo it): 0.000000000 AGC in 0 note(s).\nTotal: 9.276093201 AGC\nThese figures rest on this wallet's own scan, up to block 1641, of the chain your node (127.0.0.1:28201) served. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too.\nYour seed backup is not confirmed. Losing this device would lose your coins permanently.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R.agcw"
+      ]
+     }
+    },
+    {
+     "step": "7 scan S before Q",
+     "wallet": "S",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/S.agcw",
+      "--passphrase-stdin",
+      "scan",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "The newest block, 1641, is dated 32 s old.\nYour node (127.0.0.1:28201) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 0 block(s) from your node (127.0.0.1:28201); this wallet is at block 1641, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [
+       "e7cfef1ad87322c7.agcpay",
+       "e7cfef1ad87322c7.json"
+      ],
+      "wallet_file": [
+       "S.agcw"
+      ]
+     }
+    },
+    {
+     "step": "7 send Q through the first half",
+     "wallet": "S",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/S.agcw",
+      "--passphrase-stdin",
+      "send",
+      "--details-stdin",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "This payment publishes the city: Khorramdarreh (Iran), zone Z4, index 7\nThe city is public, and linkable to other payments that choose the same city.\nThat city is published for what the payment owes. If the note it spends owes nothing (a note received this epoch), no city is credited, so a city drawn at random from the cities live now is published instead. Pass --publish-my-city to publish yours anyway.\nPublic on this payment: the city and the amount routed to it (owed). Not public: who paid whom, the amounts paid, or the exact age of your coin (an owed of 0 does say the coin was received this epoch).\nBefore anything is proved:\n  Recipient: GcVzD9koGsdzvGqM...AZHscYnYYPGLdsSJ (1186 characters)\n  Fingerprint: W3HX XJAE F95S 2RHQ U3CC\n  The fingerprint is made from the whole address: before a payment, compare it with the other person, by phone or in person, to see that nobody changed the address on the way.\n  Amount:    10.000000000 AGC\n  Fee:       0.000671394 AGC\n  Owed:      2437.412330518 AGC to the city\n  City:      Khorramdarreh (Iran), zone Z4, index 7\n  Change:    1918.638760043 AGC back to you\nThe newest block, 1641, is dated 33 s old.\nYou own 7727.814389226 AGC; this routes 2437.412330518 AGC to city 7.\nBuilt into this payment: city 7 with owed 2437412330518.\nFee 0.000671394 AGC and 2437.412330518 AGC owed to the city, in a payment of 751 bytes: they reach the city only when a block holds the payment, and your node (127.0.0.1:28201) has only said it holds the bytes.\nYour node (127.0.0.1:28201)'s answer: accepted. It holds the payment, pending a block.\nThe payment is kept at REPO/testnet/run/wallets/story-21-28-20270102T112308/S/outbox/7a0d4e8502ecadb7.agcpay.\n",
+     "stderr": "",
+     "seconds": 2.6,
+     "files": {
+      "outbox": [
+       "7a0d4e8502ecadb7.agcpay"
+      ],
+      "archive": [
+       "e7cfef1ad87322c7.agcpay",
+       "e7cfef1ad87322c7.json"
+      ],
+      "wallet_file": [
+       "S.agcw"
+      ]
+     }
+    },
+    {
+     "step": "7 scan R (Q one block deep)",
+     "wallet": "R",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R/R.agcw",
+      "--passphrase-stdin",
+      "scan",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "Found a payment of 10.000000000 AGC in block 1642, 1 block deep; until it is 1440 blocks deep a reorganisation can still undo it.\nThe newest block, 1643, is dated 13 s old.\n2 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nYour node (127.0.0.1:28201) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 2 block(s) from your node (127.0.0.1:28201); this wallet is at block 1643, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+     "stderr": "",
+     "seconds": 0.2,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R.agcw"
+      ]
+     }
+    },
+    {
+     "step": "7 list R (Q arriving)",
+     "wallet": "R",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R/R.agcw",
+      "--passphrase-stdin",
+      "list",
+      "--network",
+      "local"
+     ],
+     "rc": 0,
+     "stdout": "4.417353564 AGC - held 163 months. Contributed 5.582646436 AGC.\n4.858739637 AGC - held 144 months. Contributed 5.141260363 AGC.\n10.000000000 AGC - held less than a month. Contributed 0.000000000 AGC. Arriving (1 block deep; a reorganisation can still undo it until it is 1440 blocks deep). Spendable.\nSettled (found 1440 or more blocks below the last block scanned): 9.276093201 AGC in 2 note(s).\nArriving (found fewer than 1440 blocks below it; spendable, and a reorganisation can still undo it): 10.000000000 AGC in 1 note(s).\nTotal: 19.276093201 AGC\nThese figures rest on this wallet's own scan, up to block 1643, of the chain your node (127.0.0.1:28201) served. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too.\nYour seed backup is not confirmed. Losing this device would lose your coins permanently.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R.agcw"
+      ]
+     }
+    },
+    {
+     "step": "7 scan S (Q recorded)",
+     "wallet": "S",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/S.agcw",
+      "--passphrase-stdin",
+      "scan",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "Found a payment of 1918.638760043 AGC in block 1642, 1 block deep; until it is 1440 blocks deep a reorganisation can still undo it.\nThe newest block, 1643, is dated 13 s old.\n2 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nYour node (127.0.0.1:28201) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 2 block(s) from your node (127.0.0.1:28201); this wallet is at block 1643, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+     "stderr": "",
+     "seconds": 0.2,
+     "files": {
+      "outbox": [
+       "7a0d4e8502ecadb7.agcpay"
+      ],
+      "archive": [
+       "e7cfef1ad87322c7.agcpay",
+       "e7cfef1ad87322c7.json"
+      ],
+      "wallet_file": [
+       "S.agcw"
+      ]
+     }
+    },
+    {
+     "step": "7 status S (Q in block h)",
+     "wallet": "S",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/S.agcw",
+      "--passphrase-stdin",
+      "status",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/outbox/7a0d4e8502ecadb7.agcpay\n  Included, not yet archived: this payment is in block 1642 of the chain your node (127.0.0.1:28201) served and this wallet scanned, 1 block deep; this wallet waits until it is 1440 blocks deep before it archives it, and the payment stays in the outbox. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too. The depth rests on this wallet's scanned tip, block 1643. `status` does not scan: run `agc-wallet scan --node HOST:PORT` to bring that tip up. No node was asked. 1439 more block(s) must pass below this wallet's tip before it is archived.\n  Paid: in block 1642 of the chain your node (127.0.0.1:28201) served and this wallet scanned, 1 block deep, resting on this wallet's scan alone: no node was asked; a reorganisation can still undo it until it is 1440 blocks deep; the depth rests on this wallet's scanned tip, block 1643; this wallet does not check proof of work\n1 payment(s) archived beside this wallet, never deleted by it.\nThe newest block, 1643, is dated 14 s old.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [
+       "7a0d4e8502ecadb7.agcpay"
+      ],
+      "archive": [
+       "e7cfef1ad87322c7.agcpay",
+       "e7cfef1ad87322c7.json"
+      ],
+      "wallet_file": [
+       "S.agcw"
+      ]
+     }
+    },
+    {
+     "step": "7 scan R after the heal",
+     "wallet": "R",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R/R.agcw",
+      "--passphrase-stdin",
+      "scan",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "The chain was reorganised: 1 note(s) found above block 1641 were removed and the blocks scanned again.\nThe newest block, 1645, is dated 86 s old.\n4 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nYour node (127.0.0.1:28201) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 4 block(s) from your node (127.0.0.1:28201); this wallet is at block 1645, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+     "stderr": "",
+     "seconds": 0.2,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R.agcw"
+      ]
+     }
+    },
+    {
+     "step": "7 list R after the heal",
+     "wallet": "R",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R/R.agcw",
+      "--passphrase-stdin",
+      "list",
+      "--network",
+      "local"
+     ],
+     "rc": 0,
+     "stdout": "4.417353564 AGC - held 163 months. Contributed 5.582646436 AGC.\n4.858739637 AGC - held 144 months. Contributed 5.141260363 AGC.\nSettled (found 1440 or more blocks below the last block scanned): 9.276093201 AGC in 2 note(s).\nArriving (found fewer than 1440 blocks below it; spendable, and a reorganisation can still undo it): 0.000000000 AGC in 0 note(s).\nTotal: 9.276093201 AGC\nThese figures rest on this wallet's own scan, up to block 1645, of the chain your node (127.0.0.1:28201) served. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too.\nYour seed backup is not confirmed. Losing this device would lose your coins permanently.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R.agcw"
+      ]
+     }
+    },
+    {
+     "step": "7 scan S after the heal",
+     "wallet": "S",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/S.agcw",
+      "--passphrase-stdin",
+      "scan",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "The chain was reorganised: 1 note(s) found above block 1641 were removed and the blocks scanned again.\nThe chain this wallet scanned changed, or is being read again: the payment kept at REPO/testnet/run/wallets/story-21-28-20270102T112308/S/outbox/7a0d4e8502ecadb7.agcpay was recorded as included in block 1642. That record is undone, and this wallet no longer counts it. The payment may still be mined, or be in a block not yet read again: do not pay again on this. The same bytes can be offered again with `agc-wallet submit REPO/testnet/run/wallets/story-21-28-20270102T112308/S/outbox/7a0d4e8502ecadb7.agcpay --node HOST:PORT` (the same payment can be mined at most once).\nThe newest block, 1645, is dated 86 s old.\n4 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nYour node (127.0.0.1:28201) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 4 block(s) from your node (127.0.0.1:28201); this wallet is at block 1645, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+     "stderr": "",
+     "seconds": 0.2,
+     "files": {
+      "outbox": [
+       "7a0d4e8502ecadb7.agcpay"
+      ],
+      "archive": [
+       "e7cfef1ad87322c7.agcpay",
+       "e7cfef1ad87322c7.json"
+      ],
+      "wallet_file": [
+       "S.agcw"
+      ]
+     }
+    },
+    {
+     "step": "7 status S after the heal",
+     "wallet": "S",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/S.agcw",
+      "--passphrase-stdin",
+      "status",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/outbox/7a0d4e8502ecadb7.agcpay\n  Seen by your node (127.0.0.1:28201), not yet in a block. That is its word; a different payment of this coin can still be mined instead.\n1 payment(s) archived beside this wallet, never deleted by it.\nThe newest block, 1645, is dated 87 s old.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [
+       "7a0d4e8502ecadb7.agcpay"
+      ],
+      "archive": [
+       "e7cfef1ad87322c7.agcpay",
+       "e7cfef1ad87322c7.json"
+      ],
+      "wallet_file": [
+       "S.agcw"
+      ]
+     }
+    },
+    {
+     "step": "7 observe R_scan",
+     "wallet": "R",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R/R.agcw",
+      "--passphrase-stdin",
+      "scan",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "The newest block, 1647, is dated 2 s old.\n2 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nYour node (127.0.0.1:28201) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 2 block(s) from your node (127.0.0.1:28201); this wallet is at block 1647, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+     "stderr": "",
+     "seconds": 0.2,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R.agcw"
+      ]
+     }
+    },
+    {
+     "step": "7 observe S_scan",
+     "wallet": "S",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/S.agcw",
+      "--passphrase-stdin",
+      "scan",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "The newest block, 1647, is dated 2 s old.\n2 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nYour node (127.0.0.1:28201) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 2 block(s) from your node (127.0.0.1:28201); this wallet is at block 1647, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+     "stderr": "",
+     "seconds": 0.2,
+     "files": {
+      "outbox": [
+       "7a0d4e8502ecadb7.agcpay"
+      ],
+      "archive": [
+       "e7cfef1ad87322c7.agcpay",
+       "e7cfef1ad87322c7.json"
+      ],
+      "wallet_file": [
+       "S.agcw"
+      ]
+     }
+    },
+    {
+     "step": "7 observe S_status",
+     "wallet": "S",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/S.agcw",
+      "--passphrase-stdin",
+      "status",
+      "--network",
+      "local",
+      "--node",
+      "127.0.0.1:28201",
+      "--allow-plaintext"
+     ],
+     "rc": 0,
+     "stdout": "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/outbox/7a0d4e8502ecadb7.agcpay\n  Seen by your node (127.0.0.1:28201), not yet in a block. That is its word; a different payment of this coin can still be mined instead.\n1 payment(s) archived beside this wallet, never deleted by it.\nThe newest block, 1647, is dated 2 s old.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [
+       "7a0d4e8502ecadb7.agcpay"
+      ],
+      "archive": [
+       "e7cfef1ad87322c7.agcpay",
+       "e7cfef1ad87322c7.json"
+      ],
+      "wallet_file": [
+       "S.agcw"
+      ]
+     }
+    },
+    {
+     "step": "7 observe R_list",
+     "wallet": "R",
+     "argv": [
+      "--wallet",
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/R/R.agcw",
+      "--passphrase-stdin",
+      "list",
+      "--network",
+      "local"
+     ],
+     "rc": 0,
+     "stdout": "4.417353564 AGC - held 163 months. Contributed 5.582646436 AGC.\n4.858739637 AGC - held 144 months. Contributed 5.141260363 AGC.\nSettled (found 1440 or more blocks below the last block scanned): 9.276093201 AGC in 2 note(s).\nArriving (found fewer than 1440 blocks below it; spendable, and a reorganisation can still undo it): 0.000000000 AGC in 0 note(s).\nTotal: 9.276093201 AGC\nThese figures rest on this wallet's own scan, up to block 1647, of the chain your node (127.0.0.1:28201) served. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too.\nYour seed backup is not confirmed. Losing this device would lose your coins permanently.\n",
+     "stderr": "",
+     "seconds": 0.1,
+     "files": {
+      "outbox": [],
+      "archive": [],
+      "wallet_file": [
+       "R.agcw"
+      ]
+     }
+    }
+   ],
+   "parts": {
+    "1_create_fund_scan": {
+     "verdict": "pass",
+     "reasons": [],
+     "S_classes": {
+      "settled_depth": 1440,
+      "settled_amount": "0.000000000 AGC",
+      "settled_notes": 0,
+      "arriving_depth": 1440,
+      "arriving_amount": "17504.218854193 AGC",
+      "arriving_notes": 4
+     },
+     "T_classes": {
+      "settled_depth": 1440,
+      "settled_amount": "0.000000000 AGC",
+      "settled_notes": 0,
+      "arriving_depth": 1440,
+      "arriving_amount": "17504.202160873 AGC",
+      "arriving_notes": 4
+     }
+    },
+    "2_send_status_second_node": {
+     "verdict": "pass",
+     "reasons": [],
+     "q0_block": 11,
+     "q0_wire_bytes": "1551"
+    },
+    "3_home_node_send_deep_mine": {
+     "verdict": "pass",
+     "reasons": [],
+     "q0b_block": 200,
+     "tip": 1641,
+     "depth": 1441,
+     "floor": 201,
+     "record_bytes_at_hb": 1326,
+     "listings": {
+      "0": {
+       "floor": 201,
+       "whole": 1641,
+       "records": 0,
+       "whole_bytes": 856228,
+       "record_bytes": 0
+      },
+      "1": {
+       "floor": 201,
+       "whole": 1441,
+       "records": 200,
+       "whole_bytes": 749320,
+       "record_bytes": 53142
+      },
+      "2": {
+       "floor": 201,
+       "whole": 1441,
+       "records": 200,
+       "whole_bytes": 749320,
+       "record_bytes": 53142
+      },
+      "3": {
+       "floor": 201,
+       "whole": 1441,
+       "records": 200,
+       "whole_bytes": 749320,
+       "record_bytes": 53142
+      },
+      "4": {
+       "floor": 201,
+       "whole": 1441,
+       "records": 200,
+       "whole_bytes": 749320,
+       "record_bytes": 53142
+      },
+      "5": {
+       "floor": 201,
+       "whole": 1441,
+       "records": 200,
+       "whole_bytes": 749320,
+       "record_bytes": 53142
+      },
+      "6": {
+       "floor": 201,
+       "whole": 1441,
+       "records": 200,
+       "whole_bytes": 749320,
+       "record_bytes": 53142
+      },
+      "7": {
+       "floor": 201,
+       "whole": 1441,
+       "records": 200,
+       "whole_bytes": 749320,
+       "record_bytes": 53142
+      },
+      "8": {
+       "floor": 201,
+       "whole": 1441,
+       "records": 200,
+       "whole_bytes": 749320,
+       "record_bytes": 53142
+      },
+      "9": {
+       "floor": 201,
+       "whole": 1441,
+       "records": 200,
+       "whole_bytes": 749320,
+       "record_bytes": 53142
+      }
+     }
+    },
+    "4_archive_at_depth": {
+     "verdict": "pass",
+     "reasons": [],
+     "receipt_files": [
+      "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/1a95f1afe152b623.agcreceipt"
+     ],
+     "listing": {
+      "outbox": [],
+      "archive": [
+       "e7cfef1ad87322c7.agcpay",
+       "e7cfef1ad87322c7.json"
+      ],
+      "wallet_file": [
+       "S.agcw"
+      ]
+     }
+    },
+    "5_home_node_at_depth": {
+     "verdict": "pass",
+     "reasons": [],
+     "R_classes": {
+      "settled_depth": 1440,
+      "settled_amount": "9.276093201 AGC",
+      "settled_notes": 2,
+      "arriving_depth": 1440,
+      "arriving_amount": "0.000000000 AGC",
+      "arriving_notes": 0
+     },
+     "listing": {
+      "outbox": [],
+      "archive": [
+       "b66043a0332194ba.agcpay",
+       "b66043a0332194ba.json"
+      ],
+      "wallet_file": [
+       "T.agcw"
+      ]
+     }
+    },
+    "6_restore_rescan": {
+     "verdict": "pass",
+     "reasons": [],
+     "R_classes": {
+      "settled_depth": 1440,
+      "settled_amount": "9.276093201 AGC",
+      "settled_notes": 2,
+      "arriving_depth": 1440,
+      "arriving_amount": "0.000000000 AGC",
+      "arriving_notes": 0
+     },
+     "R2_classes": {
+      "settled_depth": 1440,
+      "settled_amount": "9.276093201 AGC",
+      "settled_notes": 2,
+      "arriving_depth": 1440,
+      "arriving_amount": "0.000000000 AGC",
+      "arriving_notes": 0
+     }
+    },
+    "7_reorganisation": {
+     "verdict": "pass",
+     "reasons": [],
+     "words_after_the_heal": {
+      "R_scan": "The chain was reorganised: 1 note(s) found above block 1641 were removed and the blocks scanned again.\nThe newest block, 1645, is dated 86 s old.\n4 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nYour node (127.0.0.1:28201) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 4 block(s) from your node (127.0.0.1:28201); this wallet is at block 1645, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+      "R_list": "4.417353564 AGC - held 163 months. Contributed 5.582646436 AGC.\n4.858739637 AGC - held 144 months. Contributed 5.141260363 AGC.\nSettled (found 1440 or more blocks below the last block scanned): 9.276093201 AGC in 2 note(s).\nArriving (found fewer than 1440 blocks below it; spendable, and a reorganisation can still undo it): 0.000000000 AGC in 0 note(s).\nTotal: 9.276093201 AGC\nThese figures rest on this wallet's own scan, up to block 1645, of the chain your node (127.0.0.1:28201) served. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too.\nYour seed backup is not confirmed. Losing this device would lose your coins permanently.\n",
+      "S_scan": "The chain was reorganised: 1 note(s) found above block 1641 were removed and the blocks scanned again.\nThe chain this wallet scanned changed, or is being read again: the payment kept at REPO/testnet/run/wallets/story-21-28-20270102T112308/S/outbox/7a0d4e8502ecadb7.agcpay was recorded as included in block 1642. That record is undone, and this wallet no longer counts it. The payment may still be mined, or be in a block not yet read again: do not pay again on this. The same bytes can be offered again with `agc-wallet submit REPO/testnet/run/wallets/story-21-28-20270102T112308/S/outbox/7a0d4e8502ecadb7.agcpay --node HOST:PORT` (the same payment can be mined at most once).\nThe newest block, 1645, is dated 86 s old.\n4 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nYour node (127.0.0.1:28201) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 4 block(s) from your node (127.0.0.1:28201); this wallet is at block 1645, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+      "S_status": "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/outbox/7a0d4e8502ecadb7.agcpay\n  Seen by your node (127.0.0.1:28201), not yet in a block. That is its word; a different payment of this coin can still be mined instead.\n1 payment(s) archived beside this wallet, never deleted by it.\nThe newest block, 1645, is dated 87 s old.\n"
+     },
+     "words_before_the_heal": {
+      "R_scan": "Found a payment of 10.000000000 AGC in block 1642, 1 block deep; until it is 1440 blocks deep a reorganisation can still undo it.\nThe newest block, 1643, is dated 13 s old.\n2 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nYour node (127.0.0.1:28201) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 2 block(s) from your node (127.0.0.1:28201); this wallet is at block 1643, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+      "R_list": "4.417353564 AGC - held 163 months. Contributed 5.582646436 AGC.\n4.858739637 AGC - held 144 months. Contributed 5.141260363 AGC.\n10.000000000 AGC - held less than a month. Contributed 0.000000000 AGC. Arriving (1 block deep; a reorganisation can still undo it until it is 1440 blocks deep). Spendable.\nSettled (found 1440 or more blocks below the last block scanned): 9.276093201 AGC in 2 note(s).\nArriving (found fewer than 1440 blocks below it; spendable, and a reorganisation can still undo it): 10.000000000 AGC in 1 note(s).\nTotal: 19.276093201 AGC\nThese figures rest on this wallet's own scan, up to block 1643, of the chain your node (127.0.0.1:28201) served. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too.\nYour seed backup is not confirmed. Losing this device would lose your coins permanently.\n",
+      "S_status": "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/outbox/7a0d4e8502ecadb7.agcpay\n  Included, not yet archived: this payment is in block 1642 of the chain your node (127.0.0.1:28201) served and this wallet scanned, 1 block deep; this wallet waits until it is 1440 blocks deep before it archives it, and the payment stays in the outbox. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too. The depth rests on this wallet's scanned tip, block 1643. `status` does not scan: run `agc-wallet scan --node HOST:PORT` to bring that tip up. No node was asked. 1439 more block(s) must pass below this wallet's tip before it is archived.\n  Paid: in block 1642 of the chain your node (127.0.0.1:28201) served and this wallet scanned, 1 block deep, resting on this wallet's scan alone: no node was asked; a reorganisation can still undo it until it is 1440 blocks deep; the depth rests on this wallet's scanned tip, block 1643; this wallet does not check proof of work\n1 payment(s) archived beside this wallet, never deleted by it.\nThe newest block, 1643, is dated 14 s old.\n"
+     },
+     "words_after_two_more_blocks": {
+      "R_scan": "The newest block, 1647, is dated 2 s old.\n2 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nYour node (127.0.0.1:28201) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 2 block(s) from your node (127.0.0.1:28201); this wallet is at block 1647, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+      "S_scan": "The newest block, 1647, is dated 2 s old.\n2 block(s) read by this scan were checked against their headers (hash, parent, note root). No proof of work is checked: a chain a node invented, consistent with itself, passes this too.\nYour node (127.0.0.1:28201) serves no founder checkpoint. This wallet holds none.\nNo founder checkpoint is held. LocalNet's founder key is published: anyone can sign for it, so one would vouch for nothing.\nScanned 2 block(s) from your node (127.0.0.1:28201); this wallet is at block 1647, and its note tree matches that node's. Another node may show more or less.\nThis scan finds a payment only if its tag and its ciphertext are as this wallet reads them. A payment made with a wrong tag or a broken ciphertext is not found. If someone tells you they paid you and it does not appear, ask them to run `agc-wallet sent` and give you the opening it prints, and run `agc-wallet import-note`.\n",
+      "S_status": "REPO/testnet/run/wallets/story-21-28-20270102T112308/S/outbox/7a0d4e8502ecadb7.agcpay\n  Seen by your node (127.0.0.1:28201), not yet in a block. That is its word; a different payment of this coin can still be mined instead.\n1 payment(s) archived beside this wallet, never deleted by it.\nThe newest block, 1647, is dated 2 s old.\n",
+      "R_list": "4.417353564 AGC - held 163 months. Contributed 5.582646436 AGC.\n4.858739637 AGC - held 144 months. Contributed 5.141260363 AGC.\nSettled (found 1440 or more blocks below the last block scanned): 9.276093201 AGC in 2 note(s).\nArriving (found fewer than 1440 blocks below it; spendable, and a reorganisation can still undo it): 0.000000000 AGC in 0 note(s).\nTotal: 9.276093201 AGC\nThese figures rest on this wallet's own scan, up to block 1647, of the chain your node (127.0.0.1:28201) served. The wallet does not check proof of work: a chain a node invented, consistent with itself, passes this too.\nYour seed backup is not confirmed. Losing this device would lose your coins permanently.\n"
+     }
+    }
+   },
+   "scope": "Loopback, one operator, LocalNet only: agreement and the wallet's own words, never propagation. [CANDIDATE]; nothing clears I-9.",
+   "long_mine": {
+    "from": 200,
+    "to": 1641,
+    "seconds": 531.7,
+    "blocks_a_second": 2.71
+   },
+   "cut": {
+    "first_half_tip": {
+     "height": 1643,
+     "hash": "d97a5dc15c6859a1a572375e9480e7c2a7ce3fb126eae38cda12fb5753b87715",
+     "health": "healthy",
+     "seconds": 1.16
+    },
+    "second_half_tip": {
+     "height": 1645,
+     "hash": "7a14fd8944249ae0eb459176079d07c04d7ed1678d66feb70968d6136a56505b",
+     "health": "healthy",
+     "seconds": 1.31
+    },
+    "q_block_on_first": "7af0925bcbe5fa095c27b67d003bff2fa47f7938f89ded1736ed37f89bd923a2",
+    "q_block_on_second": "20f341e29e8d0ef8ed753eb7e634deed4157e80dcf1d3192b598351cd16752df"
+   },
+   "heal": {
+    "seconds": 72.5,
+    "dialled_across_the_cut": false,
+    "on": "7a14fd8944249ae0eb459176079d07c04d7ed1678d66feb70968d6136a56505b",
+    "height": 1645
+   },
+   "spaced_blocks": {
+    "node": 5,
+    "blocks": 6,
+    "pause_ms": 5000,
+    "tip_height": 1653
+   },
+   "wallet_live_verdict": {
+    "verdict": "pass",
+    "reasons": [],
+    "by": "the pure judges of wallet_live.py over the wallet's own output and files; never this prose"
+   },
+   "final_tip": {
+    "height": 1653,
+    "hash": "2050e41dbd1158b08064655902bba038544fe27a2aa45edacebef47e05af58d7"
+   }
+  },
+  "verdict": "PASS",
+  "liveness": {
+   "wallet-live": {
+    "leg": "wallet-live",
+    "checkpoint": "end",
+    "scope": "loopback: one operator on one host. E3 for agreement, not the representative network AGC-12 level 3 asks for",
+    "checks": {
+     "L2": {
+      "check": "L2",
+      "status": "skipped",
+      "reason": "no payment was offered in a quiet window by this leg: L2 runs at the checkpoint of a leg that offers one (relay, relay-compact, payment)"
+     },
+     "L3": {
+      "check": "L3",
+      "status": "skipped",
+      "reason": "this leg wipes no node"
+     },
+     "L1": {
+      "check": "L1",
+      "status": "pass",
+      "T_s": 19.04,
+      "T_source": "SEND_DEADLINE 10 s + 2 x POLL_INTERVAL 2 s + apply 5.04 s (3 x slowest of 3 recorded passing runs (1.68 s), record: testnet/results/story-16-31/payment-good-main-run1.json, testnet/results/story-16-31/payment-good-main-run2.json, testnet/results/story-16-31/payment-good-main-run3.json)",
+      "measured": 0.02,
+      "nodes": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9
+      ],
+      "excluded": {},
+      "want": "2050e41dbd1158b08064655902bba038544fe27a2aa45edacebef47e05af58d7",
+      "stable_s": 1.0
+     },
+     "L4": {
+      "check": "L4",
+      "status": "pass",
+      "T_s": 0,
+      "T_source": "0: an honest peer is never boxed or banned (the story's table)",
+      "measured": {
+       "boxes": 0,
+       "bans": 0,
+       "pruned_refusals_logged": 0
+      },
+      "nodes": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9
+      ],
+      "source_of_count": "log lines, with a positive control",
+      "excused": {}
+     },
+     "L5": {
+      "check": "L5",
+      "status": "pass",
+      "T_s": null,
+      "T_source": "exact equality",
+      "measured": {
+       "height": 1653,
+       "tip": "2050e41dbd11",
+       "cities_nonzero": 28414,
+       "foundation_digest": "f09bbf8c22b6"
+      },
+      "nodes": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9
+      ]
+     },
+     "L6": {
+      "check": "L6",
+      "status": "pass",
+      "T_s": 0,
+      "T_source": "0 in honest legs; a stated bound in attack legs",
+      "measured": {
+       "0": {
+        "relay.deferred": 0,
+        "block_relay.no_connection_list": 0,
+        "junk.contended_share": 0,
+        "block_relay.no_permit": 9855,
+        "relay.no_connection_list": 0,
+        "sync.no_work_box": 0,
+        "relay.retry_window": 0,
+        "relay.attempts_spent": 0,
+        "block_relay.over_frame": 0,
+        "relay.queue_full": 0,
+        "sync.ceiling": 0,
+        "junk.peer_over_quota": 0,
+        "sync.no_connection_list": 0,
+        "block_relay.catching_up": 0,
+        "junk.node_budget": 0,
+        "block_relay.send_failed": 0,
+        "relay.retry_queue_full": 0,
+        "block_relay.queue_full": 0,
+        "sync.set_aside": 0,
+        "block_relay.tip_unreadable": 0,
+        "block_relay.superseded": 0,
+        "sync.gate_busy": 2
+       },
+       "1": {
+        "relay.retry_window": 0,
+        "sync.no_work_box": 0,
+        "junk.node_budget": 0,
+        "block_relay.no_permit": 78,
+        "sync.no_connection_list": 0,
+        "sync.set_aside": 0,
+        "relay.retry_queue_full": 0,
+        "block_relay.no_connection_list": 0,
+        "junk.peer_over_quota": 0,
+        "block_relay.tip_unreadable": 1,
+        "relay.queue_full": 0,
+        "junk.contended_share": 0,
+        "block_relay.over_frame": 0,
+        "relay.attempts_spent": 0,
+        "relay.deferred": 0,
+        "sync.ceiling": 0,
+        "sync.gate_busy": 578,
+        "block_relay.superseded": 0,
+        "block_relay.queue_full": 0,
+        "block_relay.send_failed": 0,
+        "relay.no_connection_list": 0,
+        "block_relay.catching_up": 1282
+       },
+       "2": {
+        "block_relay.queue_full": 0,
+        "block_relay.superseded": 0,
+        "relay.retry_window": 0,
+        "junk.node_budget": 0,
+        "block_relay.tip_unreadable": 0,
+        "relay.retry_queue_full": 0,
+        "junk.contended_share": 0,
+        "block_relay.no_permit": 143,
+        "sync.ceiling": 0,
+        "block_relay.send_failed": 0,
+        "sync.set_aside": 0,
+        "relay.no_connection_list": 0,
+        "block_relay.catching_up": 1257,
+        "sync.no_work_box": 0,
+        "relay.attempts_spent": 0,
+        "relay.deferred": 0,
+        "block_relay.over_frame": 0,
+        "sync.no_connection_list": 0,
+        "sync.gate_busy": 662,
+        "junk.peer_over_quota": 0,
+        "relay.queue_full": 0,
+        "block_relay.no_connection_list": 0
+       },
+       "3": {
+        "sync.ceiling": 0,
+        "block_relay.send_failed": 1,
+        "junk.peer_over_quota": 0,
+        "relay.no_connection_list": 0,
+        "sync.gate_busy": 1367,
+        "block_relay.queue_full": 0,
+        "block_relay.tip_unreadable": 0,
+        "relay.retry_window": 0,
+        "sync.no_connection_list": 0,
+        "block_relay.no_permit": 28,
+        "block_relay.superseded": 0,
+        "junk.node_budget": 0,
+        "relay.queue_full": 0,
+        "relay.deferred": 0,
+        "block_relay.no_connection_list": 0,
+        "block_relay.over_frame": 0,
+        "relay.attempts_spent": 0,
+        "relay.retry_queue_full": 0,
+        "block_relay.catching_up": 1337,
+        "sync.no_work_box": 0,
+        "sync.set_aside": 0,
+        "junk.contended_share": 0
+       },
+       "4": {
+        "block_relay.superseded": 0,
+        "relay.no_connection_list": 0,
+        "block_relay.queue_full": 0,
+        "relay.retry_window": 0,
+        "junk.peer_over_quota": 0,
+        "sync.ceiling": 0,
+        "relay.queue_full": 0,
+        "relay.deferred": 0,
+        "block_relay.catching_up": 1276,
+        "block_relay.over_frame": 0,
+        "relay.retry_queue_full": 0,
+        "sync.no_connection_list": 0,
+        "block_relay.no_permit": 70,
+        "sync.gate_busy": 667,
+        "junk.node_budget": 0,
+        "block_relay.tip_unreadable": 0,
+        "sync.no_work_box": 0,
+        "block_relay.no_connection_list": 0,
+        "sync.set_aside": 0,
+        "junk.contended_share": 0,
+        "relay.attempts_spent": 0,
+        "block_relay.send_failed": 3
+       },
+       "5": {
+        "block_relay.no_permit": 72,
+        "sync.gate_busy": 578,
+        "relay.retry_window": 0,
+        "block_relay.send_failed": 0,
+        "relay.no_connection_list": 0,
+        "sync.ceiling": 0,
+        "relay.attempts_spent": 0,
+        "relay.queue_full": 0,
+        "block_relay.over_frame": 0,
+        "sync.no_connection_list": 0,
+        "sync.set_aside": 0,
+        "relay.deferred": 0,
+        "block_relay.queue_full": 0,
+        "junk.contended_share": 0,
+        "block_relay.superseded": 0,
+        "sync.no_work_box": 0,
+        "block_relay.catching_up": 1277,
+        "junk.peer_over_quota": 0,
+        "junk.node_budget": 0,
+        "block_relay.no_connection_list": 0,
+        "relay.retry_queue_full": 0,
+        "block_relay.tip_unreadable": 0
+       },
+       "6": {
+        "sync.gate_busy": 558,
+        "relay.no_connection_list": 0,
+        "relay.retry_window": 0,
+        "junk.peer_over_quota": 0,
+        "block_relay.queue_full": 0,
+        "junk.node_budget": 0,
+        "sync.no_work_box": 0,
+        "relay.deferred": 0,
+        "block_relay.superseded": 0,
+        "junk.contended_share": 0,
+        "block_relay.tip_unreadable": 0,
+        "block_relay.send_failed": 0,
+        "block_relay.over_frame": 0,
+        "relay.attempts_spent": 0,
+        "block_relay.catching_up": 1276,
+        "block_relay.no_connection_list": 0,
+        "sync.no_connection_list": 0,
+        "sync.ceiling": 0,
+        "relay.queue_full": 0,
+        "sync.set_aside": 0,
+        "block_relay.no_permit": 85,
+        "relay.retry_queue_full": 0
+       },
+       "7": {
+        "sync.gate_busy": 659,
+        "sync.set_aside": 0,
+        "block_relay.superseded": 0,
+        "junk.contended_share": 0,
+        "relay.no_connection_list": 0,
+        "relay.retry_queue_full": 0,
+        "block_relay.queue_full": 0,
+        "block_relay.no_permit": 114,
+        "sync.ceiling": 0,
+        "block_relay.no_connection_list": 0,
+        "relay.retry_window": 0,
+        "junk.node_budget": 0,
+        "block_relay.over_frame": 0,
+        "sync.no_connection_list": 0,
+        "junk.peer_over_quota": 0,
+        "relay.queue_full": 0,
+        "block_relay.catching_up": 1264,
+        "relay.deferred": 0,
+        "sync.no_work_box": 0,
+        "block_relay.tip_unreadable": 0,
+        "relay.attempts_spent": 0,
+        "block_relay.send_failed": 0
+       },
+       "8": {
+        "block_relay.no_permit": 73,
+        "sync.set_aside": 0,
+        "sync.gate_busy": 504,
+        "junk.contended_share": 0,
+        "relay.queue_full": 0,
+        "block_relay.superseded": 0,
+        "sync.no_connection_list": 0,
+        "relay.no_connection_list": 0,
+        "relay.retry_window": 0,
+        "relay.attempts_spent": 0,
+        "sync.ceiling": 0,
+        "block_relay.queue_full": 0,
+        "junk.node_budget": 0,
+        "junk.peer_over_quota": 0,
+        "block_relay.no_connection_list": 0,
+        "block_relay.send_failed": 0,
+        "block_relay.over_frame": 0,
+        "block_relay.catching_up": 1281,
+        "relay.deferred": 0,
+        "block_relay.tip_unreadable": 0,
+        "relay.retry_queue_full": 0,
+        "sync.no_work_box": 0
+       },
+       "9": {
+        "block_relay.no_permit": 61,
+        "sync.no_work_box": 0,
+        "block_relay.superseded": 0,
+        "relay.deferred": 0,
+        "sync.gate_busy": 619,
+        "junk.node_budget": 0,
+        "sync.set_aside": 0,
+        "block_relay.send_failed": 1,
+        "block_relay.over_frame": 0,
+        "sync.ceiling": 0,
+        "block_relay.no_connection_list": 0,
+        "junk.contended_share": 0,
+        "relay.queue_full": 0,
+        "sync.no_connection_list": 0,
+        "relay.attempts_spent": 0,
+        "block_relay.catching_up": 1289,
+        "block_relay.tip_unreadable": 0,
+        "relay.no_connection_list": 0,
+        "block_relay.queue_full": 0,
+        "junk.peer_over_quota": 0,
+        "relay.retry_queue_full": 0,
+        "relay.retry_window": 0
+       }
+      },
+      "nodes": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9
+      ],
+      "excused_lines": {},
+      "added_since_mass_mining": {
+       "0": {
+        "block_relay.no_permit": 0,
+        "block_relay.send_failed": 0,
+        "block_relay.tip_unreadable": 0
+       },
+       "1": {
+        "block_relay.no_permit": 0,
+        "block_relay.send_failed": 0,
+        "block_relay.tip_unreadable": 0
+       },
+       "2": {
+        "block_relay.no_permit": 0,
+        "block_relay.send_failed": 0,
+        "block_relay.tip_unreadable": 0
+       },
+       "3": {
+        "block_relay.no_permit": 0,
+        "block_relay.send_failed": 0,
+        "block_relay.tip_unreadable": 0
+       },
+       "4": {
+        "block_relay.no_permit": 0,
+        "block_relay.send_failed": 0,
+        "block_relay.tip_unreadable": 0
+       },
+       "5": {
+        "block_relay.no_permit": 0,
+        "block_relay.send_failed": 0,
+        "block_relay.tip_unreadable": 0
+       },
+       "6": {
+        "block_relay.no_permit": 0,
+        "block_relay.send_failed": 0,
+        "block_relay.tip_unreadable": 0
+       },
+       "7": {
+        "block_relay.no_permit": 0,
+        "block_relay.send_failed": 0,
+        "block_relay.tip_unreadable": 0
+       },
+       "8": {
+        "block_relay.no_permit": 0,
+        "block_relay.send_failed": 0,
+        "block_relay.tip_unreadable": 0
+       },
+       "9": {
+        "block_relay.no_permit": 0,
+        "block_relay.send_failed": 0,
+        "block_relay.tip_unreadable": 0
+       }
+      }
+     }
+    },
+    "stops": [],
+    "skipped": {
+     "L2": "no payment was offered in a quiet window by this leg: L2 runs at the checkpoint of a leg that offers one (relay, relay-compact, payment)",
+     "L3": "this leg wipes no node"
+    },
+    "not_available": [],
+    "failed": [],
+    "verdict": "pass"
+   }
+  },
+  "liveness_verdict": "pass",
+  "liveness_scope": "loopback: one operator on one host. E3 for agreement, not the representative network AGC-12 level 3 asks for",
+  "mine_retries": 0,
+  "mine_retry_log": []
+ },
+ "scope": "Loopback, one operator, LocalNet only: agreement and the wallet's own words, never propagation. [CANDIDATE]; nothing clears I-9. The AGC-16 ten-node cell is filled only by a pass."
+}

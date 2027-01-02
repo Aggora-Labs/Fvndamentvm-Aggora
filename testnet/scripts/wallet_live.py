@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Story 21.28 (D-835; AGC-16 ten-node cell; reports R-1, R-4, R-5): THE REAL WALLET BINARY MEETS A LIVE NETWORK. `agc-wallet` itself (the release build, its sha256 recorded),
-not `agc_pay`, driven against ten live nodes, every command's output kept verbatim. Nothing in this file has run (the no-test window): it is WRITTEN, plan-checked and OWED.
+not `agc_pay`, driven against ten live nodes, every command's output kept verbatim. First runs: 2 January 2027, on one server.
 
   python3 testnet/scripts/wallet_live.py --plan           starts NOTHING (no process, no port, no write): prints the processes, ports, memory, the schedule and its arithmetic, the
                                                           steps with their commands and PASS conditions, and the one command that runs it
@@ -40,6 +40,7 @@ pruning node: a second sender, because `status` archives EVERY payment deep enou
      `sent`, `receipt` and `check-receipt` against P; R `scan`s through P and finds BOTH payments, settled (found N or more blocks below the last block scanned); S's receipt checks against P too.
  (6) A RESTORE and a RESCAN: R is RESTORED from its seed into a fresh file, scans A, and `list`s the same notes (the same settled and arriving counts and totals) as R; `rescan`
      (forget everything, read again) on the restored file leaves the same notes; the restored wallet scanned through P (a node that holds records below its floor) lists them too.
+     Then `check-blocks`: R's against A reads every whole block and must find nothing missing; R's against P must stop and say that P is a pruning node.
  (7) A REORGANISATION UNDER THE WALLET (the network is cut 5|5 by banning every cross-half peer, as `list_activation_e2e.py` does): S sends Q through A (first half, X); X mines the
      block holding Q and one more (Q is ONE block deep); the second half (Y) mines MORE blocks and never sees Q; R `scan`s A: finds Q "1 block deep; until it is N blocks deep a
      reorganisation can still undo it" and lists it ARRIVING; S `scan`s and `status`es: Q is "in block h". The cut heals: A moves to Y's heavier chain and Q's block vanishes. R `scan`s:
@@ -134,7 +135,7 @@ def steps_text(s: dict) -> list[str]:
         f"Q0b is then {s['q0b_depth']} blocks deep (the cap + 1) and its block is a pruned record on nodes 1..9",
         f"(4) on the archive: S scan; status --node {a} --second-node {b} ARCHIVES Q0; sent; receipt; check-receipt --node {c}",
         f"(5) on the pruning node: T scan --node {p}; status --node {p} --second-node {c} ARCHIVES Q0b; sent, receipt, check-receipt --node {p}; R scan --node {p} finds both, settled; S's receipt against {p}",
-        f"(6) restore R from its seed into a fresh file, scan {a}, list = R's list; rescan, list = R's list; scan through {p}, list = R's list",
+        f"(6) restore R from its seed into a fresh file, scan {a}, list = R's list; rescan, list = R's list; scan through {p}, list = R's list; R check-blocks --node {a} finds nothing missing, --node {p} is refused as pruned",
         f"(7) cut 5|5; S send Q through node {a}; first half mines block {s['reorg_q_block']} (Q) and {CFG['x_blocks_after_q']} more; second half mines {CFG['y_blocks']} (tip {s['y_tip']}); R scan/list, S scan/status "
         f"(Q is 1 block deep); heal; R scan (reorganised, f below {s['reorg_q_block']}), list = before; S scan (record undone), status; mine {CFG['after_heal_blocks']}; both wallets' words recorded",
         "end on the six liveness checks (L2, L3 skipped by name); down.sh",
@@ -148,7 +149,7 @@ PASS_CONDITIONS = [
     "(3) Q0b is accepted by the pruning node; the chain reaches the tip of the schedule with one tip at every chunk; the pruning nodes hold a record, not a whole block, at hb",
     "(4) S's status prints `Included:` ... `Archived at` for Q0; the archive directory holds a file and the outbox none; sent names Q0; receipt writes the file; check-receipt against node C exits 0",
     "(5) the same for Q0b by T through the pruning node (T's status prints `Included:` ... `Archived at`, its archive holds a file); R's list (after a scan through the pruning node) has settled_notes = 2 and arriving as before",
-    "(6) the restored wallet's address equals R's, its list has R's settled and arriving counts and totals, before and after rescan, on A and on P",
+    "(6) the restored wallet's address equals R's, its list has R's settled and arriving counts and totals, before and after rescan, on A and on P; check-blocks against A exits 0 over blocks 1 to the tip with both of R's payments among them, and against P it exits non-zero and names the pruning node",
     "(7) R finds Q `1 block deep`, arriving; after the heal R's scan prints `The chain was reorganised: n note(s) found above block f were removed` with n >= 1 and f < Q's block and R's list has R's earlier counts; "
     "S's scan prints `The chain this wallet scanned changed` and `That record is undone`; S's status no longer says `this payment is in block h`; the two halves differ above the fork while cut",
 ]
@@ -384,6 +385,31 @@ def judge_rc(res: dict, who: str) -> tuple[str, list[str]]:
     return _v([] if res.get("rc") == 0 else [f"{who}: exit code {res.get('rc')}: {(res.get('stderr') or res.get('stdout') or '')[-200:]}"])
 
 
+def judge_blocks_checked(res: dict, tip: int, payments: int) -> tuple[str, list[str]]:
+    """PURE. `check-blocks` on a node that keeps every block: it ended well, over every block the wallet scanned, and tried at least the payments the leg made."""
+    why = list(judge_rc(res, "check-blocks on the archive")[1])
+    m = re.search(r"Checked blocks (\d+) to (\d+) as .* tried its keys on all (\d+) payment", res.get("stdout") or "", re.S)
+    if not m:
+        why.append("check-blocks on the archive did not say what it checked")
+    else:
+        first, last, tried = (int(x) for x in m.groups())
+        if (first, last) != (1, tip):
+            why.append(f"check-blocks read blocks {first} to {last}, wanted 1 to {tip}")
+        if tried < payments:
+            why.append(f"check-blocks tried {tried} payment(s), the chain holds at least {payments}")
+    return _v(why)
+
+
+def judge_blocks_refused_as_pruned(res: dict) -> tuple[str, list[str]]:
+    """PURE. `check-blocks` on a pruning node must never pass: it stops and names the reason."""
+    why = []
+    if res.get("rc") in (0, -1):
+        why.append(f"check-blocks on the pruning node exited {res.get('rc')}, wanted a refusal")
+    if "is a pruning node and holds no whole block below" not in (res.get("stderr") or "") + (res.get("stdout") or ""):
+        why.append("check-blocks on the pruning node did not name the reason")
+    return _v(why)
+
+
 def judge_reorg_received(scan_out: str, list_before: str, list_after: str, q_block: int, who: str = "R") -> tuple[str, list[str]]:
     """PURE. After the heal, the RECEIVING wallet's scan says the chain was reorganised, with notes removed from above a block BELOW Q's, and its list gives back the notes it had before Q."""
     why = []
@@ -436,7 +462,7 @@ def verdict(parts: dict[str, tuple[str, list[str]]]) -> tuple[str, list[str]]:
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
-# the leg (OWED: nothing below has run). `L` is the agc_live module, passed in by cmd_wallet_live so this file imports none of it (importing it runs `agc_node --print-constants`).
+# the leg. `L` is the agc_live module, passed in by cmd_wallet_live so this file imports none of it (importing it runs `agc_node --print-constants`).
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 def sha256_file(p: Path) -> str:
     h = hashlib.sha256()
@@ -524,6 +550,8 @@ def run(a, net, res: dict, L) -> None:
     exe = wallet_exe()
     if not exe.exists():
         raise Fail(f"{exe} is missing: build it (cd wallet && cargo build --release)")
+    if not L.PAY.exists():      # said now, not after the 20 minutes of the leg
+        raise Fail(f"{L.PAY} is missing: the liveness checks after the leg pay with it (cd node && cargo build --release -p agc_node --bins --example agc_pay --features localnet-foundation-signer)")
     if not (plonk_dir() / "agc_prover").exists():
         raise Fail(f"{plonk_dir()}/agc_prover is missing: the wallet refuses an unpinned prover (circuits/plonk/cmd/agc_prover/install.sh)")
     first_lens = (L.WIRE_ONE_INPUT_FIRST, L.WIRE_TWO_INPUT_FIRST)
@@ -641,16 +669,16 @@ def run(a, net, res: dict, L) -> None:
     timed("3")
 
     # ---- (4) at depth, on the archive node, the second node B: S archives Q0
-    def receipts(step: str, wallet: str) -> tuple[list, list[Path]]:
+    def receipts(step: str, wallet: str, node: int) -> tuple[list, list[Path]]:
         sent = W.must(f"{step} sent", wallet, "sent")
         names = re.findall(r"^payment (\S+)", sent["stdout"], re.M)
-        out = [W.run(f"{step} receipt {n}", wallet, "receipt", n) for n in names]
+        out = [W.run(f"{step} receipt {n}", wallet, "receipt", n, node=node) for n in names]      # `status` names no payment to a node, so the receipt asks for its evidence
         return out, [Path(m.group(1)) for r in out if (m := re.search(r"Wrote (\S+\.agcreceipt)", r["stdout"]))]
 
     W.must("4 scan S", "S", "scan", node=arch)
     pre4 = listing_of(wdir, "S")["outbox"]
     st4 = W.must("4 status archives Q0 (archive node, second node)", "S", "status", node=arch, second=second)
-    rc4, files4 = receipts("4", "S")
+    rc4, files4 = receipts("4", "S", arch)
     chk4 = [W.run(f"4 check-receipt {f.name} via node {rcpt} (a pruning node; Q0's block is below its floor)", "S", "check-receipt", str(f), node=rcpt, passphrase=False) for f in files4]
     lst4 = listing_of(wdir, "S")
     why4 = [x for r in rc4 for x in judge_rc(r, "receipt")[1]] + [x for r in chk4 for x in judge_rc(r, "check-receipt")[1]]
@@ -664,7 +692,7 @@ def run(a, net, res: dict, L) -> None:
     W.must("5 scan T via the pruning node", "T", "scan", node=home)
     pre5 = listing_of(wdir, "T")["outbox"]
     st5 = W.must("5 status archives Q0b (pruning node, second node C)", "T", "status", node=home, second=rcpt)
-    rc5, files5 = receipts("5", "T")
+    rc5, files5 = receipts("5", "T", home)
     chk5 = [W.run(f"5 check-receipt {f.name} via the pruning node {home}", "T", "check-receipt", str(f), node=home, passphrase=False) for f in files5 + files4]
     scr = W.must("5 scan R via the pruning node", "R", "scan", node=home)
     lr = W.must("5 list R", "R", "list")
@@ -692,10 +720,13 @@ def run(a, net, res: dict, L) -> None:
     l_b = W.must("6 list R2 after rescan", "R2", "list")
     W.must("6 rescan R2 through the pruning node", "R2", "rescan", node=home)
     l_c = W.must("6 list R2 after rescan through the pruning node", "R2", "list")
+    cb_a = W.run("6 check-blocks R on the archive", "R", "check-blocks", node=arch)
+    cb_p = W.run("6 check-blocks R on the pruning node", "R", "check-blocks", node=home)
     addr2 = (RE_ADDRESS.search(rr["stdout"]) or [None, None])[1]
     keep("6_restore_rescan", merge(_v([] if addr2 == r_addr else [f"the restored wallet's address {addr2} is not R's {r_addr}"]),
                                    judge_same_notes(r_list_a["stdout"], l_a["stdout"], "restored R2 against R, archive"), judge_same_notes(r_list_a["stdout"], l_b["stdout"], "R2 after rescan"),
-                                   judge_same_notes(r_list_a["stdout"], l_c["stdout"], "R2 after a rescan through the pruning node"), judge_same_notes(r_list["stdout"], r_list_a["stdout"], "R through P against R through A")),
+                                   judge_same_notes(r_list_a["stdout"], l_c["stdout"], "R2 after a rescan through the pruning node"), judge_same_notes(r_list["stdout"], r_list_a["stdout"], "R through P against R through A"),
+                                   judge_blocks_checked(cb_a, s["tip"], 2), judge_blocks_refused_as_pruned(cb_p)),
          {"R_classes": parse_classes(r_list_a["stdout"]), "R2_classes": parse_classes(l_c["stdout"])})
     timed("6")
 
@@ -733,6 +764,7 @@ def run(a, net, res: dict, L) -> None:
         ty = L.require_single_tip(net, "second half (cut)", nodes=secondh, timeout=60, want=yb[-1]["hash"])
         hx, hy = L.hash_at(net, arch, s["reorg_q_block"]), L.hash_at(net, secondh[0], s["reorg_q_block"])
         why7 += judge_halves_differ(hx, hy, tx["height"], ty["height"], s)[1]
+        L.mark_mass_mining_done(net)      # the fast blocks are over: from here, the heal included, L6 allows no skipped push, and the leg ends on spaced blocks
         res["cut"] = {"first_half_tip": tx, "second_half_tip": ty, "q_block_on_first": hx, "q_block_on_second": hy}
         rq = W.must("7 scan R (Q one block deep)", "R", "scan", node=arch)
         lq = W.must("7 list R (Q arriving)", "R", "list")
@@ -778,12 +810,14 @@ def run(a, net, res: dict, L) -> None:
     why7 += judge_reorg_received(rr1["stdout"], list_before["stdout"], la["stdout"], s["reorg_q_block"])[1]
     why7 += judge_reorg_sent(sr1["stdout"], sst["stdout"], s["reorg_q_block"])[1]
     # what the wallets say once the chain moves on (recorded, not judged)
-    after = L.mine(net, miners_b[0], CFG["after_heal_blocks"])
+    after = L.mine(net, miners_b[0], CFG["after_heal_blocks"], pause_ms=L.LV.PACED_PAUSE_MS)
     L.require_single_tip(net, "after the heal and 2 blocks", timeout=a.settle, want=after[-1]["hash"])
-    obs = {k: W.must(f"7 observe {k}", n, *cmd, node=arch)["stdout"] for k, (n, cmd) in {"R_scan": ("R", ("scan",)), "S_scan": ("S", ("scan",)), "S_status": ("S", ("status",)), "R_list": ("R", ("list",))}.items()}
+    obs = {"R_scan": W.must("7 observe R_scan", "R", "scan", node=arch)["stdout"], "S_scan": W.must("7 observe S_scan", "S", "scan", node=arch)["stdout"],
+           "S_status": W.must("7 observe S_status", "S", "status", node=arch)["stdout"], "R_list": W.must("7 observe R_list", "R", "list")["stdout"]}
     keep("7_reorganisation", _v(why7), {"words_after_the_heal": {"R_scan": rr1["stdout"], "R_list": la["stdout"], "S_scan": sr1["stdout"], "S_status": sst["stdout"]},
                                         "words_before_the_heal": {"R_scan": rq["stdout"], "R_list": lq["stdout"], "S_status": sq_st["stdout"]}, "words_after_two_more_blocks": obs})
     timed("7")
+    L.mine_spaced(a, net, res, miners_b[0])
     final = L.require_single_tip(net, "final", timeout=a.settle)
     L.require_healthy(net)
     v, why = verdict(parts)
@@ -795,7 +829,7 @@ def run(a, net, res: dict, L) -> None:
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
-# the driver (OWED)
+# the driver
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 def git(*args: str) -> str:
     return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True).stdout.strip()
@@ -824,6 +858,11 @@ def drive(build: bool) -> int:
             wb = subprocess.run(["cargo", "build", "--release", "--locked", *flags], cwd=REPO / "wallet", env=env, capture_output=True, text=True, timeout=7200)
             if wb.returncode != 0:
                 tail = f"the wallet build failed: {wb.stderr[-400:]}"
+            else:      # the six liveness checks after the leg pay with the example `agc_pay`, which `up.sh --build` does not build; the same features as there
+                nb = subprocess.run(["cargo", "build", "--release", "--locked", *os.environ.get("AGC_CARGO_FLAGS", "").split(), "--features", "localnet-foundation-signer",
+                                     "-p", "agc_node", "--bins", "--example", "agc_pay"], cwd=REPO / "node", env=env, capture_output=True, text=True, timeout=7200)
+                if nb.returncode != 0:
+                    tail = f"the node build failed: {nb.stderr[-400:]}"
         if not tail:
             up = subprocess.run([str(HERE / "up.sh"), "--nodes", str(CFG["nodes"]), "--monero", "regtest", "--prune", UP_PRUNE] + (["--build"] if build else []), cwd=REPO, env=env,
                                 capture_output=True, text=True, timeout=3600)
