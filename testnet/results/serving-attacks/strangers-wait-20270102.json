@@ -1,0 +1,3054 @@
+{
+ "verdict": "not run",
+ "started": "2027-01-02 08:07:08 +0000",
+ "machine": {
+  "cores": 12,
+  "load1": 0.25927734375,
+  "mem_total_gb": 16.085970944,
+  "mem_available_mb": 14118,
+  "disk_free_gb": 34.268889088,
+  "missing": []
+ },
+ "scope": "LocalNet, one machine, docker addresses. [CANDIDATE].",
+ "estimate_minutes": {
+  "build": 60,
+  "chains and machine": 10,
+  "no attack": 6,
+  "strangers-wait": 120
+ },
+ "no_attack": {},
+ "runs": {},
+ "done": {},
+ "builds": {
+  "commit": "427b7555af85f79f86f36afeff8d4884776dc293",
+  "sha256": {
+   "plain/agc_node": "01d3659a58918aa2474d160afe17cbfb3a9a54885f323967bd5f9e83aed8e414",
+   "plain/agc_miner": "eedd4b33868f0005ee76f68f14affd2b982d0717bb125935aaa09a3254fc08f3",
+   "plain/agc_hostile_peer": "6258141cae94beb12636a0a2f3664e2e12ce0e5cfa61191b1f8132ebe6cfeb98",
+   "plain/agc_pay": "d087ebca2908e97b9a2635b1febdb2d55e51b281de0b64717942c91236dcc4cd"
+  },
+  "removed": {}
+ },
+ "docker": {
+  "asked_from": [
+   "10.243.3.10",
+   "10.246.3.10"
+  ],
+  "between_containers": [
+   "10.243.3.10",
+   "10.246.3.10"
+  ],
+  "host_to_container": true,
+  "node_starts": true,
+  "signals_inside_a_container": false
+ },
+ "node_numbers": {
+  "SYNC_SLACK": 30,
+  "PER_BLOCK_BUDGET": 5,
+  "ZERO_WORK_LIMIT": 15,
+  "STRANGER_RANGE_INTERVAL": 60,
+  "TIP_TIMEOUT": 10,
+  "POLL_INTERVAL": 2,
+  "REQUEST_DEADLINE": 20,
+  "STREAM_IDLE_LIMIT": 60,
+  "FREE_PUSH_WINDOW": 60,
+  "FREE_PUSHES_PER_RANGE": 96,
+  "stranger_places": 12,
+  "open_places": 6
+ },
+ "measures": {
+  "strangers-wait": {
+   "kind": "wait",
+   "readings": {
+    "k0": {
+     "networks": 0,
+     "cap_s": 300,
+     "connections": [
+      {
+       "delivered_s": 3.4,
+       "served": true,
+       "valid": true,
+       "why_invalid": [],
+       "connected_after_s": 0.0,
+       "directions": [
+        "Inbound"
+       ],
+       "attack": null,
+       "reading": {
+        "tool": null,
+        "honest": {
+         "connected_after_s": 0.0,
+         "directions": [
+          "Inbound"
+         ],
+         "up_share": 1.0,
+         "delivered_s": 3.4,
+         "watched_s": 3.4,
+         "dial_errors": [],
+         "connected_at_s": 0.0,
+         "standing": {
+          "named_lines": 7,
+          "ban_lines": [],
+          "box_lines": []
+         },
+         "refusals": 0
+        },
+        "probes": [],
+        "hostile_seen": [],
+        "dialled_hostile": [],
+        "target_stopped": false
+       }
+      },
+      {
+       "delivered_s": 3.5,
+       "served": true,
+       "valid": true,
+       "why_invalid": [],
+       "connected_after_s": 0.0,
+       "directions": [
+        "Inbound"
+       ],
+       "attack": null,
+       "reading": {
+        "tool": null,
+        "honest": {
+         "connected_after_s": 0.0,
+         "directions": [
+          "Inbound"
+         ],
+         "up_share": 1.0,
+         "delivered_s": 3.5,
+         "watched_s": 3.4,
+         "dial_errors": [],
+         "connected_at_s": 0.0,
+         "standing": {
+          "named_lines": 7,
+          "ban_lines": [],
+          "box_lines": []
+         },
+         "refusals": 0
+        },
+        "probes": [],
+        "hostile_seen": [],
+        "dialled_hostile": [],
+        "target_stopped": false
+       }
+      },
+      {
+       "delivered_s": 4.0,
+       "served": true,
+       "valid": true,
+       "why_invalid": [],
+       "connected_after_s": 0.0,
+       "directions": [
+        "Inbound"
+       ],
+       "attack": null,
+       "reading": {
+        "tool": null,
+        "honest": {
+         "connected_after_s": 0.0,
+         "directions": [
+          "Inbound"
+         ],
+         "up_share": 1.0,
+         "delivered_s": 4.0,
+         "watched_s": 3.9,
+         "dial_errors": [],
+         "connected_at_s": 0.0,
+         "standing": {
+          "named_lines": 7,
+          "ban_lines": [],
+          "box_lines": []
+         },
+         "refusals": 0
+        },
+        "probes": [],
+        "hostile_seen": [],
+        "dialled_hostile": [],
+        "target_stopped": false
+       }
+      }
+     ],
+     "invalid": 0,
+     "turns_as_long_as_allowed": null,
+     "stats": {
+      "readings": 3,
+      "served": 3,
+      "not_served": 0,
+      "min_s": 3.4,
+      "median_s": 3.5,
+      "max_s": 4.0,
+      "cap_s": 300
+     }
+    },
+    "k1": {
+     "networks": 1,
+     "cap_s": 300,
+     "connections": [
+      {
+       "delivered_s": 16.9,
+       "served": true,
+       "valid": true,
+       "why_invalid": [],
+       "connected_after_s": 0.0,
+       "directions": [
+        "Inbound"
+       ],
+       "attack": {
+        "networks_with_a_turn": 1,
+        "turns": 1,
+        "gate_held_share": 0.886,
+        "turn_len_s": {
+         "min": 15,
+         "median": 15,
+         "max": 15
+        },
+        "as_long_as_allowed": true
+       },
+       "reading": {
+        "tool": {
+         "armed": true,
+         "armed_at_s": 65.670818328,
+         "connected_at_the_end": 6,
+         "ended_at_s": 365.806598253,
+         "fresh_identities_not_let_in": 0,
+         "headers_claimed": 20,
+         "headers_served": 0,
+         "identities_made": 12,
+         "junk_holds": [],
+         "junk_pieces": 0,
+         "node_numbers": {
+          "PER_BLOCK_BUDGET_s": 5,
+          "POLL_INTERVAL_s": 2,
+          "REQUEST_DEADLINE_s": 20,
+          "SYNC_SLACK_s": 30,
+          "TIP_TIMEOUT_s": 10,
+          "ZERO_WORK_LIMIT_s": 15
+         },
+         "press": "TipFlood",
+         "pressed_s": 300.135779114,
+         "script": "addr-gate",
+         "tip_asks": 1041,
+         "turns": [
+          {
+           "at_s": 3.640541428,
+           "id": 0,
+           "ip": "10.240.9.10"
+          },
+          {
+           "at_s": 65.639650476,
+           "id": 1,
+           "ip": "10.240.9.11"
+          },
+          {
+           "at_s": 125.640786226,
+           "id": 2,
+           "ip": "10.240.9.12"
+          },
+          {
+           "at_s": 187.639757792,
+           "id": 3,
+           "ip": "10.240.9.13"
+          },
+          {
+           "at_s": 249.640600993,
+           "id": 4,
+           "ip": "10.240.9.14"
+          },
+          {
+           "at_s": 309.641753685,
+           "id": 5,
+           "ip": "10.240.9.15"
+          }
+         ]
+        },
+        "honest": {
+         "connected_after_s": 0.0,
+         "directions": [
+          "Inbound"
+         ],
+         "up_share": 0.968,
+         "delivered_s": 16.9,
+         "watched_s": 299.6,
+         "dial_errors": [],
+         "connected_at_s": 0.0,
+         "standing": {
+          "named_lines": 75,
+          "ban_lines": [],
+          "box_lines": []
+         },
+         "refusals": 0
+        },
+        "probes": [],
+        "armed_line": {
+         "armed_at_s": 65.670818328,
+         "identities": 6,
+         "phase": "armed",
+         "script": "addr-gate",
+         "turns_before": 1
+        },
+        "hostile_seen": [
+         "10.240.9.10",
+         "10.240.9.11",
+         "10.240.9.12",
+         "10.240.9.13",
+         "10.240.9.14",
+         "10.240.9.15"
+        ],
+        "dialled_hostile": [],
+        "target_stopped": false
+       }
+      },
+      {
+       "delivered_s": 17.0,
+       "served": true,
+       "valid": true,
+       "why_invalid": [],
+       "connected_after_s": 0.0,
+       "directions": [
+        "Inbound"
+       ],
+       "attack": {
+        "networks_with_a_turn": 1,
+        "turns": 1,
+        "gate_held_share": 0.881,
+        "turn_len_s": {
+         "min": 15,
+         "median": 15,
+         "max": 15
+        },
+        "as_long_as_allowed": true
+       },
+       "reading": {
+        "tool": {
+         "armed": true,
+         "armed_at_s": 65.722166489,
+         "connected_at_the_end": 6,
+         "ended_at_s": 365.834091633,
+         "fresh_identities_not_let_in": 0,
+         "headers_claimed": 20,
+         "headers_served": 0,
+         "identities_made": 12,
+         "junk_holds": [],
+         "junk_pieces": 0,
+         "node_numbers": {
+          "PER_BLOCK_BUDGET_s": 5,
+          "POLL_INTERVAL_s": 2,
+          "REQUEST_DEADLINE_s": 20,
+          "SYNC_SLACK_s": 30,
+          "TIP_TIMEOUT_s": 10,
+          "ZERO_WORK_LIMIT_s": 15
+         },
+         "press": "TipFlood",
+         "pressed_s": 300.111924581,
+         "script": "addr-gate",
+         "tip_asks": 1041,
+         "turns": [
+          {
+           "at_s": 3.700572036,
+           "id": 0,
+           "ip": "10.240.9.10"
+          },
+          {
+           "at_s": 65.696750048,
+           "id": 1,
+           "ip": "10.240.9.11"
+          },
+          {
+           "at_s": 125.700713809,
+           "id": 2,
+           "ip": "10.240.9.12"
+          },
+          {
+           "at_s": 187.6988491,
+           "id": 3,
+           "ip": "10.240.9.13"
+          },
+          {
+           "at_s": 249.657830348,
+           "id": 4,
+           "ip": "10.240.9.14"
+          },
+          {
+           "at_s": 309.698709597,
+           "id": 5,
+           "ip": "10.240.9.15"
+          }
+         ]
+        },
+        "honest": {
+         "connected_after_s": 0.0,
+         "directions": [
+          "Inbound"
+         ],
+         "up_share": 0.968,
+         "delivered_s": 17.0,
+         "watched_s": 299.6,
+         "dial_errors": [],
+         "connected_at_s": 0.0,
+         "standing": {
+          "named_lines": 75,
+          "ban_lines": [],
+          "box_lines": []
+         },
+         "refusals": 0
+        },
+        "probes": [],
+        "armed_line": {
+         "armed_at_s": 65.722166489,
+         "identities": 6,
+         "phase": "armed",
+         "script": "addr-gate",
+         "turns_before": 1
+        },
+        "hostile_seen": [
+         "10.240.9.10",
+         "10.240.9.11",
+         "10.240.9.12",
+         "10.240.9.13",
+         "10.240.9.14",
+         "10.240.9.15"
+        ],
+        "dialled_hostile": [],
+        "target_stopped": false
+       }
+      },
+      {
+       "delivered_s": 16.9,
+       "served": true,
+       "valid": true,
+       "why_invalid": [],
+       "connected_after_s": 0.0,
+       "directions": [
+        "Inbound"
+       ],
+       "attack": {
+        "networks_with_a_turn": 1,
+        "turns": 1,
+        "gate_held_share": 0.886,
+        "turn_len_s": {
+         "min": 15,
+         "median": 15,
+         "max": 15
+        },
+        "as_long_as_allowed": true
+       },
+       "reading": {
+        "tool": {
+         "armed": true,
+         "armed_at_s": 65.735271763,
+         "connected_at_the_end": 6,
+         "ended_at_s": 365.869319479,
+         "fresh_identities_not_let_in": 0,
+         "headers_claimed": 20,
+         "headers_served": 0,
+         "identities_made": 12,
+         "junk_holds": [],
+         "junk_pieces": 0,
+         "node_numbers": {
+          "PER_BLOCK_BUDGET_s": 5,
+          "POLL_INTERVAL_s": 2,
+          "REQUEST_DEADLINE_s": 20,
+          "SYNC_SLACK_s": 30,
+          "TIP_TIMEOUT_s": 10,
+          "ZERO_WORK_LIMIT_s": 15
+         },
+         "press": "TipFlood",
+         "pressed_s": 300.134046749,
+         "script": "addr-gate",
+         "tip_asks": 1041,
+         "turns": [
+          {
+           "at_s": 3.702018452,
+           "id": 0,
+           "ip": "10.240.9.10"
+          },
+          {
+           "at_s": 65.702274648,
+           "id": 1,
+           "ip": "10.240.9.11"
+          },
+          {
+           "at_s": 125.701011833,
+           "id": 2,
+           "ip": "10.240.9.12"
+          },
+          {
+           "at_s": 187.66151405,
+           "id": 3,
+           "ip": "10.240.9.13"
+          },
+          {
+           "at_s": 249.702281946,
+           "id": 4,
+           "ip": "10.240.9.14"
+          },
+          {
+           "at_s": 309.703046827,
+           "id": 5,
+           "ip": "10.240.9.15"
+          }
+         ]
+        },
+        "honest": {
+         "connected_after_s": 0.0,
+         "directions": [
+          "Inbound"
+         ],
+         "up_share": 0.968,
+         "delivered_s": 16.9,
+         "watched_s": 299.7,
+         "dial_errors": [],
+         "connected_at_s": 0.0,
+         "standing": {
+          "named_lines": 75,
+          "ban_lines": [],
+          "box_lines": []
+         },
+         "refusals": 0
+        },
+        "probes": [],
+        "armed_line": {
+         "armed_at_s": 65.735271763,
+         "identities": 6,
+         "phase": "armed",
+         "script": "addr-gate",
+         "turns_before": 1
+        },
+        "hostile_seen": [
+         "10.240.9.10",
+         "10.240.9.11",
+         "10.240.9.12",
+         "10.240.9.13",
+         "10.240.9.14",
+         "10.240.9.15"
+        ],
+        "dialled_hostile": [],
+        "target_stopped": false
+       }
+      }
+     ],
+     "invalid": 0,
+     "turns_as_long_as_allowed": true,
+     "stats": {
+      "readings": 3,
+      "served": 3,
+      "not_served": 0,
+      "min_s": 16.9,
+      "median_s": 16.9,
+      "max_s": 17.0,
+      "cap_s": 300
+     }
+    },
+    "k2": {
+     "networks": 2,
+     "cap_s": 300,
+     "connections": [
+      {
+       "delivered_s": 32.9,
+       "served": true,
+       "valid": true,
+       "why_invalid": [],
+       "connected_after_s": 0.0,
+       "directions": [
+        "Inbound"
+       ],
+       "attack": {
+        "networks_with_a_turn": 2,
+        "turns": 2,
+        "gate_held_share": 0.91,
+        "turn_len_s": {
+         "min": 15,
+         "median": 15,
+         "max": 15
+        },
+        "as_long_as_allowed": true
+       },
+       "reading": {
+        "tool": {
+         "armed": true,
+         "armed_at_s": 65.872183487,
+         "connected_at_the_end": 12,
+         "ended_at_s": 366.068988822,
+         "fresh_identities_not_let_in": 0,
+         "headers_claimed": 20,
+         "headers_served": 0,
+         "identities_made": 24,
+         "junk_holds": [],
+         "junk_pieces": 0,
+         "node_numbers": {
+          "PER_BLOCK_BUDGET_s": 5,
+          "POLL_INTERVAL_s": 2,
+          "REQUEST_DEADLINE_s": 20,
+          "SYNC_SLACK_s": 30,
+          "TIP_TIMEOUT_s": 10,
+          "ZERO_WORK_LIMIT_s": 15
+         },
+         "press": "TipFlood",
+         "pressed_s": 300.196804237,
+         "script": "addr-gate",
+         "tip_asks": 2046,
+         "turns": [
+          {
+           "at_s": 3.819566938,
+           "id": 0,
+           "ip": "10.240.9.10"
+          },
+          {
+           "at_s": 19.820644719,
+           "id": 6,
+           "ip": "10.243.9.10"
+          },
+          {
+           "at_s": 65.820627714,
+           "id": 1,
+           "ip": "10.240.9.11"
+          },
+          {
+           "at_s": 81.820399631,
+           "id": 7,
+           "ip": "10.243.9.11"
+          },
+          {
+           "at_s": 127.82078099,
+           "id": 2,
+           "ip": "10.240.9.12"
+          },
+          {
+           "at_s": 143.820419899,
+           "id": 8,
+           "ip": "10.243.9.12"
+          },
+          {
+           "at_s": 187.780015429,
+           "id": 3,
+           "ip": "10.240.9.13"
+          },
+          {
+           "at_s": 203.821782813,
+           "id": 9,
+           "ip": "10.243.9.13"
+          },
+          {
+           "at_s": 249.7786824,
+           "id": 4,
+           "ip": "10.240.9.14"
+          },
+          {
+           "at_s": 265.820783993,
+           "id": 10,
+           "ip": "10.243.9.14"
+          },
+          {
+           "at_s": 309.821811631,
+           "id": 5,
+           "ip": "10.240.9.15"
+          },
+          {
+           "at_s": 327.820652308,
+           "id": 11,
+           "ip": "10.243.9.15"
+          }
+         ]
+        },
+        "honest": {
+         "connected_after_s": 0.0,
+         "directions": [
+          "Inbound"
+         ],
+         "up_share": 0.983,
+         "delivered_s": 32.9,
+         "watched_s": 299.8,
+         "dial_errors": [],
+         "connected_at_s": 0.0,
+         "standing": {
+          "named_lines": 75,
+          "ban_lines": [],
+          "box_lines": []
+         },
+         "refusals": 0
+        },
+        "probes": [],
+        "armed_line": {
+         "armed_at_s": 65.872183487,
+         "identities": 12,
+         "phase": "armed",
+         "script": "addr-gate",
+         "turns_before": 2
+        },
+        "hostile_seen": [
+         "10.240.9.10",
+         "10.240.9.11",
+         "10.240.9.12",
+         "10.240.9.13",
+         "10.240.9.14",
+         "10.240.9.15",
+         "10.243.9.10",
+         "10.243.9.11",
+         "10.243.9.12",
+         "10.243.9.13",
+         "10.243.9.14",
+         "10.243.9.15"
+        ],
+        "dialled_hostile": [],
+        "target_stopped": false
+       }
+      },
+      {
+       "delivered_s": 32.7,
+       "served": true,
+       "valid": true,
+       "why_invalid": [],
+       "connected_after_s": 0.0,
+       "directions": [
+        "Inbound"
+       ],
+       "attack": {
+        "networks_with_a_turn": 2,
+        "turns": 2,
+        "gate_held_share": 0.917,
+        "turn_len_s": {
+         "min": 15,
+         "median": 15,
+         "max": 15
+        },
+        "as_long_as_allowed": true
+       },
+       "reading": {
+        "tool": {
+         "armed": true,
+         "armed_at_s": 65.759000036,
+         "connected_at_the_end": 12,
+         "ended_at_s": 365.82963543,
+         "fresh_identities_not_let_in": 0,
+         "headers_claimed": 20,
+         "headers_served": 0,
+         "identities_made": 24,
+         "junk_holds": [],
+         "junk_pieces": 0,
+         "node_numbers": {
+          "PER_BLOCK_BUDGET_s": 5,
+          "POLL_INTERVAL_s": 2,
+          "REQUEST_DEADLINE_s": 20,
+          "SYNC_SLACK_s": 30,
+          "TIP_TIMEOUT_s": 10,
+          "ZERO_WORK_LIMIT_s": 15
+         },
+         "press": "TipFlood",
+         "pressed_s": 300.070633811,
+         "script": "addr-gate",
+         "tip_asks": 2046,
+         "turns": [
+          {
+           "at_s": 3.730489577,
+           "id": 0,
+           "ip": "10.240.9.10"
+          },
+          {
+           "at_s": 19.731686063,
+           "id": 6,
+           "ip": "10.243.9.10"
+          },
+          {
+           "at_s": 65.730703826,
+           "id": 1,
+           "ip": "10.240.9.11"
+          },
+          {
+           "at_s": 81.72846192,
+           "id": 7,
+           "ip": "10.243.9.11"
+          },
+          {
+           "at_s": 125.730609436,
+           "id": 2,
+           "ip": "10.240.9.12"
+          },
+          {
+           "at_s": 141.730668026,
+           "id": 8,
+           "ip": "10.243.9.12"
+          },
+          {
+           "at_s": 187.731677458,
+           "id": 3,
+           "ip": "10.240.9.13"
+          },
+          {
+           "at_s": 203.687752217,
+           "id": 9,
+           "ip": "10.243.9.13"
+          },
+          {
+           "at_s": 249.730617668,
+           "id": 4,
+           "ip": "10.240.9.14"
+          },
+          {
+           "at_s": 265.730661303,
+           "id": 10,
+           "ip": "10.243.9.14"
+          },
+          {
+           "at_s": 311.730694175,
+           "id": 5,
+           "ip": "10.240.9.15"
+          },
+          {
+           "at_s": 327.730642418,
+           "id": 11,
+           "ip": "10.243.9.15"
+          }
+         ]
+        },
+        "honest": {
+         "connected_after_s": 0.0,
+         "directions": [
+          "Inbound"
+         ],
+         "up_share": 0.983,
+         "delivered_s": 32.7,
+         "watched_s": 299.7,
+         "dial_errors": [],
+         "connected_at_s": 0.0,
+         "standing": {
+          "named_lines": 75,
+          "ban_lines": [],
+          "box_lines": []
+         },
+         "refusals": 0
+        },
+        "probes": [],
+        "armed_line": {
+         "armed_at_s": 65.759000036,
+         "identities": 12,
+         "phase": "armed",
+         "script": "addr-gate",
+         "turns_before": 2
+        },
+        "hostile_seen": [
+         "10.240.9.10",
+         "10.240.9.11",
+         "10.240.9.12",
+         "10.240.9.13",
+         "10.240.9.14",
+         "10.240.9.15",
+         "10.243.9.10",
+         "10.243.9.11",
+         "10.243.9.12",
+         "10.243.9.13",
+         "10.243.9.14",
+         "10.243.9.15"
+        ],
+        "dialled_hostile": [],
+        "target_stopped": false
+       }
+      },
+      {
+       "delivered_s": 32.8,
+       "served": true,
+       "valid": true,
+       "why_invalid": [],
+       "connected_after_s": 0.0,
+       "directions": [
+        "Inbound"
+       ],
+       "attack": {
+        "networks_with_a_turn": 2,
+        "turns": 2,
+        "gate_held_share": 0.914,
+        "turn_len_s": {
+         "min": 15,
+         "median": 15,
+         "max": 15
+        },
+        "as_long_as_allowed": true
+       },
+       "reading": {
+        "tool": {
+         "armed": true,
+         "armed_at_s": 65.798095681,
+         "connected_at_the_end": 12,
+         "ended_at_s": 365.9745936,
+         "fresh_identities_not_let_in": 0,
+         "headers_claimed": 20,
+         "headers_served": 0,
+         "identities_made": 24,
+         "junk_holds": [],
+         "junk_pieces": 0,
+         "node_numbers": {
+          "PER_BLOCK_BUDGET_s": 5,
+          "POLL_INTERVAL_s": 2,
+          "REQUEST_DEADLINE_s": 20,
+          "SYNC_SLACK_s": 30,
+          "TIP_TIMEOUT_s": 10,
+          "ZERO_WORK_LIMIT_s": 15
+         },
+         "press": "TipFlood",
+         "pressed_s": 300.176496842,
+         "script": "addr-gate",
+         "tip_asks": 2046,
+         "turns": [
+          {
+           "at_s": 3.768570843,
+           "id": 0,
+           "ip": "10.240.9.10"
+          },
+          {
+           "at_s": 19.767685614,
+           "id": 6,
+           "ip": "10.243.9.10"
+          },
+          {
+           "at_s": 65.76865972,
+           "id": 1,
+           "ip": "10.240.9.11"
+          },
+          {
+           "at_s": 81.76848931,
+           "id": 7,
+           "ip": "10.243.9.11"
+          },
+          {
+           "at_s": 125.767684354,
+           "id": 2,
+           "ip": "10.240.9.12"
+          },
+          {
+           "at_s": 143.767618421,
+           "id": 8,
+           "ip": "10.243.9.12"
+          },
+          {
+           "at_s": 185.768656117,
+           "id": 3,
+           "ip": "10.240.9.13"
+          },
+          {
+           "at_s": 203.768681006,
+           "id": 9,
+           "ip": "10.243.9.13"
+          },
+          {
+           "at_s": 245.769816536,
+           "id": 4,
+           "ip": "10.240.9.14"
+          },
+          {
+           "at_s": 263.769803698,
+           "id": 10,
+           "ip": "10.243.9.14"
+          },
+          {
+           "at_s": 307.766635441,
+           "id": 5,
+           "ip": "10.240.9.15"
+          },
+          {
+           "at_s": 323.7698007,
+           "id": 11,
+           "ip": "10.243.9.15"
+          }
+         ]
+        },
+        "honest": {
+         "connected_after_s": 0.0,
+         "directions": [
+          "Inbound"
+         ],
+         "up_share": 0.983,
+         "delivered_s": 32.8,
+         "watched_s": 299.7,
+         "dial_errors": [],
+         "connected_at_s": 0.0,
+         "standing": {
+          "named_lines": 75,
+          "ban_lines": [],
+          "box_lines": []
+         },
+         "refusals": 0
+        },
+        "probes": [],
+        "armed_line": {
+         "armed_at_s": 65.798095681,
+         "identities": 12,
+         "phase": "armed",
+         "script": "addr-gate",
+         "turns_before": 2
+        },
+        "hostile_seen": [
+         "10.240.9.10",
+         "10.240.9.11",
+         "10.240.9.12",
+         "10.240.9.13",
+         "10.240.9.14",
+         "10.240.9.15",
+         "10.243.9.10",
+         "10.243.9.11",
+         "10.243.9.12",
+         "10.243.9.13",
+         "10.243.9.14",
+         "10.243.9.15"
+        ],
+        "dialled_hostile": [],
+        "target_stopped": false
+       }
+      }
+     ],
+     "invalid": 0,
+     "turns_as_long_as_allowed": true,
+     "stats": {
+      "readings": 3,
+      "served": 3,
+      "not_served": 0,
+      "min_s": 32.7,
+      "median_s": 32.8,
+      "max_s": 32.9,
+      "cap_s": 300
+     }
+    },
+    "k4": {
+     "networks": 4,
+     "cap_s": 300,
+     "connections": [
+      {
+       "delivered_s": 80.8,
+       "served": true,
+       "valid": true,
+       "why_invalid": [],
+       "connected_after_s": 0.0,
+       "directions": [
+        "Inbound"
+       ],
+       "attack": {
+        "networks_with_a_turn": 4,
+        "turns": 5,
+        "gate_held_share": 0.928,
+        "turn_len_s": {
+         "min": 15,
+         "median": 15,
+         "max": 15
+        },
+        "as_long_as_allowed": true
+       },
+       "reading": {
+        "tool": {
+         "armed": true,
+         "armed_at_s": 51.442321465,
+         "connected_at_the_end": 24,
+         "ended_at_s": 351.528583896,
+         "fresh_identities_not_let_in": 0,
+         "headers_claimed": 20,
+         "headers_served": 0,
+         "identities_made": 45,
+         "junk_holds": [],
+         "junk_pieces": 0,
+         "node_numbers": {
+          "PER_BLOCK_BUDGET_s": 5,
+          "POLL_INTERVAL_s": 2,
+          "REQUEST_DEADLINE_s": 20,
+          "SYNC_SLACK_s": 30,
+          "TIP_TIMEOUT_s": 10,
+          "ZERO_WORK_LIMIT_s": 15
+         },
+         "press": "TipFlood",
+         "pressed_s": 300.086261756,
+         "script": "addr-gate",
+         "tip_asks": 3797,
+         "turns": [
+          {
+           "at_s": 3.436917596,
+           "id": 0,
+           "ip": "10.240.9.10"
+          },
+          {
+           "at_s": 19.435926726,
+           "id": 6,
+           "ip": "10.243.9.10"
+          },
+          {
+           "at_s": 35.395952482,
+           "id": 12,
+           "ip": "10.245.9.10"
+          },
+          {
+           "at_s": 51.439046287,
+           "id": 18,
+           "ip": "10.246.9.10"
+          },
+          {
+           "at_s": 67.398796986,
+           "id": 1,
+           "ip": "10.240.9.11"
+          },
+          {
+           "at_s": 83.439132613,
+           "id": 7,
+           "ip": "10.243.9.11"
+          },
+          {
+           "at_s": 99.438040211,
+           "id": 13,
+           "ip": "10.245.9.11"
+          },
+          {
+           "at_s": 115.437098322,
+           "id": 19,
+           "ip": "10.246.9.11"
+          },
+          {
+           "at_s": 133.436077288,
+           "id": 2,
+           "ip": "10.240.9.12"
+          },
+          {
+           "at_s": 149.439179925,
+           "id": 8,
+           "ip": "10.243.9.12"
+          },
+          {
+           "at_s": 165.436729314,
+           "id": 14,
+           "ip": "10.245.9.12"
+          },
+          {
+           "at_s": 181.435057421,
+           "id": 20,
+           "ip": "10.246.9.12"
+          },
+          {
+           "at_s": 197.438030009,
+           "id": 3,
+           "ip": "10.240.9.13"
+          },
+          {
+           "at_s": 213.435873638,
+           "id": 9,
+           "ip": "10.243.9.13"
+          },
+          {
+           "at_s": 229.437177738,
+           "id": 15,
+           "ip": "10.245.9.13"
+          },
+          {
+           "at_s": 245.436761834,
+           "id": 21,
+           "ip": "10.246.9.13"
+          },
+          {
+           "at_s": 261.437164162,
+           "id": 4,
+           "ip": "10.240.9.14"
+          },
+          {
+           "at_s": 277.439168995,
+           "id": 10,
+           "ip": "10.243.9.14"
+          },
+          {
+           "at_s": 293.397117651,
+           "id": 16,
+           "ip": "10.245.9.14"
+          },
+          {
+           "at_s": 309.436876747,
+           "id": 22,
+           "ip": "10.246.9.14"
+          },
+          {
+           "at_s": 325.437956938,
+           "id": 5,
+           "ip": "10.240.9.15"
+          },
+          {
+           "at_s": 341.439170128,
+           "id": 11,
+           "ip": "10.243.9.15"
+          }
+         ]
+        },
+        "honest": {
+         "connected_after_s": 0.0,
+         "directions": [
+          "Inbound"
+         ],
+         "up_share": 0.993,
+         "delivered_s": 80.8,
+         "watched_s": 299.6,
+         "dial_errors": [],
+         "connected_at_s": 0.0,
+         "standing": {
+          "named_lines": 87,
+          "ban_lines": [],
+          "box_lines": []
+         },
+         "refusals": 0
+        },
+        "probes": [],
+        "armed_line": {
+         "armed_at_s": 51.442321465,
+         "identities": 24,
+         "phase": "armed",
+         "script": "addr-gate",
+         "turns_before": 3
+        },
+        "hostile_seen": [
+         "10.240.9.10",
+         "10.240.9.11",
+         "10.240.9.12",
+         "10.240.9.13",
+         "10.240.9.14",
+         "10.240.9.15",
+         "10.243.9.10",
+         "10.243.9.11",
+         "10.243.9.12",
+         "10.243.9.13",
+         "10.243.9.14",
+         "10.243.9.15",
+         "10.245.9.10",
+         "10.245.9.11",
+         "10.245.9.12",
+         "10.245.9.13",
+         "10.245.9.14",
+         "10.245.9.15",
+         "10.246.9.10",
+         "10.246.9.11",
+         "10.246.9.12",
+         "10.246.9.13",
+         "10.246.9.14",
+         "10.246.9.15"
+        ],
+        "dialled_hostile": [],
+        "target_stopped": false
+       }
+      },
+      {
+       "delivered_s": 81.2,
+       "served": true,
+       "valid": true,
+       "why_invalid": [],
+       "connected_after_s": 0.0,
+       "directions": [
+        "Inbound"
+       ],
+       "attack": {
+        "networks_with_a_turn": 4,
+        "turns": 5,
+        "gate_held_share": 0.923,
+        "turn_len_s": {
+         "min": 15,
+         "median": 15,
+         "max": 15
+        },
+        "as_long_as_allowed": true
+       },
+       "reading": {
+        "tool": {
+         "armed": true,
+         "armed_at_s": 51.706248219,
+         "connected_at_the_end": 24,
+         "ended_at_s": 351.865384035,
+         "fresh_identities_not_let_in": 0,
+         "headers_claimed": 20,
+         "headers_served": 0,
+         "identities_made": 45,
+         "junk_holds": [],
+         "junk_pieces": 0,
+         "node_numbers": {
+          "PER_BLOCK_BUDGET_s": 5,
+          "POLL_INTERVAL_s": 2,
+          "REQUEST_DEADLINE_s": 20,
+          "SYNC_SLACK_s": 30,
+          "TIP_TIMEOUT_s": 10,
+          "ZERO_WORK_LIMIT_s": 15
+         },
+         "press": "TipFlood",
+         "pressed_s": 300.159135053,
+         "script": "addr-gate",
+         "tip_asks": 3797,
+         "turns": [
+          {
+           "at_s": 3.6905330579999998,
+           "id": 0,
+           "ip": "10.240.9.10"
+          },
+          {
+           "at_s": 19.693817602,
+           "id": 6,
+           "ip": "10.243.9.10"
+          },
+          {
+           "at_s": 35.653597858,
+           "id": 12,
+           "ip": "10.245.9.10"
+          },
+          {
+           "at_s": 51.69280943,
+           "id": 18,
+           "ip": "10.246.9.10"
+          },
+          {
+           "at_s": 67.69176565,
+           "id": 1,
+           "ip": "10.240.9.11"
+          },
+          {
+           "at_s": 83.694958683,
+           "id": 7,
+           "ip": "10.243.9.11"
+          },
+          {
+           "at_s": 99.692560781,
+           "id": 13,
+           "ip": "10.245.9.11"
+          },
+          {
+           "at_s": 115.654877326,
+           "id": 19,
+           "ip": "10.246.9.11"
+          },
+          {
+           "at_s": 133.653551565,
+           "id": 2,
+           "ip": "10.240.9.12"
+          },
+          {
+           "at_s": 149.694828427,
+           "id": 8,
+           "ip": "10.243.9.12"
+          },
+          {
+           "at_s": 165.69597041,
+           "id": 14,
+           "ip": "10.245.9.12"
+          },
+          {
+           "at_s": 181.693927616,
+           "id": 20,
+           "ip": "10.246.9.12"
+          },
+          {
+           "at_s": 197.691859731,
+           "id": 3,
+           "ip": "10.240.9.13"
+          },
+          {
+           "at_s": 213.69496718,
+           "id": 9,
+           "ip": "10.243.9.13"
+          },
+          {
+           "at_s": 229.695520944,
+           "id": 15,
+           "ip": "10.245.9.13"
+          },
+          {
+           "at_s": 245.694947394,
+           "id": 21,
+           "ip": "10.246.9.13"
+          },
+          {
+           "at_s": 261.695755551,
+           "id": 4,
+           "ip": "10.240.9.14"
+          },
+          {
+           "at_s": 277.691668484,
+           "id": 10,
+           "ip": "10.243.9.14"
+          },
+          {
+           "at_s": 293.652443564,
+           "id": 16,
+           "ip": "10.245.9.14"
+          },
+          {
+           "at_s": 309.694908578,
+           "id": 22,
+           "ip": "10.246.9.14"
+          },
+          {
+           "at_s": 325.691764628,
+           "id": 5,
+           "ip": "10.240.9.15"
+          },
+          {
+           "at_s": 341.651816917,
+           "id": 11,
+           "ip": "10.243.9.15"
+          }
+         ]
+        },
+        "honest": {
+         "connected_after_s": 0.0,
+         "directions": [
+          "Inbound"
+         ],
+         "up_share": 0.993,
+         "delivered_s": 81.2,
+         "watched_s": 299.7,
+         "dial_errors": [],
+         "connected_at_s": 0.0,
+         "standing": {
+          "named_lines": 88,
+          "ban_lines": [],
+          "box_lines": []
+         },
+         "refusals": 0
+        },
+        "probes": [],
+        "armed_line": {
+         "armed_at_s": 51.706248219,
+         "identities": 24,
+         "phase": "armed",
+         "script": "addr-gate",
+         "turns_before": 3
+        },
+        "hostile_seen": [
+         "10.240.9.10",
+         "10.240.9.11",
+         "10.240.9.12",
+         "10.240.9.13",
+         "10.240.9.14",
+         "10.240.9.15",
+         "10.243.9.10",
+         "10.243.9.11",
+         "10.243.9.12",
+         "10.243.9.13",
+         "10.243.9.14",
+         "10.243.9.15",
+         "10.245.9.10",
+         "10.245.9.11",
+         "10.245.9.12",
+         "10.245.9.13",
+         "10.245.9.14",
+         "10.245.9.15",
+         "10.246.9.10",
+         "10.246.9.11",
+         "10.246.9.12",
+         "10.246.9.13",
+         "10.246.9.14",
+         "10.246.9.15"
+        ],
+        "dialled_hostile": [],
+        "target_stopped": false
+       }
+      },
+      {
+       "delivered_s": 81.1,
+       "served": true,
+       "valid": true,
+       "why_invalid": [],
+       "connected_after_s": 0.1,
+       "directions": [
+        "Inbound"
+       ],
+       "attack": {
+        "networks_with_a_turn": 4,
+        "turns": 5,
+        "gate_held_share": 0.923,
+        "turn_len_s": {
+         "min": 15,
+         "median": 15,
+         "max": 15
+        },
+        "as_long_as_allowed": true
+       },
+       "reading": {
+        "tool": {
+         "armed": true,
+         "armed_at_s": 51.844464253,
+         "connected_at_the_end": 24,
+         "ended_at_s": 351.992655263,
+         "fresh_identities_not_let_in": 0,
+         "headers_claimed": 20,
+         "headers_served": 0,
+         "identities_made": 45,
+         "junk_holds": [],
+         "junk_pieces": 0,
+         "node_numbers": {
+          "PER_BLOCK_BUDGET_s": 5,
+          "POLL_INTERVAL_s": 2,
+          "REQUEST_DEADLINE_s": 20,
+          "SYNC_SLACK_s": 30,
+          "TIP_TIMEOUT_s": 10,
+          "ZERO_WORK_LIMIT_s": 15
+         },
+         "press": "TipFlood",
+         "pressed_s": 300.148190188,
+         "script": "addr-gate",
+         "tip_asks": 3797,
+         "turns": [
+          {
+           "at_s": 3.791558788,
+           "id": 0,
+           "ip": "10.240.9.10"
+          },
+          {
+           "at_s": 19.793577986,
+           "id": 6,
+           "ip": "10.243.9.10"
+          },
+          {
+           "at_s": 35.750501602,
+           "id": 12,
+           "ip": "10.245.9.10"
+          },
+          {
+           "at_s": 51.792821511,
+           "id": 18,
+           "ip": "10.246.9.10"
+          },
+          {
+           "at_s": 67.751591885,
+           "id": 1,
+           "ip": "10.240.9.11"
+          },
+          {
+           "at_s": 83.793796255,
+           "id": 7,
+           "ip": "10.243.9.11"
+          },
+          {
+           "at_s": 99.753144762,
+           "id": 13,
+           "ip": "10.245.9.11"
+          },
+          {
+           "at_s": 115.791786521,
+           "id": 19,
+           "ip": "10.246.9.11"
+          },
+          {
+           "at_s": 133.791668093,
+           "id": 2,
+           "ip": "10.240.9.12"
+          },
+          {
+           "at_s": 149.790681656,
+           "id": 8,
+           "ip": "10.243.9.12"
+          },
+          {
+           "at_s": 165.790561561,
+           "id": 14,
+           "ip": "10.245.9.12"
+          },
+          {
+           "at_s": 181.750487176,
+           "id": 20,
+           "ip": "10.246.9.12"
+          },
+          {
+           "at_s": 197.79381953,
+           "id": 3,
+           "ip": "10.240.9.13"
+          },
+          {
+           "at_s": 213.790676402,
+           "id": 9,
+           "ip": "10.243.9.13"
+          },
+          {
+           "at_s": 229.790636401,
+           "id": 15,
+           "ip": "10.245.9.13"
+          },
+          {
+           "at_s": 245.793458305,
+           "id": 21,
+           "ip": "10.246.9.13"
+          },
+          {
+           "at_s": 261.793828374,
+           "id": 4,
+           "ip": "10.240.9.14"
+          },
+          {
+           "at_s": 277.790655915,
+           "id": 10,
+           "ip": "10.243.9.14"
+          },
+          {
+           "at_s": 293.791809945,
+           "id": 16,
+           "ip": "10.245.9.14"
+          },
+          {
+           "at_s": 309.792803985,
+           "id": 22,
+           "ip": "10.246.9.14"
+          },
+          {
+           "at_s": 325.791648769,
+           "id": 5,
+           "ip": "10.240.9.15"
+          },
+          {
+           "at_s": 341.792787261,
+           "id": 11,
+           "ip": "10.243.9.15"
+          }
+         ]
+        },
+        "honest": {
+         "connected_after_s": 0.1,
+         "directions": [
+          "Inbound"
+         ],
+         "up_share": 0.986,
+         "delivered_s": 81.1,
+         "watched_s": 299.8,
+         "dial_errors": [],
+         "connected_at_s": 0.1,
+         "standing": {
+          "named_lines": 87,
+          "ban_lines": [],
+          "box_lines": []
+         },
+         "refusals": 0
+        },
+        "probes": [],
+        "armed_line": {
+         "armed_at_s": 51.844464253,
+         "identities": 24,
+         "phase": "armed",
+         "script": "addr-gate",
+         "turns_before": 3
+        },
+        "hostile_seen": [
+         "10.240.9.10",
+         "10.240.9.11",
+         "10.240.9.12",
+         "10.240.9.13",
+         "10.240.9.14",
+         "10.240.9.15",
+         "10.243.9.10",
+         "10.243.9.11",
+         "10.243.9.12",
+         "10.243.9.13",
+         "10.243.9.14",
+         "10.243.9.15",
+         "10.245.9.10",
+         "10.245.9.11",
+         "10.245.9.12",
+         "10.245.9.13",
+         "10.245.9.14",
+         "10.245.9.15",
+         "10.246.9.10",
+         "10.246.9.11",
+         "10.246.9.12",
+         "10.246.9.13",
+         "10.246.9.14",
+         "10.246.9.15"
+        ],
+        "dialled_hostile": [],
+        "target_stopped": false
+       }
+      }
+     ],
+     "invalid": 0,
+     "turns_as_long_as_allowed": true,
+     "stats": {
+      "readings": 3,
+      "served": 3,
+      "not_served": 0,
+      "min_s": 80.8,
+      "median_s": 81.1,
+      "max_s": 81.2,
+      "cap_s": 300
+     }
+    },
+    "k6": {
+     "networks": 6,
+     "cap_s": 300,
+     "connections": [
+      {
+       "delivered_s": 112.8,
+       "served": true,
+       "valid": true,
+       "why_invalid": [],
+       "connected_after_s": 0.0,
+       "directions": [
+        "Inbound"
+       ],
+       "attack": {
+        "networks_with_a_turn": 6,
+        "turns": 7,
+        "gate_held_share": 0.93,
+        "turn_len_s": {
+         "min": 15,
+         "median": 15,
+         "max": 15
+        },
+        "as_long_as_allowed": true
+       },
+       "reading": {
+        "tool": {
+         "armed": true,
+         "armed_at_s": 83.589215064,
+         "connected_at_the_end": 36,
+         "ended_at_s": 383.714694092,
+         "fresh_identities_not_let_in": 0,
+         "headers_claimed": 20,
+         "headers_served": 0,
+         "identities_made": 59,
+         "junk_holds": [],
+         "junk_pieces": 0,
+         "node_numbers": {
+          "PER_BLOCK_BUDGET_s": 5,
+          "POLL_INTERVAL_s": 2,
+          "REQUEST_DEADLINE_s": 20,
+          "SYNC_SLACK_s": 30,
+          "TIP_TIMEOUT_s": 10,
+          "ZERO_WORK_LIMIT_s": 15
+         },
+         "press": "TipFlood",
+         "pressed_s": 300.125478227,
+         "script": "addr-gate",
+         "tip_asks": 6117,
+         "turns": [
+          {
+           "at_s": 3.5396863979999997,
+           "id": 0,
+           "ip": "10.240.9.10"
+          },
+          {
+           "at_s": 19.538610327,
+           "id": 6,
+           "ip": "10.243.9.10"
+          },
+          {
+           "at_s": 35.49750664,
+           "id": 12,
+           "ip": "10.245.9.10"
+          },
+          {
+           "at_s": 51.538658155,
+           "id": 18,
+           "ip": "10.246.9.10"
+          },
+          {
+           "at_s": 67.497567224,
+           "id": 1,
+           "ip": "10.240.9.11"
+          },
+          {
+           "at_s": 83.539622683,
+           "id": 7,
+           "ip": "10.243.9.11"
+          },
+          {
+           "at_s": 99.53654917,
+           "id": 13,
+           "ip": "10.245.9.11"
+          },
+          {
+           "at_s": 115.544707213,
+           "id": 24,
+           "ip": "10.247.9.10"
+          },
+          {
+           "at_s": 131.538656795,
+           "id": 19,
+           "ip": "10.246.9.11"
+          },
+          {
+           "at_s": 147.538551094,
+           "id": 30,
+           "ip": "10.241.9.10"
+          },
+          {
+           "at_s": 163.539822775,
+           "id": 2,
+           "ip": "10.240.9.12"
+          },
+          {
+           "at_s": 179.497688376,
+           "id": 8,
+           "ip": "10.243.9.12"
+          },
+          {
+           "at_s": 197.539439693,
+           "id": 14,
+           "ip": "10.245.9.12"
+          },
+          {
+           "at_s": 213.537827541,
+           "id": 25,
+           "ip": "10.247.9.11"
+          },
+          {
+           "at_s": 229.53879044,
+           "id": 20,
+           "ip": "10.246.9.12"
+          },
+          {
+           "at_s": 245.539646279,
+           "id": 31,
+           "ip": "10.241.9.11"
+          },
+          {
+           "at_s": 261.540558206,
+           "id": 3,
+           "ip": "10.240.9.13"
+          },
+          {
+           "at_s": 277.497476117,
+           "id": 9,
+           "ip": "10.243.9.13"
+          },
+          {
+           "at_s": 293.539598399,
+           "id": 15,
+           "ip": "10.245.9.13"
+          },
+          {
+           "at_s": 309.537750297,
+           "id": 26,
+           "ip": "10.247.9.12"
+          },
+          {
+           "at_s": 325.494617114,
+           "id": 21,
+           "ip": "10.246.9.13"
+          },
+          {
+           "at_s": 341.53663332,
+           "id": 32,
+           "ip": "10.241.9.12"
+          },
+          {
+           "at_s": 357.497676515,
+           "id": 4,
+           "ip": "10.240.9.14"
+          },
+          {
+           "at_s": 373.539785046,
+           "id": 10,
+           "ip": "10.243.9.14"
+          }
+         ]
+        },
+        "honest": {
+         "connected_after_s": 0.0,
+         "directions": [
+          "Inbound"
+         ],
+         "up_share": 0.995,
+         "delivered_s": 112.8,
+         "watched_s": 299.6,
+         "dial_errors": [],
+         "connected_at_s": 0.0,
+         "standing": {
+          "named_lines": 88,
+          "ban_lines": [],
+          "box_lines": []
+         },
+         "refusals": 0
+        },
+        "probes": [],
+        "armed_line": {
+         "armed_at_s": 83.589215064,
+         "identities": 36,
+         "phase": "armed",
+         "script": "addr-gate",
+         "turns_before": 5
+        },
+        "hostile_seen": [
+         "10.240.9.10",
+         "10.240.9.11",
+         "10.240.9.12",
+         "10.240.9.13",
+         "10.240.9.14",
+         "10.240.9.15",
+         "10.241.9.10",
+         "10.241.9.11",
+         "10.241.9.12",
+         "10.241.9.13",
+         "10.241.9.14",
+         "10.241.9.15",
+         "10.243.9.10",
+         "10.243.9.11",
+         "10.243.9.12",
+         "10.243.9.13",
+         "10.243.9.14",
+         "10.243.9.15",
+         "10.245.9.10",
+         "10.245.9.11",
+         "10.245.9.12",
+         "10.245.9.13",
+         "10.245.9.14",
+         "10.245.9.15",
+         "10.246.9.10",
+         "10.246.9.11",
+         "10.246.9.12",
+         "10.246.9.13",
+         "10.246.9.14",
+         "10.246.9.15",
+         "10.247.9.10",
+         "10.247.9.11",
+         "10.247.9.12",
+         "10.247.9.13",
+         "10.247.9.14",
+         "10.247.9.15"
+        ],
+        "dialled_hostile": [],
+        "target_stopped": false
+       }
+      },
+      {
+       "delivered_s": 113.0,
+       "served": true,
+       "valid": true,
+       "why_invalid": [],
+       "connected_after_s": 0.0,
+       "directions": [
+        "Inbound"
+       ],
+       "attack": {
+        "networks_with_a_turn": 6,
+        "turns": 7,
+        "gate_held_share": 0.929,
+        "turn_len_s": {
+         "min": 15,
+         "median": 15,
+         "max": 15
+        },
+        "as_long_as_allowed": true
+       },
+       "reading": {
+        "tool": {
+         "armed": true,
+         "armed_at_s": 83.816258813,
+         "connected_at_the_end": 36,
+         "ended_at_s": 383.945464609,
+         "fresh_identities_not_let_in": 0,
+         "headers_claimed": 20,
+         "headers_served": 0,
+         "identities_made": 59,
+         "junk_holds": [],
+         "junk_pieces": 0,
+         "node_numbers": {
+          "PER_BLOCK_BUDGET_s": 5,
+          "POLL_INTERVAL_s": 2,
+          "REQUEST_DEADLINE_s": 20,
+          "SYNC_SLACK_s": 30,
+          "TIP_TIMEOUT_s": 10,
+          "ZERO_WORK_LIMIT_s": 15
+         },
+         "press": "TipFlood",
+         "pressed_s": 300.12920539,
+         "script": "addr-gate",
+         "tip_asks": 6117,
+         "turns": [
+          {
+           "at_s": 3.800940721,
+           "id": 0,
+           "ip": "10.240.9.10"
+          },
+          {
+           "at_s": 19.80275297,
+           "id": 6,
+           "ip": "10.243.9.10"
+          },
+          {
+           "at_s": 35.759730755,
+           "id": 12,
+           "ip": "10.245.9.10"
+          },
+          {
+           "at_s": 51.801876987,
+           "id": 18,
+           "ip": "10.246.9.10"
+          },
+          {
+           "at_s": 67.801765541,
+           "id": 1,
+           "ip": "10.240.9.11"
+          },
+          {
+           "at_s": 83.802904432,
+           "id": 7,
+           "ip": "10.243.9.11"
+          },
+          {
+           "at_s": 99.801661434,
+           "id": 13,
+           "ip": "10.245.9.11"
+          },
+          {
+           "at_s": 115.806873332,
+           "id": 24,
+           "ip": "10.247.9.10"
+          },
+          {
+           "at_s": 131.8050061,
+           "id": 19,
+           "ip": "10.246.9.11"
+          },
+          {
+           "at_s": 147.760631665,
+           "id": 30,
+           "ip": "10.241.9.10"
+          },
+          {
+           "at_s": 163.80201503,
+           "id": 2,
+           "ip": "10.240.9.12"
+          },
+          {
+           "at_s": 179.761825407,
+           "id": 8,
+           "ip": "10.243.9.12"
+          },
+          {
+           "at_s": 197.803897838,
+           "id": 14,
+           "ip": "10.245.9.12"
+          },
+          {
+           "at_s": 213.799879583,
+           "id": 25,
+           "ip": "10.247.9.11"
+          },
+          {
+           "at_s": 229.803028974,
+           "id": 20,
+           "ip": "10.246.9.12"
+          },
+          {
+           "at_s": 245.804672979,
+           "id": 31,
+           "ip": "10.241.9.11"
+          },
+          {
+           "at_s": 261.803860379,
+           "id": 3,
+           "ip": "10.240.9.13"
+          },
+          {
+           "at_s": 277.801830316,
+           "id": 9,
+           "ip": "10.243.9.13"
+          },
+          {
+           "at_s": 293.803020081,
+           "id": 15,
+           "ip": "10.245.9.13"
+          },
+          {
+           "at_s": 309.80201641,
+           "id": 26,
+           "ip": "10.247.9.12"
+          },
+          {
+           "at_s": 325.762020625,
+           "id": 21,
+           "ip": "10.246.9.13"
+          },
+          {
+           "at_s": 341.802670026,
+           "id": 32,
+           "ip": "10.241.9.12"
+          },
+          {
+           "at_s": 357.759811697,
+           "id": 4,
+           "ip": "10.240.9.14"
+          },
+          {
+           "at_s": 373.802664893,
+           "id": 10,
+           "ip": "10.243.9.14"
+          }
+         ]
+        },
+        "honest": {
+         "connected_after_s": 0.0,
+         "directions": [
+          "Inbound"
+         ],
+         "up_share": 0.995,
+         "delivered_s": 113.0,
+         "watched_s": 300.0,
+         "dial_errors": [],
+         "connected_at_s": 0.0,
+         "standing": {
+          "named_lines": 87,
+          "ban_lines": [],
+          "box_lines": []
+         },
+         "refusals": 0
+        },
+        "probes": [],
+        "armed_line": {
+         "armed_at_s": 83.816258813,
+         "identities": 36,
+         "phase": "armed",
+         "script": "addr-gate",
+         "turns_before": 5
+        },
+        "hostile_seen": [
+         "10.240.9.10",
+         "10.240.9.11",
+         "10.240.9.12",
+         "10.240.9.13",
+         "10.240.9.14",
+         "10.240.9.15",
+         "10.241.9.10",
+         "10.241.9.11",
+         "10.241.9.12",
+         "10.241.9.13",
+         "10.241.9.14",
+         "10.241.9.15",
+         "10.243.9.10",
+         "10.243.9.11",
+         "10.243.9.12",
+         "10.243.9.13",
+         "10.243.9.14",
+         "10.243.9.15",
+         "10.245.9.10",
+         "10.245.9.11",
+         "10.245.9.12",
+         "10.245.9.13",
+         "10.245.9.14",
+         "10.245.9.15",
+         "10.246.9.10",
+         "10.246.9.11",
+         "10.246.9.12",
+         "10.246.9.13",
+         "10.246.9.14",
+         "10.246.9.15",
+         "10.247.9.10",
+         "10.247.9.11",
+         "10.247.9.12",
+         "10.247.9.13",
+         "10.247.9.14",
+         "10.247.9.15"
+        ],
+        "dialled_hostile": [],
+        "target_stopped": false
+       }
+      },
+      {
+       "delivered_s": 113.0,
+       "served": true,
+       "valid": true,
+       "why_invalid": [],
+       "connected_after_s": 0.0,
+       "directions": [
+        "Inbound"
+       ],
+       "attack": {
+        "networks_with_a_turn": 6,
+        "turns": 7,
+        "gate_held_share": 0.929,
+        "turn_len_s": {
+         "min": 15,
+         "median": 15,
+         "max": 15
+        },
+        "as_long_as_allowed": true
+       },
+       "reading": {
+        "tool": {
+         "armed": true,
+         "armed_at_s": 83.635474995,
+         "connected_at_the_end": 36,
+         "ended_at_s": 383.82310156,
+         "fresh_identities_not_let_in": 0,
+         "headers_claimed": 20,
+         "headers_served": 0,
+         "identities_made": 59,
+         "junk_holds": [],
+         "junk_pieces": 0,
+         "node_numbers": {
+          "PER_BLOCK_BUDGET_s": 5,
+          "POLL_INTERVAL_s": 2,
+          "REQUEST_DEADLINE_s": 20,
+          "SYNC_SLACK_s": 30,
+          "TIP_TIMEOUT_s": 10,
+          "ZERO_WORK_LIMIT_s": 15
+         },
+         "press": "TipFlood",
+         "pressed_s": 300.187622694,
+         "script": "addr-gate",
+         "tip_asks": 6117,
+         "turns": [
+          {
+           "at_s": 3.6119533219999997,
+           "id": 0,
+           "ip": "10.240.9.10"
+          },
+          {
+           "at_s": 19.611946244,
+           "id": 6,
+           "ip": "10.243.9.10"
+          },
+          {
+           "at_s": 35.570789396,
+           "id": 12,
+           "ip": "10.245.9.10"
+          },
+          {
+           "at_s": 51.612786461,
+           "id": 18,
+           "ip": "10.246.9.10"
+          },
+          {
+           "at_s": 67.572890565,
+           "id": 1,
+           "ip": "10.240.9.11"
+          },
+          {
+           "at_s": 83.614024654,
+           "id": 7,
+           "ip": "10.243.9.11"
+          },
+          {
+           "at_s": 99.613039638,
+           "id": 13,
+           "ip": "10.245.9.11"
+          },
+          {
+           "at_s": 115.573986261,
+           "id": 24,
+           "ip": "10.247.9.10"
+          },
+          {
+           "at_s": 131.614905826,
+           "id": 19,
+           "ip": "10.246.9.11"
+          },
+          {
+           "at_s": 147.572900439,
+           "id": 30,
+           "ip": "10.241.9.10"
+          },
+          {
+           "at_s": 163.615077984,
+           "id": 2,
+           "ip": "10.240.9.12"
+          },
+          {
+           "at_s": 179.614207279,
+           "id": 8,
+           "ip": "10.243.9.12"
+          },
+          {
+           "at_s": 197.614202243,
+           "id": 14,
+           "ip": "10.245.9.12"
+          },
+          {
+           "at_s": 213.573756743,
+           "id": 25,
+           "ip": "10.247.9.11"
+          },
+          {
+           "at_s": 229.616187571,
+           "id": 20,
+           "ip": "10.246.9.12"
+          },
+          {
+           "at_s": 245.615202274,
+           "id": 31,
+           "ip": "10.241.9.11"
+          },
+          {
+           "at_s": 261.61425572,
+           "id": 3,
+           "ip": "10.240.9.13"
+          },
+          {
+           "at_s": 277.611940721,
+           "id": 9,
+           "ip": "10.243.9.13"
+          },
+          {
+           "at_s": 293.615066835,
+           "id": 15,
+           "ip": "10.245.9.13"
+          },
+          {
+           "at_s": 309.612953195,
+           "id": 26,
+           "ip": "10.247.9.12"
+          },
+          {
+           "at_s": 325.613164474,
+           "id": 21,
+           "ip": "10.246.9.13"
+          },
+          {
+           "at_s": 341.615200776,
+           "id": 32,
+           "ip": "10.241.9.12"
+          },
+          {
+           "at_s": 357.614257363,
+           "id": 4,
+           "ip": "10.240.9.14"
+          },
+          {
+           "at_s": 373.611883832,
+           "id": 10,
+           "ip": "10.243.9.14"
+          }
+         ]
+        },
+        "honest": {
+         "connected_after_s": 0.0,
+         "directions": [
+          "Inbound"
+         ],
+         "up_share": 0.995,
+         "delivered_s": 113.0,
+         "watched_s": 299.9,
+         "dial_errors": [],
+         "connected_at_s": 0.0,
+         "standing": {
+          "named_lines": 87,
+          "ban_lines": [],
+          "box_lines": []
+         },
+         "refusals": 0
+        },
+        "probes": [],
+        "armed_line": {
+         "armed_at_s": 83.635474995,
+         "identities": 36,
+         "phase": "armed",
+         "script": "addr-gate",
+         "turns_before": 5
+        },
+        "hostile_seen": [
+         "10.240.9.10",
+         "10.240.9.11",
+         "10.240.9.12",
+         "10.240.9.13",
+         "10.240.9.14",
+         "10.240.9.15",
+         "10.241.9.10",
+         "10.241.9.11",
+         "10.241.9.12",
+         "10.241.9.13",
+         "10.241.9.14",
+         "10.241.9.15",
+         "10.243.9.10",
+         "10.243.9.11",
+         "10.243.9.12",
+         "10.243.9.13",
+         "10.243.9.14",
+         "10.243.9.15",
+         "10.245.9.10",
+         "10.245.9.11",
+         "10.245.9.12",
+         "10.245.9.13",
+         "10.245.9.14",
+         "10.245.9.15",
+         "10.246.9.10",
+         "10.246.9.11",
+         "10.246.9.12",
+         "10.246.9.13",
+         "10.246.9.14",
+         "10.246.9.15",
+         "10.247.9.10",
+         "10.247.9.11",
+         "10.247.9.12",
+         "10.247.9.13",
+         "10.247.9.14",
+         "10.247.9.15"
+        ],
+        "dialled_hostile": [],
+        "target_stopped": false
+       }
+      }
+     ],
+     "invalid": 0,
+     "turns_as_long_as_allowed": true,
+     "stats": {
+      "readings": 3,
+      "served": 3,
+      "not_served": 0,
+      "min_s": 112.8,
+      "median_s": 113.0,
+      "max_s": 113.0,
+      "cap_s": 300
+     }
+    },
+    "k4-beside": {
+     "networks": 4,
+     "cap_s": 300,
+     "connections": [
+      {
+       "delivered_s": 17.0,
+       "served": true,
+       "valid": false,
+       "why_invalid": [
+        "only 1 of 4 networks had a turn: the attack did not hold the gate"
+       ],
+       "connected_after_s": 0.1,
+       "directions": [
+        "Inbound"
+       ],
+       "attack": {
+        "networks_with_a_turn": 1,
+        "turns": 1,
+        "gate_held_share": 0.875,
+        "turn_len_s": {
+         "min": 15,
+         "median": 15,
+         "max": 15
+        },
+        "as_long_as_allowed": true
+       },
+       "reading": {
+        "tool": {
+         "armed": true,
+         "armed_at_s": 51.295626748,
+         "connected_at_the_end": 24,
+         "ended_at_s": 351.40154325,
+         "fresh_identities_not_let_in": 0,
+         "headers_claimed": 20,
+         "headers_served": 0,
+         "identities_made": 45,
+         "junk_holds": [],
+         "junk_pieces": 0,
+         "node_numbers": {
+          "PER_BLOCK_BUDGET_s": 5,
+          "POLL_INTERVAL_s": 2,
+          "REQUEST_DEADLINE_s": 20,
+          "SYNC_SLACK_s": 30,
+          "TIP_TIMEOUT_s": 10,
+          "ZERO_WORK_LIMIT_s": 15
+         },
+         "press": "TipFlood",
+         "pressed_s": 300.105915282,
+         "script": "addr-gate",
+         "tip_asks": 3797,
+         "turns": [
+          {
+           "at_s": 3.263839179,
+           "id": 0,
+           "ip": "10.240.9.10"
+          },
+          {
+           "at_s": 19.26480433,
+           "id": 6,
+           "ip": "10.243.9.10"
+          },
+          {
+           "at_s": 35.222703919,
+           "id": 12,
+           "ip": "10.245.9.10"
+          },
+          {
+           "at_s": 51.264862345,
+           "id": 18,
+           "ip": "10.246.9.10"
+          },
+          {
+           "at_s": 69.262861832,
+           "id": 1,
+           "ip": "10.240.9.11"
+          },
+          {
+           "at_s": 85.264599316,
+           "id": 7,
+           "ip": "10.243.9.11"
+          },
+          {
+           "at_s": 101.260108274,
+           "id": 13,
+           "ip": "10.245.9.11"
+          },
+          {
+           "at_s": 117.264754466,
+           "id": 19,
+           "ip": "10.246.9.11"
+          },
+          {
+           "at_s": 133.263637185,
+           "id": 2,
+           "ip": "10.240.9.12"
+          },
+          {
+           "at_s": 149.264754363,
+           "id": 8,
+           "ip": "10.243.9.12"
+          },
+          {
+           "at_s": 165.262735761,
+           "id": 14,
+           "ip": "10.245.9.12"
+          },
+          {
+           "at_s": 181.26482829,
+           "id": 20,
+           "ip": "10.246.9.12"
+          },
+          {
+           "at_s": 197.264990651,
+           "id": 3,
+           "ip": "10.240.9.13"
+          },
+          {
+           "at_s": 213.261807752,
+           "id": 9,
+           "ip": "10.243.9.13"
+          },
+          {
+           "at_s": 229.264997353,
+           "id": 15,
+           "ip": "10.245.9.13"
+          },
+          {
+           "at_s": 245.264619434,
+           "id": 21,
+           "ip": "10.246.9.13"
+          },
+          {
+           "at_s": 261.260756559,
+           "id": 4,
+           "ip": "10.240.9.14"
+          },
+          {
+           "at_s": 277.262990205,
+           "id": 10,
+           "ip": "10.243.9.14"
+          },
+          {
+           "at_s": 293.265016614,
+           "id": 16,
+           "ip": "10.245.9.14"
+          },
+          {
+           "at_s": 309.264994698,
+           "id": 22,
+           "ip": "10.246.9.14"
+          },
+          {
+           "at_s": 325.262826737,
+           "id": 5,
+           "ip": "10.240.9.15"
+          },
+          {
+           "at_s": 341.263998891,
+           "id": 11,
+           "ip": "10.243.9.15"
+          }
+         ]
+        },
+        "honest": {
+         "connected_after_s": 0.1,
+         "directions": [
+          "Inbound"
+         ],
+         "up_share": 0.935,
+         "delivered_s": 17.0,
+         "watched_s": 299.6,
+         "dial_errors": [],
+         "connected_at_s": 0.1,
+         "standing": {
+          "named_lines": 84,
+          "ban_lines": [],
+          "box_lines": []
+         },
+         "refusals": 0
+        },
+        "probes": [],
+        "armed_line": {
+         "armed_at_s": 51.295626748,
+         "identities": 24,
+         "phase": "armed",
+         "script": "addr-gate",
+         "turns_before": 3
+        },
+        "hostile_seen": [
+         "10.240.9.10",
+         "10.240.9.11",
+         "10.240.9.12",
+         "10.240.9.13",
+         "10.240.9.14",
+         "10.240.9.15",
+         "10.243.9.10",
+         "10.243.9.11",
+         "10.243.9.12",
+         "10.243.9.13",
+         "10.243.9.14",
+         "10.243.9.15",
+         "10.245.9.10",
+         "10.245.9.11",
+         "10.245.9.12",
+         "10.245.9.13",
+         "10.245.9.14",
+         "10.245.9.15",
+         "10.246.9.10",
+         "10.246.9.11",
+         "10.246.9.12",
+         "10.246.9.13",
+         "10.246.9.14",
+         "10.246.9.15"
+        ],
+        "dialled_hostile": [],
+        "target_stopped": false
+       }
+      },
+      {
+       "delivered_s": 17.1,
+       "served": true,
+       "valid": false,
+       "why_invalid": [
+        "only 1 of 4 networks had a turn: the attack did not hold the gate"
+       ],
+       "connected_after_s": 0.1,
+       "directions": [
+        "Inbound",
+        "Outbound"
+       ],
+       "attack": {
+        "networks_with_a_turn": 1,
+        "turns": 1,
+        "gate_held_share": 0.869,
+        "turn_len_s": {
+         "min": 15,
+         "median": 15,
+         "max": 15
+        },
+        "as_long_as_allowed": true
+       },
+       "reading": {
+        "tool": {
+         "armed": true,
+         "armed_at_s": 51.290682607,
+         "connected_at_the_end": 24,
+         "ended_at_s": 351.321299281,
+         "fresh_identities_not_let_in": 0,
+         "headers_claimed": 20,
+         "headers_served": 0,
+         "identities_made": 45,
+         "junk_holds": [],
+         "junk_pieces": 0,
+         "node_numbers": {
+          "PER_BLOCK_BUDGET_s": 5,
+          "POLL_INTERVAL_s": 2,
+          "REQUEST_DEADLINE_s": 20,
+          "SYNC_SLACK_s": 30,
+          "TIP_TIMEOUT_s": 10,
+          "ZERO_WORK_LIMIT_s": 15
+         },
+         "press": "TipFlood",
+         "pressed_s": 300.030615274,
+         "script": "addr-gate",
+         "tip_asks": 3797,
+         "turns": [
+          {
+           "at_s": 3.251546986,
+           "id": 0,
+           "ip": "10.240.9.10"
+          },
+          {
+           "at_s": 19.250574798,
+           "id": 6,
+           "ip": "10.243.9.10"
+          },
+          {
+           "at_s": 35.210852653,
+           "id": 12,
+           "ip": "10.245.9.10"
+          },
+          {
+           "at_s": 51.252903572,
+           "id": 18,
+           "ip": "10.246.9.10"
+          },
+          {
+           "at_s": 69.25282369,
+           "id": 1,
+           "ip": "10.240.9.11"
+          },
+          {
+           "at_s": 85.251653558,
+           "id": 7,
+           "ip": "10.243.9.11"
+          },
+          {
+           "at_s": 101.208751678,
+           "id": 13,
+           "ip": "10.245.9.11"
+          },
+          {
+           "at_s": 117.25266804,
+           "id": 19,
+           "ip": "10.246.9.11"
+          },
+          {
+           "at_s": 133.207876869,
+           "id": 2,
+           "ip": "10.240.9.12"
+          },
+          {
+           "at_s": 149.25086893,
+           "id": 8,
+           "ip": "10.243.9.12"
+          },
+          {
+           "at_s": 165.250674857,
+           "id": 14,
+           "ip": "10.245.9.12"
+          },
+          {
+           "at_s": 181.248555854,
+           "id": 20,
+           "ip": "10.246.9.12"
+          },
+          {
+           "at_s": 197.25062716,
+           "id": 3,
+           "ip": "10.240.9.13"
+          },
+          {
+           "at_s": 213.211666681,
+           "id": 9,
+           "ip": "10.243.9.13"
+          },
+          {
+           "at_s": 229.250577613,
+           "id": 15,
+           "ip": "10.245.9.13"
+          },
+          {
+           "at_s": 245.252491002,
+           "id": 21,
+           "ip": "10.246.9.13"
+          },
+          {
+           "at_s": 261.249411237,
+           "id": 4,
+           "ip": "10.240.9.14"
+          },
+          {
+           "at_s": 277.251811383,
+           "id": 10,
+           "ip": "10.243.9.14"
+          },
+          {
+           "at_s": 293.248601616,
+           "id": 16,
+           "ip": "10.245.9.14"
+          },
+          {
+           "at_s": 309.249804878,
+           "id": 22,
+           "ip": "10.246.9.14"
+          },
+          {
+           "at_s": 325.252815124,
+           "id": 5,
+           "ip": "10.240.9.15"
+          },
+          {
+           "at_s": 341.250810246,
+           "id": 11,
+           "ip": "10.243.9.15"
+          }
+         ]
+        },
+        "honest": {
+         "connected_after_s": 0.1,
+         "directions": [
+          "Inbound",
+          "Outbound"
+         ],
+         "up_share": 1.0,
+         "delivered_s": 17.1,
+         "watched_s": 299.8,
+         "dial_errors": [],
+         "connected_at_s": 0.1,
+         "standing": {
+          "named_lines": 93,
+          "ban_lines": [],
+          "box_lines": []
+         },
+         "refusals": 0
+        },
+        "probes": [],
+        "armed_line": {
+         "armed_at_s": 51.290682607,
+         "identities": 24,
+         "phase": "armed",
+         "script": "addr-gate",
+         "turns_before": 3
+        },
+        "hostile_seen": [
+         "10.240.9.10",
+         "10.240.9.11",
+         "10.240.9.12",
+         "10.240.9.13",
+         "10.240.9.14",
+         "10.240.9.15",
+         "10.243.9.10",
+         "10.243.9.11",
+         "10.243.9.12",
+         "10.243.9.13",
+         "10.243.9.14",
+         "10.243.9.15",
+         "10.245.9.10",
+         "10.245.9.11",
+         "10.245.9.12",
+         "10.245.9.13",
+         "10.245.9.14",
+         "10.245.9.15",
+         "10.246.9.10",
+         "10.246.9.11",
+         "10.246.9.12",
+         "10.246.9.13",
+         "10.246.9.14",
+         "10.246.9.15"
+        ],
+        "dialled_hostile": [],
+        "target_stopped": false
+       }
+      },
+      {
+       "delivered_s": 16.9,
+       "served": true,
+       "valid": false,
+       "why_invalid": [
+        "only 1 of 4 networks had a turn: the attack did not hold the gate"
+       ],
+       "connected_after_s": 0.1,
+       "directions": [
+        "Inbound",
+        "Outbound"
+       ],
+       "attack": {
+        "networks_with_a_turn": 1,
+        "turns": 1,
+        "gate_held_share": 0.879,
+        "turn_len_s": {
+         "min": 15,
+         "median": 15,
+         "max": 15
+        },
+        "as_long_as_allowed": true
+       },
+       "reading": {
+        "tool": {
+         "armed": true,
+         "armed_at_s": 51.283799976,
+         "connected_at_the_end": 24,
+         "ended_at_s": 351.295603103,
+         "fresh_identities_not_let_in": 0,
+         "headers_claimed": 20,
+         "headers_served": 0,
+         "identities_made": 45,
+         "junk_holds": [],
+         "junk_pieces": 0,
+         "node_numbers": {
+          "PER_BLOCK_BUDGET_s": 5,
+          "POLL_INTERVAL_s": 2,
+          "REQUEST_DEADLINE_s": 20,
+          "SYNC_SLACK_s": 30,
+          "TIP_TIMEOUT_s": 10,
+          "ZERO_WORK_LIMIT_s": 15
+         },
+         "press": "TipFlood",
+         "pressed_s": 300.011802948,
+         "script": "addr-gate",
+         "tip_asks": 3798,
+         "turns": [
+          {
+           "at_s": 3.231035649,
+           "id": 0,
+           "ip": "10.240.9.10"
+          },
+          {
+           "at_s": 19.232927418,
+           "id": 6,
+           "ip": "10.243.9.10"
+          },
+          {
+           "at_s": 35.190889382,
+           "id": 12,
+           "ip": "10.245.9.10"
+          },
+          {
+           "at_s": 51.23401576,
+           "id": 18,
+           "ip": "10.246.9.10"
+          },
+          {
+           "at_s": 71.232851301,
+           "id": 1,
+           "ip": "10.240.9.11"
+          },
+          {
+           "at_s": 87.233926115,
+           "id": 7,
+           "ip": "10.243.9.11"
+          },
+          {
+           "at_s": 103.233974617,
+           "id": 13,
+           "ip": "10.245.9.11"
+          },
+          {
+           "at_s": 119.229948675,
+           "id": 19,
+           "ip": "10.246.9.11"
+          },
+          {
+           "at_s": 135.232037928,
+           "id": 2,
+           "ip": "10.240.9.12"
+          },
+          {
+           "at_s": 151.234059169,
+           "id": 8,
+           "ip": "10.243.9.12"
+          },
+          {
+           "at_s": 167.191848686,
+           "id": 14,
+           "ip": "10.245.9.12"
+          },
+          {
+           "at_s": 183.23413995,
+           "id": 20,
+           "ip": "10.246.9.12"
+          },
+          {
+           "at_s": 199.232958498,
+           "id": 3,
+           "ip": "10.240.9.13"
+          },
+          {
+           "at_s": 215.230943463,
+           "id": 9,
+           "ip": "10.243.9.13"
+          },
+          {
+           "at_s": 231.23319744,
+           "id": 15,
+           "ip": "10.245.9.13"
+          },
+          {
+           "at_s": 247.231016416,
+           "id": 21,
+           "ip": "10.246.9.13"
+          },
+          {
+           "at_s": 263.233184379,
+           "id": 4,
+           "ip": "10.240.9.14"
+          },
+          {
+           "at_s": 279.230088753,
+           "id": 10,
+           "ip": "10.243.9.14"
+          },
+          {
+           "at_s": 295.23219222,
+           "id": 16,
+           "ip": "10.245.9.14"
+          },
+          {
+           "at_s": 311.233870516,
+           "id": 22,
+           "ip": "10.246.9.14"
+          },
+          {
+           "at_s": 327.231053393,
+           "id": 5,
+           "ip": "10.240.9.15"
+          },
+          {
+           "at_s": 343.192202082,
+           "id": 11,
+           "ip": "10.243.9.15"
+          }
+         ]
+        },
+        "honest": {
+         "connected_after_s": 0.1,
+         "directions": [
+          "Inbound",
+          "Outbound"
+         ],
+         "up_share": 1.0,
+         "delivered_s": 16.9,
+         "watched_s": 299.8,
+         "dial_errors": [],
+         "connected_at_s": 0.1,
+         "standing": {
+          "named_lines": 92,
+          "ban_lines": [],
+          "box_lines": []
+         },
+         "refusals": 0
+        },
+        "probes": [],
+        "armed_line": {
+         "armed_at_s": 51.283799976,
+         "identities": 24,
+         "phase": "armed",
+         "script": "addr-gate",
+         "turns_before": 3
+        },
+        "hostile_seen": [
+         "10.240.9.10",
+         "10.240.9.11",
+         "10.240.9.12",
+         "10.240.9.13",
+         "10.240.9.14",
+         "10.240.9.15",
+         "10.243.9.10",
+         "10.243.9.11",
+         "10.243.9.12",
+         "10.243.9.13",
+         "10.243.9.14",
+         "10.243.9.15",
+         "10.245.9.10",
+         "10.245.9.11",
+         "10.245.9.12",
+         "10.245.9.13",
+         "10.245.9.14",
+         "10.245.9.15",
+         "10.246.9.10",
+         "10.246.9.11",
+         "10.246.9.12",
+         "10.246.9.13",
+         "10.246.9.14",
+         "10.246.9.15"
+        ],
+        "dialled_hostile": [],
+        "target_stopped": false
+       }
+      }
+     ],
+     "invalid": 3,
+     "turns_as_long_as_allowed": null,
+     "stats": {
+      "readings": 0,
+      "served": 0,
+      "not_served": 0,
+      "min_s": null,
+      "median_s": null,
+      "max_s": null,
+      "cap_s": 300
+     },
+     "dialled_peer_index": 7
+    }
+   },
+   "verdict": "measured"
+  }
+ },
+ "left": [],
+ "finished": "2027-01-02 09:49:31 +0000",
+ "legs": {}
+}
