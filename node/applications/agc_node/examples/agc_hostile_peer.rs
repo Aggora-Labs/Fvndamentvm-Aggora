@@ -344,6 +344,39 @@ enum Cmd {
         #[clap(flatten)]
         at: addresses::AddressArgs,
     },
+    /// An item flood: attackers send a broken-signature item from a list of addresses while honest senders offer a valid one.
+    AddrItems {
+        /// The address of one attacker (repeat it; none = the honest-only baseline). The machine must hold every one.
+        #[clap(long = "source")]
+        source: Vec<IpAddr>,
+        /// How long the flood goes on after it is armed.
+        #[clap(long, default_value_t = 130)]
+        press_secs: u64,
+        /// The item kind (2 = award, as `AgcRelayItemRequest`).
+        #[clap(long, default_value_t = 2)]
+        item_kind: u32,
+        /// An attackers' item (repeat it): hex wire with a genuine Ed25519 half and a broken SLH-DSA half. The attackers step through them.
+        #[clap(long = "broken-wire", required = true)]
+        broken_wire: Vec<String>,
+        /// A valid honest item (repeat it): its wire in hex. Each honest sender gets its own disjoint share, so pass at least as many as there are honest senders.
+        #[clap(long = "valid-wire")]
+        valid_wire: Vec<String>,
+        /// The SLH-DSA half of the broken item, as `START:LEN` byte offsets: the attackers flip one byte of it, a different one each offer.
+        #[clap(long)]
+        slh_region: Option<String>,
+        /// An honest stranger's address (repeat it): it offers the valid item and has no history.
+        #[clap(long = "honest")]
+        honest: Vec<IpAddr>,
+        /// An honest sender with credit (repeat it): it offers the valid item, earning credit from its own.
+        #[clap(long = "credit")]
+        credit: Vec<IpAddr>,
+        /// The gap between two honest offers.
+        #[clap(long, default_value_t = 20_000)]
+        honest_every_ms: u64,
+        /// The gap between two of one attacker's offers (0 is as fast as the node answers).
+        #[clap(long, default_value_t = 0)]
+        rate_ms: u64,
+    },
 }
 
 /// DW-1125: the session limits are the TARGET's configured ones, loaded with the node's own configuration loader.
@@ -834,6 +867,13 @@ async fn main() -> anyhow::Result<()> {
     if let Cmd::AddrGate { at, .. } | Cmd::AddrPush { at, .. } | Cmd::AddrStanding { at, .. } | Cmd::AddrDrain { at } = &cli.cmd {
         addresses::check_sources(&at.sources)?;
     }
+    if let Cmd::AddrItems { source, honest, credit, .. } = &cli.cmd {
+        for list in [source, honest, credit] {
+            if !list.is_empty() {
+                addresses::check_sources(list)?;
+            }
+        }
+    }
     if let Cmd::AddrStanding { fill, probe, .. } = &cli.cmd {
         addresses::check_sources(fill)?;
         addresses::check_sources(&[*probe])?;
@@ -1122,6 +1162,23 @@ async fn main() -> anyhow::Result<()> {
         Cmd::AddrPush { donor, at, interval_ms } => addresses::push(&shutdown, &target, &donor, &at, interval_ms).await?,
         Cmd::AddrStanding { donor, at, fill, probe } => addresses::standing(&shutdown, &target, &donor, &numbers, &at, &fill, probe).await?,
         Cmd::AddrDrain { at } => addresses::drain(&shutdown, &target, &at).await?,
+        Cmd::AddrItems { source, press_secs, item_kind, broken_wire, valid_wire, slh_region, honest, credit, honest_every_ms, rate_ms } => {
+            let decode = |what: &str, hexes: &[String]| -> anyhow::Result<Vec<Vec<u8>>> {
+                hexes.iter().map(|h| hex::decode(h.trim()).map_err(|e| anyhow::anyhow!("a {what} is not hex: {e}"))).collect()
+            };
+            let broken = decode("--broken-wire", &broken_wire)?;
+            let valid = decode("--valid-wire", &valid_wire)?;
+            let region = match slh_region {
+                Some(r) => {
+                    let (a, b) = r.split_once(':').ok_or_else(|| anyhow::anyhow!("--slh-region must be START:LEN"))?;
+                    Some((a.parse::<usize>()?, b.parse::<usize>()?))
+                },
+                None => None,
+            };
+            addresses::items(&shutdown, &target, &source, press_secs, item_kind, broken, valid, region, &honest, &credit,
+                std::time::Duration::from_millis(honest_every_ms), rate_ms)
+                .await?
+        },
     };
     println!("{out}");
     Ok(())
