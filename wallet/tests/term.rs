@@ -160,7 +160,7 @@ fn the_cli_says_so_when_the_node_cannot_be_asked_and_takes_node_only_where_it_me
     let (ok, _, err) = run_cli(&p, &["city", "show", "--node", "a:1", "--node", "b:2"]);
     assert!(!ok && err.contains("--node given twice"), "{err}");
     let (ok, _, err) = run_cli(&p, &["address", "--node", "127.0.0.1:1"]);
-    assert!(!ok && err.contains("--node applies only to send, scan, rescan, sweep, submit, status, check-receipt, compare-archive and city show (and city set)"), "{err}");
+    assert!(!ok && err.contains("--node applies only to send, scan, rescan, sweep, submit, status, receipt, check-receipt, compare-archive and city show (and city set)"), "{err}");
 }
 
 // ---- a stub node: the real wallet binary against a gRPC server that answers `GetAgcTerm` ----------------------------------------------------
