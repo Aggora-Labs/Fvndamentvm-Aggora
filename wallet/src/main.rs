@@ -7,7 +7,7 @@
 //! agc-wallet [--wallet FILE] [--passphrase-stdin] address [--network main|test|local]
 //! agc-wallet [--wallet FILE] [--passphrase-stdin] sent   (Story 21.26a: what this wallet built: whom each payment pays, how much, the output's opening)
 //! agc-wallet [--wallet FILE] [--passphrase-stdin] import-note --commitment HEX --amount N --rseed HEX --stamp E [--network main|test|local]   (Story 22.15: record the opening of a payment the scan did not find, which `sent` prints on the sender's side; no network request)
-//! agc-wallet [--wallet FILE] [--passphrase-stdin] receipt PAYMENT   (Story 21.26b: writes PAYMENT.agcreceipt beside the wallet file: the opening of the recipient's output, the block and the evidence)
+//! agc-wallet [--wallet FILE] [--passphrase-stdin] receipt PAYMENT [--node HOST:PORT]   (Story 21.26b: writes PAYMENT.agcreceipt beside the wallet file: the opening of the recipient's output, the block and the evidence; with --node, and only if the wallet holds no evidence, asks that node for it once, which names the payment to it)
 //! agc-wallet compare-archive --node HOST:PORT --second-node HOST:PORT   (Story 21.11: the archived payments' blocks and a margin, as headers, on two nodes; no payment is sent)
 //! agc-wallet check-receipt FILE --node HOST:PORT [--second-node HOST:PORT]   (Story 21.26b: needs no wallet; checks a receipt on a node YOU choose and says whose word the block stands on)
 //! agc-wallet [--wallet FILE] [--passphrase-stdin] city show [--node HOST:PORT] | search TEXT | set INDEX [--node HOST:PORT] | set NAME [COUNTRY] [--node HOST:PORT]
@@ -434,8 +434,8 @@ fn run() -> Result<(), String> {
     if counts && !matches!(cmd.as_deref(), Some("scan" | "rescan")) {
         return Err("--counts applies only to scan and rescan".into());
     }
-    if !matches!(cmd.as_deref(), Some("send" | "city" | "scan" | "rescan" | "sweep" | "submit" | "status" | "check-receipt" | "compare-archive" | "check-blocks")) && node.is_some() {
-        return Err("--node applies only to send, scan, rescan, sweep, submit, status, check-receipt, compare-archive and city show (and city set), and to check-blocks".into());
+    if !matches!(cmd.as_deref(), Some("send" | "city" | "scan" | "rescan" | "sweep" | "submit" | "status" | "receipt" | "check-receipt" | "compare-archive" | "check-blocks")) && node.is_some() {
+        return Err("--node applies only to send, scan, rescan, sweep, submit, status, receipt, check-receipt, compare-archive and city show (and city set), and to check-blocks".into());
     }
     if (prefer_age_zero || publish_my_city) && cmd.as_deref() != Some("send") {
         return Err("--prefer-age-zero and --publish-my-city apply only to send".into());
@@ -479,7 +479,7 @@ fn run() -> Result<(), String> {
         return Err("usage: agc-wallet abandon FILE   (a payment in outbox/ or outbox/refused/ that no block holds)".into());
     }
     if cmd.as_deref() == Some("receipt") && rest.len() != 1 {
-        return Err("usage: agc-wallet receipt PAYMENT   (PAYMENT is the name `sent` shows; writes PAYMENT.agcreceipt beside the wallet file)".into());
+        return Err("usage: agc-wallet receipt PAYMENT [--node HOST:PORT]   (PAYMENT is the name `sent` shows; writes PAYMENT.agcreceipt beside the wallet file; --node is asked only if the wallet holds no evidence, and that names the payment to it)".into());
     }
     if cmd.as_deref() == Some("check-receipt") && rest.len() != 1 {
         return Err("usage: agc-wallet check-receipt FILE --node HOST:PORT [--second-node HOST:PORT]".into());
@@ -518,7 +518,7 @@ fn run() -> Result<(), String> {
         Some("abandon") => abandon_cmd(&mut io, &path, &rest),
         Some("status") => status_cmd(&mut io, &path, network, node.as_deref(), second_node.as_deref(), allow_plaintext),
         Some("sent") => sent_cmd(&mut io, &path),
-        Some("receipt") => receipt_cmd(&mut io, &path, &rest[0]),
+        Some("receipt") => receipt_cmd(&mut io, &path, &rest[0], node.as_deref(), allow_plaintext),
         Some("check-receipt") => check_receipt_cmd(&rest[0], node.as_deref(), second_node.as_deref(), allow_plaintext),
         Some("compare-archive") => compare_archive_cmd(&mut io, &path, network, node.as_deref(), second_node.as_deref(), allow_plaintext),
         Some("award-pk") => award_pk(&mut io, &path, award_c, network, details_stdin),
@@ -526,7 +526,7 @@ fn run() -> Result<(), String> {
         Some("coinbase-keys") => coinbase_keys(&mut io, &path, network, from, count),
         Some("sweep") => sweep(&mut io, &path, epoch, network, node.as_deref(), allow_plaintext, despite_node_claim, bucket, assume_yes),
         Some("checkpoint") => checkpoint_cmd(&mut io, &path, network, &rest),
-        _ => Err("usage: agc-wallet [--wallet FILE] [--passphrase-stdin] create | restore | list [--diagnostic] [--all] [--epoch N] [--network main|test|local] | address | city show [--node HOST:PORT]|search TEXT|set INDEX|NAME [COUNTRY] [--node HOST:PORT] | scan --node HOST:PORT [--scan-bucket BLOCKS] [--counts] | check-blocks --node HOST:PORT [--from H] [--to H] (looks for a payment a node kept scan from finding; changes nothing; no proof of work is checked) | rescan --node HOST:PORT [--from H] [--max-payers N] [--scan-bucket BLOCKS] [--counts] | import-note --commitment HEX --amount N --rseed HEX --stamp E [--network main|test|local] | send --to ADDRESS --amount N --node HOST:PORT [--city INDEX] [--despite-node-claim] [--prefer-age-zero] [--publish-my-city] [--scan-bucket BLOCKS] [--yes] | send --details-stdin --node HOST:PORT (to, amount and city from standard input after the passphrase; an argument stays visible to other users while the command runs) | submit FILE --node HOST:PORT | status --node HOST:PORT [--second-node HOST:PORT] | abandon FILE | sent | receipt PAYMENT | check-receipt FILE --node HOST:PORT [--second-node HOST:PORT] | compare-archive --node HOST:PORT --second-node HOST:PORT | award-pk --c HEX | award-pk --details-stdin | foundation-pk | coinbase-keys --from H --count N [--network main|test|local] | checkpoint add FILE | checkpoint show | checkpoint clear --yes | sweep --node HOST:PORT [--epoch N] [--despite-node-claim] [--scan-bucket BLOCKS] [--yes]. send and sweep show what they will pay before they prove it; at a terminal they then wait for a typed yes, which --yes gives".into()),
+        _ => Err("usage: agc-wallet [--wallet FILE] [--passphrase-stdin] create | restore | list [--diagnostic] [--all] [--epoch N] [--network main|test|local] | address | city show [--node HOST:PORT]|search TEXT|set INDEX|NAME [COUNTRY] [--node HOST:PORT] | scan --node HOST:PORT [--scan-bucket BLOCKS] [--counts] | check-blocks --node HOST:PORT [--from H] [--to H] (looks for a payment a node kept scan from finding; changes nothing; no proof of work is checked) | rescan --node HOST:PORT [--from H] [--max-payers N] [--scan-bucket BLOCKS] [--counts] | import-note --commitment HEX --amount N --rseed HEX --stamp E [--network main|test|local] | send --to ADDRESS --amount N --node HOST:PORT [--city INDEX] [--despite-node-claim] [--prefer-age-zero] [--publish-my-city] [--scan-bucket BLOCKS] [--yes] | send --details-stdin --node HOST:PORT (to, amount and city from standard input after the passphrase; an argument stays visible to other users while the command runs) | submit FILE --node HOST:PORT | status --node HOST:PORT [--second-node HOST:PORT] | abandon FILE | sent | receipt PAYMENT [--node HOST:PORT] | check-receipt FILE --node HOST:PORT [--second-node HOST:PORT] | compare-archive --node HOST:PORT --second-node HOST:PORT | award-pk --c HEX | award-pk --details-stdin | foundation-pk | coinbase-keys --from H --count N [--network main|test|local] | checkpoint add FILE | checkpoint show | checkpoint clear --yes | sweep --node HOST:PORT [--epoch N] [--despite-node-claim] [--scan-bucket BLOCKS] [--yes]. send and sweep show what they will pay before they prove it; at a terminal they then wait for a typed yes, which --yes gives".into()),
     }
 }
 
@@ -939,19 +939,40 @@ fn sent_cmd(io: &mut Io, path: &PathBuf) -> Result<(), String> {
     Ok(())
 }
 
-/// **Story 21.26b (D-835, E-2): `receipt PAYMENT`.** Writes `PAYMENT.agcreceipt` beside the wallet file, never over a file that is there. Refuses, by name, a payment
-/// this wallet has no record of, one its own scan never recorded in a block, and one it holds no evidence for. It asks no node.
-fn receipt_cmd(io: &mut Io, path: &PathBuf, payment: &str) -> Result<(), String> {
+/// **Story 21.26b (D-835, E-2): `receipt PAYMENT [--node HOST:PORT]`.** Writes `PAYMENT.agcreceipt` beside the wallet file, never over a file that is there.
+/// Refuses, by name, a payment this wallet has no record of, one its own scan never recorded in a block, and one it holds no evidence for when no node is named.
+/// A node is asked only when the kept evidence is not enough, and only after every check that needs none.
+fn receipt_cmd(io: &mut Io, path: &PathBuf, payment: &str, node: Option<&str>, allow_plaintext: bool) -> Result<(), String> {
+    // The address is judged before the passphrase is asked for.
+    let node = node
+        .map(|n| wallet::grpc::GrpcTransport::new_with(n, allow_plaintext).map(|t| (wallet::words::your_node(n), t)).map_err(transport_text))
+        .transpose()?;
     let store = unlock(io, path)?;
     refuse_other_genesis(&store, path, None)?;
-    let r = wallet::receipt::Receipt::build(&store, payment).map_err(|e| e.to_string())?;
     let dir = match path.parent() {
         Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
         _ => PathBuf::from("."),
     };
     let file = dir.join(format!("{payment}.{}", wallet::receipt::EXTENSION));
+    let mut asked = None;
+    let r = match wallet::receipt::Receipt::look(&store, payment).map_err(|e| e.to_string())? {
+        wallet::receipt::Found::Made(r) => {
+            if node.is_some() {
+                println!("{}", wallet::words::RECEIPT_ASKED_NOBODY);
+            }
+            *r
+        },
+        wallet::receipt::Found::Wanting { wanted, why } => {
+            let Some((name, transport)) = &node else { return Err(why.to_string()) };
+            wallet::receipt::refuse_existing(&file).map_err(|e| e.to_string())?;
+            let wire = wanted.wire(&store).map_err(|e| e.to_string())?;
+            println!("{}", wallet::words::receipt_asks(name, payment));
+            asked = Some(name.as_str());
+            wanted.ask(&wire, name, transport).map_err(|e| e.to_string())?
+        },
+    };
     wallet::receipt::write(&file, &r).map_err(|e| e.to_string())?;
-    println!("{}", wallet::words::receipt_written(&file, &view::agc(u128::from(r.amount)), r.height));
+    println!("{}", wallet::words::receipt_written(&file, &view::agc(u128::from(r.amount)), r.height, asked));
     println!("{}", wallet::words::RECEIPT_PROVES);
     println!("{}", wallet::words::RECEIPT_REVEALS);
     Ok(())
