@@ -52,6 +52,40 @@ class Table(unittest.TestCase):
         self.assertEqual(squat[squat.index("--ids") + 1], "10")
 
 
+class Attackers(unittest.TestCase):
+    """One network may hold half of the strangers' places. A leg whose attackers all sat in one network held six of twelve, and its probe was served."""
+    def test_the_attackers_take_every_place_a_stranger_may_have(self):
+        first, then = M.AN.stream_attackers()
+        places, honest = M.node_numbers()["stranger_places"], M.AN.honest_address()
+        self.assertEqual(len({h["v4_range"] for h, _n in first}), 1)
+        self.assertEqual(sum(n for _h, n in first), places // 2, "the half that is open to any network")
+        self.assertTrue(all(n == 1 for _h, n in then))
+        nets = [h["v4_range"] for h, _n in first[:1] + then]
+        self.assertEqual(len(nets), len(set(nets)), "the other half goes one each to networks that hold none")
+        self.assertNotIn(honest["v4_range"], nets, "its network's share would refuse the probe, and not the full table")
+        every = first + then
+        self.assertEqual(sum(n for _h, n in every), places)
+        for key in ("name", "v4", "v6"):
+            used = [h[key] for h, _n in every]
+            self.assertEqual(len(used), len(set(used)), key)
+            self.assertFalse(set(used) & {n[key] for n in [*M.AN.plan_addresses(12), honest]}, key)
+        for leg in ("stream-pin", "stream-drip", "configured-peer", "pinned-peer", "serve-drain"):
+            self.assertEqual((M.row(leg)["hostile_ids"], M.row(leg)["hostile_addresses"]), (places, len(every)), leg)
+
+    def test_the_node_still_shares_the_places_out_as_the_attackers_expect(self):
+        slots = M.SOURCES["slots"].read_text()
+        self.assertIn("self.max_streams.saturating_sub(self.reserved_streams) / 2", slots)
+        self.assertIn("pub const MAX_STREAMS_PER_ADDRESS: usize = MAX_CONCURRENT_STREAMS / 4;", slots)
+        self.assertEqual(M.node_numbers()["STREAM_CUT_WAIT"], 600)
+
+    def test_a_network_that_waits_is_no_sign_of_spent_bytes(self):
+        waits = {"why": "no place left for this network", "refusals": 2, "bytes_left": 1 << 30, "streams_open": 12}
+        self.assertEqual(judge(lines=(FULL, waits))["verdict"], "pass")
+        self.assertEqual(judge(lines=(waits,))["verdict"], "invalid", "the full table itself must be seen")
+        for why in ("bytes spent", "anything else"):
+            self.assertEqual(judge(lines=(FULL, {**waits, "why": why}))["verdict"], "invalid", why)
+
+
 class AddressRefusal(unittest.TestCase):
     def test_story_20_22a_an_address_leg_refuses_loopback_and_foreign_victims(self):
         M.require_address_victim({"v4": "10.244.0.19", "name": "agc-addr-node9"})

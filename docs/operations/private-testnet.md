@@ -528,7 +528,7 @@ python3 testnet/scripts/attack_matrix.py --leg stream-pin
 python3 testnet/scripts/attack_matrix.py --summary
 ```
 
-The stream, configured and pinned legs run on the address network of §7c. The five serving legs of this table (push squat, tip flood, junk pieces, header replay, gate chain) run on three loopback processes and are marked `loopback: address limits exempt`: a loopback address belongs to no network, so these rows say nothing of a limit kept by address or by network. The same attacks from real addresses have a command of their own, next. What each row shows and does not show: `testnet/results/story-20-22/RESULTS.md`.
+The stream, configured and pinned legs run on the address network of §7c. Their attackers, and those of `serve-drain`, come from seven networks (`addr_net.stream_attackers`): one network may hold only six of the twelve stream places a node gives to strangers. The five serving legs of this table (push squat, tip flood, junk pieces, header replay, gate chain) run on three loopback processes and are marked `loopback: address limits exempt`: a loopback address belongs to no network, so these rows say nothing of a limit kept by address or by network. The same attacks from real addresses have a command of their own, next. What each row shows and does not show: `testnet/results/story-20-22/RESULTS.md`.
 
 **The serving attacks from real addresses.** `testnet/scripts/serving_attacks.py` is one unattended command for a server (8 threads, 16 GB of memory, 20 GB of disk free). The results are at the end of this part.
 

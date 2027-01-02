@@ -644,22 +644,12 @@ def run_churn_leg(r: dict, numbers: dict, consts: dict, peer: dict | None = None
 
 def drain_round(r: dict, victim: dict, who: dict, honest: dict | None, bound: dict | None, wait_s: float | None = None) -> dict:
     """One drain: the unread streams, a fresh stranger probe early, (the dialled peer's block,) the newcomer `who`, and a late probe."""
-    hosts = AN.hostile_addresses(r["hostile_addresses"])
+    hosts = [h for wave in AN.stream_attackers() for h, _streams in wave]
     procs: list = []
     marks = M.log_marks(victim)
     out: dict = {"newcomer": None, "probes": []}
     try:
-        for h in hosts:
-            sub = ["stream-drip", "--streams", str(r["hostile_ids"] // r["hostile_addresses"]), "--period-secs", str(M.CFG["never_read_period_s"]),
-                   "--hold-secs", str(CFG["drain_hold_s"])]
-            procs.append((h, subprocess.Popen(["docker", *AN.hostile_docker_args(h, h["name"]), *AN.tool_argv(victim, h, sub)], stdout=subprocess.PIPE,
-                                              stderr=subprocess.DEVNULL, text=True)))
-        opened = []
-        for _h, p in procs:
-            line = AN.read_line(p, AN.PLAN["line_wait_s"])
-            if not line.strip():
-                raise AN.Fail("a hostile container printed no line")
-            opened.append(AN.parse_tool_json(line))
+        opened = M.open_the_streams(victim, M.CFG["never_read_period_s"], CFG["drain_hold_s"], procs)
         out["client_said_opened"] = sum(o.get("streams_opened", 0) for o in opened)
         t0 = time.monotonic()
 
@@ -682,12 +672,12 @@ def drain_round(r: dict, victim: dict, who: dict, honest: dict | None, bound: di
         out["server_lines"] = AT.parse_serve_spent(M.log_since(victim, marks))
         out["tables"] = status_of(victim, marks)
         done = []
-        for _h, p in procs:
+        for p in procs:
             line = AN.read_line(p, CFG["drain_hold_s"] + 90)
             done.append(AN.parse_tool_json(line) if line.strip() else {})
         out["hostile_held_s"] = [d.get("held_s") for d in done]
     finally:
-        for _h, p in procs:
+        for p in procs:
             try:
                 p.wait(timeout=30)
             except subprocess.TimeoutExpired:
@@ -713,7 +703,7 @@ def run_drain_leg(r: dict, numbers: dict, consts: dict) -> dict:
             control_node = fresh_identity(control_node)
         AN.say(f"  {r['name']}: no attack, first block after start-up {[c['first_block_after_up_s'] for c in control]} s")
         a = drain_round(r, victim, chosen_node, honest, bound)
-        time.sleep(CFG["settle_s"])
+        time.sleep(CFG["settle_s"] + numbers["STREAM_CUT_WAIT"])      # a network whose stream was cut takes none of the last six places until then
         b = drain_round(r, victim, stranger_node, None, None, wait_s=CFG["stranger_timeout_s"])
     probes = [(p["at_s"], p["served"]) for p in a["probes"] + b["probes"]]
     verdict = drain_leg_verdict(control, a["newcomer"], b["newcomer"], a["server_lines"], b["server_lines"], places, probes,
