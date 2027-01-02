@@ -3407,8 +3407,10 @@ async fn sync_beside(server: &ChainPeer, others: &[&ChainPeer]) -> Watched {
     let begun = time::Instant::now();
     let (ours, theirs) = (driver.tip_claim().unwrap(), server.tip_claim().await.unwrap());
     let Decision::Sync(ticket) = decide(&HashSet::new(), &server.id, true, &theirs, &ours, &gate, begun) else { panic!("the gate is free") };
+    // Before the first poll of the others: `select!` picks at random which branch it polls first
+    let turn = watch.turn(&server.id, &theirs);
     let served = async {
-        let _turn = watch.turn(&server.id, &theirs);
+        let _turn = turn;
         sync_and_report(&server.id, server, theirs, &synchronizer, &ours, begun, Some(&bans), ticket.lease()).await;
         begun.elapsed()
     };
