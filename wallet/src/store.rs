@@ -2081,6 +2081,12 @@ impl Store {
         self.state.pairs.payee.has_import(commitment)
     }
 
+    /// Whether any note record names `commitment`: counted or not, spent or not, dust included. `check-blocks` asks it of each payment it finds in a block.
+    pub fn holds_note(&self, commitment: &Field) -> bool {
+        let want = hex(commitment);
+        self.state.notes.iter().chain(self.state.dust.iter()).any(|n| n.commitment == want)
+    }
+
     /// Story 22.15: whether a note with this commitment is held (counted or not).
     pub fn holds_commitment(&self, commitment: &Field) -> bool {
         let want = hex(commitment);

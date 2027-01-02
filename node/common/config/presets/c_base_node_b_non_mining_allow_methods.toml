@@ -24,7 +24,7 @@ grpc_address = "/ip4/127.0.0.1/tcp/18142"
 # Story 21.25: EXACTLY the methods the wallet calls (`wallet/src/grpc.rs`), and no other. The guard test `story_21_25_` reads the wallet's source and fails if
 # this list and the wallet's calls differ. NOT here, and never: the checkpoint door, item, mining and template methods (`submit_agc_checkpoint`, `submit_agc_item`,
 # `get_agc_template`, `submit_agc_mined`, every `get_new_block*`, `submit_block*`). The routes that read a kept block answer "not held" at a height this node
-# pruned (Story 21.8, `prune_proofs = true` above); none of them needs the pruned data.
+# pruned (Story 21.8, `prune_proofs = true` above); only `check-blocks` needs the pruned data, and it says so.
 grpc_server_allow_methods = [
     # Submit the wallet's payment.
     "submit_agc_payment",
@@ -40,6 +40,8 @@ grpc_server_allow_methods = [
     "get_agc_ciphertexts",
     # The headers of a range, so the wallet checks that what it scanned forms one chain from its genesis (Story 21.18).
     "get_agc_header_range",
+    # Whole blocks, so that `check-blocks` can look for a payment a node kept the scan from finding. This node has them above its pruning floor only.
+    "get_agc_block_range",
     # The highest signed founder checkpoint the node holds, which the wallet verifies under its own founder keys (Story 21.31).
     "get_agc_founder_checkpoint",
 ]

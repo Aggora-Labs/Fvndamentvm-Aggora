@@ -132,6 +132,18 @@ With `--second-node` the wallet resolves both addresses and compares them as end
 
 There is no command that undoes an archived payment: a spent mark is a fact at a height (Stories 21.9 and 21.19), and a rollback or `rescan` undoes it.
 
+## A payment your node kept from you: `check-blocks` `[CANDIDATE]`
+
+The note tree covers each output's commitment, not the view tag, the ephemeral key or the ciphertext your wallet finds its payment with. A node can serve one of those bent, with the true note root, and `scan` then misses the payment and says nothing. To check for this:
+
+`agc-wallet check-blocks --node HOST:PORT [--from H] [--to H]`
+
+It reads the whole blocks from block 1 (or `--from`) to the last block you scanned (or `--to`). It checks that every byte of each block matches the block your wallet scanned, and tries each payment with your keys, as the scan does. If a block holds a payment your wallet does not have, it says which block, and the command fails: do not trust the node you scanned from, and `rescan` against another node. It changes nothing in your wallet file. It reads every block in the range, so the node learns the range you ask for, and nothing about which payments are yours.
+
+Any block it cannot check is an error with the block's height, never a pass. The node must allow `get_agc_block_range` in `grpc_server_allow_methods` (it is off by default). A pruning node cannot serve old blocks. With `--from` above 1, a payment whose payer first paid you below that block, and was hidden then, is not found.
+
+**What it does not show.** No proof of work is checked, so a node that made up a whole chain, and that you also scanned from, still misleads you. It does not check which coins are spent. Coinbase, Foundation and release notes are left to `scan`, which checks each one itself. A payment its sender made with a wrong tag or a broken ciphertext is not found.
+
 ## Where the full statement is
 
 The security target, with every primitive, its assumption, its level, how long each secret must stay secret and these two accepted limits in exact words, is [`docs/security/crypto-assumptions.md`](../docs/security/crypto-assumptions.md). It is a target, not an audit.
