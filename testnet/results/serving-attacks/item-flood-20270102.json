@@ -1,0 +1,1448 @@
+{
+ "verdict": "not run",
+ "started": "2027-01-02 10:10:54 +0000",
+ "machine": {
+  "cores": 12,
+  "load1": 0.70556640625,
+  "mem_total_gb": 16.085970944,
+  "mem_available_mb": 14139,
+  "disk_free_gb": 27.306192896,
+  "missing": []
+ },
+ "scope": "LocalNet, one machine, docker addresses. [CANDIDATE].",
+ "estimate_minutes": {
+  "build": 60,
+  "chains and machine": 10,
+  "no attack": 6,
+  "item-flood": 25
+ },
+ "no_attack": {},
+ "runs": {},
+ "done": {},
+ "builds": {
+  "commit": "02c5a764bb7f8626c9b95e4475f6ce8a7cb741d1",
+  "sha256": {
+   "plain/agc_node": "9cac54ce68750445199582fd60cd20eafe8506a2bc18925829e03c2ac9244052",
+   "plain/agc_miner": "f3cd9116077c8706f325b2231f2c5d41a6cd05c752de0cb716c7107d910b4e5e",
+   "plain/agc_hostile_peer": "bbd654e51b0c84460e7c3ce811b0b175994e5ec2e125ae89fe982399198e6e7c",
+   "plain/agc_pay": "14ccde2806794ce410e0257d6658e4415fe37a48b979426f2b5137066a5eaeee"
+  },
+  "removed": {}
+ },
+ "docker": {
+  "asked_from": [
+   "10.243.3.10",
+   "10.246.3.10"
+  ],
+  "between_containers": [
+   "10.243.3.10",
+   "10.246.3.10"
+  ],
+  "host_to_container": true,
+  "node_starts": true,
+  "signals_inside_a_container": false
+ },
+ "node_numbers": {
+  "SYNC_SLACK": 30,
+  "PER_BLOCK_BUDGET": 5,
+  "ZERO_WORK_LIMIT": 15,
+  "STRANGER_RANGE_INTERVAL": 60,
+  "TIP_TIMEOUT": 10,
+  "POLL_INTERVAL": 2,
+  "REQUEST_DEADLINE": 20,
+  "STREAM_IDLE_LIMIT": 60,
+  "FREE_PUSH_WINDOW": 60,
+  "FREE_PUSHES_PER_RANGE": 96,
+  "stranger_places": 12,
+  "open_places": 6
+ },
+ "measures": {
+  "item-flood": {
+   "kind": "flood",
+   "readings": {
+    "k0": {
+     "k": 0,
+     "networks": 0,
+     "armed_line": {
+      "credit_proofs": [
+       {
+        "at_try": 0,
+        "earned": true,
+        "ip": "10.247.9.10",
+        "reason": ""
+       }
+      ],
+      "phase": "armed",
+      "script": "addr-items",
+      "senders": 2,
+      "without_a_session": 0
+     },
+     "tool": {
+      "armed": true,
+      "attackers": [],
+      "credit_proofs": [
+       {
+        "at_try": 0,
+        "earned": true,
+        "ip": "10.247.9.10",
+        "reason": ""
+       }
+      ],
+      "honest": [
+       {
+        "accepted": 9,
+        "buckets": {
+         "accepted": 9
+        },
+        "first_accept_s": 0.000128765,
+        "ip": "10.242.9.10",
+        "offered": 9,
+        "offers": [
+         {
+          "at_s": 0.000128765,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 20.047834057,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 40.093446355,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 60.139906883,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 80.184354836,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 100.230576373,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 120.276446744,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 140.280329622,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 160.285602672,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         }
+        ],
+        "role": "honest_stranger"
+       },
+       {
+        "accepted": 9,
+        "buckets": {
+         "accepted": 9
+        },
+        "first_accept_s": 0.000183373,
+        "ip": "10.247.9.10",
+        "offered": 9,
+        "offers": [
+         {
+          "at_s": 0.000183373,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 20.046566816,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 40.052222303,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 60.05756945,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 80.064240388,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 100.06955237,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 120.074455646,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 140.076504026,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 160.081595861,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         }
+        ],
+        "role": "honest_with_credit"
+       }
+      ],
+      "kind": 2,
+      "pressed_s": 180.291867176,
+      "script": "addr-items",
+      "senders_that_got_no_session": []
+     },
+     "cpu_seconds": 0.9,
+     "blocks": [
+      {
+       "at_s": 20.0,
+       "interval_s": 0.6,
+       "height": 41
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.26,
+       "height": 42
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.26,
+       "height": 43
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.27,
+       "height": 44
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.26,
+       "height": 45
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.26,
+       "height": 46
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.26,
+       "height": 47
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.26,
+       "height": 48
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.28,
+       "height": 49
+      }
+     ],
+     "block_intervals_s": [
+      0.6,
+      0.26,
+      0.26,
+      0.27,
+      0.26,
+      0.26,
+      0.26,
+      0.26,
+      0.28
+     ],
+     "summary": {
+      "attacker_addresses": 0,
+      "attacker_offered": 0,
+      "attacker_buckets": {},
+      "honest": [
+       {
+        "ip": "10.242.9.10",
+        "role": "honest_stranger",
+        "offered": 9,
+        "accepted": 9,
+        "first_accept_s": 0.000128765
+       },
+       {
+        "ip": "10.247.9.10",
+        "role": "honest_with_credit",
+        "offered": 9,
+        "accepted": 9,
+        "first_accept_s": 0.000183373
+       }
+      ],
+      "honest_accepted": 18
+     },
+     "credit_proofs": [
+      {
+       "at_try": 0,
+       "earned": true,
+       "ip": "10.247.9.10",
+       "reason": ""
+      }
+     ],
+     "target_stopped": false,
+     "attack_held": []
+    },
+    "k1": {
+     "k": 1,
+     "networks": 1,
+     "armed_line": {
+      "credit_proofs": [
+       {
+        "at_try": 0,
+        "earned": true,
+        "ip": "10.247.9.10",
+        "reason": ""
+       }
+      ],
+      "phase": "armed",
+      "script": "addr-items",
+      "senders": 6,
+      "without_a_session": 0
+     },
+     "tool": {
+      "armed": true,
+      "attackers": [
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 4059,
+         "refused": 48
+        },
+        "first_accept_s": null,
+        "ip": "10.240.9.10",
+        "offered": 4107
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 4058,
+         "refused": 48
+        },
+        "first_accept_s": null,
+        "ip": "10.240.9.11",
+        "offered": 4106
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 4063,
+         "refused": 48
+        },
+        "first_accept_s": null,
+        "ip": "10.240.9.12",
+        "offered": 4111
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 4059,
+         "refused": 48
+        },
+        "first_accept_s": null,
+        "ip": "10.240.9.13",
+        "offered": 4107
+       }
+      ],
+      "credit_proofs": [
+       {
+        "at_try": 0,
+        "earned": true,
+        "ip": "10.247.9.10",
+        "reason": ""
+       }
+      ],
+      "honest": [
+       {
+        "accepted": 8,
+        "buckets": {
+         "accepted": 8,
+         "busy_relay_slot": 1
+        },
+        "first_accept_s": 20.043037348,
+        "ip": "10.242.9.10",
+        "offered": 9,
+        "offers": [
+         {
+          "at_s": 0.000532167,
+          "bucket": "busy_relay_slot",
+          "outcome": 2,
+          "reason": "this node has no relay slot free for you, or already holds your share; offer it again shortly"
+         },
+         {
+          "at_s": 20.043037348,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 40.087187454,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 60.132627796,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 80.17952377,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 100.184960216,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 120.189620082,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 140.194931637,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 160.199810611,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         }
+        ],
+        "role": "honest_stranger"
+       },
+       {
+        "accepted": 8,
+        "buckets": {
+         "accepted": 8,
+         "busy_relay_slot": 1
+        },
+        "first_accept_s": 20.042959248,
+        "ip": "10.247.9.10",
+        "offered": 9,
+        "offers": [
+         {
+          "at_s": 0.000583121,
+          "bucket": "busy_relay_slot",
+          "outcome": 2,
+          "reason": "this node has no relay slot free for you, or already holds your share; offer it again shortly"
+         },
+         {
+          "at_s": 20.042959248,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 40.045755142,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 60.051130431,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 80.053730982,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 100.058988216,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 120.064847944,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 140.067943719,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 160.073262662,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         }
+        ],
+        "role": "honest_with_credit"
+       }
+      ],
+      "kind": 2,
+      "pressed_s": 180.205534036,
+      "script": "addr-items",
+      "senders_that_got_no_session": []
+     },
+     "cpu_seconds": 8.5,
+     "blocks": [
+      {
+       "at_s": 20.0,
+       "interval_s": 0.64,
+       "height": 41
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.27,
+       "height": 42
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.3,
+       "height": 43
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.29,
+       "height": 44
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.3,
+       "height": 45
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.28,
+       "height": 46
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.27,
+       "height": 47
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.28,
+       "height": 48
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.26,
+       "height": 49
+      }
+     ],
+     "block_intervals_s": [
+      0.64,
+      0.27,
+      0.3,
+      0.29,
+      0.3,
+      0.28,
+      0.27,
+      0.28,
+      0.26
+     ],
+     "summary": {
+      "attacker_addresses": 4,
+      "attacker_offered": 16431,
+      "attacker_buckets": {
+       "busy_bad_signature_range": 16239,
+       "refused": 192
+      },
+      "honest": [
+       {
+        "ip": "10.242.9.10",
+        "role": "honest_stranger",
+        "offered": 9,
+        "accepted": 8,
+        "first_accept_s": 20.043037348
+       },
+       {
+        "ip": "10.247.9.10",
+        "role": "honest_with_credit",
+        "offered": 9,
+        "accepted": 8,
+        "first_accept_s": 20.042959248
+       }
+      ],
+      "honest_accepted": 16
+     },
+     "credit_proofs": [
+      {
+       "at_try": 0,
+       "earned": true,
+       "ip": "10.247.9.10",
+       "reason": ""
+      }
+     ],
+     "target_stopped": false,
+     "attack_held": []
+    },
+    "k2": {
+     "k": 2,
+     "networks": 2,
+     "armed_line": {
+      "credit_proofs": [
+       {
+        "at_try": 0,
+        "earned": true,
+        "ip": "10.247.9.10",
+        "reason": ""
+       }
+      ],
+      "phase": "armed",
+      "script": "addr-items",
+      "senders": 10,
+      "without_a_session": 0
+     },
+     "tool": {
+      "armed": true,
+      "attackers": [
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 4049,
+         "busy_relay_slot": 1,
+         "refused": 48
+        },
+        "first_accept_s": null,
+        "ip": "10.240.9.10",
+        "offered": 4098
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 4045,
+         "busy_relay_slot": 1,
+         "refused": 48
+        },
+        "first_accept_s": null,
+        "ip": "10.240.9.11",
+        "offered": 4094
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 4045,
+         "busy_relay_slot": 1,
+         "refused": 48
+        },
+        "first_accept_s": null,
+        "ip": "10.240.9.12",
+        "offered": 4094
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 4049,
+         "busy_relay_slot": 1,
+         "refused": 48
+        },
+        "first_accept_s": null,
+        "ip": "10.240.9.13",
+        "offered": 4098
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 4046,
+         "busy_relay_slot": 1,
+         "refused": 48
+        },
+        "first_accept_s": null,
+        "ip": "10.243.9.10",
+        "offered": 4095
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 4042,
+         "busy_relay_slot": 2,
+         "refused": 49
+        },
+        "first_accept_s": null,
+        "ip": "10.243.9.11",
+        "offered": 4093
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 4048,
+         "busy_relay_slot": 1,
+         "refused": 48
+        },
+        "first_accept_s": null,
+        "ip": "10.243.9.12",
+        "offered": 4097
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 4045,
+         "busy_relay_slot": 3,
+         "refused": 47
+        },
+        "first_accept_s": null,
+        "ip": "10.243.9.13",
+        "offered": 4095
+       }
+      ],
+      "credit_proofs": [
+       {
+        "at_try": 0,
+        "earned": true,
+        "ip": "10.247.9.10",
+        "reason": ""
+       }
+      ],
+      "honest": [
+       {
+        "accepted": 8,
+        "buckets": {
+         "accepted": 8,
+         "busy_relay_slot": 1
+        },
+        "first_accept_s": 20.044074912,
+        "ip": "10.242.9.10",
+        "offered": 9,
+        "offers": [
+         {
+          "at_s": 0.000697847,
+          "bucket": "busy_relay_slot",
+          "outcome": 2,
+          "reason": "this node has no relay slot free for you, or already holds your share; offer it again shortly"
+         },
+         {
+          "at_s": 20.044074912,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 40.04999024,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 60.054933035,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 80.05829043,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 100.064379609,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 120.070375645,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 140.073290543,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 160.079141661,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         }
+        ],
+        "role": "honest_stranger"
+       },
+       {
+        "accepted": 8,
+        "buckets": {
+         "accepted": 8,
+         "busy_relay_slot": 1
+        },
+        "first_accept_s": 20.044155498,
+        "ip": "10.247.9.10",
+        "offered": 9,
+        "offers": [
+         {
+          "at_s": 0.0007338,
+          "bucket": "busy_relay_slot",
+          "outcome": 2,
+          "reason": "this node has no relay slot free for you, or already holds your share; offer it again shortly"
+         },
+         {
+          "at_s": 20.044155498,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 40.091671078,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 60.138296512,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 80.143518822,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 100.189872816,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 120.1955116,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 140.207058366,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 160.213107373,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         }
+        ],
+        "role": "honest_with_credit"
+       }
+      ],
+      "kind": 2,
+      "pressed_s": 180.218602843,
+      "script": "addr-items",
+      "senders_that_got_no_session": []
+     },
+     "cpu_seconds": 14.5,
+     "blocks": [
+      {
+       "at_s": 20.0,
+       "interval_s": 0.63,
+       "height": 41
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.26,
+       "height": 42
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.26,
+       "height": 43
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.26,
+       "height": 44
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.28,
+       "height": 45
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.27,
+       "height": 46
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.26,
+       "height": 47
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.28,
+       "height": 48
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.26,
+       "height": 49
+      }
+     ],
+     "block_intervals_s": [
+      0.63,
+      0.26,
+      0.26,
+      0.26,
+      0.28,
+      0.27,
+      0.26,
+      0.28,
+      0.26
+     ],
+     "summary": {
+      "attacker_addresses": 8,
+      "attacker_offered": 32764,
+      "attacker_buckets": {
+       "busy_bad_signature_range": 32369,
+       "busy_relay_slot": 11,
+       "refused": 384
+      },
+      "honest": [
+       {
+        "ip": "10.242.9.10",
+        "role": "honest_stranger",
+        "offered": 9,
+        "accepted": 8,
+        "first_accept_s": 20.044074912
+       },
+       {
+        "ip": "10.247.9.10",
+        "role": "honest_with_credit",
+        "offered": 9,
+        "accepted": 8,
+        "first_accept_s": 20.044155498
+       }
+      ],
+      "honest_accepted": 16
+     },
+     "credit_proofs": [
+      {
+       "at_try": 0,
+       "earned": true,
+       "ip": "10.247.9.10",
+       "reason": ""
+      }
+     ],
+     "target_stopped": false,
+     "attack_held": []
+    },
+    "k4": {
+     "k": 4,
+     "networks": 4,
+     "armed_line": {
+      "credit_proofs": [
+       {
+        "at_try": 0,
+        "earned": true,
+        "ip": "10.247.9.10",
+        "reason": ""
+       }
+      ],
+      "phase": "armed",
+      "script": "addr-items",
+      "senders": 18,
+      "without_a_session": 0
+     },
+     "tool": {
+      "armed": true,
+      "attackers": [
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 3927,
+         "busy_item_budget": 122,
+         "busy_relay_slot": 13,
+         "refused": 51
+        },
+        "first_accept_s": null,
+        "ip": "10.240.9.10",
+        "offered": 4113
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 3932,
+         "busy_item_budget": 127,
+         "busy_relay_slot": 11,
+         "refused": 45
+        },
+        "first_accept_s": null,
+        "ip": "10.240.9.11",
+        "offered": 4115
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 3929,
+         "busy_item_budget": 127,
+         "busy_relay_slot": 9,
+         "refused": 49
+        },
+        "first_accept_s": null,
+        "ip": "10.240.9.12",
+        "offered": 4114
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 3932,
+         "busy_item_budget": 124,
+         "busy_relay_slot": 11,
+         "refused": 47
+        },
+        "first_accept_s": null,
+        "ip": "10.240.9.13",
+        "offered": 4114
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 3940,
+         "busy_item_budget": 115,
+         "busy_relay_slot": 13,
+         "refused": 45
+        },
+        "first_accept_s": null,
+        "ip": "10.243.9.10",
+        "offered": 4113
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 3942,
+         "busy_item_budget": 105,
+         "busy_relay_slot": 8,
+         "refused": 59
+        },
+        "first_accept_s": null,
+        "ip": "10.243.9.11",
+        "offered": 4114
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 3944,
+         "busy_item_budget": 109,
+         "busy_relay_slot": 18,
+         "refused": 45
+        },
+        "first_accept_s": null,
+        "ip": "10.243.9.12",
+        "offered": 4116
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 3940,
+         "busy_item_budget": 113,
+         "busy_relay_slot": 15,
+         "refused": 43
+        },
+        "first_accept_s": null,
+        "ip": "10.243.9.13",
+        "offered": 4111
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 3895,
+         "busy_item_budget": 149,
+         "busy_relay_slot": 16,
+         "refused": 50
+        },
+        "first_accept_s": null,
+        "ip": "10.245.9.10",
+        "offered": 4110
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 3897,
+         "busy_item_budget": 147,
+         "busy_relay_slot": 22,
+         "refused": 48
+        },
+        "first_accept_s": null,
+        "ip": "10.245.9.11",
+        "offered": 4114
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 3895,
+         "busy_item_budget": 155,
+         "busy_relay_slot": 9,
+         "refused": 51
+        },
+        "first_accept_s": null,
+        "ip": "10.245.9.12",
+        "offered": 4110
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 3900,
+         "busy_item_budget": 155,
+         "busy_relay_slot": 18,
+         "refused": 43
+        },
+        "first_accept_s": null,
+        "ip": "10.245.9.13",
+        "offered": 4116
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 3902,
+         "busy_item_budget": 149,
+         "busy_relay_slot": 20,
+         "refused": 43
+        },
+        "first_accept_s": null,
+        "ip": "10.246.9.10",
+        "offered": 4114
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 3903,
+         "busy_item_budget": 148,
+         "busy_relay_slot": 17,
+         "refused": 44
+        },
+        "first_accept_s": null,
+        "ip": "10.246.9.11",
+        "offered": 4112
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 3902,
+         "busy_item_budget": 139,
+         "busy_relay_slot": 20,
+         "refused": 52
+        },
+        "first_accept_s": null,
+        "ip": "10.246.9.12",
+        "offered": 4113
+       },
+       {
+        "accepted": 0,
+        "buckets": {
+         "busy_bad_signature_range": 3902,
+         "busy_item_budget": 142,
+         "busy_relay_slot": 17,
+         "refused": 53
+        },
+        "first_accept_s": null,
+        "ip": "10.246.9.13",
+        "offered": 4114
+       }
+      ],
+      "credit_proofs": [
+       {
+        "at_try": 0,
+        "earned": true,
+        "ip": "10.247.9.10",
+        "reason": ""
+       }
+      ],
+      "honest": [
+       {
+        "accepted": 8,
+        "buckets": {
+         "accepted": 8,
+         "busy_relay_slot": 1
+        },
+        "first_accept_s": 20.001745875,
+        "ip": "10.242.9.10",
+        "offered": 9,
+        "offers": [
+         {
+          "at_s": 0.000485466,
+          "bucket": "busy_relay_slot",
+          "outcome": 2,
+          "reason": "this node has no relay slot free for you, or already holds your share; offer it again shortly"
+         },
+         {
+          "at_s": 20.001745875,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 40.004195918,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 60.009945047,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 80.015373416,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 100.020737861,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 120.027173505,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 140.033412585,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 160.080310119,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         }
+        ],
+        "role": "honest_stranger"
+       },
+       {
+        "accepted": 8,
+        "buckets": {
+         "accepted": 8,
+         "busy_relay_slot": 1
+        },
+        "first_accept_s": 20.043349879,
+        "ip": "10.247.9.10",
+        "offered": 9,
+        "offers": [
+         {
+          "at_s": 0.000521616,
+          "bucket": "busy_relay_slot",
+          "outcome": 2,
+          "reason": "this node has no relay slot free for you, or already holds your share; offer it again shortly"
+         },
+         {
+          "at_s": 20.043349879,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 40.086920698,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 60.132852571,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 80.138897096,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 100.145175302,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 120.151090638,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 140.154737146,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         },
+         {
+          "at_s": 160.16090669,
+          "bucket": "accepted",
+          "outcome": 0,
+          "reason": ""
+         }
+        ],
+        "role": "honest_with_credit"
+       }
+      ],
+      "kind": 2,
+      "pressed_s": 180.207382323,
+      "script": "addr-items",
+      "senders_that_got_no_session": []
+     },
+     "cpu_seconds": 29.8,
+     "blocks": [
+      {
+       "at_s": 20.0,
+       "interval_s": 0.64,
+       "height": 41
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.27,
+       "height": 42
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.3,
+       "height": 43
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.31,
+       "height": 44
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.27,
+       "height": 45
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.31,
+       "height": 46
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.27,
+       "height": 47
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.3,
+       "height": 48
+      },
+      {
+       "at_s": 20.0,
+       "interval_s": 0.27,
+       "height": 49
+      }
+     ],
+     "block_intervals_s": [
+      0.64,
+      0.27,
+      0.3,
+      0.31,
+      0.27,
+      0.31,
+      0.27,
+      0.3,
+      0.27
+     ],
+     "summary": {
+      "attacker_addresses": 16,
+      "attacker_offered": 65813,
+      "attacker_buckets": {
+       "busy_bad_signature_range": 62682,
+       "busy_item_budget": 2126,
+       "busy_relay_slot": 237,
+       "refused": 768
+      },
+      "honest": [
+       {
+        "ip": "10.242.9.10",
+        "role": "honest_stranger",
+        "offered": 9,
+        "accepted": 8,
+        "first_accept_s": 20.001745875
+       },
+       {
+        "ip": "10.247.9.10",
+        "role": "honest_with_credit",
+        "offered": 9,
+        "accepted": 8,
+        "first_accept_s": 20.043349879
+       }
+      ],
+      "honest_accepted": 16
+     },
+     "credit_proofs": [
+      {
+       "at_try": 0,
+       "earned": true,
+       "ip": "10.247.9.10",
+       "reason": ""
+      }
+     ],
+     "target_stopped": false,
+     "attack_held": []
+    }
+   },
+   "stage_actions": "not flooded: a valid stage action references an award already applied on the target, which this leg's target does not hold",
+   "verdict": "measured"
+  }
+ },
+ "left": [],
+ "finished": "2027-01-02 10:33:37 +0000",
+ "legs": {}
+}
