@@ -410,7 +410,9 @@ jobs:
         run: cargo build --locked --release -p agc_node
       - name: The test network's tools that read the node's own numbers from its binary
         if: matrix.part == 'other crates and binaries' && needs.select.outputs.depth != 'quick'
-        run: python3 -m unittest testnet/scripts/test_liveness.py testnet/scripts/test_agc_live.py testnet/scripts/test_drop_counts.py
+        run: |
+          python3 -m pip install --disable-pip-version-check cryptography==46.0.5
+          python3 -m unittest testnet/scripts/test_liveness.py testnet/scripts/test_agc_live.py testnet/scripts/test_drop_counts.py
       - name: Release binary carries no LocalNet Foundation signer seed (Story 8.7d, D-206, Jean's gate)
         if: matrix.part == 'other crates and binaries' && needs.select.outputs.depth != 'quick'
         # The seed of the LocalNet Foundation signer is PUBLISHED and worthless, and compiled only under the `localnet-foundation-signer`
