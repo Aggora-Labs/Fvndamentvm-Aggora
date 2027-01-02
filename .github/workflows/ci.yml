@@ -78,6 +78,14 @@ jobs:
         run: python3 testnet/scripts/test_long_rehearsal.py
       - name: Joining the parts of the honest corpus refuses anything but the whole
         run: python3 toolchain/test_join_honest_parts.py
+      - name: Every other test of the test network's tools, a new file too (the files this workflow names have steps of their own; `test_coins.py` is a tool)
+        run: |
+          cd testnet/scripts; failed=
+          for f in test_*.py; do
+            if [ "$f" = test_coins.py ] || grep -q "[ /]$f" ../../.github/workflows/ci.yml; then continue; fi
+            echo "== $f"; python3 -m unittest "${f%.py}" || failed="$failed $f"
+          done
+          [ -z "$failed" ] || { echo "::error::failed:$failed"; exit 1; }
       - name: Pick the jobs
         id: pick
         env:
@@ -400,6 +408,11 @@ jobs:
         working-directory: node
         # --locked: Cargo.lock pins every dependency by version and checksum (H-4); never let CI re-resolve it.
         run: cargo build --locked --release -p agc_node
+      - name: The test network's tools that read the node's own numbers from its binary
+        if: matrix.part == 'other crates and binaries' && needs.select.outputs.depth != 'quick'
+        run: |
+          python3 -m pip install --disable-pip-version-check cryptography==46.0.5
+          python3 -m unittest testnet/scripts/test_liveness.py testnet/scripts/test_agc_live.py testnet/scripts/test_drop_counts.py
       - name: Release binary carries no LocalNet Foundation signer seed (Story 8.7d, D-206, Jean's gate)
         if: matrix.part == 'other crates and binaries' && needs.select.outputs.depth != 'quick'
         # The seed of the LocalNet Foundation signer is PUBLISHED and worthless, and compiled only under the `localnet-foundation-signer`
