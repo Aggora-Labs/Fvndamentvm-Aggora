@@ -71,7 +71,7 @@ THE OWED RUNS OF 2026-12-11 (testnet/results/story-19-17/runs-2026-12-11/) sent 
     and after EVERY leg (`run_legs`, `write_progress`); a stopped run's driver reads it (`read_result`) and records `invalid`.
  F2 a last parent at the clock with a back-dated median is answered by one median-plus-one block (`fit_batch`'s `median`), and before E-stamps a median within the
     future-time limit of the clock fails the leg at once (`stamp_room_lost`).
- F3 `get_agc_block_range` is allowed on node 0 before the legs (`allow_block_range`): the forge's replayed-monero-work reads through it, the mining preset refuses it.
+ F3 `get_agc_block_range` is allowed on node 0 before the legs (`allow_block_range`): the forge's replayed-monero-work reads through it, the mining preset refused it until 2 January 2027, and a config written before then still does.
  F4 a half is joined by ADDRESS and waited for (`wait_star`); the legs' own 12-hour bans; leg C warms into a stated band; stamp-over-limit's margin follows the target.
  F5 the plan is priced from run 2's measured seconds, the halves of a split at once, and names its slow legs (`slow_legs`).
 
@@ -1237,7 +1237,7 @@ def with_block_range_allowed(text: str) -> tuple[str, bool]:
     """PURE. A node's config.toml with `get_agc_block_range` added to its `grpc_server_allow_methods` (F3): the forge's `replayed-monero-work` reads the previous
     block's bytes through that route (`agc_pow_forge.rs` `pow_data_at`; its stamp kinds read only `get_agc_header_range`, which the preset allows), and the MINING
     preset `up.sh` writes (`make_config` concatenates `c_base_node_b_mining_allow_methods.toml` with the other presets into each node's `localnet/config/config.toml`:
-    one list) does not allow it, so in run 3 the forge was refused before it submitted anything (0 answers). `rewriter_leg.py` `allow_block_range`'s way. The
+    one list) did not allow it, so in run 3 the forge was refused before it submitted anything (0 answers). `rewriter_leg.py` `allow_block_range`'s way. The
     "already allowed" test reads INSIDE the list only (an uncommented entry, with or without its trailing comma); a config without exactly one closed list is a
     ValueError naming it. (text, changed)."""
     span = allow_list_block(text)
@@ -2056,7 +2056,7 @@ def allow_block_range(c: Ctx, node: int, want: str) -> dict:
             restored["restore_error"] = f"{type(e2).__name__}: {e2}"
         raise c.L.Fail(f"get_agc_block_range could not be allowed on node {node}: {type(e).__name__}: {e}; restore: {restored}") from e
     return {"node": node, "config": str(cfg), "changed": True, "stop": stop, "back_s": back, "connected_s": round(time.monotonic() - t0, 1),
-            "why": "the forge's replayed-monero-work reads the previous block's bytes through get_agc_block_range; the mining preset does not allow it (run 3: 0 answers)"}
+            "why": "the forge's replayed-monero-work reads the previous block's bytes through get_agc_block_range; this config did not allow it (run 3: 0 answers)"}
 
 
 def run(a, net, res: dict, L) -> None:
@@ -2094,7 +2094,7 @@ def run(a, net, res: dict, L) -> None:
         raise Fail(f"leg E replaces block 1 first: it needs a FRESH network at height 0, not {tip['height']}")
     L.require_healthy(net)
     block_range_error = None
-    if "A" in wanted:      # F3: the forge's replayed-monero-work reads the previous block through get_agc_block_range, which the mining preset does not allow
+    if "A" in wanted:      # F3: the forge's replayed-monero-work reads the previous block through get_agc_block_range, which an older config does not allow
         try:            # (D's stamp kinds read only get_agc_header_range, which the preset allows: the route is needed for A alone)
             res["block_range_allowed"] = allow_block_range(c, 0, tip["hash"])
         except Exception as e:  # noqa: BLE001. Leg A's `invalid`, by name; every other leg runs
