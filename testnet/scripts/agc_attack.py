@@ -1038,7 +1038,7 @@ def stream_release_verdict(baseline_served: bool, server_lines: list[dict], prob
     invalid = []
     if not baseline_served:
         invalid.append("the honest probe was not served BEFORE the attack: it measures nothing")
-    spent = [x for x in server_lines if x["why"] != "streams full"]
+    spent = [x for x in server_lines if x["why"] not in ("streams full", "no place left for this network")]      # both speak of places, not of bytes
     if spent:
         invalid.append(f"the node refused for another reason than the places ({spent[0]['why']}): the bucket's refill is not excluded")
     full = [x for x in server_lines if x["why"] == "streams full" and x["streams_open"] >= stranger_places and x["bytes_left"] > 0]

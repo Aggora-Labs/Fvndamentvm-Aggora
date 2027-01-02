@@ -86,8 +86,8 @@ _NEWCOMER = "an honest newcomer on another address syncs from the victim with no
 _OWN_ADDRESS = "the same honest stream probe made from an ATTACKING address must be refused"
 
 TABLE = (
-    _row("stream-pin", "addr", 16, 4, _STREAM_CONTROL, _INSIDE, "agc_attack.stream_release_verdict + honest_block_verdict", period="never_read"),
-    _row("stream-drip", "addr", 16, 4, _STREAM_CONTROL, _INSIDE, "agc_attack.stream_release_verdict + honest_block_verdict", period="drip"),
+    _row("stream-pin", "addr", 12, 8, _STREAM_CONTROL, _INSIDE, "agc_attack.stream_release_verdict + honest_block_verdict", period="never_read"),
+    _row("stream-drip", "addr", 12, 8, _STREAM_CONTROL, _INSIDE, "agc_attack.stream_release_verdict + honest_block_verdict", period="drip"),
     _row("push-squat", "loopback", 10, 1, _ALONE, _STRANGER,
          "push_squat verdict + push_squat.compare_control"),
     _row("tip-flood", "loopback", 10, 1, _ALONE, _STRANGER, "agc_hostile_peer flood_verdict + push_squat.compare_control"),
@@ -96,9 +96,9 @@ TABLE = (
     _row("header-replay", "loopback", 10, 1, _ALONE, _STRANGER, "agc_hostile_peer replay_verdict + push_squat.compare_control"),
     _row("gate-chain", "loopback", 10, 1, _ALONE, _STRANGER, "agc_hostile_peer chain_verdict + push_squat.compare_control",
          not_covered="no identity churn inside the chain (the tool churns only in tip-flood)"),
-    _row("configured-peer", "addr", 16, 4, "the stream-pin leg (same attack, no setting) and the block with no attack", _INSIDE,
+    _row("configured-peer", "addr", 12, 8, "the stream-pin leg (same attack, no setting) and the block with no attack", _INSIDE,
          "agc_attack.stream_release_verdict + honest_block_verdict", period="never_read", setting="force_sync_peers"),
-    _row("pinned-peer", "addr", 16, 4, "the stream-pin leg (same attack, no setting) and the block with no attack", _INSIDE,
+    _row("pinned-peer", "addr", 12, 8, "the stream-pin leg (same attack, no setting) and the block with no attack", _INSIDE,
          "agc_attack.stream_release_verdict + honest_block_verdict", period="never_read", setting="pinned_peers"),
     # Story 20.22b: the connection legs (connection_legs.py)
     _row("listener-slow-one-address", "addr", 40, 1, _NEWCOMER, _OWN_ADDRESS, "connection_legs.listener_leg_verdict", runner="listener", attack="raw",
@@ -109,7 +109,7 @@ TABLE = (
     _row("listener-500", "addr", 528, 16, _NEWCOMER, _OWN_ADDRESS, "connection_legs.listener_leg_verdict", runner="listener", attack="established", story="20.22b"),
     _row("identity-churn", "addr", 12, 3, "the honest block with no attack", "identity_churn's judge on a PAUSED victim must read fail",
          "connection_legs.churn_leg_verdict", runner="churn", story="20.22b", ids_note="12 fresh identities a cycle"),
-    _row("serve-drain", "addr", 16, 4, "a newcomer with no attack, three times (the median), and the block with no attack",
+    _row("serve-drain", "addr", 12, 8, "a newcomer with no attack, three times (the median), and the block with no attack",
          "the same drain with the newcomer a STRANGER (not pinned) must be held back", "connection_legs.drain_leg_verdict", runner="drain", story="20.22b"),
 )
 
@@ -549,6 +549,25 @@ def teardown() -> None:
         AN.cmd_down(argparse.Namespace())
 
 
+def open_the_streams(victim: dict, period_s: int, hold_s: float, procs: list) -> list[dict]:
+    """Starts the attackers of `addr_net.stream_attackers`, a wave once the one before it holds its streams. Adds each process to `procs`, for the caller to
+    end, and returns what each printed."""
+    opened = []
+    for wave in AN.stream_attackers():
+        started = []
+        for h, streams in wave:
+            sub = ["stream-drip", "--streams", str(streams), "--period-secs", str(period_s), "--hold-secs", str(hold_s)]
+            started.append(subprocess.Popen(["docker", *AN.hostile_docker_args(h, h["name"]), *AN.tool_argv(victim, h, sub)], stdout=subprocess.PIPE,
+                                            stderr=subprocess.DEVNULL, text=True))
+            procs.append(started[-1])
+        for p in started:
+            line = AN.read_line(p, AN.PLAN["line_wait_s"])
+            if not line.strip():
+                raise AN.Fail("a hostile container printed no line")
+            opened.append(AN.parse_tool_json(line))
+    return opened
+
+
 def run_stream_leg(r: dict, numbers: dict, consts: dict, peer: dict | None = None) -> dict:
     places = numbers["stranger_places"]
     idle = numbers["STREAM_IDLE_LIMIT"]
@@ -558,7 +577,6 @@ def run_stream_leg(r: dict, numbers: dict, consts: dict, peer: dict | None = Non
     bound = gate_bound(consts, numbers, CFG["stream_blocks"])
     out: dict = {}
     procs: list = []
-    hostile = AN.hostile_addresses(r["hostile_addresses"])
     # one network at a time: one that exists already is not this leg's to tear down
     existing = AN.check_no_leftovers(*AN.all_prefixed())
     if existing:
@@ -570,16 +588,7 @@ def run_stream_leg(r: dict, numbers: dict, consts: dict, peer: dict | None = Non
             baseline = stranger_probe(victim)
             marks = log_marks(victim)
             hold = (CFG["drip_last_probe_s"] if drip else CFG["probe_late_s"]) + CFG["after_probe_s"]
-            for h in hostile:
-                sub = ["stream-drip", "--streams", str(r["hostile_ids"] // r["hostile_addresses"]), "--period-secs", str(period), "--hold-secs", str(hold)]
-                procs.append(subprocess.Popen(["docker", *AN.hostile_docker_args(h, h["name"]), *AN.tool_argv(victim, h, sub)], stdout=subprocess.PIPE,
-                                              stderr=subprocess.DEVNULL, text=True))
-            opened = []
-            for p in procs:
-                line = AN.read_line(p, AN.PLAN["line_wait_s"])
-                if not line.strip():
-                    raise AN.Fail("a hostile container printed no line")
-                opened.append(AN.parse_tool_json(line))
+            opened = open_the_streams(victim, period, hold, procs)
             t0 = time.monotonic()
             probes: list[tuple[float, bool]] = []
             answers = []
@@ -760,6 +769,10 @@ def node_numbers() -> dict:
     out.update({n: source_seconds(poll, n) for n in ("TIP_TIMEOUT", "POLL_INTERVAL")})
     out["STREAM_IDLE_LIMIT"] = source_seconds(slots, "STREAM_IDLE_LIMIT")
     out["STREAM_RATE_WINDOW"] = source_seconds(slots, "STREAM_RATE_WINDOW")
+    cut = re.search(r"pub const STREAM_CUT_WAIT: Duration = Duration::from_secs\((\d+) \* STREAM_RATE_WINDOW\.as_secs\(\)\);", slots)
+    if not cut:
+        raise AN.Fail("the node's wait after a cut stream is no longer written as this tool reads it")
+    out["STREAM_CUT_WAIT"] = int(cut[1]) * out["STREAM_RATE_WINDOW"]
     total = re.search(r"pub const MAX_CONCURRENT_STREAMS: usize = (\d+);", slots)
     share = re.search(r"pub const RESERVED_CHOSEN_STREAMS: usize = MAX_CONCURRENT_STREAMS / (\d+);", slots)
     if not total or not share:

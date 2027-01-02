@@ -117,6 +117,19 @@ def hostile_addresses(k: int) -> list[dict]:
     return out
 
 
+def stream_attackers() -> list[list[tuple[dict, int]]]:
+    """The attackers that take all twelve stream places a node gives to strangers, as (container, streams) in the waves to start them in. Any network may
+    take the first six places; the other six go one each to networks that hold none. So one network takes six from two addresses, and only when it holds them
+    do six more networks take one each. The honest address keeps its own network, so what refuses it is the full table and not its network's share."""
+    plan = [(PLAN["hostile_range"], 3), (PLAN["hostile_range"], 3), *((r, 1) for r in range(8) if r not in (PLAN["hostile_range"], PLAN["honest_range"]))]
+    out = []
+    for j, (r, streams) in enumerate(plan):
+        h = hostile_addresses(j + 1)[j]
+        v4 = f"10.{240 + r}.9.{PLAN['hostile_host_base'] + j}"      # .9: no node is there
+        out.append(({**h, "v4": v4, "v4_range": v4_range_of(v4)}, streams))
+    return [out[:2], out[2:]]
+
+
 def honest_address() -> dict:
     """The honest control's own address, in a /16 that no node and no hostile container uses: the tool's own honest peer shares its ATTACKER's address, so a
     limit keyed by address refuses both; a second, unrelated address is the reading of what another honest peer would get."""
