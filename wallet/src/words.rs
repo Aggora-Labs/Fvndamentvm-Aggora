@@ -2063,9 +2063,21 @@ pub const RECEIPT_PROVES: &str = "What this receipt shows: a payment of the amou
 /// What a receipt reveals, and what it leaves alone.
 pub const RECEIPT_REVEALS: &str = "What this receipt reveals to whoever holds it: the link between one leaf of the block and the address's first key and the amount (and the second key the file carries, unchecked). Later spends of that coin stay unlinkable, since a nullifier needs the spending key, which no receipt holds. The file is not secret, but hand it only to the people the question is for.";
 
-/// What the written receipt tells its maker.
-pub fn receipt_written(file: &Path, amount: &str, height: u64) -> String {
-    format!("Wrote {}: the opening of the recipient's output ({amount}), block {height}, and the inclusion evidence this wallet kept. It holds no seed, no spending key and not the opening of the change output.", file.display())
+/// Said before `receipt --node` asks: what the node learns by it. `node` is [`your_node`]'s name.
+pub fn receipt_asks(node: &str, payment: &str) -> String {
+    format!("Asking {} once for the inclusion evidence of payment {}: this node now learns that somebody at this connection asks about this payment.", inert(node), inert(payment))
+}
+
+/// `receipt --node` when the evidence the wallet kept was enough.
+pub const RECEIPT_ASKED_NOBODY: &str = "This wallet already holds the inclusion evidence for this payment. No node was asked.";
+
+/// What the written receipt tells its maker. `asked` is the node the evidence came from, `None` for evidence the wallet had kept.
+pub fn receipt_written(file: &Path, amount: &str, height: u64, asked: Option<&str>) -> String {
+    let evidence = match asked {
+        None => "the inclusion evidence this wallet kept".to_string(),
+        Some(node) => format!("the inclusion evidence {} sent for the block this wallet's scan recorded (it is kept in this file only)", inert(node)),
+    };
+    format!("Wrote {}: the opening of the recipient's output ({amount}), block {height}, and {evidence}. It holds no seed, no spending key and not the opening of the change output.", file.display())
 }
 
 /// Whose word the block of a checked receipt stands on, and what is not checked. `nodes` are the names of the nodes that served it, in the order asked.

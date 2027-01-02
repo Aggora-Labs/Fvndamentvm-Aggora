@@ -209,7 +209,7 @@ The wallet trusts its own node and checks no proof of work; what that means is i
 - **Node down, or says it is not synced.** The wallet says so and decides nothing on its word (Story 21.20); a payment stays in the outbox, never archived or called lost. Run `agc-wallet scan` again when the node is back, or ask a second node with `--second-node`.
 - **Node doubted.** Run `agc-wallet compare-archive --node A --second-node B` and `scan --second-node B` (Stories 21.11, 21.23). Two that differ show that one is wrong, not which; choose the one you run yourself, and never read two that agree as proof (one operator, or one intermediary on two plaintext links, passes).
 - **A link you cannot trust.** Reach your own node by the SSH tunnel (Story 21.24a) or the pinned certificate (Story 21.24b), never `--allow-plaintext` with a real balance.
-- **A payment you must show someone.** `agc-wallet receipt PAYMENT`, checked by `agc-wallet check-receipt` against a node of the other person's choosing (Story 21.26b).
+- **A payment you must show someone.** `agc-wallet receipt PAYMENT`, checked by `agc-wallet check-receipt` against a node of the other person's choosing (Story 21.26b). If it says the wallet holds no evidence, add `--node HOST:PORT` with a node you trust to learn that you ask about this payment.
 - **Wallet state in doubt.** `agc-wallet rescan` rebuilds from the chain; the seed restores your keys and what you received, not what you sent. Wallet files that hold secrets are sealed and details are passed with `--details-stdin` (Story 22.14).
 - **A wallet fault or a lying node you can prove.** Report it as `SECURITY.md` says.
 

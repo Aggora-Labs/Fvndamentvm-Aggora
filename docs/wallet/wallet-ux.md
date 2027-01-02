@@ -911,7 +911,7 @@ This section only gathers what the sections above say, so a reader has one list.
 
 **Dust.** A note worth less than one payment's fee is kept, never deleted, and said apart from the balance (section 4.7).
 
-**The receipt.** `receipt` writes a file that proves a payment of an amount to an address's first key sits in a block this wallet's scan recorded. `check-receipt` checks it against the node the reader names. It does not prove who paid (`wallet/README.md`).
+**The receipt.** `receipt` writes a file that proves a payment of an amount to an address's first key sits in a block this wallet's scan recorded. It needs the block's inclusion evidence. `status` keeps none for a payment the scan decided, so `receipt PAYMENT --node HOST:PORT` asks that one node for it, once, and says first that the node learns the payment is asked about. Without `--node` nothing is asked. `check-receipt` checks it against the node the reader names. It does not prove who paid (`wallet/README.md`).
 
 **Sealed files.** The payment files in `outbox/`, `outbox/refused/`, `outbox/abandoned/` and `archive/` are sealed under a key from the seed. A command that reads them unlocks the wallet first. A file that does not open is said to be sealed or damaged, never read as a non-payment (Story 22.14).
 
