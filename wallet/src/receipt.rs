@@ -1,7 +1,10 @@
 //! **Story 21.26b (D-835, E-2): a payer can hand over a receipt, and anyone can check it.** `[CANDIDATE]`; nothing here clears I-9.
 //!
 //! A receipt is ONE file that shows a payment's recipient output in a block, so a question ("they say they were not paid") can be settled by someone other than
-//! the payer's node. It holds the OPENING of the recipient's output, the block the payer's own scan recorded, and the inclusion evidence the wallet kept.
+//! the payer's node. It holds the OPENING of the recipient's output, the block the payer's own scan recorded, and the inclusion evidence of that block.
+//!
+//! The wallet keeps that evidence only when `status` asked a node about the payment, and `status` asks none about a payment the scan decided. So for an ordinary
+//! payment there is none, and `receipt --node` may ask one node for it, once, after every check that needs no node ([`Receipt::look`], [`Wanted`]).
 //!
 //! ## The file (`receipt.v1`, all integers little-endian, no padding, no trailing byte)
 //!
@@ -18,7 +21,7 @@
 //! height         8   the block the wallet's scan recorded
 //! block_hash    32
 //! first_leaf     8   the tree index of the earlier of the payment's two output leaves (the pair is adjacent)
-//! -- the evidence (the node's `status` evidence, kept in the archive) --
+//! -- the evidence (the node's `status` evidence: kept in the archive, or asked for by `receipt --node`) --
 //! header_len     4   <= 64 KiB, then that many bytes (the header, canonical bytes)
 //! ids_len        4   a multiple of 32, <= MAX_IDS * 32, then the one-input transaction ids
 //! two_len        4   as above, then the two-input transaction ids
@@ -41,7 +44,7 @@ use crate::enc::note_r;
 use crate::evidence::{self, Evidence, Listed};
 use crate::grpc::GrpcTransport;
 use crate::hash::{Field, Hasher};
-use crate::inclusion::{Fact, PaymentRecord};
+use crate::inclusion::{Fact, PaymentRecord, PaymentWatch};
 use crate::store::{SentRecord, Store};
 use agc_constants::Network;
 use std::path::Path;
@@ -84,6 +87,16 @@ pub enum ReceiptError {
     NotChecked(String),
     /// `receipt`: the wallet kept no evidence for the block its scan recorded.
     NoEvidence(String),
+    /// `receipt --node`: the payment's bytes are not in a file beside the wallet, so there is nothing to ask a node about.
+    NoPaymentFile(String),
+    /// `receipt --node`: the node's answer holds no inclusion evidence.
+    NodeSentNoEvidence { node: String, payment: String },
+    /// `receipt --node`: the node's evidence does not check for this payment and network.
+    NodeEvidenceDoesNotHold { node: String, why: String },
+    /// `receipt --node`: the node's evidence does not place the payment in its block.
+    NodeEvidenceNotInBlock { node: String },
+    /// `receipt --node`: the node's evidence is of another block than the one the scan recorded.
+    NodeEvidenceOfOtherBlock { node: String, served: Field },
     /// The evidence does not hold together (or is of another block than the receipt names).
     EvidenceDoesNotHold(String),
     /// The opening does not open to the commitment.
@@ -130,7 +143,12 @@ impl std::fmt::Display for ReceiptError {
             NotScannedIntoBlock(p) => write!(f, "no receipt: this wallet's own scan has not recorded payment {} in a block. A receipt of it would rest on a node's word, not on a block this wallet read, so nothing was written. Run `agc-wallet scan --node HOST:PORT`, then `status`.", crate::words::inert(p)),
             Superseded(p) => write!(f, "no receipt: this wallet's scan recorded that another payment spent payment {}'s coin; no block holds payment {}.", crate::words::inert(p), crate::words::inert(p)),
             NotChecked(p) => write!(f, "no receipt: the block this wallet recorded payment {} in is above the last block whose note root a scan checked. Scan again, then ask again.", crate::words::inert(p)),
-            NoEvidence(p) => write!(f, "no receipt: this wallet holds no inclusion evidence for payment {} (it is kept in archive/ by `agc-wallet status`, from a node that served it). Run `status --node HOST:PORT` against a node that does, then ask again.", crate::words::inert(p)),
+            NoEvidence(p) => write!(f, "no receipt: this wallet holds no inclusion evidence for payment {p}, and `receipt` asks no node unless you name one. Nothing was written. Run `agc-wallet receipt {p} --node HOST:PORT`: it asks that one node for the evidence once, and that names this payment to that node.", p = crate::words::inert(p)),
+            NoPaymentFile(p) => write!(f, "no receipt: the file of payment {} is not in outbox/ or archive/ beside the wallet file, so there is nothing to ask a node about. No node was asked and nothing was written.", crate::words::inert(p)),
+            NodeSentNoEvidence { node, payment } => write!(f, "no receipt: {} sent no inclusion evidence for payment {}: it does not have the payment in a block, or cannot show it. Nothing was written.", crate::words::inert(node), crate::words::inert(payment)),
+            NodeEvidenceDoesNotHold { node, why } => write!(f, "no receipt: the inclusion evidence {} sent does not hold: {}. Nothing was written.", crate::words::inert(node), crate::words::inert(why)),
+            NodeEvidenceNotInBlock { node } => write!(f, "no receipt: the evidence {} sent says the payment is not in that block, and this wallet's scan found it in one. Nothing was written.", crate::words::inert(node)),
+            NodeEvidenceOfOtherBlock { node, served } => write!(f, "no receipt: the evidence {} sent is of block {}, not of the block this wallet's scan recorded. Nothing was written.", crate::words::inert(node), hex(served)),
             EvidenceDoesNotHold(why) => write!(f, "the evidence does not hold together: {}", crate::words::inert(why)),
             OpeningDoesNotOpen => write!(f, "the opening (address, amount, randomness, stamp) does not give the commitment the receipt names: the file was changed, or is not what it says"),
             NotAReceipt => write!(f, "this is not a receipt file (its first bytes are not the receipt magic)"),
@@ -345,8 +363,17 @@ impl Receipt {
         Ok(r)
     }
 
-    /// `receipt PAYMENT`'s work: the sent record named `payment`, the scan's record of it and the evidence kept in `archive/` beside the wallet file.
+    /// `receipt PAYMENT` with no node: the sent record named `payment`, the scan's record of it and the evidence kept in `archive/` beside the wallet file.
     pub fn build(store: &Store, payment: &str) -> Result<Receipt, ReceiptError> {
+        match Receipt::look(store, payment)? {
+            Found::Made(r) => Ok(*r),
+            Found::Wanting { why, .. } => Err(why),
+        }
+    }
+
+    /// What the wallet holds for a receipt of `payment`, with no node asked. Every refusal that does not depend on the evidence is an `Err` here, so a payment
+    /// that could not get a receipt is never named to a node.
+    pub fn look(store: &Store, payment: &str) -> Result<Found, ReceiptError> {
         let sent = store
             .sent_records()
             .map_err(|e| ReceiptError::Io(e.to_string()))?
@@ -359,7 +386,66 @@ impl Receipt {
             Some(r) => evidence_in_archive(&crate::route::archive_dir(store.path()), payment, &r.block_hash, Some(&local)),
             None => None,
         };
-        Receipt::assemble(&sent, record.as_ref(), evidence)
+        let why = match Receipt::assemble(&sent, record.as_ref(), evidence) {
+            Ok(r) => return Ok(Found::Made(Box::new(r))),
+            // Only these are about the evidence: another node's copy may serve.
+            Err(e @ (ReceiptError::NoEvidence(_) | ReceiptError::EvidenceDoesNotHold(_) | ReceiptError::HeightDiffers { .. })) => e,
+            Err(e) => return Err(e),
+        };
+        // `assemble` judges the opening only once it has evidence.
+        if commitment_of(&sent.paid.recipient.pk, sent.paid.amount, &sent.paid.rseed, sent.paid.stamp)? != sent.commitment {
+            return Err(ReceiptError::OpeningDoesNotOpen);
+        }
+        let record = record.ok_or_else(|| ReceiptError::NotScannedIntoBlock(sent.payment.clone()))?;
+        Ok(Found::Wanting { wanted: Box::new(Wanted { sent, record }), why })
+    }
+}
+
+/// What [`Receipt::look`] found.
+pub enum Found {
+    /// The evidence the wallet kept made the receipt: no node is needed.
+    Made(Box<Receipt>),
+    /// Everything but usable evidence is here. `why` is the refusal to give when no node was named.
+    Wanting { wanted: Box<Wanted>, why: ReceiptError },
+}
+
+/// A payment the wallet's own scan recorded in a checked block, for which only the evidence is missing.
+pub struct Wanted {
+    sent: SentRecord,
+    record: PaymentRecord,
+}
+
+impl Wanted {
+    /// The payment's bytes, from its file beside the wallet (found by its outputs, as `sent` finds it). Called before a node is told of anything.
+    pub fn wire(&self, store: &Store) -> Result<Vec<u8>, ReceiptError> {
+        let none = || ReceiptError::NoPaymentFile(self.sent.payment.clone());
+        let local = store.local_key().map_err(|e| ReceiptError::Io(e.to_string()))?;
+        let watch = PaymentWatch::load(store.path(), &[], Some(&local)).map_err(ReceiptError::Io)?;
+        let path = watch.path_of(&self.sent.key()).ok_or_else(none)?;
+        match crate::seal::read_payment_file(path, Some(&local)) {
+            // The file must be the payment that was named, not another with the same outputs.
+            Ok(crate::seal::Opened::Payment(wire)) if crate::route::payment_name(&wire) == self.sent.payment => Ok(wire),
+            Ok(_) => Err(none()),
+            Err(e) => Err(ReceiptError::Io(e.words(path))),
+        }
+    }
+
+    /// Asks ONE node, once, for the inclusion evidence of this payment and makes the receipt of it. Nothing the node says is believed beyond the evidence: it
+    /// must check for these bytes on this network, place the payment in its block and be of the block the wallet's scan recorded. The evidence is not written
+    /// to `archive/`: a record there is written only when a payment is moved into it, and the receipt file holds the evidence.
+    pub fn ask(&self, wire: &[u8], node: &str, transport: &GrpcTransport) -> Result<Receipt, ReceiptError> {
+        let (_, served) = transport.status_with_evidence(wire).map_err(|e| ReceiptError::NodeAnswered { node: node.to_string(), why: transport_text(e) })?;
+        let served = served.ok_or_else(|| ReceiptError::NodeSentNoEvidence { node: node.to_string(), payment: self.sent.payment.clone() })?;
+        let checked = evidence::check(&served, wire, evidence::network_byte(self.sent.network))
+            .map_err(|why| ReceiptError::NodeEvidenceDoesNotHold { node: node.to_string(), why })?;
+        if !checked.payment_placed {
+            return Err(ReceiptError::NodeEvidenceNotInBlock { node: node.to_string() });
+        }
+        if served.block_hash != self.record.block_hash {
+            return Err(ReceiptError::NodeEvidenceOfOtherBlock { node: node.to_string(), served: served.block_hash });
+        }
+        // The height, the opening and the receipt's own check.
+        Receipt::assemble(&self.sent, Some(&self.record), Some(served))
     }
 }
 
@@ -513,6 +599,18 @@ fn transport_text(e: crate::submit::TransportError) -> String {
     }
 }
 
+fn already_there(path: &Path) -> ReceiptError {
+    ReceiptError::Io(format!("{} already exists: a receipt is never written over a file; move it or remove it by hand, then ask again", path.display()))
+}
+
+/// The refusal [`write`] would give, asked BEFORE a node is told of a payment whose receipt could not be written.
+pub fn refuse_existing(path: &Path) -> Result<(), ReceiptError> {
+    match path.symlink_metadata() {
+        Ok(_) => Err(already_there(path)),
+        Err(_) => Ok(()),
+    }
+}
+
 /// Writes `receipt` to `path`, never over a file that is there. The file is private to its owner until the owner chooses to hand it over. A write that fails
 /// part-way leaves no partial file.
 pub fn write(path: &Path, receipt: &Receipt) -> Result<(), ReceiptError> {
@@ -521,9 +619,7 @@ pub fn write(path: &Path, receipt: &Receipt) -> Result<(), ReceiptError> {
     let io = |e: std::io::Error| ReceiptError::Io(format!("{}: {e}", path.display()));
     let mut f = match std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(path) {
         Ok(f) => f,
-        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-            return Err(ReceiptError::Io(format!("{} already exists: a receipt is never written over a file; move it or remove it by hand, then ask again", path.display())))
-        },
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Err(already_there(path)),
         Err(e) => return Err(io(e)),
     };
     let done = f.write_all(&receipt.encode()).and_then(|()| f.sync_all());
