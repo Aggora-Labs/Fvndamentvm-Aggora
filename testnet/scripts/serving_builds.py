@@ -33,7 +33,8 @@ REDS = {
     "serve-no-chosen-share": "a peer the node chose is served as any other",
     "serve-no-idle-limit": "a stream nobody reads keeps its place",
 }
-PLAIN = ("agc_node", "agc_miner", "agc_hostile_peer")
+PLAIN = ("agc_node", "agc_miner", "agc_hostile_peer", "agc_pay")
+EXAMPLES = {"agc_hostile_peer", "agc_pay"}      # built as examples; the rest are bins
 BUILD = ["cargo", "build", "--release", "--locked", "--no-default-features", "-p", "agc_node"]
 ENV_FILE = Path.home() / "toolchains" / "autotools" / "env.sh"      # a machine without system autotools keeps them there
 
@@ -109,10 +110,10 @@ def build_all(out: Path, say=print, names: list[str] | None = None) -> dict:
             shutil.copy2(src, out / rel)
             sums[rel] = digest(out / rel)
 
-        say("build plain: the node, the miner and the hostile program")
-        cargo(["--bins", "--example", "agc_hostile_peer"], tree, env)
+        say("build plain: the node, the miner, the hostile program and the wallet tool")
+        cargo(["--bins", "--example", "agc_hostile_peer", "--example", "agc_pay"], tree, env)
         for p in PLAIN:
-            keep(release / "examples" / p if p == "agc_hostile_peer" else release / p, f"plain/{p}")
+            keep(release / "examples" / p if p in EXAMPLES else release / p, f"plain/{p}")
         for n in names:
             say(f"build {n}: {REDS[n]}")
             run(["git", "apply", patch_file(n)], tree)
