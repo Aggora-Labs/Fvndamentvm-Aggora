@@ -185,7 +185,7 @@ impl Dialler {
             drop(held);
             if close && !pinned {
                 tokio::spawn(async move {
-                    let _closed = conn.disconnect_if_idle(Minimized::Yes, "a first contact with no blocks for us").await;
+                    let _closed = conn.disconnect_once_idle(Minimized::Yes, "a first contact with no blocks for us").await;
                 });
             }
         }

@@ -210,6 +210,12 @@ const SESSION_CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
 /// even if its peer is not reading.
 const STOPPED_SESSION_CLOSE_TIMEOUT: Duration = Duration::from_millis(500);
 
+/// How long a session still counts as in use after it opened, and after a request that reached the service. A block sync
+/// is many requests: between two of them the next one is on its way, and a connection closed in that gap costs the peer
+/// its sync (and this node its place, as the peer that hung up). Shorter than the 2 s between two tip polls, so a peer
+/// that only polls leaves moments in which an old connection can be closed.
+const SESSION_IN_USE_FOR: Duration = Duration::from_secs(1);
+
 /// The longest frame read while a request's service call runs, to see whether the client abandoned it with a FIN. A FIN
 /// request has no payload, so it is at most 29 bytes: a tag byte for each of its four integer fields, three u32
 /// varints (5 bytes each) and a u64 varint (10 bytes). This leaves room for a client that sets a short payload as well.
@@ -1535,6 +1541,9 @@ where
         let idle_timeout = self.config.idle_session_timeout;
         let idle_sleep = time::sleep(idle_timeout.unwrap_or(DEFAULT_IDLE_SESSION_TIMEOUT));
         tokio::pin!(idle_sleep);
+        let mut in_use = Some(self.busy.new_guard());
+        let in_use_sleep = time::sleep(SESSION_IN_USE_FOR);
+        tokio::pin!(in_use_sleep);
 
         loop {
             let next = match self.buffered_request.take() {
@@ -1553,6 +1562,10 @@ where
                             idle_timeout.unwrap_or_default()
                         );
                         break;
+                    }
+                    () = &mut in_use_sleep, if in_use.is_some() => {
+                        in_use = None;
+                        continue;
                     }
                     result = self.framed.next() => result,
                 },
@@ -1602,6 +1615,12 @@ where
                 // Only a request that reached the service counts as activity. An ACK (a liveness ping), a FIN or a
                 // rejected request does not: otherwise a peer could hold its session slots forever with pings alone.
                 Ok(true) => {
+                    in_use = Some(self.busy.new_guard());
+                    in_use_sleep.as_mut().reset(
+                        time::Instant::now()
+                            .checked_add(SESSION_IN_USE_FOR)
+                            .unwrap_or_else(time::Instant::now),
+                    );
                     if let Some(timeout) = idle_timeout {
                         idle_sleep.as_mut().reset(
                             time::Instant::now()

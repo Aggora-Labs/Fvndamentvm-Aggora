@@ -528,7 +528,7 @@ python3 testnet/scripts/attack_matrix.py --leg stream-pin
 python3 testnet/scripts/attack_matrix.py --summary
 ```
 
-The stream, configured and pinned legs run on the address network of §7c. The five serving legs of this table (push squat, tip flood, junk pieces, header replay, gate chain) run on three loopback processes and are marked `loopback: address limits exempt`: a loopback address belongs to no network, so these rows say nothing of a limit kept by address or by network. The same attacks from real addresses have a command of their own, next. What each row shows and does not show: `testnet/results/story-20-22/RESULTS.md`.
+The stream, configured and pinned legs run on the address network of §7c. Their attackers, and those of `serve-drain`, come from seven networks (`addr_net.stream_attackers`): one network may hold only six of the twelve stream places a node gives to strangers. The five serving legs of this table (push squat, tip flood, junk pieces, header replay, gate chain) run on three loopback processes and are marked `loopback: address limits exempt`: a loopback address belongs to no network, so these rows say nothing of a limit kept by address or by network. The same attacks from real addresses have a command of their own, next. What each row shows and does not show: `testnet/results/story-20-22/RESULTS.md`.
 
 **The serving attacks from real addresses.** `testnet/scripts/serving_attacks.py` is one unattended command for a server (8 threads, 16 GB of memory, 20 GB of disk free). The results are at the end of this part.
 
@@ -888,7 +888,7 @@ founder checkpoint can be signed. The drivers that need one refuse a TestNet net
 
 ## 7p. One sitting on two machines (Story 27.6) `[CANDIDATE]`
 
-`testnet/scripts/two_host_session.py` runs the attack legs between two machines with one command. One two-machine run is recorded, `testnet/results/two-host/20261225-174951/`: 8 of 8 runs passed (stream-pin and outbound-eviction, four links each, over a LAN); in it the four gate-chaining runs are NOT RUN, because the leg then had no two-machine mode. It has one now (below), and no run of it between two machines is recorded yet. The one honest peer is a node on the machine the command runs on, behind `link_shaper.py` (profiles LAN, HOME, THIN, FAR); the victim and the attackers are the containers of §7c on the other machine, and the legs are those of §7d with `attack_matrix.py --honest-peer`. Without `--victim-ssh`, both sides are one machine: the dry run.
+`testnet/scripts/two_host_session.py` runs the attack legs between two machines with one command. Two sessions between two machines are recorded. In `testnet/results/two-host/20270102-070943/` 12 of 12 runs passed (stream-pin, gate-chaining and outbound-eviction, four links each). In the older `testnet/results/two-host/20261225-174951/` 8 of 8 runs passed (stream-pin and outbound-eviction, four links each, over a LAN); in it the four gate-chaining runs are NOT RUN, because the leg then had no two-machine mode. The one honest peer is a node on the machine the command runs on, behind `link_shaper.py` (profiles LAN, HOME, THIN, FAR); the victim and the attackers are the containers of §7c on the other machine, and the legs are those of §7d with `attack_matrix.py --honest-peer`. Without `--victim-ssh`, both sides are one machine: the dry run.
 
 ```
 cd node && cargo build --release --locked --no-default-features -p agc_node --bins --example agc_hostile_peer && cd ..

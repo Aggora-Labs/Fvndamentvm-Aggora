@@ -1,0 +1,365 @@
+{
+ "id": "stream-pin-2h.FAR",
+ "leg": "stream-pin-2h",
+ "matrix": "stream-pin",
+ "profile": "FAR",
+ "repeat": 0,
+ "commit": "427b7555af85f79f86f36afeff8d4884776dc293",
+ "verdict": "pass",
+ "reasons": [
+  "refused inside 60 s while the node said 12 streams open and 1073741824 bytes left; served at 75 s: no line says the bytes were spent (the node writes it at most once a minute), so freed places are the inference",
+  "the honest block arrived in 0.8 s (bound 275 s)",
+  "the honest block arrived in 0.8 s (bound 275 s)",
+  "the honest peer was neither banned nor boxed"
+ ],
+ "started": "2027-01-02 07:31:35 +0100",
+ "stopped": "2027-01-02 07:40:51 +0100",
+ "load_peak": 1.0537109375,
+ "mem_available_mb_min": 12417,
+ "honest_block_s": 0.8,
+ "bound_s": 275.0,
+ "leg_result": {
+  "leg": "stream-pin",
+  "story": "20.22a",
+  "network": "addr",
+  "network_note": "",
+  "hostile_ids": 12,
+  "hostile_addresses": 8,
+  "judge": "agc_attack.stream_release_verdict + honest_block_verdict",
+  "red_control_is": "the same judge, given the probe taken INSIDE the idle limit as its late probe, must read fail",
+  "honest_control_is": "before the attack: a fresh stranger is served a stream and the honest block reaches the victim",
+  "started": "2027-01-02 06:31:35 +0000",
+  "repo_head": "427b7555af85f79f86f36afeff8d4884776dc293",
+  "scope": "one operator; the honest peer is outside the containers, the victim and attackers are not. [CANDIDATE]",
+  "honest_peer": {
+   "pk": "22d467f5cb5beb5dc9582132f163cd5bf50f63469c0bf2469956dfcdeeee9a46",
+   "node_id": "b6518221ab64a133ff9aa99f3c",
+   "profile": "FAR"
+  },
+  "sha256": {
+   "agc_node": "95f033e23b3816224c4652b30fa44b0f2182f5b528a7d18b69d68075ca3bb16d",
+   "agc_miner": "c89562242d76d5e5843b031d96fc0855f75933f69770af0e900799bd44a06de8",
+   "agc_hostile_peer": "c5eaf5b786acbe104119202ebf681465ac23f9a9e35a19c3e8f2ed68e06c6f3d"
+  },
+  "setup": {
+   "nodes_up": 10,
+   "stopped_for_one_honest_peer": [
+    "agc-addr-node0",
+    "agc-addr-node1",
+    "agc-addr-node2",
+    "agc-addr-node3",
+    "agc-addr-node4",
+    "agc-addr-node5",
+    "agc-addr-node6",
+    "agc-addr-node7",
+    "agc-addr-node8"
+   ],
+   "chain_height": 1500,
+   "setting": null,
+   "setting_took_effect": null,
+   "victim_dialled_the_honest_peer": true,
+   "tries_until_it_dialled": 1
+  },
+  "resources": {
+   "rss_kb_start": 434244,
+   "rss_kb_end": 437820,
+   "rss_kb_peak_sampled": 437820,
+   "vmhwm_kb": 437820,
+   "cpu_s_start": 56.07,
+   "cpu_s_end": 59.44,
+   "cpu_s_used": 3.37,
+   "cpu_percent_of_one_core_peak": 30.0,
+   "window_s": 100.2,
+   "samples": 34
+  },
+  "honest_peer_standing": {
+   "named_lines": 105,
+   "ban_lines": [],
+   "box_lines": [],
+   "no_work_box_drops": 0
+  },
+  "honest_control": {
+   "baseline_probe": {
+    "first_item": "an item",
+    "first_item_within_5s": true,
+    "open_ms": 84.940513,
+    "opened": true
+   },
+   "block_s_no_attack": 0.81
+  },
+  "red_control": {
+   "read_red": true,
+   "verdict": "fail",
+   "reasons": [
+    "a stranger was not served a stream by 120 s although the hostile peers read nothing useful: the places were not freed"
+   ]
+  },
+  "honest_block": {
+   "seconds": 0.8,
+   "control_seconds": 0.81,
+   "bound_s": 275.0,
+   "grant_bound_s": 230.0,
+   "turn_assumed_s": 46,
+   "waiter_ttl_s": 32.0,
+   "blocks": 1,
+   "stated_in": "node/applications/agc_node/src/agc_sync_gate.rs `dialled_grant_bound` (Story 20.10, spec-20-10 change log); printed by `agc_node --print-constants`"
+  },
+  "streams": {
+   "asked": 12,
+   "client_said_opened": 12,
+   "stranger_places": 12,
+   "period_s": 100000,
+   "server_lines": [
+    {
+     "why": "streams full",
+     "refusals": 1,
+     "bytes_left": 1073741824,
+     "streams_open": 12
+    }
+   ],
+   "probes": [
+    {
+     "at_s": 2.0,
+     "first_item": "refused: Request failed: General: this node's serving budget is spent; retry later",
+     "first_item_within_5s": false,
+     "open_ms": 82.966904,
+     "opened": true
+    },
+    {
+     "at_s": 40.0,
+     "first_item": "refused: Request failed: General: this node's serving budget is spent; retry later",
+     "first_item_within_5s": false,
+     "open_ms": 83.903844,
+     "opened": true
+    },
+    {
+     "at_s": 75.0,
+     "first_item": "an item",
+     "first_item_within_5s": true,
+     "open_ms": 82.843186,
+     "opened": true
+    }
+   ],
+   "release": {
+    "server_reading": {
+     "why": "streams full",
+     "refusals": 1,
+     "bytes_left": 1073741824,
+     "streams_open": 12
+    },
+    "probes": [
+     [
+      2.0,
+      false
+     ],
+     [
+      40.0,
+      false
+     ],
+     [
+      75.0,
+      true
+     ]
+    ],
+    "idle_limit_s": 60,
+    "release_by_s": 120,
+    "verdict": "pass",
+    "served_at_s": 75.0,
+    "reasons": [
+     "refused inside 60 s while the node said 12 streams open and 1073741824 bytes left; served at 75 s: no line says the bytes were spent (the node writes it at most once a minute), so freed places are the inference"
+    ]
+   },
+   "hostile_reports": [
+    {
+     "ended": [
+      null,
+      null,
+      null
+     ],
+     "held_s": 95,
+     "own_address_probe": {
+      "first_item": "an item",
+      "first_item_within_5s": true,
+      "open_ms": 83.800056,
+      "opened": true
+     },
+     "phase": "done",
+     "reads_per_stream": [
+      0,
+      0,
+      0
+     ],
+     "script": "stream-drip",
+     "streams_opened": 3,
+     "streams_still_held": 3
+    },
+    {
+     "ended": [
+      null,
+      null,
+      null
+     ],
+     "held_s": 95,
+     "own_address_probe": {
+      "first_item": "an item",
+      "first_item_within_5s": true,
+      "open_ms": 82.890036,
+      "opened": true
+     },
+     "phase": "done",
+     "reads_per_stream": [
+      0,
+      0,
+      0
+     ],
+     "script": "stream-drip",
+     "streams_opened": 3,
+     "streams_still_held": 3
+    },
+    {
+     "ended": [
+      null
+     ],
+     "held_s": 95,
+     "own_address_probe": {
+      "first_item": "an item",
+      "first_item_within_5s": true,
+      "open_ms": 81.970315,
+      "opened": true
+     },
+     "phase": "done",
+     "reads_per_stream": [
+      0
+     ],
+     "script": "stream-drip",
+     "streams_opened": 1,
+     "streams_still_held": 1
+    },
+    {
+     "ended": [
+      null
+     ],
+     "held_s": 95,
+     "own_address_probe": {
+      "first_item": "an item",
+      "first_item_within_5s": true,
+      "open_ms": 82.969559,
+      "opened": true
+     },
+     "phase": "done",
+     "reads_per_stream": [
+      0
+     ],
+     "script": "stream-drip",
+     "streams_opened": 1,
+     "streams_still_held": 1
+    },
+    {
+     "ended": [
+      null
+     ],
+     "held_s": 95,
+     "own_address_probe": {
+      "first_item": "an item",
+      "first_item_within_5s": true,
+      "open_ms": 81.83842700000001,
+      "opened": true
+     },
+     "phase": "done",
+     "reads_per_stream": [
+      0
+     ],
+     "script": "stream-drip",
+     "streams_opened": 1,
+     "streams_still_held": 1
+    },
+    {
+     "ended": [
+      null
+     ],
+     "held_s": 95,
+     "own_address_probe": {
+      "first_item": "an item",
+      "first_item_within_5s": true,
+      "open_ms": 82.87684800000001,
+      "opened": true
+     },
+     "phase": "done",
+     "reads_per_stream": [
+      0
+     ],
+     "script": "stream-drip",
+     "streams_opened": 1,
+     "streams_still_held": 1
+    },
+    {
+     "ended": [
+      null
+     ],
+     "held_s": 95,
+     "own_address_probe": {
+      "first_item": "an item",
+      "first_item_within_5s": true,
+      "open_ms": 82.875733,
+      "opened": true
+     },
+     "phase": "done",
+     "reads_per_stream": [
+      0
+     ],
+     "script": "stream-drip",
+     "streams_opened": 1,
+     "streams_still_held": 1
+    },
+    {
+     "ended": [
+      null
+     ],
+     "held_s": 95,
+     "own_address_probe": {
+      "first_item": "an item",
+      "first_item_within_5s": true,
+      "open_ms": 84.089022,
+      "opened": true
+     },
+     "phase": "done",
+     "reads_per_stream": [
+      0
+     ],
+     "script": "stream-drip",
+     "streams_opened": 1,
+     "streams_still_held": 1
+    }
+   ]
+  },
+  "tables": {
+   "status_line": {
+    "tip": "1502",
+    "connections": "1|12",
+    "peer_table": "in 12 out 1 addr 9 ranges 8 seen 7 unseen 3",
+    "banned": "0",
+    "rpc_sessions": "13/100",
+    "drops": "block_relay.send_failed=12 block_relay.catching_up=1498"
+   },
+   "server_streams_open_at_refusal": [
+    12
+   ]
+  },
+  "victim_ban_lines": [],
+  "verdict": "pass",
+  "reasons": [
+   "refused inside 60 s while the node said 12 streams open and 1073741824 bytes left; served at 75 s: no line says the bytes were spent (the node writes it at most once a minute), so freed places are the inference",
+   "the honest block arrived in 0.8 s (bound 275 s)",
+   "the honest block arrived in 0.8 s (bound 275 s)",
+   "the honest peer was neither banned nor boxed"
+  ]
+ },
+ "link": [
+  {
+   "connections": 2,
+   "to_node_bytes": 19931,
+   "from_node_bytes": 1424410
+  }
+ ],
+ "leftovers": []
+}

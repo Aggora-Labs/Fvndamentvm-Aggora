@@ -72,6 +72,9 @@ const LOG_TARGET: &str = "comms::connection_manager::peer_connection";
 
 const PROTOCOL_NEGOTIATION_TIMEOUT: Duration = Duration::from_secs(10);
 const CONNECTION_CLOSE_TIMEOUT: Duration = Duration::from_secs(10);
+/// Longer than the 2 s between two polls of a peer, so that the wait meets a moment without a request
+const WAIT_FOR_IDLE: Duration = Duration::from_secs(3);
+const WAIT_FOR_IDLE_STEP: Duration = Duration::from_millis(100);
 
 static ID_COUNTER: AtomicUsize = AtomicUsize::new(0);
 
@@ -186,7 +189,8 @@ pub struct PeerConnection {
     substream_counter: AtomicRefCounter,
     handle_counter: Arc<()>,
     drop_notifier: OneshotTrigger<NodeId>,
-    /// Requests and negotiations in progress, either direction, shared by every handle. An idle session does not count.
+    /// Requests and negotiations in progress, either direction, shared by every handle. An idle session does not count, but one that
+    /// this node serves counts for a moment after it opens and after each request (`SESSION_IN_USE_FOR`).
     busy: AtomicRefCounter,
     force_disconnect_rpc_clients_when_clone_drops: Arc<AtomicBool>,
     rpc_session_states: Vec<Arc<AtomicBool>>,
@@ -593,6 +597,22 @@ impl PeerConnection {
             return Ok(false);
         }
         self.disconnect(minimized, requester).await.map(|_| true)
+    }
+
+    /// Like [`Self::disconnect_if_idle`], and when a request keeps the connection, tries again for [`WAIT_FOR_IDLE`]. A peer that
+    /// polls this node makes the connection look used about half the time: a caller that asks only once would leave it open by
+    /// chance. A connection that a handle holds strongly is left at once.
+    pub async fn disconnect_once_idle(&mut self, minimized: Minimized, requester: &str) -> Result<bool, PeerConnectionError> {
+        let started = time::Instant::now();
+        loop {
+            if self.disconnect_if_idle(minimized, requester).await? {
+                return Ok(true);
+            }
+            if self.is_strongly_held() || !self.is_connected() || started.elapsed() >= WAIT_FOR_IDLE {
+                return Ok(false);
+            }
+            time::sleep(WAIT_FOR_IDLE_STEP).await;
+        }
     }
 
     pub(crate) async fn disconnect_silent(

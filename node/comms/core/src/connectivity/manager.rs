@@ -313,6 +313,9 @@ impl ConnectivityManagerActor {
                 },
 
                 _ = connection_pool_timer.tick() => {
+                    // A seed is released only in a moment when no request is in progress. A peer polls every 2 s: at a fixed
+                    // period each refresh would meet the same part of that cycle, and could find every one of them busy
+                    connection_pool_timer.reset_after(interval.mul_f64(rand::rng().random_range(1.0..1.05)));
                     let task_id = rand::random::<u64>();
                     trace!(target: LOG_TARGET, "Pool refresh peers task ({task_id})");
                     self.cleanup_connection_stats();
