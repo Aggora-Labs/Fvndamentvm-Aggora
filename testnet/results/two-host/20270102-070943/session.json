@@ -1,0 +1,406 @@
+{
+ "session": "20270102-070943",
+ "commit": "427b7555af85f79f86f36afeff8d4884776dc293",
+ "same_machine": false,
+ "planned": [
+  "stream-pin-2h.LAN",
+  "stream-pin-2h.HOME",
+  "stream-pin-2h.THIN",
+  "stream-pin-2h.FAR",
+  "gate-chain-2h.LAN",
+  "gate-chain-2h.HOME",
+  "gate-chain-2h.THIN",
+  "gate-chain-2h.FAR",
+  "outbound-eviction-2h.LAN",
+  "outbound-eviction-2h.HOME",
+  "outbound-eviction-2h.THIN",
+  "outbound-eviction-2h.FAR"
+ ],
+ "schedule_problems": [],
+ "runs": [
+  {
+   "id": "stream-pin-2h.LAN",
+   "leg": "stream-pin-2h",
+   "matrix": "stream-pin",
+   "profile": "LAN",
+   "repeat": 0,
+   "commit": "427b7555af85f79f86f36afeff8d4884776dc293",
+   "verdict": "pass",
+   "reasons": [
+    "refused inside 60 s while the node said 12 streams open and 1073741824 bytes left; served at 75 s: no line says the bytes were spent (the node writes it at most once a minute), so freed places are the inference",
+    "the honest block arrived in 0.5 s (bound 275 s)",
+    "the honest block arrived in 0.6 s (bound 275 s)",
+    "the honest peer was neither banned nor boxed"
+   ],
+   "started": "2027-01-02 07:09:48 +0100",
+   "stopped": "2027-01-02 07:16:59 +0100",
+   "load_peak": 0.896484375,
+   "mem_available_mb_min": 11506,
+   "honest_block_s": 0.54,
+   "bound_s": 275.0,
+   "link": [
+    {
+     "connections": 1,
+     "to_node_bytes": 18296,
+     "from_node_bytes": 1345269
+    }
+   ],
+   "leftovers": []
+  },
+  {
+   "id": "stream-pin-2h.HOME",
+   "leg": "stream-pin-2h",
+   "matrix": "stream-pin",
+   "profile": "HOME",
+   "repeat": 0,
+   "commit": "427b7555af85f79f86f36afeff8d4884776dc293",
+   "verdict": "pass",
+   "reasons": [
+    "refused inside 60 s while the node said 12 streams open and 1073741824 bytes left; served at 75 s: no line says the bytes were spent (the node writes it at most once a minute), so freed places are the inference",
+    "the honest block arrived in 0.6 s (bound 275 s)",
+    "the honest block arrived in 0.5 s (bound 275 s)",
+    "the honest peer was neither banned nor boxed"
+   ],
+   "started": "2027-01-02 07:17:02 +0100",
+   "stopped": "2027-01-02 07:24:13 +0100",
+   "load_peak": 0.9833984375,
+   "mem_available_mb_min": 12516,
+   "honest_block_s": 0.57,
+   "bound_s": 275.0,
+   "link": [
+    {
+     "connections": 1,
+     "to_node_bytes": 18313,
+     "from_node_bytes": 1345246
+    }
+   ],
+   "leftovers": []
+  },
+  {
+   "id": "stream-pin-2h.THIN",
+   "leg": "stream-pin-2h",
+   "matrix": "stream-pin",
+   "profile": "THIN",
+   "repeat": 0,
+   "commit": "427b7555af85f79f86f36afeff8d4884776dc293",
+   "verdict": "pass",
+   "reasons": [
+    "refused inside 60 s while the node said 12 streams open and 1073741824 bytes left; served at 75 s: no line says the bytes were spent (the node writes it at most once a minute), so freed places are the inference",
+    "the honest block arrived in 0.6 s (bound 275 s)",
+    "the honest block arrived in 0.6 s (bound 275 s)",
+    "the honest peer was neither banned nor boxed"
+   ],
+   "started": "2027-01-02 07:24:16 +0100",
+   "stopped": "2027-01-02 07:31:32 +0100",
+   "load_peak": 0.748046875,
+   "mem_available_mb_min": 12473,
+   "honest_block_s": 0.56,
+   "bound_s": 275.0,
+   "link": [
+    {
+     "connections": 1,
+     "to_node_bytes": 18666,
+     "from_node_bytes": 1345383
+    }
+   ],
+   "leftovers": []
+  },
+  {
+   "id": "stream-pin-2h.FAR",
+   "leg": "stream-pin-2h",
+   "matrix": "stream-pin",
+   "profile": "FAR",
+   "repeat": 0,
+   "commit": "427b7555af85f79f86f36afeff8d4884776dc293",
+   "verdict": "pass",
+   "reasons": [
+    "refused inside 60 s while the node said 12 streams open and 1073741824 bytes left; served at 75 s: no line says the bytes were spent (the node writes it at most once a minute), so freed places are the inference",
+    "the honest block arrived in 0.8 s (bound 275 s)",
+    "the honest block arrived in 0.8 s (bound 275 s)",
+    "the honest peer was neither banned nor boxed"
+   ],
+   "started": "2027-01-02 07:31:35 +0100",
+   "stopped": "2027-01-02 07:40:51 +0100",
+   "load_peak": 1.0537109375,
+   "mem_available_mb_min": 12417,
+   "honest_block_s": 0.8,
+   "bound_s": 275.0,
+   "link": [
+    {
+     "connections": 2,
+     "to_node_bytes": 19931,
+     "from_node_bytes": 1424410
+    }
+   ],
+   "leftovers": []
+  },
+  {
+   "id": "gate-chain-2h.LAN",
+   "leg": "gate-chain-2h",
+   "matrix": "gate-chain",
+   "profile": "LAN",
+   "repeat": 0,
+   "commit": "427b7555af85f79f86f36afeff8d4884776dc293",
+   "verdict": "pass",
+   "reasons": [
+    "the tool's verdict: pass",
+    "the honest block arrived in 2.3 s (bound 295 s)",
+    "all 10 hostile identities held the gate",
+    "alone: the honest peer was neither banned nor boxed",
+    "run: the honest peer was neither banned nor boxed",
+    "red control: the honest peer was neither banned nor boxed"
+   ],
+   "started": "2027-01-02 07:41:08 +0100",
+   "honest_dials": 87,
+   "honest_dial_errors": 0,
+   "stopped": "2027-01-02 07:53:25 +0100",
+   "load_peak": 0.650390625,
+   "mem_available_mb_min": 12488,
+   "honest_block_s": 2.281496191,
+   "bound_s": 295.0,
+   "link": [
+    {
+     "connections": 2,
+     "to_node_bytes": 3807,
+     "from_node_bytes": 10930
+    },
+    {
+     "connections": 3,
+     "to_node_bytes": 25826,
+     "from_node_bytes": 22231
+    }
+   ],
+   "leftovers": []
+  },
+  {
+   "id": "gate-chain-2h.HOME",
+   "leg": "gate-chain-2h",
+   "matrix": "gate-chain",
+   "profile": "HOME",
+   "repeat": 0,
+   "commit": "427b7555af85f79f86f36afeff8d4884776dc293",
+   "verdict": "pass",
+   "reasons": [
+    "the tool's verdict: pass",
+    "the honest block arrived in 2.2 s (bound 295 s)",
+    "all 10 hostile identities held the gate",
+    "alone: the honest peer was neither banned nor boxed",
+    "run: the honest peer was neither banned nor boxed",
+    "red control: the honest peer was neither banned nor boxed"
+   ],
+   "started": "2027-01-02 07:53:41 +0100",
+   "honest_dials": 87,
+   "honest_dial_errors": 0,
+   "stopped": "2027-01-02 08:05:58 +0100",
+   "load_peak": 0.4482421875,
+   "mem_available_mb_min": 12357,
+   "honest_block_s": 2.218958264,
+   "bound_s": 295.0,
+   "link": [
+    {
+     "connections": 2,
+     "to_node_bytes": 3724,
+     "from_node_bytes": 10890
+    },
+    {
+     "connections": 3,
+     "to_node_bytes": 26091,
+     "from_node_bytes": 22467
+    }
+   ],
+   "leftovers": []
+  },
+  {
+   "id": "gate-chain-2h.THIN",
+   "leg": "gate-chain-2h",
+   "matrix": "gate-chain",
+   "profile": "THIN",
+   "repeat": 0,
+   "commit": "427b7555af85f79f86f36afeff8d4884776dc293",
+   "verdict": "pass",
+   "reasons": [
+    "the tool's verdict: pass",
+    "the honest block arrived in 2.8 s (bound 295 s)",
+    "all 10 hostile identities held the gate",
+    "alone: the honest peer was neither banned nor boxed",
+    "run: the honest peer was neither banned nor boxed",
+    "red control: the honest peer was neither banned nor boxed"
+   ],
+   "started": "2027-01-02 08:06:14 +0100",
+   "honest_dials": 87,
+   "honest_dial_errors": 0,
+   "stopped": "2027-01-02 08:18:32 +0100",
+   "load_peak": 0.26708984375,
+   "mem_available_mb_min": 12379,
+   "honest_block_s": 2.76379494,
+   "bound_s": 295.0,
+   "link": [
+    {
+     "connections": 2,
+     "to_node_bytes": 3148,
+     "from_node_bytes": 10818
+    },
+    {
+     "connections": 3,
+     "to_node_bytes": 25853,
+     "from_node_bytes": 22385
+    }
+   ],
+   "leftovers": []
+  },
+  {
+   "id": "gate-chain-2h.FAR",
+   "leg": "gate-chain-2h",
+   "matrix": "gate-chain",
+   "profile": "FAR",
+   "repeat": 0,
+   "commit": "427b7555af85f79f86f36afeff8d4884776dc293",
+   "verdict": "pass",
+   "reasons": [
+    "the tool's verdict: pass",
+    "the honest block arrived in 3.3 s (bound 295 s)",
+    "all 10 hostile identities held the gate",
+    "alone: the honest peer was neither banned nor boxed",
+    "run: the honest peer was neither banned nor boxed",
+    "red control: the honest peer was neither banned nor boxed"
+   ],
+   "started": "2027-01-02 08:18:46 +0100",
+   "honest_dials": 88,
+   "honest_dial_errors": 0,
+   "stopped": "2027-01-02 08:31:08 +0100",
+   "load_peak": 0.4208984375,
+   "mem_available_mb_min": 12402,
+   "honest_block_s": 3.306752013,
+   "bound_s": 295.0,
+   "link": [
+    {
+     "connections": 2,
+     "to_node_bytes": 3817,
+     "from_node_bytes": 10913
+    },
+    {
+     "connections": 3,
+     "to_node_bytes": 25740,
+     "from_node_bytes": 22197
+    }
+   ],
+   "leftovers": []
+  },
+  {
+   "id": "outbound-eviction-2h.LAN",
+   "leg": "outbound-eviction-2h",
+   "matrix": "identity-churn",
+   "profile": "LAN",
+   "repeat": 0,
+   "commit": "427b7555af85f79f86f36afeff8d4884776dc293",
+   "verdict": "pass",
+   "reasons": [
+    "42 of 42 honest probes served",
+    "the honest block arrived in 0.6 s (bound 275 s)",
+    "the outbound connection to the honest peer: 0 drop(s), longest 0 s (bound 275 s)",
+    "the honest peer was neither banned nor boxed"
+   ],
+   "started": "2027-01-02 08:31:12 +0100",
+   "stopped": "2027-01-02 08:39:47 +0100",
+   "load_peak": 0.3818359375,
+   "mem_available_mb_min": 12471,
+   "honest_block_s": 0.55,
+   "bound_s": 275.0,
+   "link": [
+    {
+     "connections": 2,
+     "to_node_bytes": 22962,
+     "from_node_bytes": 77851
+    }
+   ],
+   "leftovers": []
+  },
+  {
+   "id": "outbound-eviction-2h.HOME",
+   "leg": "outbound-eviction-2h",
+   "matrix": "identity-churn",
+   "profile": "HOME",
+   "repeat": 0,
+   "commit": "427b7555af85f79f86f36afeff8d4884776dc293",
+   "verdict": "pass",
+   "reasons": [
+    "42 of 42 honest probes served",
+    "the honest block arrived in 0.5 s (bound 275 s)",
+    "the outbound connection to the honest peer: 0 drop(s), longest 0 s (bound 275 s)",
+    "the honest peer was neither banned nor boxed"
+   ],
+   "started": "2027-01-02 08:39:51 +0100",
+   "stopped": "2027-01-02 08:48:26 +0100",
+   "load_peak": 0.14794921875,
+   "mem_available_mb_min": 12443,
+   "honest_block_s": 0.54,
+   "bound_s": 275.0,
+   "link": [
+    {
+     "connections": 2,
+     "to_node_bytes": 22491,
+     "from_node_bytes": 77568
+    }
+   ],
+   "leftovers": []
+  },
+  {
+   "id": "outbound-eviction-2h.THIN",
+   "leg": "outbound-eviction-2h",
+   "matrix": "identity-churn",
+   "profile": "THIN",
+   "repeat": 0,
+   "commit": "427b7555af85f79f86f36afeff8d4884776dc293",
+   "verdict": "pass",
+   "reasons": [
+    "42 of 42 honest probes served",
+    "the honest block arrived in 0.6 s (bound 275 s)",
+    "the outbound connection to the honest peer: 0 drop(s), longest 0 s (bound 275 s)",
+    "the honest peer was neither banned nor boxed"
+   ],
+   "started": "2027-01-02 08:48:29 +0100",
+   "stopped": "2027-01-02 08:57:05 +0100",
+   "load_peak": 0.408203125,
+   "mem_available_mb_min": 12400,
+   "honest_block_s": 0.59,
+   "bound_s": 275.0,
+   "link": [
+    {
+     "connections": 2,
+     "to_node_bytes": 22424,
+     "from_node_bytes": 77397
+    }
+   ],
+   "leftovers": []
+  },
+  {
+   "id": "outbound-eviction-2h.FAR",
+   "leg": "outbound-eviction-2h",
+   "matrix": "identity-churn",
+   "profile": "FAR",
+   "repeat": 0,
+   "commit": "427b7555af85f79f86f36afeff8d4884776dc293",
+   "verdict": "pass",
+   "reasons": [
+    "42 of 42 honest probes served",
+    "the honest block arrived in 1.0 s (bound 275 s)",
+    "the outbound connection to the honest peer: 0 drop(s), longest 0 s (bound 275 s)",
+    "the honest peer was neither banned nor boxed"
+   ],
+   "started": "2027-01-02 08:57:08 +0100",
+   "stopped": "2027-01-02 09:05:44 +0100",
+   "load_peak": 0.69287109375,
+   "mem_available_mb_min": 12476,
+   "honest_block_s": 1.03,
+   "bound_s": 275.0,
+   "link": [
+    {
+     "connections": 2,
+     "to_node_bytes": 22590,
+     "from_node_bytes": 77609
+    }
+   ],
+   "leftovers": []
+  }
+ ]
+}
